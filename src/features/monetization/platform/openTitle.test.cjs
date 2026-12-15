@@ -151,9 +151,9 @@ function harness(options = {}) {
       playerOpen = value;
       for (const listener of playerListeners) listener();
     },
-    resolvePrompt: () => {
+    resolvePrompt: (notify = true) => {
       promptResolved = true;
-      for (const listener of promptListeners) listener();
+      if (notify) for (const listener of promptListeners) listener();
     },
     setOnline: (value) => {
       online = value;
@@ -183,13 +183,23 @@ function decisions(h) {
   return h.metrics.filter((metric) => metric.operation === 'ads.decision').map((metric) => metric.attributes.reason);
 }
 
+function pendingTimers(h) {
+  return [...h.timers.values()].map((timer) => timer.ms);
+}
+
+function skipped(h) {
+  return h.tracked.filter((event) => event.name === 'ad_skipped').map((event) => event.params.reason);
+}
+
 describe('ads controller (C2.6, C2.7)', () => {
   it('starts nothing at launch and gathers UMP consent once, two seconds after start', async () => {
+    assert.equal(UMP_DELAY_MS, 2000);
+    assert.equal(UMP_RECHECK_MS, 5000);
     const h = harness();
     h.controller.start();
     h.controller.start();
     assert.deepEqual(h.log, []);
-    assert.deepEqual([...h.timers.values()].map((timer) => timer.ms), [UMP_DELAY_MS]);
+    assert.deepEqual(pendingTimers(h), [2000]);
     h.fire(UMP_DELAY_MS);
     await flush();
     assert.deepEqual(h.log, ['gather']);
@@ -202,21 +212,89 @@ describe('ads controller (C2.6, C2.7)', () => {
     assert.deepEqual(h.log, ['gather']);
   });
 
-  it('UMP waits for the privacy prompt, a closed trailer and a known free entitlement', async () => {
-    const h = harness({promptResolved: false, entitlement: 'unknown'});
+  it('UMP waits while the privacy prompt is unanswered, rechecking every 5 s, and runs once it is answered or deferred', async () => {
+    const h = harness({promptResolved: false});
     h.controller.start();
     h.fire(UMP_DELAY_MS);
     await flush();
     assert.deepEqual(h.log, []);
-    assert.deepEqual([...h.timers.values()].map((timer) => timer.ms), [UMP_RECHECK_MS]);
-    h.setPlayerOpen(true);
+    assert.deepEqual(pendingTimers(h), [5000]);
+    for (let check = 0; check < 12; check += 1) {
+      h.fire(UMP_RECHECK_MS);
+      await flush();
+    }
+    assert.deepEqual(h.log, []);
+    assert.deepEqual(pendingTimers(h), [5000]);
     h.resolvePrompt();
+    await flush();
+    assert.deepEqual(h.log, ['gather']);
+    h.fire(UMP_RECHECK_MS);
+    await flush();
+    assert.deepEqual(h.log, ['gather']);
+    assert.deepEqual(pendingTimers(h), []);
+  });
+
+  it('UMP picks up a prompt resolved without a notification at the next 5 s recheck', async () => {
+    const h = harness({promptResolved: false});
+    h.controller.start();
+    h.fire(UMP_DELAY_MS);
+    await flush();
+    h.resolvePrompt(false);
+    await flush();
+    assert.deepEqual(h.log, []);
+    h.fire(UMP_RECHECK_MS);
+    await flush();
+    assert.deepEqual(h.log, ['gather']);
+    assert.deepEqual(pendingTimers(h), []);
+  });
+
+  it('UMP waits for the entitlement to be known as free', async () => {
+    const h = harness({entitlement: 'unknown'});
+    h.controller.start();
+    h.fire(UMP_DELAY_MS);
+    await flush();
+    assert.deepEqual(h.log, []);
+    assert.deepEqual(pendingTimers(h), []);
+    h.setEntitlement('unknown');
+    await flush();
+    assert.deepEqual(h.log, []);
     h.setEntitlement('free');
+    await flush();
+    assert.deepEqual(h.log, ['gather']);
+  });
+
+  it('UMP waits for an open trailer to close', async () => {
+    const h = harness();
+    h.setPlayerOpen(true);
+    h.controller.start();
+    h.fire(UMP_DELAY_MS);
     await flush();
     assert.deepEqual(h.log, []);
     h.setPlayerOpen(false);
     await flush();
     assert.deepEqual(h.log, ['gather']);
+  });
+
+  it('with the prompt ignored, the deferral at the third title page runs UMP before open 4, which shows the ad', async () => {
+    const h = harness({promptResolved: false});
+    h.controller.start();
+    h.fire(UMP_DELAY_MS);
+    await flush();
+    for (let open = 0; open < 3; open += 1) h.tap();
+    await flush();
+    assert.deepEqual(h.log, []);
+    assert.deepEqual(h.navigations, [0, 1, 2]);
+    h.resolvePrompt();
+    await flush();
+    assert.deepEqual(h.log, ['gather', 'init', 'preload']);
+    h.loaded();
+    h.tap();
+    h.fire(400);
+    assert.equal(h.gateway.presents.length, 1);
+    h.gateway.presents[0].resolve('closed');
+    await flush();
+    assert.deepEqual(h.navigations, [0, 1, 2, 3]);
+    assert.deepEqual(decisions(h), ['session_warmup', 'session_warmup', 'session_warmup', 'show']);
   });
 
   it('a consent error leaves consent unknown and is a configuration metric', async () => {
@@ -372,8 +450,32 @@ describe('ads controller (C2.6, C2.7)', () => {
   });
 
   it('lost opportunities are logged only when pacing allowed an ad', async () => {
+    const h = await ready();
+    h.controller.reportTrailerState('requested');
+    h.tap();
+    assert.deepEqual(decisions(h), ['trailer']);
+    assert.deepEqual(skipped(h), []);
+    h.advance(31_000);
+    h.tap();
+    h.tap();
+    h.controller.reportTrailerState('requested');
+    h.tap();
+    assert.deepEqual(decisions(h), ['trailer', 'session_warmup', 'session_warmup', 'trailer']);
+    assert.deepEqual(skipped(h), ['trailer']);
+
+    const unknown = await ready({entitlement: 'unknown'});
+    for (let open = 0; open < 3; open += 1) unknown.tap();
+    assert.deepEqual(decisions(unknown), ['entitlement_unknown', 'entitlement_unknown', 'entitlement_unknown']);
+    assert.deepEqual(skipped(unknown), []);
+    unknown.tap();
+    assert.deepEqual(skipped(unknown), ['entitlement_unknown']);
+    assert.deepEqual(unknown.log, []);
+  });
+
+  it('denied consent is logged from open 4 only, shows the privacy row and never initialises the SDK', async () => {
     const h = await ready({consent: {consent: 'denied', privacyOptionsRequired: true, outcome: 'denied'}});
     for (let open = 0; open < 4; open += 1) h.tap();
+    assert.deepEqual(decisions(h), ['session_warmup', 'session_warmup', 'session_warmup', 'consent']);
     assert.deepEqual(h.tracked.filter((event) => event.name === 'ad_skipped'), [{name: 'ad_skipped', params: {reason: 'consent'}}]);
     assert.deepEqual(h.privacy, [true]);
     assert.deepEqual(h.log, ['gather']);
