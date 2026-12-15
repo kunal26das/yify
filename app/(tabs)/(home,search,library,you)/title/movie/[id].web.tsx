@@ -24,7 +24,6 @@ function MovieDocument() {
 
 export default function MovieRoute() {
   const fromDocument = useDocumentRender();
-  console.log('P8DEBUG twin render', fromDocument, typeof window, JSON.stringify(Object.keys(globalThis.__EXPO_ROUTER_LOADER_DATA__ ?? {})));
   const page = <TitleRoute type="movie"/>;
   return fromDocument ? <Suspense fallback={page}><MovieDocument/></Suspense> : page;
 }
