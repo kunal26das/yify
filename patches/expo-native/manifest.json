@@ -1,5 +1,5 @@
 {
-  "reactNative": "0.88.1",
+  "reactNative": "0.88.2",
   "files": [
     {
       "package": "react-native-reanimated",
