@@ -89,3 +89,88 @@ These notes amend `docs/v2/SPEC.md`. Where they disagree with the spec, these no
 - **Machine state:** a cleanup on 2026-12-14 removed every worktree's `node_modules`, the Yarn caches, the `Yify_V2_*` AVDs and the android-36 system image. The installed images are `system-images;android-37.0;google_apis_playstore_ps16k;arm64-v8a` and `system-images;android-25;google_apis;arm64-v8a`.
 - **Shared limits:** at most three emulators and three heavy builds (`yarn export:web`, any `expo export`, Gradle) run at once. Streams take a slot with `$HOME/.cache/yify/v2-tools/slot.sh acquire emulator|build <stream>` and release it with `slot.sh release ...` when the step ends.
 - **Integrator protocol:** the integrator does not message running stream agents. A stream messages the integrator only for a blocking frozen-file request and keeps working; everything else goes under "Requests for frozen files" in its pull request. Kit pull requests land on `redesign/v2`: fetch and rebase onto `origin/redesign/v2` before opening the pull request and again before finishing, reinstall if `yarn.lock` changed, and push with `--force-with-lease` after a rebase.
+
+## Kit 3.1 and integration decisions (2026-12-16)
+
+### Hydration rule (web, D9)
+
+- **The hydration render must equal the server render.** Nothing derived from client-only state (localStorage snapshots, stored preferences, consent, library, entitlement, window size) may change output before `useHydrated()` is true. Feature code that reads client-only state renders the server value until then.
+- `useHydrated()` (`src/core/ui/layout/useWindowClass.ts`) is false exactly while its own component hydrates, because it returns React's server snapshot then. That stays correct inside the route `Suspense` boundaries expo-router adds, which hydrate in later passes than the root. A flag set in a root effect is not: the root's effects run before those boundaries hydrate.
+- Kit 3.1 made the core snapshot queries (home, genres, regions) and the web theme attributes hydration-safe. The F0-D notes asking P2 and P3 to skip snapshots on the first web render are now handled in core; masking that remains in feature code is harmless.
+- **Test it** with `tests/helpers/hydration.cjs` (below).
+
+### Kit 3.1: snapshot queries
+
+- **Defect:** the P6 merge step (#1134) found that every repeat visit to `/you` and every `/settings/*` page failed hydration with React error #418. `homeQueryOptions`, `genresQueryOptions` and `regionsQueryOptions` took `initialData` from the localStorage snapshots, which the server does not have. Home (P2), Search filters (P3) and Where to watch (P4) would have failed the same way.
+- **Fix:** `src/core/platform/hydration{,.web}.ts` exports `HYDRATES` (true on web only).
+  - Native applies the snapshot as `initialData` when the query is created, exactly as before.
+  - On web the three options have no `initialData`. They carry the snapshot reader in `meta`, and `createQueryClient()` subscribes `seedSnapshots` (`src/core/query/snapshots.ts`) to the query cache. When an observer subscribes to a query that still has no data, the seeder applies the snapshot with `query.setState`: status `success`, `dataUpdatedAt` set to the snapshot's `savedAt`, `dataUpdateCount` left at 0.
+  - Observers subscribe in passive effects after their own component's hydration commit, so a snapshot never reaches a hydration render, even when boundaries hydrate separately. React re-renders synchronously in the same effect flush, so a repeat visit still shows the snapshot straight after hydration.
+- **`setState`, not `setQueryData`:** `setQueryData` counts as a data update (`dataUpdateCount` 1), which on web only would hide the A4.5 snapshot notice (P2 tests `dataUpdateCount === 0`). `setState` is TanStack's persistence API and leaves the query in the state native `initialData` produces.
+- **Fresher data wins.** Seeding fills only a query with no data at the moment its observer subscribes. Loader data and fetched data stay, and a running or later fetch replaces the seed. A stale snapshot shows and then refetches in the background, as on native.
+- **Limits:**
+  - Client navigation to a screen whose snapshot query was never built in the session may show one loading frame before the seed.
+  - A snapshot query read in two places that hydrate in different passes, such as the root layout and a route screen, would show seeded data in the later pass's hydration render. Keep these queries in route screens (every current reader is in one), or render the server value until `useHydrated()` there.
+
+### Kit 3.1: web theme attributes
+
+- **Defect (B2.11):** `ThemeProvider.web.tsx` wrote `data-theme` and `data-accent`, and `systemBars.web.ts` wrote `meta[name="theme-color"]`, in an effect on every commit. That included the hydration commit, where the preferences store still returns the server defaults. A stored light theme that the boot script had applied before paint flipped to dark and back. P8's `check-web-export --browser` B2.11 row fails on that flip.
+- **Fix:** neither file writes before `useHydrated()` is true. After that, each writes only a value that differs from the document.
+
+### Kit 3.1: POST body-read timer (P1 hardening)
+
+- `bodyWithinDeadline` (`src/server/http/respond.ts`) reads a POST body under `BODY_READ_MS` (5000 ms), combined with the route deadline.
+- A body still stalled at the timer answers the existing 504 `upstream_timeout` envelope (`Cache-Control: no-store`, `Retry-After: 10`) and returns its admission lease at once. It never answers 400, because 400's public cache policy could pin a timing failure at the edge.
+- **Reason (independent P1 verification):**
+  - Before, a stalled body held a full admission lease until the route deadline (12.5 s for availability, 20.5 s for resolve).
+  - Four IPs renewing stalls at about 7 requests per second kept one isolate's 64 slots full. Every client on that isolate got 429, including the legacy `/api/catalog` that installed 1.8.x apps use.
+  - With the timer, a 16 KiB body still fits at 20 kbit/s. Filling 64 slots would take about 7 IPs at 14 requests per second, close to what draining the isolate token bucket already takes.
+
+### Kit 3.1: hydration test helper
+
+- `renderHydration(options)` in `tests/helpers/hydration.cjs`:
+  1. Renders `render('server')` with `renderToString`, with no `window` or `document`.
+  2. Installs a small fake DOM: the server HTML parsed into `#root`, `localStorage` from `storage`, `matchMedia` answering for `colorScheme`, and `<html>` attributes (`htmlAttributes`) and `head` markup as a boot script would leave them.
+  3. Renders `render('client')` to a string, which is the markup the hydration render produces.
+  4. Hydrates a fresh `render('client')` with the real `react-dom` `hydrateRoot` inside `act`.
+- **It returns:**
+  - `serverHtml` and `hydrationHtml`.
+  - `errors`: recoverable, caught and uncaught errors.
+  - `warnings`: every `console.error`, which is where React reports attribute mismatches.
+  - `html()`, `mutations(target?)` (attribute writes since hydration began), `act(work)`, `settle()`, and `unmount()`, which also restores the globals.
+- `assertHydrates(options)` fails on any markup difference, error or warning.
+- **Constraints:**
+  - `render(side)` must build fresh module instances (load them with `loadTs`).
+  - The tree must render React DOM elements; mock `react-native` components to DOM elements where needed.
+  - The parser covers React's server output, not raw-text elements such as `<script>`.
+  - Unmount in a `finally`, not in `t.after`: `afterEach` hooks run before `t.after` hooks.
+- Examples: `src/core/query/snapshots.test.cjs` and `src/core/ui/theme/ThemeProvider.test.cjs`.
+
+### Integration decisions
+
+- **D1 bundled fixtures:** P8's `check-web-export` allowance stays during integration, so `redesign/v2` CI stays green. The check already refuses the allowance for `main` and for the release pull request. Keeping fixtures out of production server bundles is a release blocker that the integrator handles after the last merge, not in a merge step.
+- **D2 (C3.4 versus C3.2):** `/search` and `/plus` are `noindex`, so they leave `/sitemaps/static.xml`, and its six static pages become four. The P8 step makes that change in `src/server/seo/sitemaps.ts` and `tests/web/sitemaps.test.ts`.
+- **D3:** C3.2's loader-data rule is the exact `Accept: application/json`, as P8 implemented it.
+- **D4 TMDB key:**
+  - There is no `TMDB_FALLBACK_KEY`. The repository is public, so no key is ever committed.
+  - `tmdbKeySource()` returns `'env' | 'fixtures' | null`. Without the server key, every live TMDB route answers 502.
+  - The server TMDB key must be configured before spike S2. It is also a hard precondition for release step (c).
+- **D5:** P1's listed deviations are accepted:
+  - partial answers use the short lastGood cache policy;
+  - the image proxy streams under a 5 MB cap;
+  - the legacy catalog answers `HEAD` with 405;
+  - the middleware also answers the config redirects with clean relative `Location`s;
+  - the auth proxy answers 408 when a POST body stalls past 15 s.
+- **D6:** P9's spec amendments are accepted:
+  - **C4.8 OTA guard, step 2:** `check-ota-compat.mjs` compares the full input list: `yarn.lock`, `app.json`, `app.config.js`, `plugins`, `patches` and a tracked `android/`, plus `config/brand.json`, `config/android`, `sentry.options.json`, `firebase.json`, and every `./` path in the evaluated Expo config outside `web` and `ios`.
+  - **C4.14:** the DEX check is the tab-safe `grep -E '^C[[:space:]].*[[:space:]]j\$\.nio\.file\.Path$'`. The old form never matches.
+  - **Q3 and Q5:** API 37 (`system-images;android-37.0;google_apis_playstore_ps16k;arm64-v8a`) stands in for the removed android-36 image (`yify-api36`).
+- **D7:** kit, domain and spec requests in stream pull request bodies are not implemented in merge steps, except these earlier approvals:
+  - P8's duplicate `id="main"` fix, with its `src/core/ui/testing/kit.cjs` and `ScreenScaffold.test.cjs` changes;
+  - P8-a, with its single manifest entry;
+  - Stream C's `LEGAL_PAGES` constant;
+  - cross-stream edits named in a merge step's own instructions.
+
+  The integrator batches every other request into Kit 4 after the last merge.
+- **D8:** B4.13 says the consent prompt shows "never over the Plus sheet". The P7 merge step gates `ConsentPrompt` on P7's public Plus-sheet state, with a test.
+- **D9:** the hydration rule above.
