@@ -3,13 +3,15 @@ const {afterEach, test} = require('node:test');
 const React = require('react');
 const {QueryClientProvider, QueryObserver, environmentManager, useQuery} = require('@tanstack/react-query');
 const {loadTs} = require('../../../tests/helpers/loadTs.cjs');
-const {assertHydrates} = require('../../../tests/helpers/hydration.cjs');
+const {assertHydrates, renderHydration} = require('../../../tests/helpers/hydration.cjs');
+const {render} = require('../../../tests/helpers/render.cjs');
 
 const h = React.createElement;
 const originalFetch = globalThis.fetch;
 const serverDefault = environmentManager.isServer();
 const ACTION = [{id: 28, name: 'Action', types: ['movie']}];
 const REGIONS = [{code: 'IN', name: 'India'}, {code: 'US', name: 'United States'}];
+const WINDOW = {'react-native': {useWindowDimensions: () => ({width: 1280, height: 900, scale: 1, fontScale: 1})}};
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
@@ -46,7 +48,8 @@ function webModules() {
   const hydration = loadTs('src/core/platform/hydration.web.ts');
   const options = loadTs('src/core/query/options.ts', {'@/core/storage/kv': kv, '@/core/platform/hydration': hydration});
   const {createQueryClient} = loadTs('src/core/query/client.ts');
-  return {options, client: createQueryClient()};
+  const {useSnapshotQuery} = loadTs('src/core/query/useSnapshotQuery.ts', WINDOW);
+  return {options, useSnapshotQuery, client: createQueryClient()};
 }
 
 function nativeModules(entries) {
@@ -59,7 +62,8 @@ function nativeModules(entries) {
   };
   const options = loadTs('src/core/query/options.ts', {'expo-sqlite/kv-store': {__esModule: true, default: store}});
   const {createQueryClient} = loadTs('src/core/query/client.ts');
-  return {options, client: createQueryClient()};
+  const {useSnapshotQuery} = loadTs('src/core/query/useSnapshotQuery.ts', WINDOW);
+  return {options, useSnapshotQuery, client: createQueryClient()};
 }
 
 function app({options, client}) {
@@ -92,6 +96,25 @@ function deferredFetch() {
 async function drain() {
   for (let turn = 0; turn < 20; turn += 1) await new Promise((resolve) => setImmediate(resolve));
 }
+
+test('native useSnapshotQuery shows the snapshot on the first render, with no hydration pass to wait for', () => {
+  const savedAt = Date.now() - 60_000;
+  const live = nativeModules(snapshots(savedAt));
+  const seen = [];
+  function Regions() {
+    const query = live.useSnapshotQuery(live.options.regionsQueryOptions());
+    seen.push([query.status, query.dataUpdatedAt, query.data?.map((region) => region.name).join(', ')]);
+    return null;
+  }
+  const view = render(h(QueryClientProvider, {client: live.client}, h(Regions)));
+  try {
+    assert.deepEqual(seen[0], ['success', savedAt, 'India, United States']);
+    assert.deepEqual(seen.at(-1), seen[0]);
+  } finally {
+    view.unmount();
+    live.client.clear();
+  }
+});
 
 test('web renders the server markup while hydrating with stored snapshots, then seeds each snapshot as its reader hydrates', async () => {
   const savedAt = Date.now() - 60_000;
@@ -186,3 +209,79 @@ test('native still applies the snapshot when the query is created, before any ob
     client.clear();
   }
 });
+
+const SHAPES = {
+  'at the root and inside a Suspense boundary': (reader, fallback) => [
+    h(reader, {key: 'a', id: 'a'}),
+    h(React.Suspense, {key: 'b', fallback}, h(reader, {id: 'b'})),
+  ],
+  'in two nested Suspense boundaries': (reader, fallback) => [
+    h(React.Suspense, {key: 'a', fallback}, h(reader, {id: 'a'}), h(React.Suspense, {fallback}, h(reader, {id: 'b'}))),
+  ],
+};
+
+function sharedRegions(live, shape, read) {
+  function Regions({id}) {
+    const query = read(live)(live.options.regionsQueryOptions());
+    const names = query.data === undefined ? 'none' : query.data.map((region) => region.name).join(', ');
+    return h('p', {id}, `${query.status} ${query.fetchStatus} ${query.isError} ${names}`);
+  }
+  return h(QueryClientProvider, {client: live.client}, h('main', null, ...SHAPES[shape](Regions, h('p', null, 'loading'))));
+}
+
+async function hydrateShared(shape, read, hydrate) {
+  const savedAt = Date.now() - 60_000;
+  const requests = deferredFetch();
+  const clients = [];
+  let live = null;
+  const view = await hydrate({
+    storage: snapshots(savedAt),
+    render: (side) => {
+      environmentManager.setIsServer(() => side === 'server');
+      live = webModules();
+      clients.push(live.client);
+      return sharedRegions(live, shape, read);
+    },
+  });
+  return {view, live, savedAt, requests, clear: () => clients.forEach((client) => client.clear())};
+}
+
+const snapshotReader = (live) => live.useSnapshotQuery;
+const rawReader = () => useQuery;
+
+for (const shape of Object.keys(SHAPES)) {
+  test(`web useSnapshotQuery read ${shape} hydrates in every pass, then both readers show the snapshot`, async () => {
+    let run = null;
+    try {
+      run = await hydrateShared(shape, snapshotReader, assertHydrates);
+      const {view, live, savedAt, requests} = run;
+      assert.doesNotMatch(view.serverHtml, /India/);
+      assert.equal((view.serverHtml.match(/pending fetching false none/g) ?? []).length, 2);
+      await view.settle();
+      assert.deepEqual(view.errors, []);
+      assert.deepEqual(view.warnings, []);
+      assert.equal((view.html().match(/success idle false India, United States/g) ?? []).length, 2);
+      const state = live.client.getQueryState(live.options.regionsQueryOptions().queryKey);
+      assert.deepEqual([state.status, state.dataUpdateCount, state.dataUpdatedAt], ['success', 0, savedAt]);
+      assert.deepEqual(requests, []);
+    } finally {
+      run?.view.unmount();
+      run?.clear();
+    }
+  });
+}
+
+for (const shape of Object.keys(SHAPES)) {
+  test(`web raw useQuery read ${shape} fails hydration in the later pass, which is why readers use useSnapshotQuery`, async () => {
+    let run = null;
+    try {
+      run = await hydrateShared(shape, rawReader, renderHydration);
+      await run.view.settle();
+      assert.equal(run.view.errors.length, 1);
+      assert.match(run.view.errors[0], /Hydration failed because the server rendered text didn't match the client/);
+    } finally {
+      run?.view.unmount();
+      run?.clear();
+    }
+  });
+}
