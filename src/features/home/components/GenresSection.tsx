@@ -30,7 +30,7 @@ export function GenresSection({title, genres, status, onRetry}: GenresSectionPro
     content = (
       <View role="list" style={wrap}>
         {genres.map((genre) => (
-          <View key={genre.id} role="listitem">
+          <View key={genre.id} role="listitem" style={styles.item}>
             <Chip kind="assist" label={genre.name} href={genreHref(genre)}/>
           </View>
         ))}
@@ -58,4 +58,5 @@ export function GenresSection({title, genres, status, onRetry}: GenresSectionPro
 
 const styles = StyleSheet.create({
   wrap: {flexDirection: 'row', flexWrap: 'wrap'},
+  item: {flexDirection: 'row'},
 });
