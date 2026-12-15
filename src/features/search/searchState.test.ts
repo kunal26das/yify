@@ -54,9 +54,15 @@ test('switching to People keeps only the query and reports whether filters were 
   assert.deepEqual(withType(state({q: 'dune', ratingMin: 7}), 'person').clearedFilters, true);
 });
 
-test('All without a query returns to the defaults, and Movies or TV keep only the genres the type supports', () => {
-  assert.deepEqual(withType(state({type: 'movie', genres: [878], ratingMin: 7}), 'all'), {state: state(), clearedFilters: false});
+test('All writes only the type, so browse keeps its filters, and every type keeps only the genres it supports', () => {
+  const browsing = state({type: 'movie', genres: [878], ratingMin: 7, sort: 'rating'});
+  assert.deepEqual(withType(browsing, 'all', GENRES), {state: state({genres: [878], ratingMin: 7, sort: 'rating'}), clearedFilters: false});
+  assert.equal(searchMode(withType(browsing, 'all', GENRES).state), 'browse');
+  assert.deepEqual(withType(state({type: 'tv', genres: [10765, 18], yearTo: 1979}), 'all', GENRES).state, state({genres: [18], yearTo: 1979}));
+  assert.deepEqual(withType(state({type: 'tv'}), 'all', GENRES).state, state());
+  assert.equal(searchMode(withType(state({type: 'tv', genres: [10765]}), 'all', GENRES).state), 'start');
   assert.deepEqual(withType(state({q: 'dune', type: 'movie'}), 'all').state, state({q: 'dune'}));
+  assert.deepEqual(withType(state({q: 'dune', type: 'tv', genres: [10765, 18]}), 'all', GENRES).state, state({q: 'dune', genres: [18]}));
   assert.deepEqual(withType(state({type: 'movie', genres: [878, 18]}), 'tv', GENRES).state.genres, [18]);
   assert.deepEqual(withType(state({type: 'tv', genres: [10765]}), 'movie', GENRES).state.genres, []);
   assert.deepEqual(withType(state({type: 'movie', genres: [878]}), 'tv').state.genres, [878]);
