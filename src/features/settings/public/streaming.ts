@@ -1,4 +1,5 @@
 import {useQuery} from '@tanstack/react-query';
+import {useCallback} from 'react';
 import type {Preferences} from '@/core/domain/preferences';
 import type {CatalogProvider, MyServices, Region, RegionCode} from '@/core/domain/providers';
 import {providersQueryOptions, regionsQueryOptions} from '@/core/query/options';
@@ -42,7 +43,8 @@ export function useProviderCatalog(region: RegionCode): {providers: readonly Cat
 }
 
 export function useMyServices(region: RegionCode): readonly number[] {
-  return usePreferences((preferences: Preferences) => preferences.services[region] ?? NO_SERVICES);
+  const select = useCallback((preferences: Preferences) => preferences.services[region] ?? NO_SERVICES, [region]);
+  return usePreferences(select);
 }
 
 export function cleanServiceIds(providerIds: readonly number[]): number[] {

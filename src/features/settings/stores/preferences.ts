@@ -83,6 +83,10 @@ function sanitize(state: PreferencesSectionState): PreferencesSectionState | nul
   return CODECS.prefs.decode(state);
 }
 
+export function sameSectionState(a: PreferencesSectionState, b: PreferencesSectionState): boolean {
+  return samePreference(a.values, b.values) && samePreference(a.stamps, b.stamps);
+}
+
 export function createPreferencesStore(options: PreferencesStoreOptions): PreferencesStore {
   const now = options.now ?? Date.now;
   const store = createStore<PreferencesRecord>({
@@ -114,11 +118,18 @@ export function createPreferencesStore(options: PreferencesStoreOptions): Prefer
       apply(state, {dirty}) {
         const next = sanitize(state);
         if (next === null) return;
-        store.set((record) => ({rev: dirty ? record.rev + 1 : record.rev, state: next}));
+        store.set((record) => {
+          if (!dirty && sameSectionState(record.state, next)) return record;
+          return {rev: dirty ? record.rev + 1 : record.rev, state: next};
+        });
       },
       subscribe: (listener) => store.subscribe(listener),
       reset() {
-        store.set(() => defaultPreferencesRecord());
+        store.set((record) => {
+          const empty = defaultPreferencesRecord();
+          if (sameSectionState(record.state, empty.state)) return record;
+          return {rev: record.rev + 1, state: empty.state};
+        });
       },
     },
   };
