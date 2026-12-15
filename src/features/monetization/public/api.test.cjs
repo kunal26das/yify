@@ -34,6 +34,19 @@ describe('public/plus', () => {
     assert.equal(plus.isPlusSheetOpen(), true);
     assert.deepEqual(sheet.paywallSheet.get(), {open: true, placement: 'insights', serial: 1});
     assert.equal(plus.getPlusStatus(), 'free');
+    assert.deepEqual(plus.FREE_ENTITLEMENT, {
+      active: false,
+      productId: null,
+      store: null,
+      expiresAt: null,
+      willRenew: false,
+      billingIssue: false,
+      managementUrl: null,
+      status: 'free',
+      source: 'none',
+      appUserId: null,
+      checkedAt: null,
+    });
     plus.startPlus();
     assert.equal(controller.start.calls.length, 1);
   });
