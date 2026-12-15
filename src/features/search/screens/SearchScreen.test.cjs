@@ -181,6 +181,23 @@ function createTabs() {
   return tabs;
 }
 
+function createHydration() {
+  let hydrated = false;
+  const listeners = new Set();
+  const subscribe = (listener) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  };
+  const useHydrated = () => React.useSyncExternalStore(subscribe, () => hydrated, () => false);
+  return {
+    module: {useHydrated, useWindowClass: () => (useHydrated() ? 'compact' : null)},
+    finish() {
+      hydrated = true;
+      for (const listener of [...listeners]) listener();
+    },
+  };
+}
+
 const DATA_SELECTORS = {'[data-search-results]': 'searchResults', '[data-search-filters]': 'searchFilters', '[data-focusable]': 'focusable'};
 
 function matchesData(node, selector) {
@@ -277,6 +294,7 @@ function setup(t, options = {}) {
       '../platform/ResultCountRegion': kit.load('src/features/search/platform/ResultCountRegion.web.tsx'),
       '../platform/keyboard': kit.load('src/features/search/platform/keyboard.web.ts'),
     } : {}),
+    ...(options.hydration ? {'@/core/ui/layout/useWindowClass': options.hydration.module} : {}),
   };
   const {SearchScreen} = kit.load('src/features/search/screens/SearchScreen.tsx', extra);
   const screen = renderWithNodes(React.createElement(SearchScreen));
@@ -637,6 +655,29 @@ test('on web, ArrowDown from the screen field moves focus past the chips to the 
 
   const android = setup(t, {params: {q: 'dune'}});
   assert.equal(android.root.findAll((node) => typeof node.props.onKeyDownCapture === 'function' || (node.type === 'View' && typeof node.props.onKeyDown === 'function')).length, 0);
+});
+
+test('before hydration the Genre chip shows a count and trending shows skeletons; hydration brings the stored names and rows', (t) => {
+  const browsing = createHydration();
+  const s = setup(t, {hydration: browsing, params: {type: 'movie', genres: '878'}});
+  assert.deepEqual(chipNames(s.root).slice(0, 2), ['Type: Movies', 'Genre: 1 genre']);
+  assert.equal(texts(filterBar(s.root)).includes('Science Fiction'), false);
+  s.run(() => browsing.finish());
+  assert.deepEqual(chipNames(s.root).slice(0, 2), ['Type: Movies', 'Genre: Science Fiction']);
+  assert.equal(texts(filterBar(s.root)).includes('Science Fiction'), true);
+
+  const trending = HOME.rails.find((rail) => rail.id === 'trending').items.slice(0, 10).map((title) => title.title);
+  assert.equal(trending.length, 10);
+  const starting = createHydration();
+  const start = setup(t, {hydration: starting});
+  const shownTrending = () => trending.filter((title) => texts(start.root).includes(title));
+  const busy = () => findByProp(start.root, 'aria-busy', true).length;
+  assert.ok(texts(start.root).includes('Trending this week'));
+  assert.equal(busy(), 1);
+  assert.deepEqual(shownTrending(), []);
+  start.run(() => starting.finish());
+  assert.equal(busy(), 0);
+  assert.deepEqual(shownTrending(), trending);
 });
 
 test('empty, error and offline states use the B4.3 and B4.0.3 copy', (t) => {
