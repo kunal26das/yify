@@ -1,33 +1,62 @@
 import type {AuthSession} from '@/core/domain/account';
-import {INITIAL_AUTH_SESSION} from '@/core/domain/account';
+import {auth, subscribeSignIns} from '@/core/platform/auth/firebaseAuth';
+import {setUserProperties, track} from '@/core/platform/telemetry/events';
+import {useStore} from '@/core/store/createStore';
+import {accountDeleted} from '../accountEvents';
+import type {SignInResult} from '../auth/session';
+import {createSession} from '../auth/session';
 
-const SIGNED_OUT: AuthSession = {...INITIAL_AUTH_SESSION, ready: true};
+function trackSignIn(event: SignInResult): void {
+  if (event.newUser) track({name: 'sign_up', params: {method: 'google'}});
+  track({name: 'login', params: {method: 'google'}});
+}
+
+const session = createSession(
+  {
+    start: () => auth.start(),
+    getSession: () => auth.getSession(),
+    subscribe: (listener) => auth.subscribe(listener),
+    signIn: () => auth.signIn(),
+    subscribeSignIns,
+  },
+  {
+    interactiveSignIn: trackSignIn,
+    signedInChanged: (signedIn) => setUserProperties({signed_in: signedIn}),
+  },
+);
+
+function selectSession(value: AuthSession): AuthSession {
+  return value;
+}
 
 export function useSession(): AuthSession {
-  return SIGNED_OUT;
+  return useStore(session.store, selectSession);
 }
 
 export function getSession(): AuthSession {
-  return SIGNED_OUT;
+  return session.getSession();
 }
 
 export function subscribeUid(listener: (uid: string | null) => void): () => void {
-  listener(null);
-  return () => undefined;
+  return session.subscribeUid(listener);
 }
 
 export function isNewUser(): boolean {
-  return false;
+  return session.isNewUser();
 }
 
-export async function signIn(): Promise<boolean> {
-  return false;
+export function signIn(): Promise<boolean> {
+  return session.signIn();
 }
 
 export function onAccountDeleted(listener: (uid: string) => Promise<void> | void): () => void {
-  return () => undefined;
+  return accountDeleted.add(listener);
 }
 
 export function startSession(): void {
-  return;
+  session.start();
+}
+
+export function dismissSignInError(): void {
+  session.dismissError();
 }
