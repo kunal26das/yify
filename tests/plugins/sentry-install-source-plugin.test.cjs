@@ -1,13 +1,12 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
 const {test} = require('node:test');
 const {modifyMainApplication} = require('@sentry/react-native/plugin/build/withSentryAndroid');
 const withSentryInstallSource = require('../../plugins/withSentryInstallSource');
+const {projectRoot, templateFile} = require('./expoTemplate.cjs');
 
 const {addInstallSourceTags, INSTALL_SOURCE_BLOCK} = withSentryInstallSource;
-const projectRoot = path.resolve(__dirname, '../..');
-const trackedPath = path.join(projectRoot, 'android/app/src/main/java/io/github/kunal26das/yify/MainApplication.kt');
+const mainApplicationPath = path.join(projectRoot, 'android/app/src/main/java/io/github/kunal26das/yify/MainApplication.kt');
 const template = `package io.github.kunal26das.yify
 
 import android.app.Application
@@ -33,7 +32,7 @@ async function runChain(contents, plugins) {
     const result = await config.mods.android.mainApplication({
         ...config,
         modRequest: {platform: 'android', modName: 'mainApplication', projectRoot, platformProjectRoot: path.join(projectRoot, 'android')},
-        modResults: {path: trackedPath, language: 'kt', contents},
+        modResults: {path: mainApplicationPath, language: 'kt', contents},
     });
     return result.modResults.contents;
 }
@@ -79,9 +78,15 @@ test('fails closed without native init, with Java, or with a misplaced block', a
     assert.throws(() => addInstallSourceTags(moved, 'kt'), /do not directly follow/);
 });
 
-test('the tracked MainApplication matches the plugin and initializes Sentry before React Native', () => {
-    const tracked = fs.readFileSync(trackedPath, 'utf8');
-    assert.equal(addInstallSourceTags(tracked, 'kt'), tracked);
-    assert.ok(tracked.indexOf('RNSentrySDK.init(this)') < tracked.indexOf('io.sentry.Sentry.setTag("installer"'));
-    assert.ok(tracked.indexOf('io.sentry.Sentry.setTag("split_count"') < tracked.indexOf('loadReactNative(this)'));
+test('on the Expo template MainApplication, Sentry starts first and the tags run before React Native', async () => {
+    const template = templateFile('android/app/src/main/java/com/helloworld/MainApplication.kt');
+    const generated = await runChain(template, [modifyMainApplication, withSentryInstallSource]);
+    const onCreate = generated.indexOf('super.onCreate()');
+    const init = generated.indexOf('RNSentrySDK.init(this)');
+    const installer = generated.indexOf('io.sentry.Sentry.setTag("installer"');
+    const splits = generated.indexOf('io.sentry.Sentry.setTag("split_count"');
+    const react = generated.indexOf('loadReactNative(this)');
+    assert.ok(onCreate > 0 && onCreate < init && init < installer && installer < splits && splits < react, generated);
+    assert.equal(generated.match(/RNSentrySDK\.init\(this\)/g).length, 1);
+    assert.equal(addInstallSourceTags(generated, 'kt'), generated);
 });

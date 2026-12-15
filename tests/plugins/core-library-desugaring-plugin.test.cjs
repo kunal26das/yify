@@ -1,10 +1,11 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
 const {test} = require('node:test');
+const {AndroidConfig} = require('@expo/config-plugins');
+const {withBuildProperties} = require('expo-build-properties/app.plugin.js');
 const withCoreLibraryDesugaring = require('../../plugins/withCoreLibraryDesugaring');
+const {projectRoot, templateFile} = require('./expoTemplate.cjs');
 
-const projectRoot = path.resolve(__dirname, '../..');
 const fixture = `plugins {
     id 'com.android.application'
 }
@@ -42,15 +43,22 @@ test('enables core library desugaring with the exact NIO library so java.nio.fil
     assert.equal(await apply(result), result);
 });
 
-test('tracked Android Gradle source matches the registered Expo plugin', async () => {
+test('the registered plugin enables desugaring once in the Expo template and min SDK 24 reaches Gradle', async () => {
     const app = require('../../app.json');
-    const contents = fs.readFileSync(path.join(projectRoot, 'android/app/build.gradle'), 'utf8');
-    const gradle = fs.readFileSync(path.join(projectRoot, 'android/gradle.properties'), 'utf8');
     assert.ok(app.expo.plugins.includes('./plugins/withCoreLibraryDesugaring'));
-    assert.equal(Number(gradle.match(/^android\.minSdkVersion=(\d+)$/m)?.[1]), 24);
+    const contents = await apply(templateFile('android/app/build.gradle'));
     assert.equal((contents.match(/coreLibraryDesugaringEnabled true/g) ?? []).length, 1);
     assert.equal((contents.match(/desugar_jdk_libs_nio:2\.1\.5/g) ?? []).length, 1);
     assert.equal(await apply(contents), contents);
+    const {android} = app.expo.plugins.find((plugin) => Array.isArray(plugin) && plugin[0] === 'expo-build-properties')[1];
+    const config = withBuildProperties({name: 'Yify', slug: 'yify'}, {android});
+    const result = await config.mods.android.gradleProperties({
+        ...config,
+        modRequest: {platform: 'android', modName: 'gradleProperties', projectRoot, platformProjectRoot: path.join(projectRoot, 'android')},
+        modResults: AndroidConfig.Properties.parsePropertiesFile(templateFile('android/gradle.properties')),
+    });
+    const minSdk = result.modResults.filter((entry) => entry.type === 'property' && entry.key === 'android.minSdkVersion');
+    assert.deepEqual(minSdk.map((entry) => entry.value), ['24']);
 });
 
 test('fails closed if the generated Gradle shape or a desugaring declaration changes', async () => {

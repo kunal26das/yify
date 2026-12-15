@@ -1,10 +1,9 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
 const {test} = require('node:test');
 const withHsdpVersion = require('../../plugins/withHsdpVersion');
+const {projectRoot, templateFile} = require('./expoTemplate.cjs');
 
-const projectRoot = path.resolve(__dirname, '../..');
 const fixture = `plugins {
     id 'com.android.application'
 }
@@ -36,11 +35,12 @@ test('pins the HSDP transitive dependency strictly to the shim crash fix', async
     assert.equal(await apply(result), result);
 });
 
-test('tracked Android Gradle source matches the registered Expo plugin', async () => {
+test('the registered plugin pins HSDP once in the Expo template build.gradle', async () => {
     const app = require('../../app.json');
-    const contents = fs.readFileSync(path.join(projectRoot, 'android/app/build.gradle'), 'utf8');
     assert.ok(app.expo.plugins.includes('./plugins/withHsdpVersion'));
+    const contents = await apply(templateFile('android/app/build.gradle'));
     assert.equal((contents.match(/com\.google\.android\.play:hsdp/g) ?? []).length, 1);
+    assert.match(contents, /implementation\('com\.google\.android\.play:hsdp'\) \{\s+version \{ strictly '2\.2\.0' \}\s+\}/);
     assert.equal(await apply(contents), contents);
 });
 
