@@ -11,7 +11,3 @@ export function useSlashShortcut(onSlash: () => void): void {
 export function focusSearchInput(input: TextInputInstance | null, selectText: boolean): void {
   input?.focus();
 }
-
-export function focusFirstResult(): boolean {
-  return false;
-}

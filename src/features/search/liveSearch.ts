@@ -24,7 +24,8 @@ export function initialField(source: string | null): LiveField {
 }
 
 export function reconcileField(field: LiveField, source: string | null): LiveField {
-  if (source === null || source === field.source) return field;
+  if (source === field.source) return field;
+  if (source === null) return {text: field.text, source, pending: []};
   const index = field.pending.indexOf(source);
   if (index >= 0) return {text: field.text, source, pending: field.pending.slice(index + 1)};
   return {text: source, source, pending: []};

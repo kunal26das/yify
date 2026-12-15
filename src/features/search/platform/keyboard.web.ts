@@ -1,4 +1,4 @@
-import {useEffect} from 'react';
+import {useEffect, useRef} from 'react';
 import type {TextInputInstance, ViewProps} from 'react-native';
 
 export interface SlashEvent {
@@ -61,16 +61,20 @@ export function shouldHandleSlash(event: SlashEvent, dialogOpen: boolean): boole
 }
 
 export function useSlashShortcut(onSlash: () => void): void {
+  const latest = useRef(onSlash);
+  useEffect(() => {
+    latest.current = onSlash;
+  });
   useEffect(() => {
     if (typeof document === 'undefined') return undefined;
     const listener = (event: KeyboardEvent) => {
       if (!shouldHandleSlash(event, document.querySelector(DIALOG) !== null)) return;
       event.preventDefault();
-      onSlash();
+      latest.current();
     };
     document.addEventListener('keydown', listener);
     return () => document.removeEventListener('keydown', listener);
-  }, [onSlash]);
+  }, []);
 }
 
 export function focusSearchInput(input: TextInputInstance | null, selectText: boolean): void {
