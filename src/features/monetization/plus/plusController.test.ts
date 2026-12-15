@@ -54,6 +54,7 @@ interface Options {
   cache?: PlusEntitlement;
   v1?: V1EntitlementCache | null;
   consented?: boolean;
+  members?: readonly string[];
   adapter?: Partial<PurchasesAdapter>;
 }
 
@@ -82,7 +83,7 @@ function harness(options: Options = {}) {
     canMakePayments: async () => true,
     identify: async (uid) => {
       calls.push(`identify:${uid}`);
-      return {previous: null, customer: customer(uid)};
+      return {previous: null, customer: customer(uid, options.members?.includes(uid) ?? false)};
     },
     resetIdentity: async () => {
       calls.push('resetIdentity');
@@ -362,6 +363,86 @@ describe('plusController on the web', () => {
     await flush();
     assert.deepEqual(h.calls, ['identify:uid-a', 'getCustomer:true']);
     later();
+  });
+
+  it('signing in while a Plus surface is open identifies the member at once', async () => {
+    const h = harness({mode: 'play_link', members: ['uid-a']});
+    h.controller.start();
+    h.runIdle();
+    const detach = h.controller.attachPaywall();
+    await flush();
+    assert.deepEqual(h.calls, []);
+    assert.equal(h.controller.status(), 'free');
+    h.signIn('uid-a');
+    await flush();
+    assert.deepEqual(h.calls, ['identify:uid-a']);
+    assert.equal(h.controller.store.get().sdk, 'ready');
+    assert.equal(h.controller.status(), 'plus');
+    h.signIn(null);
+    await flush();
+    assert.deepEqual(h.calls, ['identify:uid-a']);
+    assert.equal(h.controller.status(), 'free');
+    h.signIn('uid-a');
+    await flush();
+    assert.deepEqual(h.calls, ['identify:uid-a', 'identify:uid-a']);
+    assert.equal(h.controller.status(), 'plus');
+    detach();
+  });
+
+  it('a Plus surface opened before the controller starts identifies a signed-in visitor once, after the boot', async () => {
+    const h = harness({mode: 'play_link', uid: 'uid-a', members: ['uid-a']});
+    const detach = h.controller.attachPaywall();
+    await flush();
+    assert.deepEqual(h.calls, ['identify:uid-a']);
+    assert.equal(h.controller.status(), 'plus');
+    detach();
+  });
+
+  it('switching accounts while a Plus surface is open identifies the new account, and only then', async () => {
+    const h = harness({mode: 'play_link', uid: 'uid-a', members: ['uid-b']});
+    h.controller.start();
+    h.runIdle();
+    const detach = h.controller.attachPaywall();
+    await flush();
+    assert.deepEqual(h.calls, ['identify:uid-a']);
+    assert.equal(h.controller.status(), 'free');
+    h.signIn('uid-b');
+    await flush();
+    assert.deepEqual(h.calls, ['identify:uid-a', 'identify:uid-b']);
+    assert.equal(h.controller.status(), 'plus');
+    detach();
+    h.signIn('uid-c');
+    await flush();
+    assert.deepEqual(h.calls, ['identify:uid-a', 'identify:uid-b']);
+    assert.equal(h.controller.status(), 'unknown');
+  });
+
+  it('an account switch during a slow identify drops the old answer and identifies the new account', async () => {
+    const first = deferred<{previous: CustomerSnapshot | null; customer: CustomerSnapshot}>();
+    const calls: string[] = [];
+    const h = harness({
+      mode: 'play_link',
+      uid: 'uid-a',
+      adapter: {
+        identify: (uid) => {
+          calls.push(uid);
+          return uid === 'uid-a' ? first.promise : Promise.resolve({previous: null, customer: customer(uid, true)});
+        },
+      },
+    });
+    h.controller.start();
+    h.runIdle();
+    const detach = h.controller.attachPaywall();
+    await flush();
+    h.signIn('uid-b');
+    await flush();
+    assert.deepEqual(calls, ['uid-a', 'uid-b']);
+    assert.equal(h.controller.status(), 'plus');
+    first.resolve({previous: null, customer: customer('uid-a')});
+    await flush();
+    assert.equal(h.controller.store.get().identity.active, 'uid-b');
+    assert.equal(h.controller.status(), 'plus');
+    detach();
   });
 
   it('ensureKnown answers free after five seconds when the SDK does not', async () => {
