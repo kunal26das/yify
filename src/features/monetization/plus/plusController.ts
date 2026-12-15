@@ -101,8 +101,18 @@ export function createPlusController(deps: PlusControllerDeps): PlusController {
     pumpPaywall(state, now);
   }
 
+  function needsWebIdentity(state: PlusState): boolean {
+    if (state.mode === 'store' || typeof state.identity.desired !== 'string') return false;
+    return state.sdk === 'unconfigured' || (state.sdk === 'ready' && state.identity.active !== state.identity.desired);
+  }
+
   function pumpPaywall(state: PlusState, now: number): void {
-    if (surfaces === 0 || state.sdk !== 'ready') return;
+    if (surfaces === 0 || !booted) return;
+    if (needsWebIdentity(state)) {
+      dispatch({type: 'WEB_IDENTIFY_REQUESTED', reason: 'paywall'});
+      return;
+    }
+    if (state.sdk !== 'ready') return;
     if (refreshPending) {
       refreshPending = false;
       const checkedAt = state.entitlement.checkedAt;
