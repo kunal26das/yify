@@ -26,6 +26,14 @@ function htmlFiles(directory) {
   });
 }
 
+function sourceFiles(directory) {
+  return fs.readdirSync(directory, {withFileTypes: true}).flatMap((entry) => {
+    const file = path.join(directory, entry.name);
+    if (entry.isDirectory()) return sourceFiles(file);
+    return /\.tsx?$/.test(entry.name) && !entry.name.includes('.test.') ? [file] : [];
+  });
+}
+
 function read(page) {
   return fs.readFileSync(path.join(publicDir, `${page}.html`), 'utf8');
 }
@@ -148,6 +156,24 @@ test('the privacy policy describes the v2 providers and data flows', () => {
   const older = visibleText(html.slice(html.indexOf('id="older-versions"'), html.indexOf('id="changes"')));
   for (const item of ['Firebase Crashlytics', 'location permission', 'notifications', 'EAS Insights', 'third-party catalog services through our legacy API']) {
     assert.ok(older.includes(item), `the 1.8 section lists ${item}`);
+  }
+});
+
+test('the privacy policy and the register route problem reports the way the app sends them', () => {
+  const text = visibleText(read('privacy'));
+  const register = fs.readFileSync(path.join(root, 'docs/privacy-processing-register.md'), 'utf8');
+  const row = register.split('\n').find((line) => line.startsWith('| Problem reports'));
+  assert.ok(row, 'the register has a problem-report row');
+  const openers = [path.join(root, 'src'), path.join(root, 'app')].flatMap(sourceFiles)
+    .filter((file) => /\b(?:showFeedback(?:Form|Widget|Button)|captureFeedback)\s*\(/.test(fs.readFileSync(file, 'utf8')))
+    .map((file) => path.relative(root, file));
+  if (openers.length === 0) {
+    assert.ok(text.includes(`Report a problem, under You › About ${name}, opens an email to us.`));
+    assert.doesNotMatch(row, /Sentry user feedback/);
+  } else {
+    const message = `${openers.join(', ')} send problem reports to Sentry, so the privacy policy and the register must say so`;
+    assert.match(text, /problem reports?[^.]*Sentry|Sentry[^.]*problem reports?/i, message);
+    assert.match(row, /Sentry user feedback/, message);
   }
 });
 
