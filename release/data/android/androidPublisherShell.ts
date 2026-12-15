@@ -159,7 +159,7 @@ export function createAndroidPublisher(deps: {
             );
             return (
                 strings.match(
-                    /<string name="expo_runtime_version">([^<]*)<\/string>/,
+                    /<string\b[^>]*\bname=["']expo_runtime_version["'][^>]*>([^<]*)<\/string>/,
                 )?.[1] || ''
             ).trim();
         } catch {

@@ -1,6 +1,10 @@
 # Delivery handoff
 
-Updated 2026-11-24. This is a sanitized evidence snapshot, not an access-control mechanism or authority to publish.
+Updated 2026-12-16. This is a sanitized evidence snapshot, not an access-control mechanism or authority to publish.
+
+## December 16 dependency integration and security alerts
+
+The eight open Dependabot proposals (#1121–#1128) are integrated as runtime **1.8.34**, code **116**, and the 64 open Dependabot alerts from 38 advisories are fixed in both lockfiles. Expo moves to SDK 58's current recommendations, 58.1.3 with React Native 0.88.2, instead of the proposed 58.1.0 cohort; 21 changed native-source guards were reviewed and the modules-v2 runtime moves to 0.3.0. React Native Firebase 27.2.0 takes Firebase JavaScript 13.3.0, the exact version it requires, instead of 13.4.0. React Native Purchases stays on 11.1.1 instead of 12.0.0, which drops CocoaPods, and the app now passes `DISABLED` entitlement verification explicitly to keep 1.8.33's behaviour. Sentry 8.37.0, RevenueCat web 1.79.0, Babel 8.1.4, Electron 45.5.0, ESLint 10.16.0, expo-doctor 1.21.9, the release-console type packages and cross-spawn 7.1.2 land as proposed. The security fixes re-resolve inside declared ranges or use exact consumer-scoped overrides (tar 8.1.9, `@electron/asar` 4.3.4, `@electron/universal` 3.0.6, node-gyp 13.2.0, minimatch 11.0.13, and release ws, node-forge and rimraf's glob); a desktop build with fresh caches, a native addon rebuilt through node-gyp 13 and loaded in Electron, an EAS project archive and websocket round trips exercise them. Installs now need Node.js `^22.22.2 || ^24.15.0 || >=26.0.0`, and `eas new` and `eas upload` do not work with tar 8. Code 116 is also planned by the redesign branch; whichever is built first keeps it. See the [integration change](../../openspec/changes/integrate-december-dependencies/evidence.md) and the [pin review](../dependency-pin-review.md#16-december-2026-security-and-pin-review).
 
 ## November 24 security alerts and pin review
 

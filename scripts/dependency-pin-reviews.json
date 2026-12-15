@@ -6,8 +6,8 @@
       "selector": "eas-cli/minimatch",
       "name": "minimatch",
       "current": "5.1.9",
-      "latest": "11.0.9",
-      "newestStable": "11.0.9",
+      "latest": "11.0.13",
+      "newestStable": "11.0.13",
       "sameMajor": "5.1.9",
       "consumers": [
         {
@@ -17,8 +17,8 @@
           "version": "27.11.0"
         }
       ],
-      "reason": "EAS CLI 27.11.0 validates iOS provisioning-profile bundle identifiers with __importDefault(require('minimatch')).default; minimatch 11 marks its CommonJS build as an ES module without a default export, so that call would throw. 5.1.9 is below the GHSA-g3hv-75wg-m249 range (7.0.0 to 11.0.0).",
-      "evidence": "docs/dependency-pin-review.md#24-november-2026-security-and-pin-review"
+      "reason": "EAS CLI 27.11.0 validates iOS provisioning-profile bundle identifiers with __importDefault(require('minimatch')).default; minimatch 11.0.13 still marks its CommonJS build as an ES module without a default export, so that call would throw. 5.1.9 is below the GHSA-g3hv-75wg-m249 range (7.0.0 to 11.0.0) and outside GHSA-3924-r96c-gp9w (11.0.6 to 11.0.9).",
+      "evidence": "docs/dependency-pin-review.md#16-december-2026-security-and-pin-review"
     },
     {
       "file": "tooling/package.json",

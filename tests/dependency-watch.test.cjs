@@ -23,7 +23,7 @@ const reviewedInventory = {
 };
 const reviewedMetadata = url => {
     const name = decodeURIComponent(new URL(url).pathname.slice(1));
-    if (name === 'minimatch') return document(name, ['5.1.9', '11.0.9']);
+    if (name === 'minimatch') return document(name, ['5.1.9', '11.0.13']);
     if (name === '@babel/core') return document(name, ['7.29.13', '8.1.3']);
     return metadata(url);
 };
@@ -309,8 +309,8 @@ for (const [label, name, versions, latest] of [
     ['new Babel stable release', '@babel/core', ['7.29.13', '8.1.3', '8.1.4'], '8.1.4'],
     ['new compatible Babel patch', '@babel/core', ['7.29.13', '7.29.14', '8.1.3'], '8.1.3'],
     ['changed Babel latest tag', '@babel/core', ['7.29.13', '8.1.3'], '7.29.13'],
-    ['new minimatch stable release', 'minimatch', ['5.1.9', '11.0.9', '11.0.10'], '11.0.10'],
-    ['new compatible minimatch patch', 'minimatch', ['5.1.9', '5.1.10', '11.0.9'], '11.0.9'],
+    ['new minimatch stable release', 'minimatch', ['5.1.9', '11.0.13', '11.0.14'], '11.0.14'],
+    ['new compatible minimatch patch', 'minimatch', ['5.1.9', '5.1.10', '11.0.13'], '11.0.13'],
     ['new latest prerelease', '@babel/core', ['7.29.13', '8.1.3', '9.0.0-beta.1'], '9.0.0-beta.1'],
 ]) {
     test(`${label} invalidates only its exact compatibility review and reopens tracking`, async () => {

@@ -2,14 +2,14 @@
   "sdkVersion": "58.0.0",
   "packages": {
     "expo": {
-      "version": "58.0.26",
-      "expected": "~58.0.26",
-      "reason": "Expo 58.0.26 coordinates reviewed modules core 58.1.0, autolinking 58.1.0, JSI 58.0.23, CLI 58.1.21, Metro config 58.0.23, Babel preset 58.0.26, assets 58.0.21 and filesystem 58.0.14 with React Native 0.88.1. Runtime 1.8.32 regenerates native projects while preserving lifecycle, consent and crash-reporting guards; validate native compilation before merging and startup before release."
+      "version": "58.1.3",
+      "expected": "~58.1.3",
+      "reason": "Expo 58.1.3 coordinates reviewed modules core 58.2.2, autolinking 58.1.0, JSI 58.0.24, CLI 58.1.25, Metro config 58.0.27 with Metro 0.88.2, Babel preset 58.0.30, config plugins 58.0.14, assets 58.0.21 and filesystem 58.0.18 with React Native 0.88.2. Runtime 1.8.34 regenerates native projects while preserving lifecycle, consent and crash-reporting guards; validate native compilation before merging and startup before release."
     },
     "@sentry/react-native": {
-      "version": "8.36.0",
-      "expected": "~8.28.0",
-      "reason": "Sentry 8.36.0 advances Android 8.62.0 to 8.64.0 and Cocoa 9.33.0 to 9.35.0 and keeps JavaScript SDK 10.78.0 and CLI 3.8.2; its Android Gradle plugin moves to 6.27.0, which only aligns the bundled Android SDK 8.64.0. It resolves every Sentry Android module to one version and restores touch breadcrumbs on the React Native 0.88 New Architecture; the existing breadcrumb sanitizer keeps only their category. The new opt-in watchdog-termination and breadcrumb options stay unused, and replay, profiling and default PII remain disabled. Runtime 1.8.33 regenerates the Android project; validate native builds and startup."
+      "version": "8.37.0",
+      "expected": "~8.28.1",
+      "reason": "Sentry 8.37.0 advances Android 8.64.0 to 8.66.0 and Cocoa 9.35.0 to 9.36.0 and keeps JavaScript SDK 10.78.0, CLI 3.8.2 and Android Gradle plugin 6.27.0; Android auto-installation stays disabled, so one Android SDK version resolves. Its React 19 uncaught render-error capture patches ExceptionsManager only through the onerror handler, which native keeps disabled because the crash-reporting bridge owns fatal handling. Metro now omits the web replay and feedback packages from native bundles. The new long-task span, MetricKit and JS-hang flame graph options stay unused, and replay, profiling and default PII remain disabled. Runtime 1.8.34 regenerates the Android project; validate native builds and startup."
     },
     "react-native-gesture-handler": {
       "version": "3.5.0",
@@ -27,9 +27,9 @@
       "reason": "React Native Web 0.21.4 adds public AssetRegistry entry points shared by CJS and ESM. Expo CLI 58.1.11 retains the reviewed legacy registry fallback through the public React Native and React Native Web registries; verify Pages and Hosting exports before delivery."
     },
     "@babel/core": {
-      "version": "8.1.3",
+      "version": "8.1.4",
       "expected": "^7.29.7",
-      "reason": "Babel 8.1.3 fixes spread, block-scoping, module-transform, generator and parser edge cases and compiles mocked TypeScript and JSX test fixtures. Expo and Worklets retain the separately pinned Babel 7 adapter because their transforms still require Babel 7 APIs. Preserve the reviewed adapter source hashes and verify both web exports."
+      "reason": "Babel 8.1.4 fixes TypeScript enum, generator, regenerator, class-feature, module-transform and traversal edge cases and compiles mocked TypeScript and JSX test fixtures. Expo and Worklets retain the separately pinned Babel 7 adapter because their transforms still require Babel 7 APIs. Preserve the reviewed adapter source hashes and verify both web exports."
     },
     "typescript": {
       "version": "7.0.2",
@@ -42,9 +42,9 @@
       "reason": "Reanimated 4.8.0 supports React Native 0.88 with Worklets 0.14, keeps the Java part of the native proxy until in-flight calls return, and moves event-name resolution into Reanimated. Its NodesManager still keeps callbacks across teardown, so runtime 1.8.32 rebases the callback-cleanup patch and verifies it with the lifecycle fixture and Android/iOS builds."
     },
     "react-native": {
-      "version": "0.88.1",
-      "expected": "0.88.1",
-      "reason": "React Native 0.88.1 retains the three guarded choreographer and setup sources byte-for-byte. Pin its Metro config, JS polyfills and transitive packages together under runtime 1.8.31."
+      "version": "0.88.2",
+      "expected": "0.88.2",
+      "reason": "React Native 0.88.2 retains the three guarded choreographer and setup sources byte-for-byte and changes only package metadata in its Metro config, JS polyfills, asset utilities, codegen, dev middleware and color packages, which are pinned together under runtime 1.8.34."
     },
     "react": {
       "version": "19.3.1",
