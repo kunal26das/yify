@@ -102,3 +102,12 @@ test('re-injecting the bridge does not double-fire', () => {
   deliver(win, command('playVideo'));
   assert.deepEqual(calls, ['playVideo']);
 });
+
+test('the bridge also runs before the page scripts, so a command sent the moment the player is ready is not lost', () => {
+  assert.equal(YOUTUBE_WEB_VIEW_PROPS.injectedJavaScriptBeforeContentLoaded, YOUTUBE_WEB_VIEW_PROPS.injectedJavaScript);
+  const {doc, calls} = embedPage();
+  deliver(doc, command('playVideo'));
+  new Function(YOUTUBE_WEB_VIEW_PROPS.injectedJavaScript)();
+  deliver(doc, command('pauseVideo'));
+  assert.deepEqual(calls, ['playVideo', 'pauseVideo']);
+});
