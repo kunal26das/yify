@@ -1,0 +1,115 @@
+const assert = require('node:assert/strict');
+const {test} = require('node:test');
+const {React, act, createKit, flatStyle, render, spy, texts} = require('../../../core/ui/testing/kit.cjs');
+const {loadTs} = require('../../../../tests/helpers/loadTs.cjs');
+
+const {APP_NAME} = loadTs('src/core/config/app.ts');
+const {PRIVACY_URL} = loadTs('src/core/config/legal.ts');
+const {DEFAULT_CONSENT} = loadTs('src/core/domain/preferences.ts');
+const DECIDED = {analytics: true, youtube: true, noticeVersion: 'v3', decidedAt: '2026-12-01T10:00:00.000Z'};
+
+function pressable(root, label) {
+  return root.findAll((node) => node.type === 'Pressable' && texts(node).includes(label)).at(-1);
+}
+
+function loadPrompt({consent = DEFAULT_CONSENT, deferred = false, playerOpen = false, width = 390} = {}) {
+  const kit = createKit();
+  kit.rn.setWindowDimensions({width});
+  const route = {pathname: '/'};
+  const state = {consent, deferred, playerOpen};
+  const stopWatching = spy();
+  const answerConsentPrompt = spy();
+  const observeConsentPath = spy();
+  const watchConsentPromptTime = spy(() => stopWatching);
+  const setOverlayHeight = spy();
+  const openUrl = spy(async () => true);
+  const {ConsentPrompt} = kit.load('src/features/settings/public/ConsentPrompt.tsx', {
+    'expo-router': {...kit.mocks['expo-router'], usePathname: () => route.pathname},
+    './consent': {useConsent: () => state.consent, useConsentPromptDeferred: () => state.deferred, answerConsentPrompt, observeConsentPath, watchConsentPromptTime},
+    '@/core/ui/overlays': {usePlayerOpen: () => state.playerOpen},
+    '@/core/ui/overlayInset': {setOverlayHeight},
+    '@/core/platform/openUrl': {openUrl},
+  });
+  return {kit, ConsentPrompt, route, state, stopWatching, answerConsentPrompt, observeConsentPath, watchConsentPromptTime, setOverlayHeight, openUrl};
+}
+
+test('a due prompt is a labelled region with the B4.13 copy and three answers', () => {
+  const {ConsentPrompt, answerConsentPrompt, openUrl} = loadPrompt();
+  const view = render(React.createElement(ConsentPrompt));
+  const [region] = view.byRole('region');
+  assert.equal(region.props['aria-label'], 'Privacy choice');
+  const lines = texts(region);
+  assert.ok(lines.includes('Allow usage analytics?'));
+  assert.ok(lines.includes(`Google Analytics measures how ${APP_NAME} is used with a random app ID, never your name or email. You can change this anytime in You › Privacy.`));
+  act(() => pressable(region, 'Privacy policy').props.onPress({}));
+  assert.deepEqual(openUrl.calls, [[PRIVACY_URL]]);
+  act(() => pressable(region, 'Allow').props.onPress({}));
+  act(() => pressable(region, 'Not now').props.onPress({}));
+  act(() => view.byLabel('Close').find((node) => node.type === 'Pressable').props.onPress({}));
+  assert.deepEqual(answerConsentPrompt.calls, [[true], [false], [false]]);
+  view.unmount();
+});
+
+test('the prompt stays away once decided, once deferred and while a trailer plays', () => {
+  for (const options of [{consent: DECIDED}, {deferred: true}, {playerOpen: true}]) {
+    const {ConsentPrompt} = loadPrompt(options);
+    const view = render(React.createElement(ConsentPrompt));
+    assert.equal(view.byRole('region').length, 0);
+    view.unmount();
+  }
+  const migrated = loadPrompt({consent: {...DECIDED, noticeVersion: '2'}});
+  const view = render(React.createElement(migrated.ConsentPrompt));
+  assert.equal(view.byRole('region').length, 1);
+  view.unmount();
+});
+
+test('route changes and visible time feed the deferral rules', () => {
+  const {ConsentPrompt, route, state, observeConsentPath, watchConsentPromptTime, stopWatching} = loadPrompt();
+  const view = render(React.createElement(ConsentPrompt));
+  assert.deepEqual(observeConsentPath.calls, [['/', true]]);
+  assert.equal(watchConsentPromptTime.calls.length, 1);
+  route.pathname = '/title/movie/603-the-matrix';
+  view.update(React.createElement(ConsentPrompt));
+  assert.deepEqual(observeConsentPath.calls.at(-1), ['/title/movie/603-the-matrix', true]);
+  state.playerOpen = true;
+  view.update(React.createElement(ConsentPrompt));
+  assert.deepEqual(observeConsentPath.calls.at(-1), ['/title/movie/603-the-matrix', false]);
+  assert.equal(stopWatching.calls.length, 1);
+  state.playerOpen = false;
+  state.consent = DECIDED;
+  route.pathname = '/browse';
+  view.update(React.createElement(ConsentPrompt));
+  assert.equal(observeConsentPath.calls.some(([path]) => path === '/browse'), false);
+  assert.equal(watchConsentPromptTime.calls.length, 1);
+  view.unmount();
+});
+
+test('the card sits above the navigation bar on compact screens and reserves its height', () => {
+  const {kit, ConsentPrompt, state, setOverlayHeight} = loadPrompt();
+  const {tokens} = kit.load('src/core/ui/theme/tokens.ts');
+  const view = render(React.createElement(ConsentPrompt));
+  const [region] = view.byRole('region');
+  const anchor = flatStyle(region.parent.props.style);
+  const bottom = tokens.layout.navigationBarHeight + 16 + 8;
+  assert.equal(anchor.bottom, bottom);
+  assert.equal(anchor.left, tokens.space.sm);
+  assert.equal(anchor.right, tokens.space.sm);
+  act(() => region.props.onLayout({nativeEvent: {layout: {height: 180}}}));
+  assert.deepEqual(setOverlayHeight.calls.at(-1), ['consent', 180 + bottom]);
+  state.consent = DECIDED;
+  view.update(React.createElement(ConsentPrompt));
+  assert.deepEqual(setOverlayHeight.calls.at(-1), ['consent', null]);
+  view.unmount();
+});
+
+test('on medium and expanded windows the card is 400 dp at the bottom left', () => {
+  const {kit, ConsentPrompt} = loadPrompt({width: 1280});
+  const {tokens} = kit.load('src/core/ui/theme/tokens.ts');
+  const view = render(React.createElement(ConsentPrompt));
+  const [region] = view.byRole('region');
+  assert.equal(flatStyle(region.props.style).width, 400);
+  const anchor = flatStyle(region.parent.props.style);
+  assert.equal(anchor.left, tokens.layout.navigationRailWidth + tokens.space.xl);
+  assert.equal(anchor.right, undefined);
+  view.unmount();
+});
