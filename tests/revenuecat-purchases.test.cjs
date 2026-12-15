@@ -86,6 +86,7 @@ function fixture(t, options = {}) {
             calls.push(['analytics-id', sdkUid, id]);
             await options.linkAnalytics?.();
         },
+        ENTITLEMENT_VERIFICATION_MODE: {DISABLED: 'DISABLED', INFORMATIONAL: 'INFORMATIONAL'},
         PURCHASES_ERROR_CODE: {
             PURCHASE_CANCELLED_ERROR: 'cancelled', PRODUCT_ALREADY_PURCHASED_ERROR: 'already', PAYMENT_PENDING_ERROR: 'pending',
             PURCHASE_NOT_ALLOWED_ERROR: '3', PURCHASE_INVALID_ERROR: '4', NETWORK_ERROR: '10', OFFLINE_CONNECTION_ERROR: '35',
@@ -1048,6 +1049,34 @@ test('native RevenueCat disables automatic identifier collection and clears a pr
     const clear = f.calls.findIndex(([kind, , id]) => kind === 'analytics-id' && id === null);
     const lookup = f.calls.findIndex(([kind]) => kind === 'customer');
     assert.ok(clear >= 0 && clear < lookup);
+});
+
+test('native RevenueCat keeps entitlement verification disabled so the SDK default cannot discard cached customer info', async t => {
+    const f = fixture(t, {uid: 'customer'});
+    await f.ready('customer');
+    const configured = f.calls.find(([kind]) => kind === 'configure')[1];
+    assert.equal(configured.entitlementVerificationMode, 'DISABLED');
+});
+
+test('installed RevenueCat bridge sends the configured verification mode to native setup and otherwise leaves the native default', () => {
+    const setups = [];
+    const native = {setupPurchases: (...args) => { setups.push(args); }, setLogHandler: () => {}};
+    const {default: sdk} = loadTypeScript('node_modules/react-native-purchases/dist/purchases.js', {
+        'react-native': {
+            NativeModules: {RNPurchases: native},
+            NativeEventEmitter: class { addListener() {} },
+            Platform: {OS: 'android'},
+        },
+        './utils/environment': {shouldUseBrowserMode: () => false},
+        './browser/nativeModule': {},
+    });
+    const base = {apiKey: 'key', automaticDeviceIdentifierCollectionEnabled: false};
+    sdk.configure({...base, entitlementVerificationMode: sdk.ENTITLEMENT_VERIFICATION_MODE.DISABLED});
+    sdk.configure(base);
+    assert.equal(setups.length, 2);
+    assert.equal(setups[0][0], 'key');
+    assert.equal(setups[0][9], 'DISABLED');
+    assert.equal(setups[1][9], undefined);
 });
 
 test('RevenueCat unlink failures do not prevent essential customer access or purchases', async t => {

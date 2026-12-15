@@ -385,7 +385,11 @@ export class RevenueCatPurchaseRepositoryImpl implements PurchaseRepository {
     private async configure(): Promise<void> {
         if (!this.configured) {
             Purchases.setLogLevel(LOG_LEVEL.WARN);
-            await Purchases.configure({apiKey: apiKey!, automaticDeviceIdentifierCollectionEnabled: false});
+            await Purchases.configure({
+                apiKey: apiKey!,
+                automaticDeviceIdentifierCollectionEnabled: false,
+                entitlementVerificationMode: Purchases.ENTITLEMENT_VERIFICATION_MODE.DISABLED,
+            });
             this.configured = true;
             await this.clearFirebaseAnalyticsIfDeclined();
         }
