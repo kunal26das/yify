@@ -4,8 +4,8 @@
   "yarn": "1.22.22",
   "javaMajor": 17,
   "gradle": "9.4.1",
-  "expo": "58.0.26",
-  "reactNative": "0.88.1",
+  "expo": "58.1.3",
+  "reactNative": "0.88.2",
   "agp": "9.2.1",
   "compileSdk": 37,
   "sdkPlatform": "37.0",
@@ -41,7 +41,7 @@
     },
     {
       "module": "io.github.expo:expo-modules-v2-compiler-plugin",
-      "version": "0.2.7",
+      "version": "0.3.0",
       "sha256": "20d6e9896a8f028436ae7a0badf89639960efd903ba2ebeea524e8e7e3a0ac37"
     }
   ]

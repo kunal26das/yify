@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import test from 'node:test';
 
 const require = createRequire(import.meta.url);
@@ -159,4 +161,80 @@ test('EAS build jobs retain validation, defaults and unknown-field sanitization'
     assert.equal(sanitized.unexpected, undefined);
     assert.throws(() => sanitizeBuildJob({...job, platform: 'invalid'}));
     assert.throws(() => sanitizeBuildJob({...job, projectArchive: {type: 'URL', url: 'invalid'}}));
+});
+
+test('EAS project archives keep the project prefix, links, writable directories and metadata through its installed tar dependency', async (t) => {
+    const root = mkdtempSync(join(tmpdir(), 'eas-archive-'));
+    t.after(() => rmSync(root, {recursive: true, force: true}));
+    const source = join(root, 'source');
+    mkdirSync(join(source, 'src'), {recursive: true});
+    mkdirSync(join(source, '.git'));
+    writeFileSync(join(source, 'app.json'), '{}');
+    writeFileSync(join(source, 'src/index.ts'), 'export {};\n');
+    writeFileSync(join(source, '.git/HEAD'), 'ref: refs/heads/main\n');
+    symlinkSync('src/index.ts', join(source, 'entry.ts'));
+    const {makeProjectTarballAsync, makeProjectMetadataFileAsync} = easRequire('eas-cli/build/build/utils/repository');
+    const tarball = await makeProjectTarballAsync({makeShallowCopyAsync: async (destination: string) => cpSync(source, destination, {recursive: true, verbatimSymlinks: true})});
+    t.after(() => rmSync(tarball.path, {force: true}));
+    assert.equal(statSync(tarball.path).size, tarball.size);
+    const metadata = await makeProjectMetadataFileAsync(tarball.path);
+    t.after(() => rmSync(metadata.path, {force: true}));
+    assert.deepEqual(JSON.parse(readFileSync(metadata.path, 'utf8')).archiveContent.sort(), ['project/app.json', 'project/src/index.ts']);
+    const tar = easRequire('tar');
+    const entries = new Map<string, {type: string, mode?: number, linkpath?: string}>();
+    await tar.list({file: tarball.path, onentry: (entry: {path: string, type: string, mode?: number, linkpath?: string}) => { entries.set(entry.path, {type: entry.type, mode: entry.mode, linkpath: entry.linkpath}); }});
+    assert.deepEqual(entries.get('project/src/'), {type: 'Directory', mode: 0o755, linkpath: undefined});
+    assert.equal(entries.get('project/entry.ts')?.type, 'SymbolicLink');
+    assert.equal(entries.get('project/entry.ts')?.linkpath, 'src/index.ts');
+    assert.equal(entries.get('project/.git/HEAD')?.type, 'File');
+    const locked = join(root, 'locked');
+    mkdirSync(join(locked, 'assets'), {recursive: true});
+    writeFileSync(join(locked, 'assets/icon.png'), 'icon');
+    chmodSync(join(locked, 'assets'), 0o555);
+    const archive = join(root, 'locked.tar.gz');
+    try {
+        await tar.create({cwd: locked, file: archive, prefix: 'project', gzip: true, portable: true, onWriteEntry(entry: {type: string, stat?: {mode: number}}) { if (entry.type === 'Directory' && entry.stat) entry.stat.mode |= 0o200; }}, ['.']);
+    } finally {
+        chmodSync(join(locked, 'assets'), 0o755);
+    }
+    const modes = new Map<string, number | undefined>();
+    await tar.list({file: archive, onentry: (entry: {path: string, mode?: number}) => { modes.set(entry.path, entry.mode); }});
+    assert.equal(modes.get('project/assets/'), 0o755);
+});
+
+test('EAS logging loads bunyan, whose log rotation removes paths through rimraf without glob expansion', async (t) => {
+    assert.equal(typeof easRequire('@expo/logger').createLogger, 'function');
+    const mvRequire = createRequire(createRequire(easRequire.resolve('bunyan')).resolve('mv'));
+    const rimraf = mvRequire('rimraf');
+    const root = mkdtempSync(join(tmpdir(), 'eas-rimraf-'));
+    t.after(() => rmSync(root, {recursive: true, force: true}));
+    const literal = join(root, 'build*[1]');
+    const lookalike = join(root, 'build1');
+    mkdirSync(join(literal, 'logs'), {recursive: true});
+    mkdirSync(lookalike);
+    await new Promise<void>((resolve, reject) => rimraf(literal, {disableGlob: true}, (error: Error | null) => error ? reject(error) : resolve()));
+    assert.throws(() => statSync(literal), {code: 'ENOENT'});
+    assert.ok(statSync(lookalike).isDirectory());
+});
+
+test('EAS realtime log sockets round-trip text and binary frames through its installed ws dependency', async (t) => {
+    const WebSocket = easRequire('ws');
+    const server = new WebSocket.WebSocketServer({host: '127.0.0.1', port: 0, perMessageDeflate: true});
+    t.after(() => server.close());
+    await new Promise(resolve => server.once('listening', resolve));
+    server.on('connection', (socket: {on: Function, send: Function}) => socket.on('message', (data: Buffer, isBinary: boolean) => socket.send(data, {binary: isBinary})));
+    const client = new WebSocket(`ws://127.0.0.1:${server.address().port}/`);
+    const payload = Buffer.alloc(300 * 1024, 7);
+    const replies: Array<{data: Buffer, isBinary: boolean}> = [];
+    await new Promise<void>((resolve, reject) => {
+        client.on('open', () => { client.send(JSON.stringify({type: 'subscribe'})); client.send(payload); });
+        client.on('message', (data: Buffer, isBinary: boolean) => { replies.push({data, isBinary}); if (replies.length === 2) resolve(); });
+        client.on('error', reject);
+    });
+    assert.deepEqual(JSON.parse(replies[0].data.toString()), {type: 'subscribe'});
+    assert.equal(replies[0].isBinary, false);
+    assert.ok(replies[1].isBinary && replies[1].data.equals(payload));
+    const closed = new Promise<number>(resolve => client.once('close', (code: number) => resolve(code)));
+    client.close(1000);
+    assert.equal(await closed, 1000);
 });
