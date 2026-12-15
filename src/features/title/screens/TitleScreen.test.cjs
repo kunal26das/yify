@@ -28,6 +28,7 @@ function setup(options = {}) {
     shareLink: spy(() => Promise.resolve(options.shareOutcome ?? 'shared')),
     openUrl: spy(() => Promise.resolve(true)),
     openMedia: spy(),
+    recordView: spy(),
   };
   const sheets = {diary: [], list: [], trailer: [], countries: [], services: []};
   const stub = (name, sink) => {
@@ -41,7 +42,7 @@ function setup(options = {}) {
   const mod = kit.load('src/features/title/screens/TitleScreen.tsx', {
     'react-native-reanimated': {...reanimated, default: reanimated.default, useAnimatedScrollHandler: () => undefined},
     '../hooks/useTitle': {useTitle: () => state.view},
-    '../hooks/useRecordView': {useRecordView: () => undefined},
+    '../hooks/useRecordView': {useRecordView: calls.recordView},
     '../public/useOpenMedia': {useOpenMedia: () => calls.openMedia},
     '@/core/platform/telemetry/events': {track: calls.track, contentId: (type, id) => `${type}:${id}`},
     '@/core/ui/components/SnackbarHost': {showSnackbar: calls.showSnackbar, useUndoSnackbar: () => calls.undo},
@@ -292,6 +293,19 @@ test('while details load, a cached summary already renders the H1, the year and 
   assert.ok(texts(view.root).some((text) => text.includes('1999')));
   assert.equal(findByProp(view.root, 'aria-label', 'Poster for The Matrix').length, 1);
   assert.equal(texts(view.root).includes('Loading title'), false);
+});
+
+test('the page hands its key and current header to useRecordView, from the cached summary to the details', () => {
+  const summary = {key: MOVIE.key, type: 'movie', id: 603, slug: MOVIE.slug, title: MOVIE.title, originalTitle: MOVIE.originalTitle, year: MOVIE.year, releaseDate: MOVIE.releaseDate, overview: MOVIE.overview, posterPath: MOVIE.posterPath, backdropPath: MOVIE.backdropPath, rating: MOVIE.rating, voteCount: MOVIE.voteCount, genreIds: [], originalLanguage: MOVIE.originalLanguage};
+  const {element, calls, state} = setup({view: viewOf(null, {status: 'loading', availabilityStatus: 'loading', header: summary})});
+  const view = render(element());
+  assert.ok(calls.recordView.calls.length > 0);
+  assert.ok(calls.recordView.calls.every(([key, header]) => key === 'movie:603' && header === summary));
+  const loaded = calls.recordView.calls.length;
+  state.view = viewOf(MOVIE);
+  view.update(element());
+  assert.ok(calls.recordView.calls.length > loaded);
+  assert.ok(calls.recordView.calls.slice(loaded).every(([key, header]) => key === 'movie:603' && header === MOVIE));
 });
 
 test('state pages title the bar, so the bar carries the H1 on compact and medium web and the state itself is an H2', () => {
