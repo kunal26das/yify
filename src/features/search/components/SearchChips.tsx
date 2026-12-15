@@ -4,13 +4,14 @@ import {Button} from '@/core/ui/components/Button';
 import {Chip} from '@/core/ui/components/Chip';
 import {useTheme} from '@/core/ui/theme/useTheme';
 import {SEARCH_COPY, sortAccessibleName} from '../copy';
-import {useGutterStyle} from '../platform/gutter';
+import {useBleedStyle, useGutterStyle} from '../platform/gutter';
 import type {SearchMode, SheetName} from '../searchState';
 import {activeFilterCount, ratingLabel, servicesActive, sortLabel, typeChipValue, yearLabel} from '../searchState';
 
 export interface SearchChipsProps {
   mode: SearchMode;
   state: SearchUrlState;
+  bleed: boolean;
   genreValue: string | null;
   sortChip: boolean;
   openSheet: SheetName | null;
@@ -19,13 +20,14 @@ export interface SearchChipsProps {
   onClearFilters: () => void;
 }
 
-export function SearchChips({mode, state, genreValue, sortChip, openSheet, onOpenSheet, onToggleServices, onClearFilters}: SearchChipsProps) {
+export function SearchChips({mode, state, bleed, genreValue, sortChip, openSheet, onOpenSheet, onToggleServices, onClearFilters}: SearchChipsProps) {
   const theme = useTheme();
   const gutter = useGutterStyle();
+  const bleedStyle = useBleedStyle();
   const browse = mode === 'browse';
   const sort = sortLabel(state.sort);
   return (
-    <View dataSet={{searchFilters: ''}}>
+    <View dataSet={{searchFilters: ''}} style={bleed ? bleedStyle : undefined}>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}

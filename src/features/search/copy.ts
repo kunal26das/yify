@@ -55,10 +55,6 @@ export function peopleEmptyTitle(q: string): string {
   return `No people found for “${q.trim()}”`;
 }
 
-export function removeRecentLabel(term: string): string {
-  return `Remove ${term} from recent searches`;
-}
-
 export function sortAccessibleName(option: string): string {
   return `Sort results, currently ${option}`;
 }

@@ -2,8 +2,17 @@ import type {ViewStyle} from 'react-native';
 import {useWindowClass} from '@/core/ui/layout/useWindowClass';
 import {useTheme} from '@/core/ui/theme/useTheme';
 
-export function useGutterStyle(): ViewStyle {
+function useGutter(): number {
   const theme = useTheme();
-  const gutter = theme.layout.gutter[useWindowClass() ?? 'compact'];
+  return theme.layout.gutter[useWindowClass() ?? 'compact'];
+}
+
+export function useGutterStyle(): ViewStyle {
+  const gutter = useGutter();
   return {paddingLeft: gutter, paddingRight: gutter};
+}
+
+export function useBleedStyle(): ViewStyle {
+  const gutter = useGutter();
+  return {marginLeft: -gutter, marginRight: -gutter};
 }

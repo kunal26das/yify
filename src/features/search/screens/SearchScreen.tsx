@@ -1,7 +1,9 @@
 import {useFocusEffect, useRouter, useScrollToTop} from 'expo-router';
+import type {Ref} from 'react';
 import {useCallback, useRef, useState} from 'react';
 import type {FlatList, ScrollViewInstance, TextInputInstance} from 'react-native';
 import {StyleSheet, View} from 'react-native';
+import {normalizeSearchQuery} from '@/core/api/endpoints';
 import {staticPageTitle} from '@/core/config/seo';
 import type {PersonSummary} from '@/core/domain/person';
 import type {DiscoverSort, SearchResult, SearchType, SearchUrlState} from '@/core/domain/search';
@@ -9,6 +11,7 @@ import type {MediaCardItem} from '@/core/navigation/hrefs';
 import {searchUrlCodec} from '@/core/navigation/searchUrl';
 import {useUrlState} from '@/core/navigation/urlState';
 import {contentId, track} from '@/core/platform/telemetry/events';
+import {SEARCH_MIN_LENGTH} from '@/core/query/options';
 import {ScreenScaffold} from '@/core/ui/components/ScreenScaffold';
 import {SearchField} from '@/core/ui/components/SearchField';
 import {showSnackbar, useUndoSnackbar} from '@/core/ui/components/SnackbarHost';
@@ -43,6 +46,7 @@ export function SearchScreen() {
   const url = useUrlState(searchUrlCodec);
   const {state} = url;
   const mode = searchMode(state);
+  const showResults = mode === 'search' && normalizeSearchQuery(state.q).length >= SEARCH_MIN_LENGTH;
   const router = useRouter();
   const windowClass = useWindowClass();
   const hydrated = useHydrated();
@@ -98,7 +102,7 @@ export function SearchScreen() {
     if (cleared.length > 0) showUndo(SEARCH_COPY.historyCleared, () => restoreRecentSearches(cleared));
   };
   const openTitle = (item: MediaCardItem) => {
-    if (mode === 'search') rememberSearch(state.q);
+    if (showResults) rememberSearch(state.q);
     openMedia(item);
   };
   const openPerson = (person: PersonSummary, href: string) => {
@@ -110,11 +114,13 @@ export function SearchScreen() {
   const sortName = sortAccessibleName(sortLabel(state.sort));
   const browse = mode === 'browse';
   const expanded = windowClass === 'expanded';
+  const grid = browse || (showResults && (state.type === 'movie' || state.type === 'tv'));
   const chips = mode === 'start' && state.type !== 'person' ? null : (
     <SearchChips
       mode={mode}
       state={state}
-      genreValue={hydrated ? genreLabel(state.genres, genres.genres) : null}
+      bleed={grid}
+      genreValue={genreLabel(state.genres, hydrated ? genres.genres : [])}
       sortChip={browse && expanded}
       openSheet={sheet}
       onOpenSheet={setSheet}
@@ -127,10 +133,8 @@ export function SearchScreen() {
       <SearchField variant="appBar" value={live.text} onChangeText={live.onChangeText} onSubmit={submit} inputRef={inputRef}/>
     </View>
   );
-  const grid = browse || (mode === 'search' && (state.type === 'movie' || state.type === 'tv'));
-
   let content;
-  if (mode === 'search') {
+  if (showResults) {
     content = (
       <SearchResultsView
         q={state.q}
@@ -139,8 +143,8 @@ export function SearchScreen() {
         watched={watched}
         onOpenTitle={openTitle}
         onOpenPerson={openPerson}
-        scrollRef={scrollRef as React.Ref<FlatList<MediaCardItem>>}
-        rowsRef={scrollRef as React.Ref<FlatList<SearchResult>>}
+        scrollRef={scrollRef as Ref<FlatList<MediaCardItem>>}
+        rowsRef={scrollRef as Ref<FlatList<SearchResult>>}
       />
     );
   } else if (browse) {
@@ -152,7 +156,7 @@ export function SearchScreen() {
         watched={watched}
         onOpenTitle={openTitle}
         onClearFilters={clearFilters}
-        scrollRef={scrollRef as React.Ref<FlatList<MediaCardItem>>}
+        scrollRef={scrollRef as Ref<FlatList<MediaCardItem>>}
       />
     );
   } else {
@@ -167,7 +171,7 @@ export function SearchScreen() {
         onRemoveRecent={forgetSearch}
         onClearRecent={clearRecent}
         onOpenTitle={openTitle}
-        scrollRef={scrollRef as React.Ref<ScrollViewInstance>}
+        scrollRef={scrollRef as Ref<ScrollViewInstance>}
       />
     );
   }
