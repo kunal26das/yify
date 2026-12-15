@@ -13,7 +13,7 @@ import {Skeleton} from '@/core/ui/components/Skeleton';
 import {Text} from '@/core/ui/components/Text';
 import {Touchable} from '@/core/ui/components/Touchable';
 import {VisuallyHidden} from '@/core/ui/components/VisuallyHidden';
-import {useWindowClass} from '@/core/ui/layout/useWindowClass';
+import {useHydrated, useWindowClass} from '@/core/ui/layout/useWindowClass';
 import {useTheme} from '@/core/ui/theme/useTheme';
 import {CountryPickerSheet} from '@/features/settings/public/CountryPickerSheet';
 import {useEffectiveRegion} from '@/features/settings/public/region';
@@ -63,6 +63,7 @@ function LoadingRows() {
 export function WhereToWatch({type, id, availability, status, onRetry}: WhereToWatchProps): JSX.Element {
   const theme = useTheme();
   const windowClass = useWindowClass() ?? 'compact';
+  const hydrated = useHydrated();
   const gutter = railGutter(theme.layout.gutter[windowClass]);
   const headingId = useId();
   const region = useEffectiveRegion();
@@ -118,9 +119,9 @@ export function WhereToWatch({type, id, availability, status, onRetry}: WhereToW
             <Chip
               kind="dropdown"
               label="Country"
-              value={country}
+              value={hydrated ? country : null}
               expanded={countryOpen}
-              accessibilityLabel={countryChipLabel(country)}
+              accessibilityLabel={hydrated ? countryChipLabel(country) : TITLE_COPY.changeCountry}
               onPress={() => setCountryOpen(true)}
             />
           )}
