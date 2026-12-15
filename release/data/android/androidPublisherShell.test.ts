@@ -47,9 +47,9 @@ function fixture(t: TestContext) {
     };
 }
 
-function nativeConfig(write: (file: string, contents: string) => void, channel: string) {
+function nativeConfig(write: (file: string, contents: string) => void, channel: string, runtimeAttributes = ' translatable="false"') {
     write('android/app/src/main/res/values/strings.xml',
-        '<resources><string name="expo_runtime_version">1.7.4</string></resources>');
+        `<resources><string name="expo_runtime_version"${runtimeAttributes}>1.7.4</string></resources>`);
     write('android/app/src/main/AndroidManifest.xml',
         `<manifest><application><meta-data android:name="expo.modules.updates.UPDATES_CONFIGURATION_REQUEST_HEADERS_KEY" android:value="{&quot;expo-channel-name&quot;:&quot;${channel}&quot;}"/></application></manifest>`);
 }
@@ -102,6 +102,14 @@ test('regenerates native update headers when switching Staging and Production at
 
 test('reuses native config when both the runtime and channel already match', async (t) => {
     const f = mockBuild(t);
+    assert.equal((await f.publisher.build(() => {}, undefined, 'Production')).ok, true);
+    assert.deepEqual(f.prebuildChannels, []);
+    assert.equal(f.builtManifests.length, 1);
+});
+
+test('reuses native config generated before the runtime string was marked untranslatable', async (t) => {
+    const f = mockBuild(t);
+    nativeConfig(f.write, 'Production', '');
     assert.equal((await f.publisher.build(() => {}, undefined, 'Production')).ok, true);
     assert.deepEqual(f.prebuildChannels, []);
     assert.equal(f.builtManifests.length, 1);
