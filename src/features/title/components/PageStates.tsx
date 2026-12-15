@@ -7,7 +7,7 @@ import {TITLE_COPY} from '../titleModel';
 
 function StateScaffold({title, children}: {title: string; children: ReactNode}) {
   return (
-    <ScreenScaffold title={title} topBar={<TopAppBar variant="small" back/>}>
+    <ScreenScaffold title={title} topBar={<TopAppBar variant="small" title={title} back/>}>
       {children}
     </ScreenScaffold>
   );

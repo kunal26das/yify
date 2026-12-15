@@ -294,6 +294,15 @@ test('while details load, a cached summary already renders the H1, the year and 
   assert.equal(texts(view.root).includes('Loading title'), false);
 });
 
+test('state pages title the bar, so the bar carries the H1 on compact and medium web and the state itself is an H2', () => {
+  const missing = setup({web: true, view: viewOf(null, {status: 'not_found'})});
+  const view = render(missing.element());
+  const [bar] = hosts(view.root, 'View').filter((node) => node.props.dataSet?.topAppBar !== undefined);
+  assert.ok(bar, 'no top app bar');
+  assert.deepEqual(headings(bar, 1), ['Title not found']);
+  assert.ok(headings(view.root, 2).includes('Title not found'));
+});
+
 test('a failed background refresh keeps the page and shows a short snackbar', () => {
   const {element, calls} = setup({view: viewOf(MOVIE, {refreshFailed: true})});
   const view = render(element());
