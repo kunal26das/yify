@@ -1,3 +1,4 @@
+import type {JSX} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {Badge} from '@/core/ui/components/Badge';
 import {Button} from '@/core/ui/components/Button';
@@ -9,6 +10,7 @@ import {Touchable} from '@/core/ui/components/Touchable';
 import type {IconName} from '@/core/ui/icons/glyphs';
 import {useWindowClass} from '@/core/ui/layout/useWindowClass';
 import {useTheme} from '@/core/ui/theme/useTheme';
+import {HERO_IS_PAGE_HEADING_WHEN_EXPANDED} from '../platform/heroHeading';
 import {linkProps} from '../platform/links';
 import type {PlusFeature} from '../plus/benefits';
 import {orderedFeatures} from '../plus/benefits';
@@ -57,14 +59,19 @@ export function PlusOfferView({paywall, container}: {paywall: Paywall; container
 
 function Hero({paywall, container}: SectionProps & {container: PlusOfferContainer}) {
   const theme = useTheme();
-  const windowClass = useWindowClass();
+  const expanded = useWindowClass() === 'expanded';
   const subtitle = paywall.status === 'plus' && paywall.statusLine !== null ? paywall.statusLine : PLUS_COPY.subtitle;
+  const variant = expanded ? 'displaySmall' : 'headlineSmall';
+  let title: JSX.Element | null = null;
+  if (container === 'page') {
+    title = expanded && HERO_IS_PAGE_HEADING_WHEN_EXPANDED
+      ? <Heading level={1} variant={variant} align="center">{PLUS_COPY.title}</Heading>
+      : <Text variant={variant} align="center">{PLUS_COPY.title}</Text>;
+  }
   return (
     <View style={[styles.hero, {gap: theme.space.sm, paddingHorizontal: theme.space.lg}]}>
       <Icon name="workspace_premium" size={48} color="primary"/>
-      {container === 'page' ? (
-        <Heading level={1} variant={windowClass === 'expanded' ? 'displaySmall' : 'headlineSmall'} align="center">{PLUS_COPY.title}</Heading>
-      ) : null}
+      {title}
       <Text variant="bodyLarge" color="onSurfaceVariant" align="center">{subtitle}</Text>
     </View>
   );

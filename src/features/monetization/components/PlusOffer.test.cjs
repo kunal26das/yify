@@ -110,11 +110,10 @@ describe('PlusOfferView on Android (B4.12)', () => {
     assert.ok(opened.every((url) => url.startsWith('https://yify.expo.app/')));
   });
 
-  it('the page container carries the level 1 heading and the placement leads the benefits', () => {
-    const {view} = show(storeState(), {container: 'page', placement: 'list_limit'});
-    const headings = findByProp(view.root, 'role', 'heading');
-    assert.equal(headings.length, 1);
-    assert.deepEqual(texts(headings[0]), [PLUS_NAME]);
+  it('the page shows the title under the top app bar heading and the placement leads the benefits', () => {
+    const {view, shown} = show(storeState(), {container: 'page', placement: 'list_limit'});
+    assert.equal(findByProp(view.root, 'role', 'heading').length, 0);
+    assert.ok(shown.includes(PLUS_NAME));
     assert.equal(texts(findByProp(view.root, 'role', 'listitem')[0])[0], 'Unlimited lists');
   });
 
@@ -209,6 +208,24 @@ describe('PlusOfferView on Android (B4.12)', () => {
 });
 
 describe('PlusOfferView on the web', () => {
+  it('the hero title is the page heading only where the top app bar is hidden', () => {
+    const web = createKit({web: true});
+    const webView = web.load('src/features/monetization/components/PlusOffer.tsx', {
+      '../plus/usePaywall': {usePaywall: () => assert.fail('the view test renders PlusOfferView')},
+      '../platform/links': {linkProps: (url) => ({href: url})},
+      '../platform/heroHeading': web.load('src/features/monetization/platform/heroHeading.web.ts'),
+    }).PlusOfferView;
+    const paywall = {...paywallModel({state: webState('play_link'), mode: 'play_link', placement: 'plus_route', chosen: null, now: NOW, locale: 'en-US'}), ...actions()};
+    const headings = (width, container) => {
+      web.rn.setWindowDimensions({width, height: 800});
+      const view = render(React.createElement(webView, {paywall, container}));
+      return findByProp(view.root, 'role', 'heading').map((node) => texts(node).join(''));
+    };
+    assert.deepEqual(headings(1280, 'page'), [PLUS_NAME]);
+    assert.deepEqual(headings(412, 'page'), []);
+    assert.deepEqual(headings(1280, 'sheet'), []);
+  });
+
   it('play_link signed out: three benefits, the Play CTA and sign-in, no restore or disclosure', () => {
     const {view, paywall, shown} = show(webState('play_link'));
     assert.deepEqual(findByProp(view.root, 'role', 'listitem').map((node) => texts(node)[0]), ['Unlimited lists', 'Your year in review', 'Accent themes']);
