@@ -46,7 +46,7 @@ function actors(cast: readonly CastCredit[]): JsonLdObject[] | undefined {
   return list(cast.slice(0, ACTOR_LIMIT).map((credit) => ({
     '@type': 'Person',
     'name': credit.name,
-    'url': `${SITE_ORIGIN}${personPath(credit.personId, credit.name)}`,
+    'url': `${SITE_ORIGIN}${personPath(credit.personId, credit.slug)}`,
   })));
 }
 
