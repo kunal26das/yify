@@ -391,6 +391,11 @@ export function hexToRgb(hex) {
   return `rgb(${match.slice(1).map((pair) => Number.parseInt(pair, 16)).join(', ')})`;
 }
 
+export function themeFramePhase(frame) {
+  if (frame.hydrated) return 'after hydration';
+  return frame.root ? 'while hydrating' : 'before hydration';
+}
+
 export function themeFrameFailures(frames, theme, surface, settleMs = THEME_SETTLE_MS) {
   if (!Array.isArray(frames) || frames.length === 0) return ['no frame was recorded'];
   const hex = surface.toLowerCase();
@@ -405,9 +410,9 @@ export function themeFrameFailures(frames, theme, surface, settleMs = THEME_SETT
   if (bad.length > 0) {
     const first = bad[0];
     const index = frames.indexOf(first);
-    failures.push(`${bad.length} of ${frames.length} frames were not ${theme} ${surface}; the first is frame ${index} (t = ${first.t} ms, ${first.hydrated ? 'after' : 'before'} hydration), which painted ${JSON.stringify({theme: first.theme, surface: first.surface, background: first.background, screen: first.screen, themeColor: first.themeColor})}`);
+    failures.push(`${bad.length} of ${frames.length} frames were not ${theme} ${surface}; the first is frame ${index} (t = ${first.t} ms, ${themeFramePhase(first)}), which painted ${JSON.stringify({theme: first.theme, surface: first.surface, background: first.background, screen: first.screen, themeColor: first.themeColor})}`);
   }
-  if (frames[0].hydrated) failures.push(`no frame was sampled before hydration (${frames.length} frames)`);
+  if (themeFramePhase(frames[0]) !== 'before hydration') failures.push(`no frame was sampled before hydration (${frames.length} frames)`);
   const hydratedAt = frames.find((frame) => frame.hydrated)?.t;
   if (hydratedAt === undefined) failures.push(`no frame was sampled after hydration (${frames.length} frames)`);
   else if (frames[frames.length - 1].t - hydratedAt < settleMs) failures.push(`sampling stopped ${frames[frames.length - 1].t - hydratedAt} ms after hydration, before ${settleMs} ms`);
@@ -986,10 +991,12 @@ const THEME_FRAMES = `(() => {
       const screens = document.querySelectorAll('main[data-screen]');
       const top = screens[screens.length - 1];
       const now = performance.now();
-      const hydrated = Object.keys(document.getElementById('main') ?? {}).some((key) => key.startsWith('__reactFiber$'));
+      const fiber = (node) => Object.keys(node ?? {}).some((key) => key.startsWith('__reactFiber$'));
+      const hydrated = fiber(document.getElementById('main'));
       if (hydrated && hydratedAt === null) hydratedAt = now;
       window.__webCheckThemeFrames.push({
         t: Math.round(now),
+        root: fiber(document.getElementById('root')?.firstElementChild),
         theme: root.getAttribute('data-theme'),
         surface: getComputedStyle(root).getPropertyValue('--c-surface').trim(),
         background: getComputedStyle(document.body).backgroundColor,
@@ -1154,7 +1161,7 @@ async function browserLightTheme(context, devTools, shots) {
     }
     reportConsole(context, 'light theme', tab);
     await tab.screenshot(shotPath(shots, 'light-theme-title'));
-    const before = frames.filter((frame) => !frame.hydrated).length;
+    const before = frames.filter((frame) => themeFramePhase(frame) === 'before hydration').length;
     context.rows.push({check: 'light theme boot', path, status: first?.theme ?? 'none', detail: `${frames.length} frames (${before} before hydration), first ${first?.surface ?? '?'} theme-color ${first?.themeColor ?? '?'}, after hydration ${settled.theme} ${settled.surface}`});
   } finally {
     await tab.close();

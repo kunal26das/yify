@@ -205,10 +205,13 @@ test('the S1-4 server budget counts every non-map byte and allows bundled fixtur
 });
 
 test('the light theme passes only when every sampled frame paints the light surface until it settles', async () => {
-  const {hexToRgb, themeFrameFailures} = await checker;
+  const {hexToRgb, themeFrameFailures, themeFramePhase} = await checker;
   assert.equal(hexToRgb('#F5F6F9'), 'rgb(245, 246, 249)');
   assert.equal(hexToRgb('F5F6F9'), null);
-  const light = (t, hydrated) => ({t, theme: 'light', surface: '#F5F6F9', background: 'rgb(245, 246, 249)', screen: 'rgb(245, 246, 249)', themeColor: '#f5f6f9', hydrated});
+  assert.equal(themeFramePhase({root: false, hydrated: false}), 'before hydration');
+  assert.equal(themeFramePhase({root: true, hydrated: false}), 'while hydrating');
+  assert.equal(themeFramePhase({root: true, hydrated: true}), 'after hydration');
+  const light = (t, hydrated) => ({t, root: hydrated, theme: 'light', surface: '#F5F6F9', background: 'rgb(245, 246, 249)', screen: 'rgb(245, 246, 249)', themeColor: '#f5f6f9', hydrated});
   const frames = [light(10, false), {...light(20, false), screen: null}, light(30, true), light(1100, true)];
   assert.deepEqual(themeFrameFailures(frames, 'light', '#F5F6F9'), []);
   const flash = [...frames.slice(0, 3), {...light(40, true), theme: 'dark', surface: '#0B0D13', background: 'rgb(11, 13, 19)'}, light(1100, true)];
@@ -220,6 +223,11 @@ test('the light theme passes only when every sampled frame paints the light surf
   assert.deepEqual(themeFrameFailures(frames.slice(0, 2), 'light', '#F5F6F9'), ['no frame was sampled after hydration (2 frames)']);
   assert.deepEqual(themeFrameFailures(frames.slice(0, 3), 'light', '#F5F6F9'), ['sampling stopped 0 ms after hydration, before 1000 ms']);
   assert.deepEqual(themeFrameFailures(frames.slice(2), 'light', '#F5F6F9'), ['no frame was sampled before hydration (2 frames)']);
+  const hydrating = [{...light(10, false), root: true, theme: 'dark', surface: '#0B0D13', background: 'rgb(11, 13, 19)'}, light(30, true), light(1100, true)];
+  assert.deepEqual(themeFrameFailures(hydrating, 'light', '#F5F6F9').map((message) => message.replace(/, which painted .*$/, '')), [
+    '1 of 3 frames were not light #F5F6F9; the first is frame 0 (t = 10 ms, while hydrating)',
+    'no frame was sampled before hydration (3 frames)',
+  ]);
 });
 
 test('the client scan bans the ads SDK and the server-only markers', async () => {
