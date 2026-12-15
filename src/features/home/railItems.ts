@@ -4,6 +4,8 @@ import type {Provider} from '@/core/domain/providers';
 import type {TitleSummary} from '@/core/domain/title';
 import type {RailItem} from '@/core/ui/components/Rail';
 
+export const NO_RAIL_ITEMS: readonly RailItem[] = [];
+
 export function railItems(titles: readonly TitleSummary[], watched: ReadonlySet<EntryKey>, providerFor?: (key: TitleKey) => Provider | null): RailItem[] {
   return titles.map((title) => ({
     kind: 'media',

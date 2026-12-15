@@ -10,7 +10,7 @@ import {HOME_COPY} from '../copy';
 import type {HomeSection} from '../homeSections';
 import {POPULAR_TITLES} from '../homeSections';
 import {useSectionGutter} from '../hooks/useSectionGutter';
-import {railItems} from '../railItems';
+import {NO_RAIL_ITEMS, railItems} from '../railItems';
 import {setPopularType} from '../stores/homeUi';
 
 export const POPULAR_TOGGLE_MAX_WIDTH = 360;
@@ -20,13 +20,15 @@ const LABELS: Readonly<Record<MediaType, string>> = {movie: HOME_COPY.popularMov
 export interface PopularSectionProps {
   section: Extract<HomeSection, {kind: 'popular'}>;
   watched: ReadonlySet<EntryKey>;
+  mounted: boolean;
   onOpen: (item: MediaCardItem) => void;
 }
 
-export function PopularSection({section, watched, onOpen}: PopularSectionProps) {
+export function PopularSection({section, watched, mounted, onOpen}: PopularSectionProps) {
   const theme = useTheme();
   const gutter = useSectionGutter();
-  const items = useMemo(() => railItems(section.rail?.items ?? [], watched), [section.rail, watched]);
+  const titles = mounted ? section.rail?.items : undefined;
+  const items = useMemo(() => (titles === undefined ? NO_RAIL_ITEMS : railItems(titles, watched)), [titles, watched]);
   const options = useMemo<SegmentOption<MediaType>[]>(
     () => section.options.map((value) => ({value, label: LABELS[value]})),
     [section.options],
@@ -43,7 +45,7 @@ export function PopularSection({section, watched, onOpen}: PopularSectionProps) 
       <Rail
         title={POPULAR_TITLES[section.selected]}
         items={items}
-        status={section.rail === null ? 'loading' : 'ready'}
+        status={titles === undefined ? 'loading' : 'ready'}
         seeAll={{href: section.seeAll}}
         surface="home"
         onOpen={onOpen}
