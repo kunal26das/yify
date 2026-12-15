@@ -1,44 +1,56 @@
+import {useCallback, useSyncExternalStore} from 'react';
 import type {SyncStatus} from '@/core/domain/sync/types';
+import {deleteRemote, SIGN_OUT_DEADLINE_MS, startSyncRuntime, syncEngine} from '../runtime';
 
 const SIGNED_OUT: SyncStatus = {state: 'signed-out'};
 const V1_IMPORT_IDLE = {lastImportedAt: null, running: false};
 
+function subscribe(listener: () => void): () => void {
+  return syncEngine().subscribe(listener);
+}
+
 export function useSyncStatus(): SyncStatus {
-  return SIGNED_OUT;
+  const snapshot = useCallback(() => syncEngine().status(), []);
+  const server = useCallback(() => SIGNED_OUT, []);
+  return useSyncExternalStore(subscribe, snapshot, server);
 }
 
 export function syncNow(): void {
-  return;
+  void syncEngine().trigger('manual');
 }
 
 export function startSync(): void {
-  return;
+  startSyncRuntime();
 }
 
 export async function prepareSignOut(uid: string): Promise<void> {
-  return;
+  await syncEngine().prepareSignOut(uid, SIGN_OUT_DEADLINE_MS);
 }
 
 export async function pauseSync(): Promise<void> {
-  return;
+  await syncEngine().pause();
 }
 
 export function resumeSync(): void {
-  return;
+  syncEngine().resume();
 }
 
 export async function deleteRemoteAccountData(uid: string): Promise<'ok' | 'failed'> {
-  return 'ok';
+  const result = await deleteRemote(uid);
+  if (result === 'ok') syncEngine().markDeleted(uid);
+  return result;
 }
 
 export function clearLocalAccountData(uid: string): void {
-  return;
+  syncEngine().clearLocal(uid);
 }
 
 export function useV1ImportStatus(): {lastImportedAt: number | null; running: boolean} {
-  return V1_IMPORT_IDLE;
+  const snapshot = useCallback(() => syncEngine().importStatus(), []);
+  const server = useCallback(() => V1_IMPORT_IDLE, []);
+  return useSyncExternalStore(subscribe, snapshot, server);
 }
 
 export async function importV1Again(): Promise<'ok' | 'failed'> {
-  return 'ok';
+  return syncEngine().importAgain();
 }
