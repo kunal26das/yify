@@ -1,5 +1,6 @@
 import type {ReactNode} from 'react';
 import {useEffect, useMemo, useSyncExternalStore} from 'react';
+import {useHydrated} from '../layout/useWindowClass';
 import {useSystemBars} from '../systemBars';
 import type {AccentName, ColorScheme, ThemePreference} from './tokens';
 import {resolveScheme} from './tokens';
@@ -28,14 +29,16 @@ function serverScheme(): ColorScheme | null {
 }
 
 export function ThemeProvider({preference, accent, children}: ThemeProviderProps) {
+  const hydrated = useHydrated();
   const system = useSyncExternalStore(subscribeSystemScheme, systemScheme, serverScheme);
   const scheme = resolveScheme(preference, system);
   const theme = useMemo(() => createTheme(scheme, accent), [scheme, accent]);
   useEffect(() => {
+    if (!hydrated) return;
     const root = document.documentElement;
-    root.dataset.theme = preference;
-    root.dataset.accent = accent;
-  }, [preference, accent]);
+    if (root.dataset.theme !== preference) root.dataset.theme = preference;
+    if (root.dataset.accent !== accent) root.dataset.accent = accent;
+  }, [hydrated, preference, accent]);
   useSystemBars(scheme);
   return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;
 }
