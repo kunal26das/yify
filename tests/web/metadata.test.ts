@@ -116,8 +116,23 @@ test('noindex is decided by X-Forwarded-Host, never by the deployment URL', asyn
   assert.deepEqual(person?.robots, {index: false, follow: false});
 });
 
-test('metadata is skipped for loader-data requests, which never reach the head', async () => {
-  const request = new Request('https://yify.expo.app/_expo/loaders/title/movie/603', {headers: {accept: 'application/json'}});
-  assert.equal(await titleMetadata('movie', request, {id: '603'}), null);
-  assert.equal(await personMetadata(request, {id: 'not-a-person'}), null);
+test('a document request whose Accept merely lists application/json still gets the full head', async () => {
+  const accept = {accept: 'application/json, text/plain, */*'};
+  const movie = await titleMetadata('movie', documentRequest('/title/movie/603-the-matrix', accept), {id: '603-the-matrix'});
+  assert.equal(movie.title, `The Matrix (1999) — trailer, cast & where to watch | ${APP_NAME}`);
+  assert.deepEqual(movie.alternates, {canonical: 'https://yify.expo.app/title/movie/603-the-matrix'});
+  assert.deepEqual(movie.openGraph?.images, [{url: 'https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg'}]);
+  assert.equal(movie.robots, undefined);
+  const person = await personMetadata(documentRequest('/person/6384-keanu-reeves', accept), {id: '6384-keanu-reeves'});
+  assert.equal(person.title, `Keanu Reeves — movies and TV shows | ${APP_NAME}`);
+  assert.equal(person.alternates?.canonical, 'https://yify.expo.app/person/6384-keanu-reeves');
+});
+
+test('metadata never short-circuits, because only a document render runs it', async () => {
+  const exact = {accept: 'application/json'};
+  const tv = await titleMetadata('tv', documentRequest('/title/tv/1399-game-of-thrones', exact), {id: '1399-game-of-thrones'});
+  assert.equal(tv.title, `Game of Thrones (TV series 2011) — trailer & where to watch | ${APP_NAME}`);
+  assert.equal(tv.alternates?.canonical, 'https://yify.expo.app/title/tv/1399-game-of-thrones');
+  const person = await personMetadata(documentRequest('/person/6384-keanu-reeves', exact), {id: '6384-keanu-reeves'});
+  assert.equal(person.openGraph?.type, 'profile');
 });

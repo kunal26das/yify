@@ -38,7 +38,6 @@ export async function personLoader(request: PageRequest, params: PageParams): Pr
   return {person, jsonLd: personJsonLd(person)};
 }
 
-export async function personMetadata(request: PageRequest, params: PageParams): Promise<Metadata | null> {
-  if (isLoaderDataRequest(request)) return null;
+export async function personMetadata(request: PageRequest, params: PageParams): Promise<Metadata> {
   return personPageMetadata(await personDocument(request, params), publicHost(request));
 }
