@@ -180,7 +180,7 @@ function boot(state: PlusState, event: Extract<PlusEvent, {type: 'BOOT'}>): Plus
 function authChanged(state: PlusState, uid: string | null): PlusTransition {
   if (uid === state.identity.desired) return unchanged(state);
   const revision = state.identity.revision + 1;
-  const flow: PlusFlow = state.flow.kind === 'pending' && uid === null && state.mode === 'store' ? state.flow : {kind: 'idle'};
+  const flow: PlusFlow = state.flow.kind === 'pending' && state.mode === 'store' ? state.flow : {kind: 'idle'};
   if (state.mode === 'store') {
     if (uid === null) {
       return unchanged({...state, identity: {...state.identity, desired: null, revision}, flow});

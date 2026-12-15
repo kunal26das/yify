@@ -185,6 +185,31 @@ describe('identity (T7-T14)', () => {
     assert.deepEqual(early.effects, []);
   });
 
+  it('T8: a store sign-in keeps a pending payment pending until Google Play confirms it', () => {
+    const pending = play(readyStore(), [
+      {type: 'PURCHASE_REQUESTED', offerId: MONTHLY.id, placement: 'plus_route'},
+      {type: 'PURCHASE_FAILED', revision: 0, error: {code: 'pending', sdkCode: '20'}},
+    ]).state;
+    const signedIn = reducePlus(pending, {type: 'AUTH_CHANGED', uid: 'uid-a'}).state;
+    assert.deepEqual(signedIn.flow, {kind: 'pending', offerId: MONTHLY.id});
+    assert.equal(signedIn.message, 'pending');
+    const revision = signedIn.identity.revision;
+    const loaded = play(signedIn, [
+      {type: 'IDENTITY_SYNCED', revision, previous: customer(ANON, false), customer: customer('uid-a', false), now: NOW},
+      {type: 'OFFERS_REQUESTED'},
+      {type: 'OFFERS_LOADED', revision, offers: [MONTHLY, ANNUAL]},
+    ]).state;
+    assert.equal(loaded.offers.status, 'ready');
+    assert.deepEqual(loaded.flow, {kind: 'pending', offerId: MONTHLY.id});
+    assert.equal(loaded.message, 'pending');
+    assert.equal(canPurchase(loaded, NOW), false);
+    for (const uid of ['uid-b', null]) assert.equal(reducePlus(loaded, {type: 'AUTH_CHANGED', uid}).state.flow.kind, 'pending');
+    const confirmed = reducePlus(loaded, {type: 'CUSTOMER_UPDATED', customer: customer('uid-a', true), now: NOW}).state;
+    assert.deepEqual(confirmed.flow, {kind: 'idle'});
+    assert.equal(confirmed.message, 'thanks');
+    assert.equal(confirmed.entitlement.status, 'plus');
+  });
+
   it('T9: store sign-out bumps the revision and keeps the RevenueCat identity and Plus', () => {
     const plus = play(readyStore(true), [{type: 'AUTH_CHANGED', uid: 'uid-a'}]).state;
     const {state, effects} = reducePlus(plus, {type: 'AUTH_CHANGED', uid: null});
