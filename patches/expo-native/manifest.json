@@ -21,7 +21,7 @@
       "patch": "expo-router-loader-keys-array-groups.patch",
       "upstream": [
         "https://github.com/expo/expo/blob/main/packages/expo-router/src/loaders/resolveLoaderPath.ts",
-        "https://github.com/kunal26das/yify/commit/2988cba"
+        "https://github.com/kunal26das/yify/pull/1133"
       ]
     }
   ]

@@ -138,7 +138,7 @@ test('reviewed upstream sources fail before patches and enforce removed-file abs
   assert.equal((await applyCompatibility({ ...f, check: true })).applied, 0);
 });
 
-test('the manifest keeps only the reviewed Reanimated lifecycle and expo-router loader-key patches and they are applied', async () => {
+test('the manifest keeps only the reviewed native patches and every one is applied', async () => {
   const manifest = JSON.parse(await fs.readFile(path.join(repository, 'patches/expo-native/manifest.json'), 'utf8'));
   assert.equal(manifest.sources, undefined);
   assert.deepEqual(manifest.files.map((entry) => `${entry.package}/${entry.file}`), [
@@ -146,7 +146,7 @@ test('the manifest keeps only the reviewed Reanimated lifecycle and expo-router 
     'expo-router/build/loaders/resolveLoaderPath.js',
   ]);
   const { applyCompatibility } = await modulePromise;
-  assert.deepEqual(await applyCompatibility({ check: true }), { applied: 0, verified: 2, reactNative: manifest.reactNative });
+  assert.deepEqual(await applyCompatibility({ check: true }), { applied: 0, verified: manifest.files.length, reactNative: manifest.reactNative });
 });
 
 test('the patched animation libraries explicitly support the selected React Native runtime', async () => {
