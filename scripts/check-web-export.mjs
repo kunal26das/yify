@@ -245,6 +245,13 @@ export function isNoindex(html, headers) {
   return /noindex/i.test(metaContent(html, 'robots') ?? '') || /noindex/i.test(headers?.get?.('x-robots-tag') ?? '');
 }
 
+export function bootColors(html) {
+  const match = /\}\)\((\{"prefsKey":[^<]*?\})\);/.exec(html);
+  if (match === null) return null;
+  const config = JSON.parse(match[1]);
+  return typeof config.light === 'string' && typeof config.dark === 'string' ? {light: config.light, dark: config.dark} : null;
+}
+
 export function routePattern(page) {
   const segments = page.split(/[?#]/)[0].split('/').filter((segment) => segment !== '' && !/^\(.*\)$/.test(segment));
   const path = `/${segments.join('/')}`.replace(/\/index$/, '');
@@ -873,6 +880,25 @@ const FRAME_PROBE = `(() => {
   return true;
 })()`;
 
+const FIRST_FRAME = `(() => {
+  const sample = () => {
+    if (!document.body) {
+      requestAnimationFrame(sample);
+      return;
+    }
+    const root = document.documentElement;
+    window.__webCheckFirstFrame = {
+      theme: root.getAttribute('data-theme'),
+      surface: getComputedStyle(root).getPropertyValue('--c-surface').trim(),
+      themeColor: document.querySelector('meta[name="theme-color"]')?.getAttribute('content') ?? null,
+      hydrated: Object.keys(document.getElementById('main') ?? {}).some((key) => key.startsWith('__reactFiber$')),
+    };
+  };
+  requestAnimationFrame(sample);
+})();`;
+const THEME_STATE = `({theme: document.documentElement.getAttribute('data-theme'), surface: getComputedStyle(document.documentElement).getPropertyValue('--c-surface').trim(), themeColor: document.querySelector('meta[name="theme-color"]')?.getAttribute('content') ?? null})`;
+const LIGHT_PREFERENCES = JSON.stringify({v: 1, d: {values: {theme: 'light'}, stamps: {theme: 1}}});
+
 function shotPath(shots, name) {
   return shots === null ? null : join(shots, `${name}.png`);
 }
@@ -994,6 +1020,42 @@ async function browserNoScriptNavigation(context, devTools, shots) {
   }
 }
 
+async function browserLightTheme(context, devTools, shots) {
+  const path = SSR_PAGES[0].path;
+  const colors = bootColors(await (await request(context.origin, path)).text());
+  if (colors === null) {
+    context.failures.push(`${path}: the server HTML has no theme boot script`);
+    return;
+  }
+  const tab = await openTab(devTools, context.origin);
+  try {
+    await tab.navigate('/robots.txt');
+    await tab.evaluate(`localStorage.setItem('v2.prefs', ${JSON.stringify(LIGHT_PREFERENCES)}); true`);
+    await tab.send('Page.addScriptToEvaluateOnNewDocument', {source: FIRST_FRAME});
+    await tab.navigate(path);
+    await tab.waitUntil(HYDRATED, 20_000, 'light theme hydration');
+    await delay(1000);
+    const first = await tab.evaluate('window.__webCheckFirstFrame ?? null');
+    const settled = await tab.evaluate(THEME_STATE);
+    const same = (left, right) => (left ?? '').toLowerCase() === (right ?? '').toLowerCase();
+    if (first === null) context.failures.push('light theme: no first frame was recorded');
+    else {
+      if (first.hydrated) context.notes.push('light theme: the first frame was sampled after hydration');
+      if (first.theme !== 'light' || !same(first.surface, colors.light) || !same(first.themeColor, colors.light)) {
+        context.failures.push(`light theme: the first frame painted ${JSON.stringify(first)}, expected light ${colors.light}`);
+      }
+    }
+    if (settled.theme !== 'light' || !same(settled.surface, colors.light)) {
+      context.failures.push(`light theme: after hydration the document is ${settled.theme} ${settled.surface}; the preferences store must start from ${LIGHT_PREFERENCES} in v2.prefs (B2.11)`);
+    }
+    reportConsole(context, 'light theme', tab);
+    await tab.screenshot(shotPath(shots, 'light-theme-title'));
+    context.rows.push({check: 'light theme boot', path, status: first?.theme ?? 'none', detail: `first frame ${first?.surface ?? '?'} theme-color ${first?.themeColor ?? '?'}, after hydration ${settled.theme} ${settled.surface}`});
+  } finally {
+    await tab.close();
+  }
+}
+
 async function browserLegacy(context, devTools, shots) {
   const rows = [
     ...CLIENT_LEGACY_ROWS,
@@ -1035,6 +1097,7 @@ async function browserChecks(context, {browser, profile, shots}) {
     await browserColdLoads(context, chrome.devTools, shots);
     await browserClientNavigation(context, chrome.devTools, shots);
     await browserNoScriptNavigation(context, chrome.devTools, shots);
+    await browserLightTheme(context, chrome.devTools, shots);
     await browserLegacy(context, chrome.devTools, shots);
   } finally {
     await chrome.close();

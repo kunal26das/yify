@@ -109,6 +109,14 @@ test('head parsing decodes entities and reads only the document head', async () 
   assert.equal(visibleText(TITLE_HTML), 'The Matrix (1999) — trailer, cast & where to watch | Yify The Matrix');
 });
 
+test('the theme boot colours are read from the server HTML', async () => {
+  const {bootColors} = await checker;
+  const html = '<head><script>(function(c){try{}catch(e){}})({"prefsKey":"v2.prefs","themes":["system","light","dark"],"light":"#F5F6F9","dark":"#0B0D13"});</script></head>';
+  assert.deepEqual(bootColors(html), {light: '#F5F6F9', dark: '#0B0D13'});
+  assert.equal(bootColors('<head></head>'), null);
+  assert.equal(bootColors('<script>(function(c){})({"prefsKey":"v2.prefs","light":1});</script>'), null);
+});
+
 test('percentiles take the nearest rank', async () => {
   const {percentile} = await checker;
   assert.equal(percentile([5, 1, 3, 2, 4], 0.5), 3);
