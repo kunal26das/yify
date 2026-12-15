@@ -7,6 +7,7 @@ import {plusStatusAt} from '../plus/plusMachine';
 import {plusController} from '../plus/plusRuntime';
 import type {PaywallPlacement, PlusEntitlement, PlusStatus} from './types';
 
+export {FREE_ENTITLEMENT} from '../plus/entitlementCache';
 export {canCreateCustomList, effectiveAccent, insightsAccess} from '../plus/gates';
 
 function selectEntitlement(state: PlusState): PlusEntitlement {
