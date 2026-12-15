@@ -16,5 +16,6 @@ export const YOUTUBE_WEB_VIEW_PROPS = {
   allowsInlineMediaPlayback: true,
   mediaPlaybackRequiresUserAction: false,
   allowsFullscreenVideo: true,
+  injectedJavaScriptBeforeContentLoaded: MESSAGE_BRIDGE,
   injectedJavaScript: MESSAGE_BRIDGE,
 };
