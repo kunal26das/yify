@@ -24,22 +24,25 @@ export function cutDescription(text: string): string {
   return `${cut.replace(/[\s,.;:!?–—-]+$/u, '')}${ELLIPSIS}`;
 }
 
-export function titlePath(type: MediaType, id: number, name: string): string {
-  const slug = slugify(name);
-  return slug ? `/title/${type}/${id}-${slug}` : `/title/${type}/${id}`;
+function pathSegment(id: number, slug: string): string {
+  const clean = slugify(slug);
+  return clean ? `${id}-${clean}` : String(id);
 }
 
-export function personPath(id: number, name: string): string {
-  const slug = slugify(name);
-  return slug ? `/person/${id}-${slug}` : `/person/${id}`;
+export function titlePath(type: MediaType, id: number, slug: string): string {
+  return `/title/${type}/${pathSegment(id, slug)}`;
 }
 
-export function canonicalTitlePath(title: Pick<TitleDetails, 'type' | 'id' | 'title'>): string {
-  return titlePath(title.type, title.id, title.title);
+export function personPath(id: number, slug: string): string {
+  return `/person/${pathSegment(id, slug)}`;
 }
 
-export function canonicalPersonPath(person: Pick<PersonDetails, 'id' | 'name'>): string {
-  return personPath(person.id, person.name);
+export function canonicalTitlePath(title: Pick<TitleDetails, 'type' | 'id' | 'slug'>): string {
+  return titlePath(title.type, title.id, title.slug);
+}
+
+export function canonicalPersonPath(person: Pick<PersonDetails, 'id' | 'slug'>): string {
+  return personPath(person.id, person.slug);
 }
 
 export function tmdbImage(path: string | null, size: TmdbImageSize): string | null {

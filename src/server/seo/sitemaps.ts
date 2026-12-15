@@ -25,7 +25,7 @@ const NAME = /^(movie|tv|person)-([1-9]\d{0,2})\.xml$/;
 
 interface Listed {
   id: number;
-  name: string;
+  slug: string;
 }
 
 export function escapeXml(value: string): string {
@@ -82,13 +82,10 @@ async function sourcePaths(kind: SitemapSource, index: number, signal: AbortSign
   const pages = pageRange(index);
   if (kind === 'person') {
     const people = await listPages(pages, (page) => popularPeople(page, signal));
-    return people.map((person) => personPath(person.id, person.name));
+    return people.map((person) => personPath(person.id, person.slug));
   }
-  const titles = await listPages(pages, async (page) => {
-    const result = await discover(kind, page, signal);
-    return {...result, results: result.results.map((title) => ({id: title.id, name: title.title}))};
-  });
-  return titles.map((title) => titlePath(kind, title.id, title.name));
+  const titles = await listPages(pages, (page) => discover(kind, page, signal));
+  return titles.map((title) => titlePath(kind, title.id, title.slug));
 }
 
 export function sitemapResponse(xml: string): Response {
