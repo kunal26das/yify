@@ -2,6 +2,7 @@ import {useQuery} from '@tanstack/react-query';
 import type {Preferences} from '@/core/domain/preferences';
 import type {CatalogProvider, Region, RegionCode} from '@/core/domain/providers';
 import {providersQueryOptions, regionsQueryOptions} from '@/core/query/options';
+import {useSnapshotQuery} from '@/core/query/useSnapshotQuery';
 import {getPreferences, setPreference, usePreferences} from './preferences';
 
 type Status = 'loading' | 'ready' | 'error';
@@ -16,7 +17,7 @@ function statusOf(hasData: boolean, isError: boolean): Status {
 }
 
 export function useRegions(): {regions: readonly Region[]; status: Status; retry(): void} {
-  const query = useQuery(regionsQueryOptions());
+  const query = useSnapshotQuery(regionsQueryOptions());
   return {
     regions: query.data ?? NO_REGIONS,
     status: statusOf(query.data !== undefined, query.isError),

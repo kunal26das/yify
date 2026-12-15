@@ -1,9 +1,10 @@
 import {environmentManager, QueryClient} from '@tanstack/react-query';
 import {apiHealth} from '@/core/api/health';
 import {retryDelay, shouldRetry} from './retry';
+import {seedSnapshots} from './snapshots';
 
 export function createQueryClient(): QueryClient {
-  return new QueryClient({
+  const client = new QueryClient({
     defaultOptions: {
       queries: {
         staleTime: 5 * 60_000,
@@ -19,6 +20,8 @@ export function createQueryClient(): QueryClient {
       mutations: {retry: false, networkMode: 'online'},
     },
   });
+  seedSnapshots(client);
+  return client;
 }
 
 let browserClient: QueryClient | null = null;
