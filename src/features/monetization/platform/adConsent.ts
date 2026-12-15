@@ -4,7 +4,11 @@ import type {AdConsentAdapter, AdConsentResult} from '../ads/types';
 type AdsModule = typeof import('react-native-google-mobile-ads');
 
 const TEST_MODE = process.env.EXPO_PUBLIC_ADMOB_MODE === 'test';
-const TEST_DEVICES = (process.env.EXPO_PUBLIC_ADMOB_TEST_DEVICES ?? '').split(',').map((id) => id.trim()).filter((id) => id.length > 0);
+const TEST_DEVICES: readonly string[] = testDeviceIds(process.env.EXPO_PUBLIC_ADMOB_TEST_DEVICES);
+
+export function testDeviceIds(value: string | undefined): string[] {
+  return (value ?? '').split(',').map((id: string) => id.trim()).filter((id: string) => id.length > 0);
+}
 
 const FAILED: AdConsentResult = {consent: 'unknown', privacyOptionsRequired: false, outcome: 'error'};
 
