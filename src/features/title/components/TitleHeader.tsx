@@ -97,7 +97,7 @@ export function TitleHeader({header, details, windowClass, contentWidth, onBackd
               <Artwork kind="poster" path={header.posterPath} size="w342" width={posterWidth} alt={`Poster for ${header.title}`} fallbackLabel={header.title} priority="high"/>
             )}
           </View>
-          <View style={[styles.text, {paddingTop: theme.space.sm, gap: theme.space.xs}]}>
+          <View style={[styles.text, {paddingTop: theme.space.xs, gap: theme.space.xs}]}>
             {header === null ? (
               <View aria-busy style={{gap: theme.space.sm}}>
                 <VisuallyHidden>{TITLE_COPY.loadingTitle}</VisuallyHidden>
@@ -107,7 +107,7 @@ export function TitleHeader({header, details, windowClass, contentWidth, onBackd
             ) : (
               <>
                 <Heading level={1} variant={expanded ? 'headlineLarge' : 'headlineMedium'}>{header.title}</Heading>
-                <View style={[styles.meta, {columnGap: theme.space.md, rowGap: theme.space.xs}]}>
+                <View style={[styles.meta, {columnGap: theme.space.md}]}>
                   {meta === '' ? null : <Text variant="bodyMedium" color="onSurfaceVariant">{meta}</Text>}
                   <RatingBadge value={header.rating} votes={header.voteCount} size="medium"/>
                 </View>
@@ -115,7 +115,7 @@ export function TitleHeader({header, details, windowClass, contentWidth, onBackd
             )}
           </View>
         </View>
-        <View style={{paddingTop: theme.space.sm}}>
+        <View style={{paddingTop: theme.space.xs}}>
           <Genres details={details} windowClass={windowClass}/>
         </View>
       </View>
