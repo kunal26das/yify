@@ -23,6 +23,8 @@ export type {SignInEvent, SignInListener};
 
 export type DeleteUserResult = 'deleted' | 'requires-recent-login' | 'failed';
 
+export type ReauthOutcome = 'ok' | 'cancelled' | 'failed';
+
 export interface AuthAdapter {
   start(): void;
   getSession(): AuthSession;
@@ -161,23 +163,31 @@ async function signOut(): Promise<void> {
   }
 }
 
-async function reauthenticate(): Promise<boolean> {
+export async function reauthenticateWithOutcome(): Promise<ReauthOutcome> {
   const user = getAuth().currentUser;
-  if (user === null) return false;
+  if (user === null) return 'failed';
   const stages = {current: 'configure'};
   try {
     const google = await googleIdToken('auth.reauthenticate', stages);
-    if (google.kind !== 'token') return false;
+    if (google.kind === 'cancelled') return 'cancelled';
+    if (google.kind === 'unavailable') return 'failed';
     stages.current = 'firebase';
     const refreshed = await reauthenticateWithCredential(user, GoogleAuthProvider.credential(google.idToken));
-    const matches = refreshed.user.uid === user.uid && getAuth().currentUser?.uid === user.uid;
-    if (matches) succeed('auth.reauthenticate', stages.current);
-    else report('auth.reauthenticate', 'user_mismatch', 'identity');
-    return matches;
+    if (refreshed.user.uid === user.uid && getAuth().currentUser?.uid === user.uid) {
+      succeed('auth.reauthenticate', stages.current);
+      return 'ok';
+    }
+    report('auth.reauthenticate', 'user_mismatch', 'identity');
+    return 'cancelled';
   } catch (error) {
-    report('auth.reauthenticate', diagnostic(error), stages.current, error);
-    return false;
+    const code = diagnostic(error);
+    report('auth.reauthenticate', code, stages.current, error);
+    return isSilentDiagnostic(code) ? 'cancelled' : 'failed';
   }
+}
+
+async function reauthenticate(): Promise<boolean> {
+  return (await reauthenticateWithOutcome()) === 'ok';
 }
 
 async function revokeGoogleAccess(): Promise<void> {

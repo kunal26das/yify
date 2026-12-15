@@ -12,6 +12,7 @@ function setup() {
   const state = createAuthState();
   const interactive: SignInResult[] = [];
   const signedIn: boolean[] = [];
+  const unattended: (string | null)[] = [];
   let signInImpl: () => Promise<boolean> = async () => false;
   const session = createSession(
     {
@@ -24,6 +25,7 @@ function setup() {
     {
       interactiveSignIn: (event) => interactive.push(event),
       signedInChanged: (value) => signedIn.push(value),
+      unattendedSignInError: () => unattended.push(state.get().error),
     },
   );
   return {
@@ -31,6 +33,7 @@ function setup() {
     session,
     interactive,
     signedIn,
+    unattended,
     setSignIn(run: () => Promise<boolean>) {
       signInImpl = run;
     },
@@ -121,18 +124,28 @@ test('signing in to an existing account is a login without a new user', async ()
   assert.equal(session.isNewUser(), false);
 });
 
-test('the session store mirrors the adapter and a dismissed error stays hidden until a new one', () => {
-  const {state, session} = setup();
+test('the session store mirrors the adapter and a dismissed error stays hidden until a new one', async () => {
+  const {state, session, unattended, setSignIn} = setup();
   session.start();
-  state.update({ready: true, available: true, error: 'auth/network-request-failed'});
+  state.update({ready: true, available: true});
+  setSignIn(async () => {
+    state.update({error: 'auth/network-request-failed'});
+    return false;
+  });
+  await session.signIn();
   assert.equal(session.getSession().error, 'auth/network-request-failed');
   session.dismissError();
   assert.equal(session.getSession().error, null);
   state.update({signingIn: true});
   assert.equal(session.getSession().error, null);
-  state.update({signingIn: false, error: null});
-  state.update({error: 'auth/internal-error'});
+  setSignIn(async () => {
+    state.update({signingIn: false, error: null});
+    state.update({error: 'auth/internal-error'});
+    return false;
+  });
+  await session.signIn();
   assert.equal(session.getSession().error, 'auth/internal-error');
+  assert.deepEqual(unattended, []);
 });
 
 test('start is idempotent and a throwing uid listener does not stop the others', () => {
@@ -146,4 +159,37 @@ test('start is idempotent and a throwing uid listener does not stop the others',
   session.subscribeUid((uid) => seen.push(uid));
   state.update({ready: true, account: ALICE});
   assert.deepEqual(seen, ['alice']);
+});
+
+test('a sign-in error that arrives with no sign-in call waiting is surfaced once and then hidden', () => {
+  const {state, session, unattended} = setup();
+  session.start();
+  state.update({ready: false, available: true, signingIn: true});
+  state.update({ready: true, signingIn: false, error: 'auth/network-request-failed'});
+  assert.deepEqual(unattended, ['auth/network-request-failed']);
+  assert.equal(session.getSession().error, null);
+  state.update({account: null, available: true});
+  state.update({signingIn: true});
+  assert.deepEqual(unattended, ['auth/network-request-failed']);
+  state.update({signingIn: false, error: null});
+  state.update({error: 'sign-in unavailable'});
+  assert.deepEqual(unattended, ['auth/network-request-failed', 'sign-in unavailable']);
+});
+
+test('errors from a sign-in call are left to its caller', async () => {
+  const {state, session, unattended, setSignIn} = setup();
+  session.start();
+  state.update({ready: true, available: true});
+  setSignIn(async () => {
+    state.update({signingIn: true, error: null});
+    state.update({signingIn: false, error: 'auth/network-request-failed'});
+    return false;
+  });
+  assert.equal(await session.signIn(), false);
+  assert.deepEqual(unattended, []);
+  assert.equal(session.getSession().error, 'auth/network-request-failed');
+  session.dismissError();
+  state.update({account: null});
+  assert.deepEqual(unattended, []);
+  assert.equal(session.getSession().error, null);
 });

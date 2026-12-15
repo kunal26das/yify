@@ -1,7 +1,8 @@
 import {showSnackbar} from '@/core/ui/components/SnackbarHost';
+import {SIGN_IN_FAILED} from '../signInCopy';
 import {dismissSignInError, getSession, signIn} from './session';
 
-export const SIGN_IN_FAILED = "Couldn't sign in. Try again.";
+export {SIGN_IN_FAILED};
 
 export async function signInWithFeedback(): Promise<boolean> {
   const signedIn = await signIn();

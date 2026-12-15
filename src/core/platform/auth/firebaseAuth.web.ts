@@ -5,10 +5,10 @@ import type {OperationOutcome} from '@/core/platform/telemetry/operations';
 import {reportOperation} from '@/core/platform/telemetry/operations';
 import {authDiagnosticCode, authOutcome, errorCode, isSilentDiagnostic} from './authErrors';
 import {createAuthState} from './authState';
-import type {AuthAdapter, DeleteUserResult, SignInEvent, SignInListener} from './firebaseAuth';
+import type {AuthAdapter, DeleteUserResult, ReauthOutcome, SignInEvent, SignInListener} from './firebaseAuth';
 import {createIdTokenReader} from './idToken';
 
-export type {AuthAdapter, DeleteUserResult, SignInEvent, SignInListener};
+export type {AuthAdapter, DeleteUserResult, ReauthOutcome, SignInEvent, SignInListener};
 
 type AuthSdk = typeof import('firebase/auth');
 
@@ -20,6 +20,7 @@ interface LoadedAuth {
 type IdleWindow = Window & {requestIdleCallback?: (callback: () => void, options?: {timeout: number}) => number};
 
 export const REDIRECT_FLAG = 'v2.auth.redirect';
+export const REDIRECT_REAUTH = 'v2.auth.redirect.reauth';
 export const REAUTH_MARK = 'v2.auth.reauth';
 export const IDLE_LOAD_MS = 1500;
 const REAUTH_WINDOW_MS = 5 * 60_000;
@@ -46,6 +47,12 @@ function report(operation: string, code: string, stage: string, error?: unknown)
 
 function succeed(operation: string, stage: string): void {
   reportOperation(operation, 'ok', {attributes: {stage}});
+}
+
+function fail(operation: string, stage: string, error: unknown): string | null {
+  const code = authDiagnosticCode(error);
+  report(operation, code, stage, error);
+  return isSilentDiagnostic(code) ? null : errorCode(error) || 'sign-in failed';
 }
 
 function tokenOutcome(failure: 'network' | 'denied' | 'server'): OperationOutcome {
@@ -123,7 +130,7 @@ function loadAuth(): Promise<LoadedAuth | null> {
   })().catch((error: unknown) => {
     report('auth.initialize', authDiagnosticCode(error), 'load', error);
     loading = null;
-    state.update({ready: true, available: false, signingIn: false});
+    state.update({ready: true});
     return null;
   });
   return loading;
@@ -158,32 +165,36 @@ function completeSignIn(ready: LoadedAuth, credential: UserCredential, stage: st
   state.update({account: toAccount(credential.user), signingIn: false, error: null});
 }
 
-async function completeRedirect(): Promise<void> {
-  const ready = await loadAuth();
-  if (ready === null) {
-    removeSession(REDIRECT_FLAG);
-    return;
-  }
+async function redirectResult(ready: LoadedAuth, reauthenticating: boolean): Promise<string | null> {
   try {
     const result = await ready.sdk.getRedirectResult(ready.auth);
     if (result?.operationType === 'reauthenticate') markReauthenticated(result.user.uid);
     else if (result !== null) completeSignIn(ready, result, 'redirect');
+    return null;
   } catch (error) {
-    const code = authDiagnosticCode(error);
-    report('auth.sign_in', code, 'redirect_result', error);
-    if (!isSilentDiagnostic(code)) state.update({error: errorCode(error) || 'sign-in failed'});
-  } finally {
-    removeSession(REDIRECT_FLAG);
-    state.update({signingIn: false});
+    const failure = fail(reauthenticating ? 'auth.reauthenticate' : 'auth.sign_in', 'redirect_result', error);
+    return reauthenticating ? null : failure;
   }
+}
+
+async function completeRedirect(reauthenticating: boolean): Promise<void> {
+  const ready = await loadAuth();
+  const error = ready === null ? 'sign-in unavailable' : await redirectResult(ready, reauthenticating);
+  removeSession(REDIRECT_FLAG);
+  removeSession(REDIRECT_REAUTH);
+  state.update({signingIn: false, error});
 }
 
 function start(): void {
   if (started || typeof window === 'undefined') return;
   started = true;
+  if (firebaseApiKey() === null) {
+    state.update({ready: true, available: false});
+    return;
+  }
   if (readSession(REDIRECT_FLAG) === '1') {
     state.update({available: true, ready: false, signingIn: true});
-    void completeRedirect();
+    void completeRedirect(readSession(REDIRECT_REAUTH) === '1');
     return;
   }
   if (hasPersistedSession()) {
@@ -196,36 +207,42 @@ function start(): void {
   state.update({available: true, ready: true});
 }
 
-async function redirectInstead(ready: LoadedAuth, run: () => Promise<never>, operation: string): Promise<boolean> {
+async function redirectInstead(run: () => Promise<never>, operation: string, reauthenticating: boolean): Promise<string | null> {
   writeSession(REDIRECT_FLAG, '1');
+  if (reauthenticating) writeSession(REDIRECT_REAUTH, '1');
+  else removeSession(REDIRECT_REAUTH);
   try {
-    await run();
-    return false;
+    return await run();
   } catch (error) {
     removeSession(REDIRECT_FLAG);
-    const code = authDiagnosticCode(error);
-    report(operation, code, 'redirect', error);
-    if (operation === 'auth.sign_in') state.update({signingIn: false, error: isSilentDiagnostic(code) ? null : errorCode(error) || 'sign-in failed'});
-    return false;
+    removeSession(REDIRECT_REAUTH);
+    return fail(operation, 'redirect', error);
   }
 }
 
 async function performSignIn(): Promise<boolean> {
+  const signedIn = state.get().account !== null;
   state.update({signingIn: true, error: null});
   const ready = await loadAuth();
   if (ready === null) {
     state.update({signingIn: false, error: 'sign-in unavailable'});
     return false;
   }
+  const restored = ready.auth.currentUser;
+  if (!signedIn && restored !== null) {
+    state.update({account: toAccount(restored), signingIn: false});
+    return true;
+  }
   const provider = googleProvider(ready.sdk);
   try {
     completeSignIn(ready, await ready.sdk.signInWithPopup(ready.auth, provider), 'popup');
     return true;
   } catch (error) {
-    const code = authDiagnosticCode(error);
-    report('auth.sign_in', code, 'popup', error);
-    if (POPUP_FALLBACK.has(errorCode(error))) return redirectInstead(ready, () => ready.sdk.signInWithRedirect(ready.auth, provider), 'auth.sign_in');
-    state.update({signingIn: false, error: isSilentDiagnostic(code) ? null : errorCode(error) || 'sign-in failed'});
+    const popupFailure = fail('auth.sign_in', 'popup', error);
+    const failure = POPUP_FALLBACK.has(errorCode(error))
+      ? await redirectInstead(() => ready.sdk.signInWithRedirect(ready.auth, provider), 'auth.sign_in', false)
+      : popupFailure;
+    state.update({signingIn: false, error: failure});
     return false;
   }
 }
@@ -251,26 +268,34 @@ async function signOut(): Promise<void> {
   state.update({account: null});
 }
 
-async function reauthenticate(): Promise<boolean> {
+export async function reauthenticateWithOutcome(): Promise<ReauthOutcome> {
   const ready = await loadAuth();
   const user = ready?.auth.currentUser ?? null;
-  if (ready === null || user === null) return false;
+  if (ready === null || user === null) return 'failed';
   if (consumeReauthentication(user.uid)) {
     succeed('auth.reauthenticate', 'redirect');
-    return true;
+    return 'ok';
   }
   const provider = googleProvider(ready.sdk);
   try {
     const result = await ready.sdk.reauthenticateWithPopup(user, provider);
-    const matches = result.user.uid === user.uid && ready.auth.currentUser?.uid === user.uid;
-    if (matches) succeed('auth.reauthenticate', 'popup');
-    else report('auth.reauthenticate', 'user_mismatch', 'identity');
-    return matches;
+    if (result.user.uid === user.uid && ready.auth.currentUser?.uid === user.uid) {
+      succeed('auth.reauthenticate', 'popup');
+      return 'ok';
+    }
+    report('auth.reauthenticate', 'user_mismatch', 'identity');
+    return 'cancelled';
   } catch (error) {
-    report('auth.reauthenticate', authDiagnosticCode(error), 'popup', error);
-    if (POPUP_FALLBACK.has(errorCode(error))) return redirectInstead(ready, () => ready.sdk.reauthenticateWithRedirect(user, provider), 'auth.reauthenticate');
-    return false;
+    const popupFailure = fail('auth.reauthenticate', 'popup', error);
+    const failure = POPUP_FALLBACK.has(errorCode(error))
+      ? await redirectInstead(() => ready.sdk.reauthenticateWithRedirect(user, provider), 'auth.reauthenticate', true)
+      : popupFailure;
+    return failure === null ? 'cancelled' : 'failed';
   }
+}
+
+async function reauthenticate(): Promise<boolean> {
+  return (await reauthenticateWithOutcome()) === 'ok';
 }
 
 async function deleteUser(): Promise<DeleteUserResult> {

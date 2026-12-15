@@ -19,6 +19,7 @@ export interface SessionAdapter {
 export interface SessionEffects {
   interactiveSignIn(event: SignInResult): void;
   signedInChanged(signedIn: boolean): void;
+  unattendedSignInError(): void;
 }
 
 export type UidListener = (uid: string | null) => void;
@@ -47,6 +48,8 @@ function sameSession(a: AuthSession, b: AuthSession): boolean {
 export function createSession(adapter: SessionAdapter, effects: SessionEffects): Session {
   const listeners = new Set<UidListener>();
   let dismissedError: string | null = null;
+  let seenError: string | null = null;
+  let attended = 0;
   let emittedUid: string | null | undefined;
   let newUserUid: string | null = null;
   let started = false;
@@ -76,9 +79,20 @@ export function createSession(adapter: SessionAdapter, effects: SessionEffects):
     }
   };
 
+  const takeUnattendedError = (): boolean => {
+    const {error} = adapter.getSession();
+    const fresh = error !== null && error !== seenError;
+    seenError = error;
+    if (!fresh || attended > 0) return false;
+    dismissedError = error;
+    return true;
+  };
+
   const sync = (): void => {
+    const unattended = takeUnattendedError();
     store.set(view);
     emitUid();
+    if (unattended) effects.unattendedSignInError();
   };
 
   return {
@@ -103,7 +117,12 @@ export function createSession(adapter: SessionAdapter, effects: SessionEffects):
       };
     },
     isNewUser: () => newUserUid !== null && newUserUid === (emittedUid ?? null),
-    signIn: () => adapter.signIn(),
+    signIn() {
+      attended += 1;
+      return adapter.signIn().finally(() => {
+        attended -= 1;
+      });
+    },
     dismissError() {
       const error = adapter.getSession().error;
       if (error === null) return;
