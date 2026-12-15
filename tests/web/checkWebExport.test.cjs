@@ -164,20 +164,62 @@ test('the repository fixtures yield fingerprints for the large fixture files', a
   assert.ok(fingerprints.every((value) => /^[A-Za-z0-9 ,.:;!?()-]{24,}$/.test(value)));
 });
 
-test('the command line takes one export directory and optional browser settings', async () => {
+test('the command line takes one export directory, --strict and optional browser settings', async () => {
   const {parseArguments} = await checker;
-  assert.deepEqual(parseArguments(['dist']), {distDirectory: 'dist', browser: null, profile: null, shots: null});
+  assert.deepEqual(parseArguments(['dist']), {distDirectory: 'dist', browser: null, profile: null, shots: null, strict: false});
   assert.deepEqual(parseArguments(['dist', '--browser', '/bin/chrome', '--shots', '/tmp/shots', '--profile', '/tmp/p']), {
     distDirectory: 'dist',
     browser: '/bin/chrome',
     profile: '/tmp/p',
     shots: '/tmp/shots',
+    strict: false,
   });
+  assert.equal(parseArguments(['--strict', 'dist']).strict, true);
+  assert.equal(parseArguments(['dist', '--strict']).distDirectory, 'dist');
   assert.equal(parseArguments([]), null);
   assert.equal(parseArguments(['dist', 'extra']), null);
   assert.equal(parseArguments(['dist', '--browser']), null);
   assert.equal(parseArguments(['dist', '--browser', '--shots']), null);
   assert.equal(parseArguments(['dist', '--verbose']), null);
+});
+
+test('the S1-4 server budget counts every non-map byte and allows bundled fixtures only off main', async () => {
+  const {BUNDLED_FIXTURE_ALLOWANCE, SERVER_BUDGET_BYTES, serverBudgetVerdict, strictServerBudget} = await checker;
+  assert.equal(SERVER_BUDGET_BYTES, 5_000_000);
+  const measured = {bytes: 9_635_103, maps: 1, fixtureBytes: 4_658_532, fixtureBundles: 24};
+  assert.equal(serverBudgetVerdict({...measured, bytes: 5_000_000}).verdict, 'pass');
+  const allowed = serverBudgetVerdict(measured);
+  assert.equal(allowed.verdict, 'allowed');
+  assert.match(allowed.message, /9635103 bytes .* 4635103 bytes over; 4658532 of them .* 24 bundles \(4976571 bytes without it\)/);
+  assert.match(allowed.message, new RegExp(`Allowance ${BUNDLED_FIXTURE_ALLOWANCE} .* never applies to main or with --strict`));
+  const strict = serverBudgetVerdict(measured, {strict: true});
+  assert.equal(strict.verdict, 'fail');
+  assert.match(strict.message, /does not apply to main or with --strict/);
+  assert.equal(serverBudgetVerdict({...measured, fixtureBytes: 4_000_000}).verdict, 'fail');
+  assert.equal(serverBudgetVerdict({...measured, fixtureBytes: 0, fixtureBundles: 0}).verdict, 'fail');
+  assert.equal(strictServerBudget(false, {}), false);
+  assert.equal(strictServerBudget(true, {}), true);
+  assert.equal(strictServerBudget(false, {GITHUB_BASE_REF: 'redesign/v2', GITHUB_REF: 'refs/pull/1133/merge'}), false);
+  assert.equal(strictServerBudget(false, {GITHUB_BASE_REF: 'main', GITHUB_REF: 'refs/pull/1200/merge'}), true);
+  assert.equal(strictServerBudget(false, {GITHUB_BASE_REF: '', GITHUB_REF: 'refs/heads/main'}), true);
+});
+
+test('the light theme passes only when every sampled frame paints the light surface until it settles', async () => {
+  const {hexToRgb, themeFrameFailures} = await checker;
+  assert.equal(hexToRgb('#F5F6F9'), 'rgb(245, 246, 249)');
+  assert.equal(hexToRgb('F5F6F9'), null);
+  const light = (t, hydrated) => ({t, theme: 'light', surface: '#F5F6F9', background: 'rgb(245, 246, 249)', screen: 'rgb(245, 246, 249)', themeColor: '#f5f6f9', hydrated});
+  const frames = [light(10, false), {...light(20, false), screen: null}, light(30, true), light(1100, true)];
+  assert.deepEqual(themeFrameFailures(frames, 'light', '#F5F6F9'), []);
+  const flash = [...frames.slice(0, 3), {...light(40, true), theme: 'dark', surface: '#0B0D13', background: 'rgb(11, 13, 19)'}, light(1100, true)];
+  const [failure] = themeFrameFailures(flash, 'light', '#F5F6F9');
+  assert.match(failure, /^1 of 5 frames were not light #F5F6F9; the first is frame 3 \(t = 40 ms, after hydration\), which painted/);
+  assert.match(themeFrameFailures([{...light(5, false), screen: 'rgb(11, 13, 19)'}, ...frames], 'light', '#F5F6F9')[0], /frame 0 \(t = 5 ms, before hydration\)/);
+  assert.match(themeFrameFailures([{...light(5, false), themeColor: '#0B0D13'}, ...frames], 'light', '#F5F6F9')[0], /^1 of 5 frames/);
+  assert.deepEqual(themeFrameFailures([], 'light', '#F5F6F9'), ['no frame was recorded']);
+  assert.deepEqual(themeFrameFailures(frames.slice(0, 2), 'light', '#F5F6F9'), ['no frame was sampled after hydration (2 frames)']);
+  assert.deepEqual(themeFrameFailures(frames.slice(0, 3), 'light', '#F5F6F9'), ['sampling stopped 0 ms after hydration, before 1000 ms']);
+  assert.deepEqual(themeFrameFailures(frames.slice(2), 'light', '#F5F6F9'), ['no frame was sampled before hydration (2 frames)']);
 });
 
 test('the client scan bans the ads SDK and the server-only markers', async () => {
