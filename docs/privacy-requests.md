@@ -71,9 +71,9 @@ Never tell a requester that all their personal data has been exported because th
 
 Review the bundle for third-party information, internal security material and applicable disclosure exceptions before preparing the requester's copy. A JSON file alone does not provide the purposes, recipients, legal basis, retention and other information an access response needs; the privacy policy and the processing register supply them. Explain gaps truthfully and follow up with the relevant processors. Deliver through a secure channel to the verified requester, not a public share link. Keep the response, processor receipts and the justified case record under an approved policy, then remove temporary exports and confirm the removal.
 
-For erasure, the manifest is a review plan that follows the in-app deletion order (`docs/v2/SPEC.md` A6.7 while v2 is being built):
+For erasure, the manifest is a review plan that follows the in-app deletion order of `src/features/account/public/deletion.ts` (described in [Library and sync](library.md#deleting-an-account)):
 
-1. Establish the empty `journals/{uid}` deletion barrier (`deleting: true`, payload `{"version":1,"clearedAt":0,"entries":{}}`) before removing any content, so stale signed-in clients cannot restore it. The Firestore rules then deny reads and writes to everything but deletes.
+1. Establish the empty `journals/{uid}` deletion barrier (`deleting: true`, payload `{"version":1,"clearedAt":0,"entries":{}}`) before removing any content, so stale signed-in clients cannot restore it. The Firestore rules then refuse reads, creates and updates of `users/{uid}` and its sections, deletes stay allowed, and the barrier itself can never be changed or removed.
 2. Delete every `users/{uid}/sections/*` document and `users/{uid}`.
 3. Delete the Firebase Auth user and revoke its sessions.
 4. Delete the RevenueCat customer on request, and handle the other processors listed above.
