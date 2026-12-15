@@ -224,11 +224,15 @@ export function withBytes(route: RouteName, options: ApiOptions, handler: (conte
   return serve(route, options, handler, renderBytes);
 }
 
+function allowed(allow: 'GET' | 'POST'): string {
+  return allow === 'GET' ? 'GET, HEAD, OPTIONS' : 'POST, OPTIONS';
+}
+
 export function preflight(allow: 'GET' | 'POST'): Response {
   return new Response(null, {
     status: 204,
     headers: {
-      'Allow': `${allow}, OPTIONS`,
+      'Allow': allowed(allow),
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
     },
@@ -237,6 +241,6 @@ export function preflight(allow: 'GET' | 'POST'): Response {
 
 export function methodNotAllowed(allow: 'GET' | 'POST'): Response {
   const response = errorResponse({status: 405, code: 'method_not_allowed', message: 'The method is not allowed.'});
-  response.headers.set('Allow', `${allow}, OPTIONS`);
+  response.headers.set('Allow', allowed(allow));
   return response;
 }

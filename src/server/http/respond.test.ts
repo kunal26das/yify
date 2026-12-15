@@ -98,7 +98,7 @@ test('internal errors and TMDB auth failures post one Sentry event each on publi
 test('wrong methods answer the 405 envelope with Allow and no-store', async () => {
   const response = methodNotAllowed('GET');
   assert.equal(response.status, 405);
-  assert.equal(response.headers.get('allow'), 'GET, OPTIONS');
+  assert.equal(response.headers.get('allow'), 'GET, HEAD, OPTIONS');
   assert.equal(response.headers.get('cache-control'), 'no-store');
   assert.deepEqual(await response.json(), {error: {code: 'method_not_allowed', message: 'The method is not allowed.'}});
 });
