@@ -140,7 +140,7 @@ test('find, legacy movie and resolve answer from the mapping fixtures', async ()
   assert.deepEqual(resolved.failed, {imdb: [], v1: []});
 });
 
-test('geo reads the EAS country header, health reports fixtures and images are not proxied yet', async () => {
+test('geo reads the EAS country header, health reports fixtures and fixture mode serves no images', async () => {
   const geo = await geoRoute(get('/geo', {'eas-ip-country': 'in'}), {});
   assert.equal(geo.headers.get('cache-control'), 'private, no-store');
   assert.deepEqual(await json(geo), {v: 2, country: 'IN'});
