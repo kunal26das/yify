@@ -1,29 +1,45 @@
-import type {ImmutableRequest, Metadata} from 'expo-router/server';
-import {isIndexableHost, titleDocumentTitle} from '@/core/config/seo';
+import type {Metadata} from 'expo-router/server';
 import type {MediaType} from '@/core/domain/keys';
-import {MAX_TMDB_ID} from '@/core/domain/keys';
+import type {TitleDetails} from '@/core/domain/title';
 import {getMovie, getTv} from '@/server/tmdb/titles';
+import {titleJsonLd} from './jsonLd';
+import {canonicalTitlePath, titlePageMetadata} from './metadata';
+import type {PageParams, PageRequest} from './page';
+import {
+  isLoaderDataRequest,
+  loadForDocument,
+  loaderDataResponse,
+  notFoundResponse,
+  parseIdParam,
+  publicHost,
+  redirectResponse,
+  requestSearch,
+  signalOf,
+} from './page';
 
-export type PageParams = Record<string, string | string[]>;
-
-const ID_PARAM = /^(\d{1,10})(?:-[a-z0-9-]*)?$/;
-
-export function pageId(params: PageParams): number | null {
-  const value = params.id;
-  const match = ID_PARAM.exec(Array.isArray(value) ? value.join('/') : value ?? '');
-  const id = match ? Number(match[1]) : 0;
-  return id > 0 && id <= MAX_TMDB_ID ? id : null;
+export interface TitlePageData {
+  title: TitleDetails;
+  jsonLd: string;
 }
 
-export function hostRobots(request: ImmutableRequest | undefined): Pick<Metadata, 'robots'> {
-  return isIndexableHost(request?.headers.get('x-forwarded-host') ?? null) ? {} : {robots: {index: false, follow: false}};
+export async function titleDocument(type: MediaType, request: PageRequest, params: PageParams): Promise<TitleDetails> {
+  const parsed = parseIdParam(params);
+  if (parsed === null) throw notFoundResponse('title');
+  const signal = signalOf(request);
+  const title = await loadForDocument<TitleDetails>(request, () => (type === 'movie' ? getMovie(parsed.id, null, signal) : getTv(parsed.id, null, signal)));
+  if (title === null) throw notFoundResponse('title');
+  const canonical = canonicalTitlePath(title);
+  if (`/title/${type}/${parsed.raw}` !== canonical) throw redirectResponse(`${canonical}${requestSearch(request)}`);
+  return title;
 }
 
-export async function titleMetadata(type: MediaType, request: ImmutableRequest | undefined, params: PageParams): Promise<Metadata | null> {
-  const id = pageId(params);
-  if (id === null) return null;
-  const signal = request?.signal ?? new AbortController().signal;
-  const title = type === 'movie' ? await getMovie(id, null, signal) : await getTv(id, null, signal);
-  if (title === null) return null;
-  return {title: titleDocumentTitle({type, title: title.title, year: title.year}), ...hostRobots(request)};
+export async function titleLoader(type: MediaType, request: PageRequest, params: PageParams): Promise<TitlePageData | Response> {
+  if (isLoaderDataRequest(request)) return loaderDataResponse();
+  const title = await titleDocument(type, request, params);
+  return {title, jsonLd: titleJsonLd(title)};
+}
+
+export async function titleMetadata(type: MediaType, request: PageRequest, params: PageParams): Promise<Metadata | null> {
+  if (isLoaderDataRequest(request)) return null;
+  return titlePageMetadata(await titleDocument(type, request, params), publicHost(request));
 }

@@ -1,11 +1,9 @@
-import {EmptyState} from '@/core/ui/components/EmptyState';
-import {ScreenScaffold} from '@/core/ui/components/ScreenScaffold';
-import {TopAppBar} from '@/core/ui/components/TopAppBar';
+import {useLocalSearchParams} from 'expo-router';
+import {legacyMoviesToSearch} from '@/core/domain/legacyUrls';
+import {searchHref} from '@/core/navigation/hrefs';
+import {SearchRedirect} from '../components/SearchRedirect';
 
 export function LegacyMoviesRedirect() {
-  return (
-    <ScreenScaffold title="Older link" width="reading" topBar={<TopAppBar variant="small" title="Older link" back/>}>
-      <EmptyState icon="info" title="Support for older links is being rebuilt"/>
-    </ScreenScaffold>
-  );
+  const params = useLocalSearchParams<Record<string, string | string[]>>();
+  return <SearchRedirect href={searchHref(legacyMoviesToSearch(params))}/>;
 }
