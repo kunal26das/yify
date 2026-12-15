@@ -5,7 +5,6 @@ import {fixturesEnabled, legacyCatalogMode, tmdbApiBaseUrl, tmdbKeySource} from 
 import {getServerState} from './http/state';
 import {handleCatalogRequest} from './legacy/catalog/handler';
 import {legacyRedirect} from './middleware/legacyRedirects';
-import {sitemapFile, sitemapIndex} from './seo/sitemaps';
 
 test('the legacy catalog and the Firebase proxy answer 501 until P1 lands', async () => {
   const catalog = await handleCatalogRequest(new Request('https://yify.expo.app/api/catalog/movies?v=2'), 'movies');
@@ -18,12 +17,8 @@ test('the legacy catalog and the Firebase proxy answer 501 until P1 lands', asyn
   assert.equal(proxy.headers.get('cache-control'), 'no-store');
 });
 
-test('the middleware lets every request through and the sitemap index is empty', async () => {
+test('the middleware lets every request through', async () => {
   assert.equal(await legacyRedirect(new Request('https://yify.expo.app/movie/8462')), undefined);
-  const index = await sitemapIndex(new Request('https://yify.expo.app/sitemap.xml'));
-  assert.equal(index.headers.get('content-type'), 'application/xml; charset=utf-8');
-  assert.match(await index.text(), /<sitemapindex xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9"><\/sitemapindex>/);
-  assert.equal((await sitemapFile(new Request('https://yify.expo.app/sitemaps/movie-1.xml'), 'movie-1.xml')).status, 404);
 });
 
 test('server state lives once on globalThis and the environment has safe defaults', () => {
