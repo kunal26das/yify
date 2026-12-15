@@ -1,14 +1,11 @@
-import type {LegacyIndex} from '@/core/domain/legacy/convert';
+import type {ConvertedAccount, LegacyIndex} from '@/core/domain/legacy/convert';
 import {
   buildLegacyIndex,
-  convertCollections,
+  convertAccountLibrary,
   convertConsent,
   convertHistory,
-  convertJournal,
   convertPreferences,
-  convertWatchedMarks,
   convertWatchlist,
-  journalMovieIds,
   mergeTerms,
 } from '@/core/domain/legacy/convert';
 import type {Resolutions} from '@/core/domain/legacy/rekey';
@@ -40,7 +37,7 @@ import {CODECS, KEYS} from '@/core/storage/keys';
 import type {KeyValueStore} from '@/core/storage/kv';
 import type {V1Snapshot} from '@/core/storage/legacyV1';
 import {hasV1Data, readV1Snapshot, removeRetiredV1Keys, removeV1Backup} from '@/core/storage/legacyV1';
-import {emptySyncRecord} from './syncRecord';
+import {emptySyncRecord} from '@/core/domain/sync/record';
 
 export const V1_BACKUP_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -94,12 +91,6 @@ function sameOptional<S>(section: SectionCodec<S>, a: S | undefined, b: S | unde
   return section.encode(a) === section.encode(b);
 }
 
-function mergeDiaries(...states: (DiaryState | null)[]): DiaryState | null {
-  const present = states.filter((state): state is DiaryState => state !== null);
-  if (present.length === 0) return null;
-  return present.reduce((a, b) => diary.merge(a, b));
-}
-
 function nonEmpty(value: string | undefined): string | null {
   return value !== undefined && value.length > 0 ? value : null;
 }
@@ -113,12 +104,6 @@ function journalFor(snapshot: V1Snapshot, uid: string | null): V1Journal | null 
 function libraryAccountFor(snapshot: V1Snapshot, uid: string): V1Library | null {
   const record = snapshot.libraryAccounts.find((account) => account.uid === uid);
   return record === undefined ? null : parseLibrary(record.value);
-}
-
-export function convertAccountLibrary(journal: V1Journal | null, library: V1Library | null, index: LegacyIndex): Pick<ConvertedLibrary, 'diary' | 'lists'> {
-  const journalDiary = journal === null ? null : convertJournal(journal, index);
-  const marks = library === null ? null : convertWatchedMarks(library, journalMovieIds(journal === null ? [] : [journal]), index);
-  return {diary: mergeDiaries(journalDiary, marks), lists: library === null ? null : convertCollections(library, index)};
 }
 
 function ownerOf(snapshot: V1Snapshot): {uid: string | null; library: V1Library | null} {
@@ -173,7 +158,7 @@ function migrateSearches(writer: Writer, snapshot: V1Snapshot): void {
   writer.write(KEYS.recentSearches, CODECS.recentSearches, {terms: merged});
 }
 
-function migrateStash(writer: Writer, uid: string, converted: Pick<ConvertedLibrary, 'diary' | 'lists'>, resolutions: Resolutions, now: number): void {
+function migrateStash(writer: Writer, uid: string, converted: ConvertedAccount, resolutions: Resolutions, now: number): void {
   const key = KEYS.stash(uid);
   const existing = readValue(writer.store, key, CODECS.stash);
   const nextDiary = mergeOptional(diary, existing?.diary, converted.diary, resolutions);
