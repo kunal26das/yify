@@ -28,7 +28,7 @@ Yify is a movie and TV discovery and watch-diary app for Android and the web: wh
 | EAS (always through `scripts/eas.sh`) | `yarn eas <args>`, `yarn build:android:preview`, `yarn build:android:production`, `yarn submit:android:production --id <buildId>`, `yarn update:android`, `yarn deploy:web:preview` |
 | Play listing and staged rollout | `yarn release:play` |
 
-CI (`.github/workflows/ci.yml`) runs the first six rows as `Typecheck and tests` and the web export as `Web exports render and isolate catalog data`; branch protection requires exactly those two names. `Native crash guards` and `Firestore rules` run when their inputs change. `deploy-web.yml` deploys `main` to EAS Hosting.
+CI (`.github/workflows/ci.yml`) runs the install, `check:pins`, `typecheck`, `lint`, `test` and `check:expo` as `Typecheck and tests`, and the web export and checks as `Web exports render and isolate catalog data`; branch protection requires exactly those two names. `Native crash guards` and `Firestore rules` run when their inputs change. `deploy-web.yml` deploys `main` to EAS Hosting. [docs/development.md](docs/development.md) covers setup, environment variables, test conventions and QA.
 
 ## Architecture
 
@@ -37,7 +37,7 @@ CI (`.github/workflows/ci.yml`) runs the first six rows as `Typecheck and tests`
 - **Direct imports, no barrels.** There is no `index.ts` or `index.tsx` under `src/`; import the module file itself.
 - **Import boundaries** (enforced by `yarn lint` and `src/core/architecture.test.ts`): `core/domain` imports only `core/domain`; `core/config` imports only `core/domain` and `core/config`; the rest of `core` never imports features, server code or routes; a feature uses another feature only through its `public/` folder; routes import feature `screens/` and `public/` files only; server code, API routes and `app/+middleware.ts` import only `src/server`, `core/domain`, `core/config` and types from `expo-router/server`.
 - **Platform splits only through `.web.ts(x)` twins inside platform adapters:** `src/core/platform/**`, `src/core/ui/**`, `src/features/<name>/platform/**`, the three named core adapters (`core/api/baseUrl`, `core/query/lifecycle`, `core/storage/kv`) and the three SSR route twins. No `Platform.OS`, `typeof window`, `typeof document` or `typeof navigator` anywhere else.
-- **SDK containment.** Ads and purchases only in `src/features/monetization/platform/`; YouTube and WebView only in `src/features/player/platform/`; Sentry only in `src/core/platform/telemetry/`; Firebase only in `src/core/platform/{auth,firebase,telemetry}/`; `expo-sqlite` only in `src/core/storage/`. Clients call TMDB only through `/api/v2`; images come from `imageUrl()`.
+- **SDK containment** (architecture test 7). Ads and purchases only in `src/features/monetization/platform/`; YouTube and WebView only in `src/features/player/platform/`; Sentry only in `src/core/platform/telemetry/`; Firebase only in `src/core/platform/{auth,firebase,telemetry}/` and Google Sign-In only in `src/core/platform/auth/`; `expo-in-app-updates` and `expo-updates` in `src/core/platform/updates/` (and telemetry); `expo-sqlite` only in `src/core/storage/`. Clients call TMDB only through `/api/v2`; images come from `imageUrl()`.
 - **Platform-free core.** `core/domain` and `core/config` import no React, React Native, Expo, Firebase, Sentry or TanStack package.
 - **Erasable TypeScript.** No `enum`, `namespace`, parameter properties or `import x = require()`; type-only imports use `import type`. Pure tests run under Node's type stripping.
 - **No import-time side effects**, except the Sentry module that `entry.ts` loads first. Everything else starts from `src/features/shell/start.ts` after mount. Server state lives only in `getServerState()` on `globalThis`, because every route, loader and the renderer are separate bundles.
@@ -57,7 +57,7 @@ CI (`.github/workflows/ci.yml`) runs the first six rows as `Typecheck and tests`
 
 ## Native
 
-- `android/` is generated from `app.json`, `app.config.js`, `config/` and `plugins/`. Change native code only there, never by hand in `android/` or `ios/`, then run `yarn prebuild`; commit the regenerated `android/` while it is tracked (`docs/development.md` records whether continuous native generation is on). iOS is not a target: `ios/` and the iOS keys in `app.json` stay so it can be regenerated later.
+- `android/` is generated from `app.json`, `app.config.js`, `config/` and `plugins/`. Change native code only there, never by hand in `android/` or `ios/`, then run `yarn prebuild`; while `android/` is tracked, commit the regenerated tree with the change that caused it. Native patches to dependencies live in `patches/expo-native/`, hash-guarded by `postinstall`. iOS is not a target: the iOS keys in `app.json` stay so it can be regenerated later.
 - Android builds need JDK 17: `export JAVA_HOME=$(/usr/libexec/java_home -v 17)`. Android Studio's bundled JBR 25 fails with a misleading CMake error.
 - Every prebuild deletes `android/keystore.properties`. Production builds sign with EAS remote credentials; for a local signed build copy your private `keystore.properties` back after prebuild and never commit it or the keystore.
 - Launch the app with `adb shell am start -n io.github.kunal26das.yify/.MainActivity`, never with `adb shell monkey`.
@@ -65,7 +65,7 @@ CI (`.github/workflows/ci.yml`) runs the first six rows as `Typecheck and tests`
 
 ## Monetization rules
 
-- Yify Plus is the `remove_ads` entitlement on the existing Play subscriptions; the app reads only that entitlement and the current offering's monthly and annual packages, never prices or product ids. Benefits: no Yify ads on Android, unlimited lists (free keeps 3), the year in review, accent themes. Android purchases need no sign-in.
+- Yify Plus is the `remove_ads` entitlement on the existing Play subscriptions; the app reads only that entitlement and the current offering's monthly and annual packages, never prices or product ids. Benefits: no Yify ads on Android, unlimited lists (free keeps 3), the year in review, accent themes. Android purchases need no sign-in. Other features gate through `src/features/monetization/public/plus.ts`. [docs/monetization.md](docs/monetization.md) has the catalog, identity model and console procedures.
 - The paywall opens only from the You card, `/plus` and the four contextual moments (fourth list, insights, the "Ad-free with Plus" row, an accent swatch). No automatic pop-ups.
 - Ad pacing constants live only in `src/features/monetization/ads/adPolicy.ts`. One interstitial, Android only, on the tap that opens a title, before navigation.
 - Never show an ad on or around a YouTube player, never on or after the Play trailer button, never on app start or a deep link.
@@ -80,7 +80,7 @@ CI (`.github/workflows/ci.yml`) runs the first six rows as `Typecheck and tests`
 - Expected failures go through `reportOperation()` (`src/core/platform/telemetry/operations.ts`) as metrics; only unexpected outcomes become Sentry error events.
 - Never log a client-side `purchase` or `ad_impression`: RevenueCat and AdMob send those.
 - Google Analytics, Sentry metrics and traces, and the RevenueCat instance-ID link run only with analytics consent, which is off until the user allows it. Crash and error reports stay on, scrubbed, without stored IPs.
-- Events come only from the typed catalog in `src/core/platform/telemetry/events.ts`: no titles, search text, notes or other free text.
+- Events come only from the typed catalog in `src/core/platform/telemetry/events.ts`: no titles, search text, notes or other free text. Firebase reserves some names (the Play update event is `store_update`, not `app_update`). [docs/telemetry.md](docs/telemetry.md) has the catalog, funnels, alerts and the emulator-farm signatures.
 
 ## Web
 
@@ -91,7 +91,7 @@ CI (`.github/workflows/ci.yml`) runs the first six rows as `Typecheck and tests`
 
 ## Releases
 
-- [docs/releases.md](docs/releases.md) is the procedure.
+- [docs/releases.md](docs/releases.md) is the procedure: store releases, OTA updates, web deploys, halt criteria and rollbacks.
 - The runtime is the `package.json` `version` string, so bump `version` (and `versionCode`, and `APP_VERSION`, which a test keeps equal) whenever native code changes: dependencies, `app.json`, `app.config.js`, `plugins/`, `patches/` or tracked `android/`. A `versionCode` is never reused.
 - OTA updates go only through `scripts/eas.sh`, which refuses to publish when native inputs changed since the `android-v<version>` tag.
 - Deploy the Firestore rules, and verify the live ruleset, before any release that changes sync.
@@ -112,5 +112,5 @@ Cleanup is part of finishing every task:
 
 - Reuse a suitable existing checkout. After a pull request merges or is intentionally closed, stop the helpers you started (dev servers, emulators) by their process id and remove the temporary worktree.
 - Inspect tracked, untracked and needed ignored files before removal; preserve unfinished work, credentials and release evidence. Never force-remove a dirty worktree or discard unrelated changes to clean up.
-- Delete merged local and remote branches, then prune stale remote references. Keep `main`, open pull request branches, branches still owned by an active task and the retained `release/*` update-source branches.
+- Delete merged local and remote branches, then prune stale remote references. Keep `main`, open pull request branches, branches still owned by an active task, and `release/*` branches that hold the source of a published OTA update.
 - Report anything deliberately kept and why.

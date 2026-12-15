@@ -23,7 +23,7 @@ The **Android app** shows one kind of ad: an occasional full-screen AdMob inters
 
 ## Privacy
 
-Usage analytics (Google Analytics for Firebase) is off until you allow it. Crash and error reports go to Sentry, scrubbed of personal details and without stored IP addresses. Your library stays on your device unless you sign in. The app reaches TMDB only through its own API, so your device never sends catalog requests to TMDB. Read the [privacy policy](https://yify.expo.app/privacy.html), the [terms](https://yify.expo.app/terms.html) and [how to delete your account](https://yify.expo.app/delete-account.html).
+Usage analytics (Google Analytics for Firebase) is off until you allow it. Crash and error reports go to Sentry, scrubbed of personal details and without stored IP addresses. Your library stays on your device unless you sign in. Catalog data comes through Yify's own API, so your device sends no catalog requests to TMDB; posters and logos load from TMDB's image servers. Read the [privacy policy](https://yify.expo.app/privacy.html), the [terms](https://yify.expo.app/terms.html) and [how to delete your account](https://yify.expo.app/delete-account.html).
 
 ## Data sources
 
@@ -62,7 +62,8 @@ yarn web
 - [docs/releases.md](docs/releases.md): store releases, OTA updates, web deploys and rollbacks.
 - [docs/monetization.md](docs/monetization.md): Yify Plus, purchase flows, ads and console procedures.
 - [docs/telemetry.md](docs/telemetry.md): consent, the analytics event catalog, funnels, KPIs and Sentry alerts.
-- [docs/library.md](docs/library.md) and [docs/where-to-watch.md](docs/where-to-watch.md): how the library, sync and streaming availability work.
+- [docs/library.md](docs/library.md): the library sections, sync, the move from Yify 1.x and account deletion.
+- [docs/where-to-watch.md](docs/where-to-watch.md): streaming availability, the country and your services.
 - [docs/privacy-processing-register.md](docs/privacy-processing-register.md) and [docs/privacy-requests.md](docs/privacy-requests.md): privacy operations.
 
 Yify 1.x is the git tag `v1-baseline`.
