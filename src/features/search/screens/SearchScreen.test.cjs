@@ -467,7 +467,7 @@ test('switching Type to People clears the other filters with a short snackbar', 
   assert.equal(s.showSnackbar.calls.length, 1);
 });
 
-test('the Type sheet keeps the query and supported genres when switching between movies and TV', (t) => {
+test('the Type sheet writes only the type: it keeps the query and supported genres, and All keeps browsing with the filters', (t) => {
   const s = setup(t, {params: {q: 'dune'}});
   tap(s.root, 'Type: any');
   tap(s.root, 'TV shows');
@@ -484,7 +484,15 @@ test('the Type sheet keeps the query and supported genres when switching between
   assert.equal(s.lastWrite().genres, '16');
   tap(s.root, 'Type: TV shows');
   tap(s.root, 'All');
-  assert.deepEqual(s.route.get(), {});
+  assert.deepEqual(s.route.get(), {genres: '16'});
+  assert.deepEqual(chipNames(s.root), ['Type: Movies', 'Genre: Animation', 'Year: any', 'Rating: any', 'On my services']);
+  s.run(() => s.route.replace({type: 'tv', sort: 'rating'}));
+  tap(s.root, 'Type: TV shows');
+  tap(s.root, 'All');
+  assert.deepEqual(s.route.get(), {sort: 'rating'});
+  assert.equal(filterBar(s.root), null);
+  assert.ok(texts(s.root).includes('Trending this week'));
+  assert.equal(s.showSnackbar.calls.length, 0);
 });
 
 test('the Genre, Year, Rating and Sort sheets write their params and close', (t) => {

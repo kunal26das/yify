@@ -113,11 +113,8 @@ export function withType(state: SearchUrlState, type: SearchType, genres: readon
   if (type === 'person') {
     return {state: {...DEFAULT_SEARCH_URL_STATE, q: state.q, type}, clearedFilters: hasFilters(state)};
   }
-  if (type === 'all' && !hasQuery(state)) {
-    return {state: {...DEFAULT_SEARCH_URL_STATE, type}, clearedFilters: false};
-  }
-  if (type === 'all') return {state: {...state, type}, clearedFilters: false};
-  return {state: {...state, type, genres: supportedGenres(state.genres, genres, type)}, clearedFilters: false};
+  const next: SearchUrlState = {...state, type};
+  return {state: {...next, genres: supportedGenres(state.genres, genres, browseType(next))}, clearedFilters: false};
 }
 
 export function withGenre(state: SearchUrlState, id: number | null): SearchUrlState {
