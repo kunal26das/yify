@@ -1,6 +1,6 @@
 import {notFound, queryParams, v1IdParam} from '@/server/http/params';
 import {KB, withApi} from '@/server/http/respond';
-import {legacyMovieResponse} from '@/server/lookups';
+import {legacyMovieResponse} from '@/server/legacy/movieResponse';
 
 export const legacyMovieRoute = withApi('legacy-movie', {deadlineMs: 12_000, maxBytes: 4 * KB}, async ({url, params, signal, budget}) => {
   queryParams(url, []);

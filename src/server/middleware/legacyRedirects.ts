@@ -5,7 +5,8 @@ import {searchPath} from '@/core/domain/search';
 import {createAdmission} from '@/server/http/admission';
 import {timer} from '@/server/http/clock';
 import {createFetchBudget} from '@/server/http/upstream';
-import {findLookup, legacyMovieResponse} from '@/server/lookups';
+import {legacyMovieResponse} from '@/server/legacy/movieResponse';
+import {findLookup} from '@/server/lookups';
 import {titlePath} from '@/server/tmdb/project';
 
 export const LOOKUP_BUDGET_MS = 5000;
