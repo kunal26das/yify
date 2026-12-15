@@ -1,30 +1,41 @@
+import type {Preferences} from '@/core/domain/preferences';
 import type {RegionCode} from '@/core/domain/providers';
-import {deviceRegion} from '@/core/platform/locale';
+import type {DetectedRegion} from '@/core/storage/keys';
+import {kv} from '@/core/storage/kv';
+import {useStore} from '@/core/store/createStore';
+import {initialDetection, regionProbe} from '../platform/regionProbe';
+import type {RegionSource} from '../regionDetection';
+import {createDetectedRegionStore, effectiveRegion, regionSource} from '../regionDetection';
 import {getPreferences, usePreferences} from './preferences';
 
-let detected: RegionCode | null = null;
+const detected = createDetectedRegionStore({kv, probe: regionProbe, initial: initialDetection});
 
-function localeRegion(): RegionCode {
-  detected ??= deviceRegion();
-  return detected;
-}
-
-function selectRegion(preferences: {region: RegionCode | null}): RegionCode | null {
+function selectManual(preferences: Preferences): RegionCode | null {
   return preferences.region;
 }
 
+function selectDetected(value: DetectedRegion | null): DetectedRegion | null {
+  return value;
+}
+
+export function useDetectedRegion(): DetectedRegion | null {
+  return useStore(detected.store, selectDetected);
+}
+
 export function useEffectiveRegion(): RegionCode {
-  return usePreferences(selectRegion) ?? localeRegion();
+  const manual = usePreferences(selectManual);
+  const automatic = useDetectedRegion();
+  return effectiveRegion(manual, automatic?.code ?? null);
 }
 
 export function getEffectiveRegion(): RegionCode {
-  return getPreferences().region ?? localeRegion();
+  return effectiveRegion(getPreferences().region, detected.get()?.code ?? null);
 }
 
-export function useRegionSource(): 'manual' | 'locale' | 'geo' | 'default' {
-  return usePreferences(selectRegion) === null ? 'locale' : 'manual';
+export function useRegionSource(): RegionSource {
+  return regionSource(usePreferences(selectManual), useDetectedRegion());
 }
 
 export function startRegionDetection(): void {
-  return;
+  void detected.start();
 }

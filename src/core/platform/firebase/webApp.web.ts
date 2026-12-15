@@ -11,6 +11,8 @@ const FALLBACK_CONFIG = {
   measurementId: 'G-ZJMYLR7FLW',
 };
 
+const LOOPBACK_EMULATOR = /^http:\/\/(?:127\.0\.0\.1|localhost):\d{2,5}$/;
+
 let pending: Promise<FirebaseApp | null> | null = null;
 
 export function firebaseAuthDomain(host: string | null | undefined): string {
@@ -19,9 +21,17 @@ export function firebaseAuthDomain(host: string | null | undefined): string {
   return process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN || FALLBACK_CONFIG.authDomain;
 }
 
+export function firebaseApiKey(): string | null {
+  return process.env.EXPO_PUBLIC_FIREBASE_API_KEY || FALLBACK_CONFIG.apiKey;
+}
+
+export function firebaseAuthEmulatorUrl(value: string | undefined = process.env.EXPO_PUBLIC_FIREBASE_AUTH_EMULATOR_URL): string | null {
+  return value !== undefined && LOOPBACK_EMULATOR.test(value) ? value : null;
+}
+
 export function firebaseWebConfig(host: string | null | undefined): FirebaseOptions {
   return {
-    apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY || FALLBACK_CONFIG.apiKey,
+    apiKey: firebaseApiKey() ?? FALLBACK_CONFIG.apiKey,
     authDomain: firebaseAuthDomain(host),
     projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID || FALLBACK_CONFIG.projectId,
     storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET || FALLBACK_CONFIG.storageBucket,
