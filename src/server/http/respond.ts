@@ -4,7 +4,7 @@ import type {AdmissionPool} from './admission';
 import {createAdmission} from './admission';
 import type {CachePolicyName} from './cachePolicy';
 import {CACHE_POLICIES, errorCacheControl} from './cachePolicy';
-import {clock} from './clock';
+import {clock, timer} from './clock';
 import {assertActive, DeadlineError, startDeadline} from './deadline';
 import {logLine} from './log';
 import {MAX_BODY_BYTES, readJsonBody, RequestError} from './params';
@@ -164,12 +164,20 @@ function renderBytes(result: BytesResult): Rendered {
   return {response: new Response(result.body, {status: 200, headers}), source};
 }
 
+export const BODY_READ_MS = 5_000;
+
 async function bodyWithinDeadline(request: Request, signal: AbortSignal, release: () => void): Promise<unknown> {
-  signal.addEventListener('abort', release, {once: true});
+  const bodyTimer = timer(BODY_READ_MS);
+  const bodySignal = AbortSignal.any([signal, bodyTimer.signal]);
+  bodySignal.addEventListener('abort', release, {once: true});
   try {
-    return await readJsonBody(request, MAX_BODY_BYTES, signal);
+    return await readJsonBody(request, MAX_BODY_BYTES, bodySignal);
+  } catch (error) {
+    if (bodyTimer.signal.aborted && !signal.aborted) throw new DeadlineError();
+    throw error;
   } finally {
-    signal.removeEventListener('abort', release);
+    bodyTimer.cancel();
+    bodySignal.removeEventListener('abort', release);
   }
 }
 

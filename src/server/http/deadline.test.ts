@@ -8,7 +8,7 @@ import type {FetchStub} from '@/server/testing/fetchStub';
 import {resetServerState, stubFetch} from '@/server/testing/fetchStub';
 import {assertActive, DeadlineError, linkSignals, startDeadline, withSignal} from './deadline';
 import {fetchJson} from './fetchJson';
-import {KB, withApi} from './respond';
+import {BODY_READ_MS, KB, withApi} from './respond';
 import {getServerState} from './state';
 import {UpstreamError} from './upstream';
 
@@ -299,6 +299,59 @@ test('a POST body that stalls past the deadline answers 504, is cancelled and re
   assert.deepEqual(bodies.map((body) => body.cancels()), Array.from({length: 16}, () => 1));
   assert.equal((await genres(request('/api/v2/genres'), {})).status, 200);
   assert.equal(reached, 0);
+});
+
+test('a POST body that stalls for BODY_READ_MS answers 504 and returns its lease long before the route deadline', async () => {
+  let reached = 0;
+  const route = withApi('availability', {deadlineMs: 20_000, maxBytes: KB, cost: () => 1}, async () => {
+    reached += 1;
+    return {body: {}, policy: 'availability'};
+  });
+  const body = stalledBody();
+  const pending = route(post(body.stream), {});
+  await fake.advance(0);
+  assert.deepEqual([active(), isolateActive()], [1, 1]);
+  await fake.advance(BODY_READ_MS - 1);
+  assert.deepEqual([active(), isolateActive()], [1, 1]);
+  await fake.advance(1);
+  const response = await pending;
+  assert.deepEqual([active(), isolateActive()], [0, 0]);
+  assert.equal(fake.now() - Date.UTC(2026, 11, 15, 10, 0, 0), BODY_READ_MS);
+  assert.equal(response.status, 504);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal(response.headers.get('retry-after'), '10');
+  assert.deepEqual(await response.json(), {error: {code: 'upstream_timeout', message: 'The request took too long.', retryAfterSeconds: 10}});
+  assert.equal(body.cancels(), 1);
+  assert.equal(reached, 0);
+  assert.equal(fake.pending(), 0);
+});
+
+test('a slow POST body that completes inside BODY_READ_MS still reaches the handler', async () => {
+  const chunks = ['{"region":', '"IN",', '"keys":[]}'];
+  let index = 0;
+  const slow = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      return new Promise<void>((resolve) => {
+        fake.schedule(() => {
+          controller.enqueue(new TextEncoder().encode(chunks[index]));
+          index += 1;
+          if (index === chunks.length) controller.close();
+          resolve();
+        }, (BODY_READ_MS - 200) / chunks.length);
+      });
+    },
+  }, {highWaterMark: 0});
+  let seen: unknown;
+  const route = withApi('availability', {deadlineMs: 20_000, maxBytes: KB, cost: () => 1}, async ({body}) => {
+    seen = body;
+    return {body: {}, policy: 'availability'};
+  });
+  const pending = route(post(slow), {});
+  await fake.advance(BODY_READ_MS);
+  assert.equal((await pending).status, 200);
+  assert.deepEqual(seen, {region: 'IN', keys: []});
+  assert.deepEqual([active(), isolateActive()], [0, 0]);
+  assert.equal(fake.pending(), 0);
 });
 
 test('the lease returns at the deadline even when a cancelled body read never settles', async () => {
