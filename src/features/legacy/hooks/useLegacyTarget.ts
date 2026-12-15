@@ -10,13 +10,14 @@ interface ResolutionQuery {
   data: FindResponse | LegacyMovieResponse | undefined;
   error: unknown;
   isError: boolean;
+  isFetching: boolean;
   refetch: () => Promise<unknown>;
 }
 
 function targetOf(enabled: boolean, query: ResolutionQuery): LegacyTarget {
   if (!enabled) return {state: 'old-link'};
   if (query.data !== undefined) return {state: 'resolved', href: titleHref(query.data.match.key, query.data.match.slug)};
-  if (!query.isError) return {state: 'resolving'};
+  if (!query.isError || query.isFetching) return {state: 'resolving'};
   if (isFinalMiss(query.error)) return {state: 'old-link'};
   return {state: 'error', retry: () => void query.refetch()};
 }
