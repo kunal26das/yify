@@ -10,8 +10,7 @@ import {Icon} from '@/core/ui/components/Icon';
 import {mediaCardFacts, mediaCardName} from '@/core/ui/components/MediaCard';
 import {isRatingShown} from '@/core/ui/components/RatingBadge';
 import {Skeleton} from '@/core/ui/components/Skeleton';
-import {Tag} from '@/core/ui/components/Tag';
-import {Text} from '@/core/ui/components/Text';
+import {Heading, Text} from '@/core/ui/components/Text';
 import {Touchable} from '@/core/ui/components/Touchable';
 import {VisuallyHidden} from '@/core/ui/components/VisuallyHidden';
 import {formatRating} from '@/core/ui/format';
@@ -23,15 +22,15 @@ import {featuredMetaParts} from '../featuredMeta';
 import {toggleFeaturedWatchlist} from '../featuredWatchlist';
 import {useSectionGutter} from '../hooks/useSectionGutter';
 
-export const FEATURED_IMAGE_SHARE = '42%';
-export const FEATURED_IMAGE_MAX_WIDTH = 560;
+export const FEATURED_IMAGE_SHARE = '40%';
+export const FEATURED_IMAGE_MAX_WIDTH = 400;
 
 export interface FeaturedTitleProps {
   hero: HeroItem;
   details: TitleDetails | null;
   windowClass: WindowClass;
   onOpen: (item: MediaCardItem) => void;
-  onPlayTrailer: () => void;
+  onPlayTrailer: (hero: HeroItem) => void;
 }
 
 export function featuredName(hero: HeroItem): string {
@@ -56,12 +55,12 @@ function MetaLine({parts, rating, votes}: {parts: readonly string[]; rating: num
   );
 }
 
-function FeaturedActions({hero, onPlayTrailer}: {hero: HeroItem; onPlayTrailer: () => void}) {
+function FeaturedActions({hero, onPlayTrailer}: {hero: HeroItem; onPlayTrailer: (hero: HeroItem) => void}) {
   const theme = useTheme();
   const inWatchlist = useInWatchlist(hero.key);
   return (
     <View style={[styles.actions, {gap: theme.space.sm}]}>
-      {hero.trailer ? <Button label={HOME_COPY.playTrailer} icon="play_arrow" onPress={onPlayTrailer}/> : null}
+      {hero.trailer ? <Button label={HOME_COPY.playTrailer} icon="play_arrow" onPress={() => onPlayTrailer(hero)}/> : null}
       <Button
         variant="tonal"
         label={inWatchlist ? HOME_COPY.onWatchlist : HOME_COPY.watchlist}
@@ -85,21 +84,19 @@ export function FeaturedTitle({hero, details, windowClass, onOpen, onPlayTrailer
   const artwork = (
     <Artwork kind="backdrop" path={hero.backdropPath} size="w780" width="100%" alt="" decorative fallbackLabel={hero.title} priority="high"/>
   );
-  const heading = (
-    <>
-      <Tag label={HOME_COPY.featuredEyebrow}/>
-      <Text variant={wide ? 'displaySmall' : 'headlineSmall'} numberOfLines={2}>{hero.title}</Text>
-      <MetaLine parts={parts} rating={hero.rating} votes={hero.voteCount}/>
-      {wide && hero.overview ? <Text variant="bodyLarge" color="onSurfaceVariant" numberOfLines={3}>{hero.overview}</Text> : null}
-    </>
-  );
+  const eyebrow = <Text variant="labelMedium" color="onSurfaceVariant">{HOME_COPY.featuredEyebrow}</Text>;
+  const meta = <MetaLine parts={parts} rating={hero.rating} votes={hero.voteCount}/>;
 
   if (!wide) {
     return (
       <View style={[gutter, {gap: theme.space.lg}]}>
         <Touchable href={href} onPress={open} aria-label={name} shape="medium" style={{gap: theme.space.md}}>
           {artwork}
-          <View style={{gap: theme.space.xs}}>{heading}</View>
+          <View style={{gap: theme.space.xs}}>
+            {eyebrow}
+            <Heading level={2} variant="headlineSmall" numberOfLines={2}>{hero.title}</Heading>
+            {meta}
+          </View>
         </Touchable>
         <FeaturedActions hero={hero} onPlayTrailer={onPlayTrailer}/>
       </View>
@@ -109,8 +106,11 @@ export function FeaturedTitle({hero, details, windowClass, onOpen, onPlayTrailer
   return (
     <View style={[gutter, styles.row, {gap: theme.space.xl}]}>
       <View style={[styles.column, {gap: theme.space.lg}]}>
-        <Touchable href={href} onPress={open} aria-label={name} shape="small" style={{gap: theme.space.sm}}>
-          {heading}
+        <Touchable href={href} onPress={open} aria-label={name} shape="small" style={{gap: theme.space.xs}}>
+          {eyebrow}
+          <Heading level={2} variant="displaySmall" numberOfLines={2}>{hero.title}</Heading>
+          {meta}
+          {hero.overview ? <Text variant="bodyLarge" color="onSurfaceVariant" numberOfLines={3}>{hero.overview}</Text> : null}
         </Touchable>
         <FeaturedActions hero={hero} onPlayTrailer={onPlayTrailer}/>
       </View>
@@ -135,8 +135,8 @@ export function FeaturedSkeleton({windowClass}: {windowClass: WindowClass | null
   const image = <Skeleton shape="rect" width="100%" aspectRatio={16 / 9}/>;
   const text = (
     <View style={{gap: theme.space.sm}}>
-      <Skeleton shape="rect" width={112} height={20} radius="extraSmall"/>
-      <Skeleton shape="text" width="80%" height={28}/>
+      <Skeleton shape="text" width={112}/>
+      <Skeleton shape="text" width="70%" height={24}/>
       <Skeleton shape="text" width="45%"/>
       <View style={[styles.actions, {gap: theme.space.sm, paddingTop: theme.space.sm}]}>
         <Skeleton shape="rect" width={136} height={40} radius="full"/>
@@ -148,7 +148,7 @@ export function FeaturedSkeleton({windowClass}: {windowClass: WindowClass | null
   if (windowClass === null) {
     layout = (
       <View style={[styles.adaptive, {gap: theme.space.xl}]}>
-        <View style={styles.adaptiveImage}>{image}</View>
+        <View style={[styles.adaptiveImage, {maxWidth: FEATURED_IMAGE_MAX_WIDTH}]}>{image}</View>
         <View style={styles.adaptiveText}>{text}</View>
       </View>
     );
@@ -176,7 +176,7 @@ const styles = StyleSheet.create({
   row: {flexDirection: 'row', alignItems: 'center'},
   column: {flex: 1, minWidth: 0},
   image: {flexShrink: 0},
-  adaptive: {flexDirection: 'row-reverse', flexWrap: 'wrap'},
-  adaptiveImage: {flexGrow: 1, flexShrink: 1, flexBasis: 480},
-  adaptiveText: {flexGrow: 1, flexShrink: 1, flexBasis: 360},
+  adaptive: {flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'center'},
+  adaptiveImage: {flexGrow: 1, flexShrink: 1, flexBasis: 280},
+  adaptiveText: {flexGrow: 999, flexShrink: 1, flexBasis: 360},
 });

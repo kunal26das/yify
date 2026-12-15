@@ -32,7 +32,6 @@ export function useHome(): HomeState {
   const options = useMemo(() => homeQueryOptions(region), [region]);
   const query = useQuery({...options, enabled: hydrated});
   const data = hydrated ? query.data : undefined;
-  const updatedAt = query.dataUpdatedAt;
   const signals: HomeQuerySignals = {
     hasData: data !== undefined,
     fromSnapshot: data !== undefined && client.getQueryState(options.queryKey)?.dataUpdateCount === 0,
@@ -46,7 +45,7 @@ export function useHome(): HomeState {
     region,
     data,
     page: hydrated ? homePage(signals) : 'loading',
-    notice: kind === null ? null : {kind, savedAt: updatedAt},
+    notice: kind === null ? null : {kind, savedAt: query.dataUpdatedAt},
     refreshFailedAt: refreshFailed(signals) ? query.errorUpdatedAt : null,
     retry: () => {
       void refetch();
