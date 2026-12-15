@@ -1,0 +1,23 @@
+{
+  "status": "ok",
+  "status_message": "Query was successful",
+  "data": {
+    "parental_guides_count": 2,
+    "parental_guides": [
+      {
+        "type": "Violence",
+        "parental_guide_text": "Frequent battle scenes with fantasy violence."
+      },
+      {
+        "type": "Profanity",
+        "parental_guide_text": "Some mild language."
+      }
+    ]
+  },
+  "@meta": {
+    "server_time": 1765792800,
+    "server_timezone": "CET",
+    "api_version": 2,
+    "execution_time": "0 ms"
+  }
+}

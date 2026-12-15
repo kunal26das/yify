@@ -1,0 +1,167 @@
+{
+  "status": "ok",
+  "status_message": "Query was successful",
+  "data": {
+    "movie_count": 2,
+    "movies": [
+      {
+        "id": 1606,
+        "url": "https://catalog.example.org/movies/the-matrix-1999",
+        "imdb_code": "tt0133093",
+        "title": "The Matrix",
+        "title_english": "The Matrix",
+        "title_long": "The Matrix (1999)",
+        "slug": "the-matrix-1999",
+        "year": 1999,
+        "rating": 8.7,
+        "runtime": 136,
+        "genres": [
+          "Action",
+          "Sci-Fi"
+        ],
+        "summary": "A computer hacker learns about the true nature of his reality.",
+        "description_full": "A computer hacker learns about the true nature of his reality.",
+        "synopsis": "A computer hacker learns about the true nature of his reality.",
+        "yt_trailer_code": "vKQi3bBA1y8",
+        "language": "en",
+        "mpa_rating": "R",
+        "background_image": "https://artwork.example.org/assets/images/movie/the-matrix-1999/background.jpg",
+        "background_image_original": "https://artwork.example.org/assets/images/movie/the-matrix-1999/background-original.jpg",
+        "small_cover_image": "https://artwork.example.org/assets/images/movie/the-matrix-1999/small-cover.jpg",
+        "medium_cover_image": "https://artwork.example.org/assets/images/movie/the-matrix-1999/medium-cover.jpg",
+        "large_cover_image": "https://artwork.example.org/assets/images/movie/the-matrix-1999/large-cover.jpg",
+        "state": "ok",
+        "torrents": [
+          {
+            "url": "https://example.invalid/t.torrent",
+            "hash": "0000000000000000000000000000000000000000",
+            "quality": "720p",
+            "type": "web",
+            "is_repack": "0",
+            "video_codec": "x264",
+            "bit_depth": "8",
+            "audio_channels": "2.0",
+            "seeds": 0,
+            "peers": 0,
+            "size": "1.2 GB",
+            "size_bytes": 0,
+            "date_uploaded": "2020-01-01 00:00:00",
+            "date_uploaded_unix": 1577836800
+          },
+          {
+            "url": "https://example.invalid/t.torrent",
+            "hash": "0000000000000000000000000000000000000000",
+            "quality": "1080p",
+            "type": "web",
+            "is_repack": "0",
+            "video_codec": "x264",
+            "bit_depth": "8",
+            "audio_channels": "2.0",
+            "seeds": 0,
+            "peers": 0,
+            "size": "2.4 GB",
+            "size_bytes": 0,
+            "date_uploaded": "2020-01-01 00:00:00",
+            "date_uploaded_unix": 1577836800
+          }
+        ],
+        "date_uploaded": "2020-01-01 00:00:00",
+        "date_uploaded_unix": 1577836800
+      },
+      {
+        "id": 5523,
+        "url": "https://catalog.example.org/movies/home-2015",
+        "imdb_code": "tt2224026",
+        "title": "Home",
+        "title_english": "Home",
+        "title_long": "Home (2015)",
+        "slug": "home-2015",
+        "year": 2015,
+        "rating": 6.7,
+        "runtime": 94,
+        "genres": [
+          "Animation",
+          "Comedy",
+          "Family"
+        ],
+        "summary": "An alien on the run from his own people makes friends with a girl.",
+        "description_full": "An alien on the run from his own people makes friends with a girl.",
+        "synopsis": "An alien on the run from his own people makes friends with a girl.",
+        "yt_trailer_code": "MyqZf8LiWvM",
+        "language": "en",
+        "mpa_rating": "PG",
+        "background_image": "https://artwork.example.org/assets/images/movie/home-2015/background.jpg",
+        "background_image_original": "https://artwork.example.org/assets/images/movie/home-2015/background-original.jpg",
+        "small_cover_image": "https://artwork.example.org/assets/images/movie/home-2015/small-cover.jpg",
+        "medium_cover_image": "https://artwork.example.org/assets/images/movie/home-2015/medium-cover.jpg",
+        "large_cover_image": "https://artwork.example.org/assets/images/movie/home-2015/large-cover.jpg",
+        "state": "ok",
+        "torrents": [
+          {
+            "url": "https://example.invalid/t.torrent",
+            "hash": "0000000000000000000000000000000000000000",
+            "quality": "720p",
+            "type": "web",
+            "is_repack": "0",
+            "video_codec": "x264",
+            "bit_depth": "8",
+            "audio_channels": "2.0",
+            "seeds": 0,
+            "peers": 0,
+            "size": "1.2 GB",
+            "size_bytes": 0,
+            "date_uploaded": "2020-01-01 00:00:00",
+            "date_uploaded_unix": 1577836800
+          },
+          {
+            "url": "https://example.invalid/t.torrent",
+            "hash": "0000000000000000000000000000000000000000",
+            "quality": "1080p",
+            "type": "web",
+            "is_repack": "0",
+            "video_codec": "x264",
+            "bit_depth": "8",
+            "audio_channels": "2.0",
+            "seeds": 0,
+            "peers": 0,
+            "size": "2.4 GB",
+            "size_bytes": 0,
+            "date_uploaded": "2020-01-01 00:00:00",
+            "date_uploaded_unix": 1577836800
+          }
+        ],
+        "date_uploaded": "2020-01-01 00:00:00",
+        "date_uploaded_unix": 1577836800,
+        "download_count": 123456,
+        "like_count": 4321,
+        "description_intro": "An alien on the run from his own people makes friends with a girl.",
+        "medium_screenshot_image1": "https://artwork.example.org/assets/images/movie/home-2015/medium-screenshot1.jpg",
+        "medium_screenshot_image2": "https://artwork.example.org/assets/images/movie/home-2015/medium-screenshot2.jpg",
+        "medium_screenshot_image3": "https://artwork.example.org/assets/images/movie/home-2015/medium-screenshot3.jpg",
+        "large_screenshot_image1": "https://artwork.example.org/assets/images/movie/home-2015/large-screenshot1.jpg",
+        "large_screenshot_image2": "https://artwork.example.org/assets/images/movie/home-2015/large-screenshot2.jpg",
+        "large_screenshot_image3": "https://artwork.example.org/assets/images/movie/home-2015/large-screenshot3.jpg",
+        "cast": [
+          {
+            "name": "Robert Downey Jr.",
+            "character_name": "Tony Stark",
+            "url_small_image": "https://artwork.example.org/assets/images/movie/cast/nm0000375.jpg",
+            "imdb_code": "0000375"
+          },
+          {
+            "name": "Chris Hemsworth",
+            "character_name": "Thor",
+            "url_small_image": "https://artwork.example.org/assets/images/movie/cast/nm1165110.jpg",
+            "imdb_code": "1165110"
+          }
+        ]
+      }
+    ]
+  },
+  "@meta": {
+    "server_time": 1765792800,
+    "server_timezone": "CET",
+    "api_version": 2,
+    "execution_time": "0 ms"
+  }
+}
