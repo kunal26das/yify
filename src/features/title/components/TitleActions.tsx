@@ -5,6 +5,7 @@ import {toggleProps} from '@/core/ui/a11y';
 import {Button} from '@/core/ui/components/Button';
 import {Icon} from '@/core/ui/components/Icon';
 import {IconButton} from '@/core/ui/components/IconButton';
+import {railGutter} from '@/core/ui/components/Rail';
 import {Skeleton} from '@/core/ui/components/Skeleton';
 import {Text} from '@/core/ui/components/Text';
 import {Touchable} from '@/core/ui/components/Touchable';
@@ -15,11 +16,11 @@ import {TITLE_COPY} from '../titleModel';
 
 export interface TitleActionsProps {
   windowClass: WindowClass;
-  status: 'loading' | 'ready';
+  loading: boolean;
   hasTrailer: boolean;
   inWatchlist: boolean;
   watched: boolean;
-  shareInRow: boolean;
+  showMore: boolean;
   onPlay: () => void;
   onToggleWatchlist: () => void;
   onWatched: () => void;
@@ -30,18 +31,20 @@ export interface TitleActionsProps {
 }
 
 export const ACTION_HEIGHT = 64;
-const LOG_DETAILS = 'logWithDetails';
+export const PLAY_HEIGHT = 48;
+export const LOG_WITH_DETAILS_ACTION = 'logWithDetails';
 
 interface LabelledActionProps {
   icon: IconName;
   label: string;
   onPress: () => void;
   pressed?: boolean;
+  filled?: boolean;
   onLongPress?: () => void;
   extraAction?: {name: string; label: string; run: () => void};
 }
 
-function LabelledAction({icon, label, onPress, pressed, onLongPress, extraAction}: LabelledActionProps) {
+function LabelledAction({icon, label, onPress, pressed, filled = false, onLongPress, extraAction}: LabelledActionProps) {
   const theme = useTheme();
   const toggle = pressed === undefined ? {} : toggleProps(pressed);
   const onAccessibilityAction = (event: AccessibilityActionEvent) => {
@@ -57,20 +60,19 @@ function LabelledAction({icon, label, onPress, pressed, onLongPress, extraAction
       aria-label={label}
       shape="medium"
       contentColor="onSurface"
-      style={[styles.labelled, {minHeight: ACTION_HEIGHT, gap: theme.space.xs, paddingVertical: theme.space.sm}]}
+      style={[styles.labelled, {minHeight: ACTION_HEIGHT, gap: theme.space.xs, paddingVertical: theme.space.xs}]}
     >
-      <Icon name={icon} size={24} filled={pressed === true} color={pressed === true ? 'primary' : 'onSurfaceVariant'}/>
+      <Icon name={icon} size={24} filled={filled} color={filled ? 'primary' : 'onSurfaceVariant'}/>
       <Text variant="labelMedium" align="center" numberOfLines={2}>{label}</Text>
     </Touchable>
   );
 }
 
-function ActionSkeleton({windowClass}: {windowClass: WindowClass}) {
+function ActionsSkeleton({windowClass, hasTrailer}: {windowClass: WindowClass; hasTrailer: boolean}) {
   const theme = useTheme();
-  const gutter = theme.layout.gutter[windowClass];
   return (
-    <View aria-hidden style={{gap: theme.space.sm, paddingHorizontal: gutter}}>
-      <Skeleton shape="rect" width="100%" height={48} radius="full"/>
+    <View aria-hidden style={[{gap: theme.space.sm}, railGutter(theme.layout.gutter[windowClass])]}>
+      {hasTrailer ? <Skeleton shape="rect" width="100%" height={PLAY_HEIGHT} radius="full"/> : null}
       <Skeleton shape="rect" width="100%" height={ACTION_HEIGHT} radius="medium"/>
     </View>
   );
@@ -78,34 +80,35 @@ function ActionSkeleton({windowClass}: {windowClass: WindowClass}) {
 
 export function TitleActions(props: TitleActionsProps): JSX.Element {
   const theme = useTheme();
-  const {windowClass, status, hasTrailer, inWatchlist, watched, shareInRow} = props;
-  if (status === 'loading') return <ActionSkeleton windowClass={windowClass}/>;
-  const gutter = theme.layout.gutter[windowClass];
+  const {windowClass, loading, hasTrailer, inWatchlist, watched, showMore} = props;
+  if (loading) return <ActionsSkeleton windowClass={windowClass} hasTrailer={windowClass === 'compact'}/>;
+  const gutter = railGutter(theme.layout.gutter[windowClass]);
   const watchlistLabel = inWatchlist ? TITLE_COPY.watchlistOn : TITLE_COPY.watchlistOff;
   const watchedLabel = watched ? TITLE_COPY.watchedOn : TITLE_COPY.watchedOff;
-  const details = {name: LOG_DETAILS, label: TITLE_COPY.logWithDetails, run: props.onWatchedDetails};
+  const details = {name: LOG_WITH_DETAILS_ACTION, label: TITLE_COPY.logWithDetails, run: props.onWatchedDetails};
 
   if (windowClass === 'compact') {
     return (
-      <View style={{gap: theme.space.sm, paddingHorizontal: gutter}}>
+      <View style={[{gap: theme.space.sm}, gutter]}>
         {hasTrailer ? <Button label={TITLE_COPY.play} icon="play_arrow" size="large" fullWidth onPress={props.onPlay}/> : null}
-        <View style={[styles.row, {marginHorizontal: -theme.space.xs}]}>
-          <LabelledAction icon={inWatchlist ? 'bookmark' : 'bookmark_add'} label={watchlistLabel} pressed={inWatchlist} onPress={props.onToggleWatchlist}/>
-          <LabelledAction icon="check_circle" label={watchedLabel} pressed={watched} onPress={props.onWatched} onLongPress={props.onWatchedDetails} extraAction={details}/>
+        <View style={styles.row}>
+          <LabelledAction icon={inWatchlist ? 'bookmark' : 'bookmark_add'} label={watchlistLabel} pressed={inWatchlist} filled={inWatchlist} onPress={props.onToggleWatchlist}/>
+          <LabelledAction icon="check_circle" label={watchedLabel} pressed={watched} filled={watched} onPress={props.onWatched} onLongPress={props.onWatchedDetails} extraAction={details}/>
           <LabelledAction icon="playlist_add" label={TITLE_COPY.list} onPress={props.onAddToList}/>
+          <LabelledAction icon="share" label={TITLE_COPY.share} onPress={props.onShare}/>
         </View>
       </View>
     );
   }
 
   return (
-    <View style={[styles.wrap, {gap: theme.space.sm, paddingHorizontal: gutter}]}>
+    <View style={[styles.wrap, {gap: theme.space.sm}, gutter]}>
       {hasTrailer ? <Button label={TITLE_COPY.play} icon="play_arrow" size="large" onPress={props.onPlay}/> : null}
       <Button label={watchlistLabel} icon={inWatchlist ? 'bookmark' : 'bookmark_add'} variant="tonal" size="large" pressed={inWatchlist} onPress={props.onToggleWatchlist}/>
       <Button label={watchedLabel} icon="check_circle" variant="tonal" size="large" pressed={watched} onPress={props.onWatched}/>
       <Button label={TITLE_COPY.list} icon="playlist_add" variant="outlined" size="large" onPress={props.onAddToList}/>
-      {shareInRow ? <IconButton icon="share" label={TITLE_COPY.share} variant="outlined" onPress={props.onShare}/> : null}
-      {shareInRow ? <IconButton icon="more_vert" label="More options" variant="outlined" onPress={props.onMore}/> : null}
+      <IconButton icon="share" label={TITLE_COPY.share} variant="outlined" onPress={props.onShare}/>
+      {showMore ? <IconButton icon="more_vert" label={TITLE_COPY.moreOptions} variant="outlined" onPress={props.onMore}/> : null}
     </View>
   );
 }

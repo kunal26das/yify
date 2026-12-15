@@ -1,5 +1,5 @@
 import type {JSX} from 'react';
-import {useState} from 'react';
+import {useId, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import type {MediaType} from '@/core/domain/keys';
 import type {RegionAvailability} from '@/core/domain/providers';
@@ -19,38 +19,39 @@ import {CountryPickerSheet} from '@/features/settings/public/CountryPickerSheet'
 import {useEffectiveRegion} from '@/features/settings/public/region';
 import {ServicesPickerSheet} from '@/features/settings/public/ServicesPickerSheet';
 import {useMyServices, useRegions} from '@/features/settings/public/streaming';
+import type {SectionStatus} from '../hooks/useTitle';
 import {externalLinkProps} from '../platform/titlePlatform';
 import type {ProviderOffer} from '../titleModel';
-import {hasOffers, JUSTWATCH_URL, PROVIDER_MONETIZATION, providerRows, regionName, TITLE_COPY} from '../titleModel';
-import {ProviderRow, TILE_MIN_HEIGHT} from './ProviderRow';
+import {emptyAvailabilityCopy, JUSTWATCH_URL, PROVIDER_MONETIZATION, providerRows, regionName, TITLE_COPY} from '../titleModel';
+import {ProviderRow, TILE_HEIGHT, TILE_WIDTH} from './ProviderRow';
 
 export interface WhereToWatchProps {
   type: MediaType;
   id: number;
   availability: RegionAvailability | null;
-  status: 'loading' | 'ready' | 'error';
+  status: SectionStatus;
   onRetry: () => void;
 }
 
 const SKELETON_ROWS = 2;
 const SKELETON_TILES = 4;
-const SKELETON_TILE_WIDTH = 120;
+const SKELETON_LABEL = {width: 96, height: 16};
 
-export function emptyCopy(country: string): string {
-  return `Not available to stream, rent or buy in ${country} right now.`;
+export function countryChipLabel(country: string): string {
+  return `Country: ${country}. ${TITLE_COPY.changeCountry}`;
 }
 
 function LoadingRows() {
   const theme = useTheme();
   return (
     <View aria-busy style={{gap: theme.space.lg}}>
-      <VisuallyHidden>Loading streaming options</VisuallyHidden>
+      <VisuallyHidden>{TITLE_COPY.loadingStreaming}</VisuallyHidden>
       {Array.from({length: SKELETON_ROWS}, (_, row) => (
         <View key={row} style={{gap: theme.space.sm}}>
-          <Skeleton shape="text" width={96} height={16}/>
+          <Skeleton shape="text" width={SKELETON_LABEL.width} height={SKELETON_LABEL.height}/>
           <View style={[styles.tiles, {gap: theme.space.sm}]}>
             {Array.from({length: SKELETON_TILES}, (_, tile) => (
-              <Skeleton key={tile} shape="rect" width={SKELETON_TILE_WIDTH} height={TILE_MIN_HEIGHT} radius="small"/>
+              <Skeleton key={tile} shape="rect" width={TILE_WIDTH} height={TILE_HEIGHT} radius="small"/>
             ))}
           </View>
         </View>
@@ -63,6 +64,7 @@ export function WhereToWatch({type, id, availability, status, onRetry}: WhereToW
   const theme = useTheme();
   const windowClass = useWindowClass() ?? 'compact';
   const gutter = railGutter(theme.layout.gutter[windowClass]);
+  const headingId = useId();
   const region = useEffectiveRegion();
   const services = useMyServices(region);
   const {regions} = useRegions();
@@ -89,10 +91,10 @@ export function WhereToWatch({type, id, availability, status, onRetry}: WhereToW
     );
   } else if (!ready) {
     body = <View style={gutter}><LoadingRows/></View>;
-  } else if (!hasOffers(availability)) {
+  } else if (rows.length === 0) {
     body = (
-      <View style={[gutter, styles.empty, {gap: theme.space.xs}]}>
-        <Text variant="bodyMedium">{emptyCopy(country)}</Text>
+      <View style={[gutter, styles.start, {gap: theme.space.xs}]}>
+        <Text variant="bodyMedium">{emptyAvailabilityCopy(country)}</Text>
         <Button label={TITLE_COPY.changeCountry} variant="text" onPress={() => setCountryOpen(true)}/>
       </View>
     );
@@ -100,36 +102,42 @@ export function WhereToWatch({type, id, availability, status, onRetry}: WhereToW
     body = (
       <View style={{gap: theme.space.lg}}>
         {rows.map((row) => (
-          <ProviderRow key={row.key} label={row.label} offers={row.offers} watchLink={watchLink} onOpen={onOpen} highlight={row.key === 'services'}/>
+          <ProviderRow key={row.key} label={row.label} offers={row.offers} watchLink={watchLink} onOpen={onOpen} showOfferType={row.key === 'services'}/>
         ))}
       </View>
     );
   }
 
   return (
-    <View style={[styles.section, {gap: theme.space.md}]}>
+    <View role="region" aria-labelledby={headingId} style={[styles.section, {gap: theme.space.sm}]}>
       <View style={railGutter(theme.layout.gutter[windowClass], theme.space.sm)}>
         <SectionHeader
           title={TITLE_COPY.where}
+          nativeID={headingId}
           trailing={(
             <Chip
               kind="dropdown"
               label="Country"
               value={country}
-              icon="public"
               expanded={countryOpen}
-              accessibilityLabel={`Country: ${country}. Change country`}
+              accessibilityLabel={countryChipLabel(country)}
               onPress={() => setCountryOpen(true)}
             />
           )}
         />
       </View>
       {body}
-      <View style={[gutter, styles.footer]}>
-        {ready && services.length === 0 && hasOffers(availability) ? (
+      <View style={[gutter, styles.start]}>
+        {ready && services.length === 0 && rows.length > 0 ? (
           <Button label={TITLE_COPY.pickServices} variant="text" trailingIcon="chevron_right" onPress={() => setServicesOpen(true)}/>
         ) : null}
-        <Touchable {...externalLinkProps(watchLink ?? JUSTWATCH_URL)} accessibilityRole="link" shape="extraSmall" contentColor="onSurfaceVariant" style={[styles.attribution, {minHeight: theme.layout.minTouchTarget}]}>
+        <Touchable
+          {...externalLinkProps(watchLink ?? JUSTWATCH_URL)}
+          role="link"
+          shape="extraSmall"
+          contentColor="onSurfaceVariant"
+          style={[styles.attribution, {minHeight: theme.layout.minTouchTarget}]}
+        >
           <Text variant="bodySmall" color="onSurfaceVariant" style={styles.underline}>{TITLE_COPY.attribution}</Text>
         </Touchable>
       </View>
@@ -142,8 +150,7 @@ export function WhereToWatch({type, id, availability, status, onRetry}: WhereToW
 const styles = StyleSheet.create({
   section: {alignSelf: 'stretch'},
   tiles: {flexDirection: 'row', overflow: 'hidden'},
-  empty: {alignItems: 'flex-start'},
-  footer: {alignItems: 'flex-start'},
+  start: {alignItems: 'flex-start'},
   attribution: {justifyContent: 'center'},
   underline: {textDecorationLine: 'underline'},
 });
