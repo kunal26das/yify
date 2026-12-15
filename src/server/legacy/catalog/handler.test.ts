@@ -81,7 +81,7 @@ test('swarm sorts are rewritten to like_count, share one cached upstream query a
   assert.equal(calls.paths(LEGACY_HOST).at(-1), '/api/v2/list_movies.json?page=1&limit=20');
 });
 
-test('invalid requests answer 400 and unsupported methods 405 without an upstream request', async () => {
+test('invalid requests answer 400 and unsupported methods, HEAD included as in v1, 405 without an upstream request', async () => {
   const calls = upstream();
   const invalid = [
     ['movies', 'v=3'], ['movies', 'page=0'], ['movies', 'limit=51'], ['movies', 'genre=musical'], ['movies', 'quality=4k'],
@@ -95,11 +95,12 @@ test('invalid requests answer 400 and unsupported methods 405 without an upstrea
     assert.deepEqual(await response.json(), {error: 'Invalid catalog request'});
     assert.equal(response.headers.get('cache-control'), 'no-store');
   }
-  for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+  for (const method of ['POST', 'PUT', 'PATCH', 'DELETE', 'HEAD']) {
     const response = await catalog('movies', 'v=2', {method});
     assert.equal(response.status, 405, method);
     assert.equal(response.headers.get('allow'), 'GET, OPTIONS');
-    assert.deepEqual(await response.json(), {error: 'Method is not allowed'});
+    assert.equal(response.headers.get('cache-control'), 'no-store', method);
+    if (method !== 'HEAD') assert.deepEqual(await response.json(), {error: 'Method is not allowed'});
   }
   assert.equal(calls.urls.length, 0);
 });

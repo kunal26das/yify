@@ -121,7 +121,7 @@ export async function handleCatalogRequest(request: Request, operation: string):
       upstream: budget.calls});
     return response;
   };
-  const method = request.method === 'HEAD' ? 'GET' : request.method;
+  const method = request.method;
   if (method !== 'GET' && method !== 'OPTIONS') return finish(respond(headers, {error: 'Method is not allowed'}, 405));
   if (legacyCatalogMode() === 'gone' && method === 'GET') {
     headers.set('Cache-Control', LEGACY_CACHE.gone);
