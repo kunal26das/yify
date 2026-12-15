@@ -19,7 +19,7 @@ test('the environment has safe defaults and no committed TMDB credential', () =>
     delete process.env.YIFY_LEGACY_API_BASE_URL;
     assert.equal(fixturesEnabled(), false);
     assert.equal(tmdbApiKey(), null);
-    assert.equal(tmdbKeySource(), 'fallback');
+    assert.equal(tmdbKeySource(), null);
     assert.equal(tmdbApiBaseUrl(), 'https://api.themoviedb.org/3');
     assert.equal(legacyCatalogMode(), 'on');
     assert.equal(firebaseAuthHost(), 'yify-2da67.firebaseapp.com');

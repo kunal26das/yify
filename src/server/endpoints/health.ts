@@ -37,7 +37,8 @@ export const healthRoute = withApi('health', {deadlineMs: 12_000, maxBytes: KB},
     probe('tmdb', () => probeTmdb(signal, budget)),
     legacyOn ? probe('legacy', () => probeLegacy(signal, budget)) : Promise.resolve<Probe>({ok: true, source: 'memory'}),
   ]);
-  if (!tmdb.ok || !legacy.ok) throw new UpstreamError('unavailable', null, 30);
-  const body: HealthResponse = {v: 2, ok: true, upstream: 'ok', legacy: legacyOn ? 'ok' : 'retired', tmdbKey: tmdbKeySource()};
+  const tmdbKey = tmdbKeySource();
+  if (!tmdb.ok || !legacy.ok || tmdbKey !== 'env') throw new UpstreamError('unavailable', null, 30);
+  const body: HealthResponse = {v: 2, ok: true, upstream: 'ok', legacy: legacyOn ? 'ok' : 'retired', tmdbKey};
   return {body, policy: 'private', source: tmdb.source === 'upstream' || legacy.source === 'upstream' ? 'upstream' : 'memory'};
 });

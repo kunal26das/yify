@@ -3,7 +3,7 @@ export const FIREBASE_AUTH_HOST_DEFAULT = 'yify-2da67.firebaseapp.com';
 
 const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
-export type TmdbKeySource = 'env' | 'fallback' | 'fixtures';
+export type TmdbKeySource = 'env' | 'fixtures';
 export type LegacyCatalogMode = 'on' | 'gone';
 
 function clean(value: string | undefined): string | undefined {
@@ -23,9 +23,9 @@ export function tmdbApiKey(): string | null {
   return clean(process.env.TMDB_API_KEY) ?? null;
 }
 
-export function tmdbKeySource(): TmdbKeySource {
+export function tmdbKeySource(): TmdbKeySource | null {
   if (fixturesEnabled()) return 'fixtures';
-  return tmdbApiKey() === null ? 'fallback' : 'env';
+  return tmdbApiKey() === null ? null : 'env';
 }
 
 export function legacyApiBaseOverride(): string | null {
