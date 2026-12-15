@@ -235,7 +235,7 @@ function TrailerSession({video, titleKey, surface, backdropPath, onClose, size, 
   const watch = externalLinkProps(youtubeWatchUrl(video.key), {external: true});
 
   return (
-    <View style={fullscreen ? [styles.stage, {paddingVertical: theme.space.lg}] : {marginHorizontal: -theme.space.xl, marginBottom: -theme.space.lg}}>
+    <View style={fullscreen ? [styles.stage, {paddingVertical: theme.space.lg}] : {marginHorizontal: -theme.space.xl, marginBottom: theme.shape.extraLarge - theme.space.lg}}>
       {fullscreen ? <StatusBar hidden animated={false}/> : null}
       <View style={[styles.screen, {width: size.width, height: size.height, backgroundColor: MEDIA_BLACK}]}>
         {phase === 'player' ? (
@@ -281,7 +281,7 @@ export function TrailerFrame({open, onClose, video, title, titleKey, surface, ba
   const header = theme.layout.topAppBarHeight;
   const size = fullscreen
     ? playerSize(viewport.width - insets.left - insets.right, viewport.height - insets.top - insets.bottom - header)
-    : playerSize(Math.min(DIALOG_WIDTH.wide, viewport.width - theme.space.xxl), viewport.height * DIALOG_MAX_HEIGHT - header);
+    : playerSize(Math.min(DIALOG_WIDTH.wide, viewport.width - theme.space.xxl), viewport.height * DIALOG_MAX_HEIGHT - header - theme.shape.extraLarge);
   return (
     <Sheet open={open} onClose={onClose} title={`Trailer: ${title}`} presentation={presentation} width="wide">
       {open ? (
