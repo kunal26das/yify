@@ -1005,7 +1005,7 @@ async function browserClientNavigation(context, devTools, shots) {
 
 async function browserNoScriptNavigation(context, devTools, shots) {
   for (const {width, nav} of NAV_WIDTHS) {
-    for (const path of ['/', SSR_PAGES[0].path]) {
+    for (const path of ['/', '/search', SSR_PAGES[0].path]) {
       const tab = await openTab(devTools, context.origin, {width, scripts: false});
       try {
         await tab.navigate(path);
