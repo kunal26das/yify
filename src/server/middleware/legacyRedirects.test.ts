@@ -141,12 +141,28 @@ test('app redirects answer with relative, ungrouped locations that keep the quer
   for (const redirect of CONFIG_REDIRECTS.filter((item) => !item.destination.startsWith('/'))) {
     assert.equal(await location(redirect.source), undefined, redirect.source);
   }
-  assert.deepEqual(LEGACY_REDIRECT_PATTERNS, ['/movies', '/shows', '/movie/[id]', '/show/[imdbId]', ...Object.keys(APP_REDIRECTS)]);
+  const exact = ['/movies', '/shows', ...Object.keys(APP_REDIRECTS)];
+  assert.deepEqual(LEGACY_REDIRECT_PATTERNS, [...exact.flatMap((path) => [path, `${path}/`]), '/movie/[id]', '/show/[imdbId]']);
+});
+
+test('a trailing slash reaches the same redirect instead of the grouped config redirect', async () => {
+  const calls = upstream();
+  for (const [source, destination] of Object.entries(APP_REDIRECTS)) {
+    assert.equal(await location(`${source}/`), destination, `${source}/`);
+    assert.equal(await location(`${source}/?x=1`), `${destination}?x=1`, `${source}/?x=1`);
+  }
+  assert.equal(await location('/watchlist/?x=1'), '/library?x=1');
+  assert.equal(await location('/movies/?genre=action&sort_by=rating'), '/search?type=movie&genres=28&sort=rating');
+  assert.equal(await location('/shows/'), '/search?type=tv');
+  assert.equal(calls.urls.length, 0);
+  assert.equal(await location('/movie/8462/'), '/title/movie/299536-avengers-infinity-war');
+  assert.equal(await location('/show/944947/', 'HEAD'), '/title/tv/1399-game-of-thrones');
+  assert.equal(await location('/movie/8462/extra'), undefined);
 });
 
 test('every redirect location is relative and never echoes the deployment host', async () => {
   upstream();
-  const paths = ['/movies?query=x', '/shows', '/movie/8462', '/show/944947', ...Object.keys(APP_REDIRECTS)];
+  const paths = ['/movies?query=x', '/shows', '/movie/8462', '/show/944947', '/movie/8462/', ...Object.keys(APP_REDIRECTS).flatMap((path) => [path, `${path}/`])];
   for (const path of paths) {
     const value = await location(path);
     assert.ok(value?.startsWith('/') && !value.startsWith('//'), path);

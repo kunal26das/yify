@@ -22,7 +22,9 @@ export const APP_REDIRECTS: Readonly<Record<string, string>> = {
   '/browse': '/search',
 };
 
-export const LEGACY_REDIRECT_PATTERNS: readonly string[] = ['/movies', '/shows', '/movie/[id]', '/show/[imdbId]', ...Object.keys(APP_REDIRECTS)];
+const EXACT_PATHS: readonly string[] = ['/movies', '/shows', ...Object.keys(APP_REDIRECTS)];
+
+export const LEGACY_REDIRECT_PATTERNS: readonly string[] = [...EXACT_PATHS.flatMap((path) => [path, `${path}/`]), '/movie/[id]', '/show/[imdbId]'];
 
 const V1_ID = /^\/movie\/([1-9]\d{0,9})$/;
 const SHOW = /^\/show\/([^/]+)$/;
@@ -59,15 +61,15 @@ async function withinBudget<T>(request: Request, work: (signal: AbortSignal) => 
   }
 }
 
-async function lookupRedirect(request: Request, url: URL): Promise<Response | undefined> {
-  const v1 = V1_ID.exec(url.pathname);
+async function lookupRedirect(request: Request, path: string): Promise<Response | undefined> {
+  const v1 = V1_ID.exec(path);
   if (v1 !== null) {
     const v1Id = Number(v1[1]);
     if (v1Id > MAX_V1_ID) return undefined;
     const found = await withinBudget(request, (signal) => legacyMovieResponse(v1Id, signal, createFetchBudget()));
     return found === null ? undefined : redirect(found.body.path);
   }
-  const show = SHOW.exec(url.pathname);
+  const show = SHOW.exec(path);
   const imdbId = show === null ? null : imdbFromShowDigits(show[1]);
   if (imdbId === null) return undefined;
   const found = await withinBudget(request, (signal) => findLookup(imdbId, signal, createFetchBudget()));
@@ -77,11 +79,11 @@ async function lookupRedirect(request: Request, url: URL): Promise<Response | un
 export async function legacyRedirect(request: Request): Promise<Response | undefined> {
   try {
     const url = new URL(request.url);
-    const path = url.pathname;
+    const path = url.pathname.replace(/\/+$/, '') || '/';
     if (path === '/movies') return redirect(searchPath(legacyMoviesToSearch(legacyParams(url))));
     if (path === '/shows') return redirect(searchPath(legacyShowsToSearch()));
     if (Object.hasOwn(APP_REDIRECTS, path)) return redirect(`${APP_REDIRECTS[path]}${url.search}`);
-    return await lookupRedirect(request, url);
+    return await lookupRedirect(request, path);
   } catch {
     return undefined;
   }
