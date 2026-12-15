@@ -305,6 +305,15 @@ test('local inputs, the token and the privacy preflight are checked before any e
     }).catch((error) => error);
     assert.match(denied.message, /Google refused the service-account token: HTTP 401/);
     assert.deepEqual(refused.routes(), ['POST /denied']);
+    const offline = await run(['--list-languages'], {
+        cwd: fixture.root,
+        env: fixture.env,
+        fetch: async () => {
+            throw new TypeError('fetch failed', {cause: Object.assign(new Error('connect'), {code: 'ETIMEDOUT'})});
+        },
+        log: () => undefined,
+    }).catch((error) => error);
+    assert.equal(offline.message, 'The service-account token request failed: fetch failed (ETIMEDOUT)');
     const missing = await run(['--list-languages'], {cwd: fixture.root, env: {}, log: () => undefined}).catch((error) => error);
     assert.ok(missing instanceof UsageError);
     assert.match(missing.message, /Set PLAY_SERVICE_ACCOUNT_JSON/);

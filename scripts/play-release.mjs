@@ -1,5 +1,6 @@
 import {sign} from 'node:crypto';
 import fs from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {checkLivePrivacy} from './check-live-privacy.mjs';
@@ -228,6 +229,11 @@ export function signJwt({clientEmail, privateKey, audience, now}) {
     return `${input}.${sign('sha256', Buffer.from(input), privateKey).toString('base64url')}`;
 }
 
+function networkError(error) {
+    const code = error?.cause?.code;
+    return typeof code === 'string' ? `${error.message} (${code})` : error.message;
+}
+
 function googleError(text) {
     try {
         const body = JSON.parse(text);
@@ -252,7 +258,7 @@ async function accessToken({fetch, endpoints, now}, account) {
             signal: AbortSignal.timeout(30_000),
         });
     } catch (error) {
-        throw new Error(`The service-account token request failed: ${error.message}`);
+        throw new Error(`The service-account token request failed: ${networkError(error)}`);
     }
     const text = await response.text();
     if (!response.ok) throw new Error(`Google refused the service-account token: HTTP ${response.status}: ${googleError(text)}`);
@@ -284,7 +290,7 @@ function createPlay({fetch, endpoints, packageName, token}) {
         try {
             response = await fetch(url, {method, headers, body, signal: AbortSignal.timeout(timeout)});
         } catch (error) {
-            throw new PlayError(`${method} ${route} failed: ${error.message}`);
+            throw new PlayError(`${method} ${route} failed: ${networkError(error)}`);
         }
         const text = await response.text();
         if (!response.ok) throw new PlayError(`${method} ${route} failed: HTTP ${response.status}: ${googleError(text)}`);
@@ -434,6 +440,7 @@ export async function run(argv, {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+    net.setDefaultAutoSelectFamilyAttemptTimeout(5000);
     try {
         await run(process.argv.slice(2));
     } catch (error) {
