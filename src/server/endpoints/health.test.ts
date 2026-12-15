@@ -84,6 +84,8 @@ test('without a TMDB key health fails fast with a tmdb_auth alert and no TMDB re
   delete process.env.TMDB_API_KEY;
   const response = await health();
   assert.equal(response.status, 502);
+  assert.equal(response.headers.get('retry-after'), '30');
+  assert.deepEqual(await readJson(response), {error: {code: 'upstream_unavailable', message: 'The catalog is unavailable.', retryAfterSeconds: 30}});
   assert.equal(calls.paths('api.themoviedb.org').length, 0);
   assert.ok(logs.lines.some((line) => line.t === 'api' && line.alert === 'tmdb_auth'));
 });
@@ -96,11 +98,41 @@ test('fixture mode answers health without any upstream request', async () => {
   assert.equal(calls.urls.length, 0);
 });
 
-test('the image proxy relays JPEG and PNG bytes from image.tmdb.org with the immutable policy', async () => {
+interface Upstream {
+  stream: ReadableStream<Uint8Array>;
+  pulled(): number;
+  cancelled(): boolean;
+}
+
+function upstreamBody(chunk: number, total: number, stall = false): Upstream {
+  let pulled = 0;
+  let cancelled = false;
+  const stream = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      if (stall && pulled > 0) {
+        await new Promise<void>(() => undefined);
+        return;
+      }
+      if (pulled >= total) {
+        controller.close();
+        return;
+      }
+      const size = Math.min(chunk, total - pulled);
+      pulled += size;
+      controller.enqueue(new Uint8Array(size).fill(0xff));
+    },
+    cancel() {
+      cancelled = true;
+    },
+  }, {highWaterMark: 0});
+  return {stream, pulled: () => pulled, cancelled: () => cancelled};
+}
+
+test('the image proxy streams JPEG and PNG bodies from image.tmdb.org with the declared length and the immutable policy', async () => {
   const calls = upstream((request, url) => {
     if (url.hostname !== 'image.tmdb.org') return null;
     if (url.pathname.endsWith('.png')) return bytes(PNG, 'image/png');
-    return bytes(Uint8Array.from([0xff, 0xd8, 0xff, 0xd9]), 'image/jpeg; charset=binary');
+    return new Response(Uint8Array.from([0xff, 0xd8, 0xff, 0xd9]), {headers: {'Content-Type': 'image/jpeg; charset=binary', 'Content-Length': '4'}});
   });
   const jpeg = await image('w342', 'f89U3ADr1oiB1s9GkdPOEpXUk5H.jpg');
   assert.equal(jpeg.status, 200);
@@ -112,19 +144,32 @@ test('the image proxy relays JPEG and PNG bytes from image.tmdb.org with the imm
   assert.deepEqual([...new Uint8Array(await jpeg.arrayBuffer())], [0xff, 0xd8, 0xff, 0xd9]);
   const png = await image('w92', 'pbpMk2JmcoNnQwx5JGpXngfoWtp.png');
   assert.equal(png.headers.get('content-type'), 'image/png');
+  assert.equal(png.headers.get('content-length'), null);
+  assert.deepEqual([...new Uint8Array(await png.arrayBuffer())], [...PNG]);
   assert.deepEqual(calls.urls, ['https://image.tmdb.org/t/p/w342/f89U3ADr1oiB1s9GkdPOEpXUk5H.jpg', 'https://image.tmdb.org/t/p/w92/pbpMk2JmcoNnQwx5JGpXngfoWtp.png']);
+  assert.equal(clock.pending(), 0);
 });
 
-test('the image proxy rejects other content types, oversized bodies and unknown files', async () => {
-  const big = new Uint8Array(5_000_001);
+test('the image proxy answers before the body arrives and passes it through in chunks', async () => {
+  const body = upstreamBody(64 * 1024, 1_000_000);
+  upstream((request, url) => url.hostname === 'image.tmdb.org' ? new Response(body.stream, {headers: {'Content-Type': 'image/jpeg', 'Content-Length': '1000000'}}) : null);
+  const response = await image('w1280', 'backdrop.jpg');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-length'), '1000000');
+  assert.ok(body.pulled() < 1_000_000, `pulled ${body.pulled()} bytes before the client read`);
+  assert.equal((await response.arrayBuffer()).byteLength, 1_000_000);
+  assert.equal(body.pulled(), 1_000_000);
+  assert.equal(clock.pending(), 0);
+});
+
+test('the image proxy rejects other content types, declared oversized bodies and unknown files before streaming', async () => {
   upstream((request, url) => {
     if (url.pathname.includes('html')) return bytes(Uint8Array.from([60, 104, 62]), 'text/html');
     if (url.pathname.includes('webp')) return bytes(PNG, 'image/webp');
     if (url.pathname.includes('declared')) return new Response(PNG, {headers: {'Content-Type': 'image/jpeg', 'Content-Length': '9000000'}});
-    if (url.pathname.includes('streamed')) return bytes(big, 'image/jpeg');
     return new Response('{}', {status: 404});
   });
-  for (const file of ['htmlpage.jpg', 'webpfile.png', 'declared.jpg', 'streamed.jpg']) {
+  for (const file of ['htmlpage.jpg', 'webpfile.png', 'declared.jpg']) {
     const response = await image('w500', file);
     assert.equal(response.status, 502, file);
     assert.equal(response.headers.get('cache-control'), 'no-store');
@@ -132,6 +177,31 @@ test('the image proxy rejects other content types, oversized bodies and unknown 
   const missing = await image('w500', 'missing.jpg');
   assert.equal(missing.status, 404);
   assert.equal(missing.headers.get('cache-control'), 'public, max-age=3600, s-maxage=86400');
+});
+
+test('an undeclared body over 5 MB is cut off at the cap and the upstream is cancelled', async () => {
+  const body = upstreamBody(256 * 1024, 50_000_000);
+  upstream((request, url) => url.hostname === 'image.tmdb.org' ? new Response(body.stream, {headers: {'Content-Type': 'image/jpeg'}}) : null);
+  const response = await image('w500', 'streamed.jpg');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-length'), null);
+  await assert.rejects(response.arrayBuffer());
+  assert.equal(body.cancelled(), true);
+  assert.ok(body.pulled() <= 5_000_000 + 2 * 256 * 1024, `pulled ${body.pulled()} bytes`);
+  assert.equal(clock.pending(), 0);
+});
+
+test('a body that stalls is cut off when the 10 s image timeout runs out', async () => {
+  const body = upstreamBody(1024, 10_000, true);
+  upstream((request, url) => url.hostname === 'image.tmdb.org' ? new Response(body.stream, {headers: {'Content-Type': 'image/png', 'Content-Length': '10000'}}) : null);
+  const response = await image('w185', 'stalled.png');
+  assert.equal(response.status, 200);
+  const reading = response.arrayBuffer();
+  const failed = assert.rejects(reading);
+  await clock.advance(10_000);
+  await failed;
+  assert.equal(body.cancelled(), true);
+  assert.equal(clock.pending(), 0);
 });
 
 test('the image proxy validates size and file before any upstream request and uses the image admission pool', async () => {

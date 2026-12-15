@@ -8,6 +8,7 @@ import {
   imageFileParam,
   imageSizeParam,
   imdbIdParam,
+  MAX_BODY_BYTES,
   monetizationParam,
   pageParam,
   queryParams,
@@ -79,6 +80,75 @@ test('POST bodies must be JSON and at most 16 KiB', async () => {
   await assert.rejects(readJsonBody(jsonRequest('{"a":1}', 'text/plain')), (error: unknown) => error instanceof RequestError && error.status === 400);
   await assert.rejects(readJsonBody(jsonRequest('{"a":')), (error: unknown) => error instanceof RequestError && error.status === 400);
   await assert.rejects(readJsonBody(jsonRequest(`"${'x'.repeat(16_384)}"`)), (error: unknown) => error instanceof RequestError && error.status === 413);
+});
+
+interface CountedBody {
+  stream: ReadableStream<Uint8Array>;
+  pulled(): number;
+  cancelled(): boolean;
+}
+
+function countedBody(chunks: () => Uint8Array | null): CountedBody {
+  let pulled = 0;
+  let cancelled = false;
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      const chunk = chunks();
+      if (chunk === null) {
+        controller.close();
+        return;
+      }
+      pulled += chunk.byteLength;
+      controller.enqueue(chunk);
+    },
+    cancel() {
+      cancelled = true;
+    },
+  }, {highWaterMark: 0});
+  return {stream, pulled: () => pulled, cancelled: () => cancelled};
+}
+
+function streamedRequest(body: CountedBody): Request {
+  return new Request('https://x/api/v2/availability', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: body.stream, duplex: 'half'} as RequestInit);
+}
+
+test('a chunked POST body over 16 KiB is refused after the cap plus one chunk, never read to the end', async () => {
+  const chunk = 4096;
+  const total = 200 * 1024 * 1024;
+  let sent = 0;
+  const endless = countedBody(() => {
+    if (sent >= total) return null;
+    sent += chunk;
+    return new Uint8Array(chunk).fill(32);
+  });
+  const request = streamedRequest(endless);
+  assert.equal(request.headers.get('content-length'), null);
+  await assert.rejects(readJsonBody(request), (error: unknown) => error instanceof RequestError && error.status === 413 && error.code === 'payload_too_large');
+  assert.equal(endless.cancelled(), true);
+  assert.ok(endless.pulled() <= MAX_BODY_BYTES + 2 * chunk, `pulled ${endless.pulled()} bytes`);
+  const text = new TextEncoder().encode(`"${'x'.repeat(MAX_BODY_BYTES - 2)}"`);
+  let offset = 0;
+  const exact = countedBody(() => {
+    if (offset >= text.byteLength) return null;
+    const part = text.subarray(offset, offset + chunk);
+    offset += part.byteLength;
+    return part;
+  });
+  assert.equal(await readJsonBody(streamedRequest(exact)), 'x'.repeat(MAX_BODY_BYTES - 2));
+  assert.equal(exact.cancelled(), false);
+});
+
+test('a body that fails mid-upload is a 400, not an internal error', async () => {
+  let calls = 0;
+  const broken = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      calls += 1;
+      if (calls === 1) controller.enqueue(new TextEncoder().encode('{"region":'));
+      else controller.error(new TypeError('connection reset'));
+    },
+  });
+  const request = new Request('https://x/api/v2/availability', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: broken, duplex: 'half'} as RequestInit);
+  await assert.rejects(readJsonBody(request), (error: unknown) => error instanceof RequestError && error.status === 400);
 });
 
 test('availability and resolve bodies are validated and capped', () => {

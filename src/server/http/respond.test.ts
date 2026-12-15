@@ -61,9 +61,18 @@ test('the log line lists the upstream calls, and a last-good result switches to 
   assert.equal(health.headers.get('cache-control'), 'private, no-store');
 });
 
-test('binary results keep their content type and policy', async () => {
+function bytesStream(...chunks: number[][]): ReadableStream<Uint8Array> {
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(Uint8Array.from(chunk));
+      controller.close();
+    },
+  });
+}
+
+test('binary results stream their body with the content type, the declared length and the policy', async () => {
   const route = withBytes('img', {deadlineMs: 1000, maxBytes: KB, pool: 'img'}, async () => ({
-    bytes: new Uint8Array([1, 2, 3]), contentType: 'image/png', policy: 'image',
+    body: bytesStream([1, 2], [3]), length: 3, contentType: 'image/png', policy: 'image',
   }));
   const response = await route(request('/api/v2/img/w342/abcdef.png'), {});
   assert.equal(response.status, 200);
@@ -71,6 +80,11 @@ test('binary results keep their content type and policy', async () => {
   assert.equal(response.headers.get('content-length'), '3');
   assert.equal(response.headers.get('cache-control'), 'public, max-age=31536000, s-maxage=31536000, immutable');
   assert.deepEqual([...new Uint8Array(await response.arrayBuffer())], [1, 2, 3]);
+  const unknown = await withBytes('img', {deadlineMs: 1000, maxBytes: KB, pool: 'img'}, async () => ({
+    body: bytesStream([4]), length: null, contentType: 'image/jpeg', policy: 'image',
+  }))(request('/api/v2/img/w342/abcdef.jpg'), {});
+  assert.equal(unknown.headers.get('content-length'), null);
+  assert.deepEqual([...new Uint8Array(await unknown.arrayBuffer())], [4]);
 });
 
 test('internal errors and TMDB auth failures post one Sentry event each on public hosts', async () => {

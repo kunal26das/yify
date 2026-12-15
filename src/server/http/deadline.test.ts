@@ -174,23 +174,75 @@ test('handler failures release capacity and keep errors generic', async () => {
   assert.equal(logs.raw.some((line) => line.includes('private upstream configuration')), false);
 });
 
-test('POST bodies are validated before admission, and denied requests never reach the handler', async () => {
+function bucket(): {tokens: number; active: number} {
+  return getServerState().admission.get(`json|${IP}`) as {tokens: number; active: number};
+}
+
+function post(body: BodyInit, init: RequestInit = {}): Request {
+  return request('/api/v2/availability', {method: 'POST', body, duplex: 'half', ...init, headers: {'Content-Type': 'application/json'}} as RequestInit);
+}
+
+test('a POST takes one admission token before its body is read and the rest of its cost after it', async () => {
   let reached = 0;
-  const route = withApi('availability', {deadlineMs: 1000, maxBytes: KB, cost: () => 1}, async () => {
+  const route = withApi('availability', {deadlineMs: 1000, maxBytes: KB, cost: () => 3}, async () => {
     reached += 1;
+    assert.equal(active(), 3);
     return {body: {}, policy: 'availability'};
   });
-  const invalid = await route(request('/api/v2/availability', {method: 'POST', body: '{', headers: {'Content-Type': 'application/json'}}), {});
+  const invalid = await route(post('{'), {});
   assert.equal(invalid.status, 400);
-  assert.equal(getServerState().admission.size, 0);
+  assert.deepEqual([bucket().tokens, bucket().active], [119, 0]);
+  assert.equal((await route(post('{}'), {})).status, 200);
+  assert.deepEqual([bucket().tokens, bucket().active], [116, 0]);
   getServerState().admission.set(`json|${IP}`, {tokens: 0, updatedAt: fake.now(), active: 0});
-  const denied = await route(request('/api/v2/availability', {method: 'POST', body: '{}', headers: {'Content-Type': 'application/json'}}), {});
+  let pulled = 0;
+  const unread = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      pulled += 1;
+      controller.enqueue(new TextEncoder().encode('{}'));
+      controller.close();
+    },
+  }, {highWaterMark: 0});
+  const denied = await route(post(unread), {});
   assert.equal(denied.status, 429);
   assert.equal(denied.headers.get('retry-after'), '1');
   assert.equal(denied.headers.get('cache-control'), 'no-store');
   assert.equal(denied.headers.get('access-control-allow-origin'), null);
   assert.deepEqual(await denied.json(), {error: {code: 'rate_limited', message: 'Too many requests.', retryAfterSeconds: 1}});
-  assert.equal(reached, 0);
+  assert.equal(pulled, 0);
+  getServerState().admission.set(`json|${IP}`, {tokens: 2, updatedAt: fake.now(), active: 0});
+  const short = await route(post('{}'), {});
+  assert.equal(short.status, 429);
+  assert.deepEqual([bucket().tokens, bucket().active], [1, 0]);
+  assert.equal(reached, 1);
+});
+
+test('a chunked POST over 16 KiB answers 413 after reading at most the cap plus one chunk', async () => {
+  let pulled = 0;
+  let cancelled = false;
+  const chunk = 8192;
+  const endless = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      pulled += chunk;
+      controller.enqueue(new Uint8Array(chunk).fill(32));
+    },
+    cancel() {
+      cancelled = true;
+    },
+  }, {highWaterMark: 0});
+  let reached = false;
+  const route = withApi('availability', {deadlineMs: 1000, maxBytes: KB, cost: () => 1}, async () => {
+    reached = true;
+    return {body: {}, policy: 'availability'};
+  });
+  const response = await route(post(endless), {});
+  assert.equal(response.status, 413);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal((await response.json()).error.code, 'payload_too_large');
+  assert.equal(cancelled, true);
+  assert.ok(pulled <= 16_384 + 2 * chunk, `pulled ${pulled} bytes`);
+  assert.equal(reached, false);
+  assert.equal(active(), 0);
 });
 
 test('successful work releases capacity once and detaches later caller cancellation', async () => {

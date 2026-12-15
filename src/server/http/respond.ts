@@ -35,7 +35,8 @@ export interface ApiResult {
 }
 
 export interface BytesResult {
-  bytes: Uint8Array<ArrayBuffer>;
+  body: ReadableStream<Uint8Array>;
+  length: number | null;
   contentType: string;
   policy: CachePolicyName;
   source?: ResponseSource;
@@ -159,8 +160,28 @@ function renderJson(result: ApiResult, options: ApiOptions): Rendered {
 function renderBytes(result: BytesResult): Rendered {
   const source = result.source ?? 'upstream';
   const headers = successHeaders(result.contentType, result.policy, source);
-  headers['Content-Length'] = String(result.bytes.byteLength);
-  return {response: new Response(result.bytes, {status: 200, headers}), source};
+  if (result.length !== null) headers['Content-Length'] = String(result.length);
+  return {response: new Response(result.body, {status: 200, headers}), source};
+}
+
+async function admitted<T>(request: Request, context: ApiContext, options: ApiOptions, run: () => Promise<T>): Promise<T> {
+  const admission = createAdmission();
+  const pool = options.pool ?? 'json';
+  const entry = admission.acquire(request, pool, 1);
+  if (!entry.allowed) throw new RateLimitedError(entry.retryAfter);
+  try {
+    if (request.method === 'POST') context.body = await readJsonBody(request);
+    const extra = Math.max(0, (options.cost?.(context) ?? 1) - 1);
+    const rest = extra > 0 ? admission.acquire(request, pool, extra) : null;
+    if (rest !== null && !rest.allowed) throw new RateLimitedError(rest.retryAfter);
+    try {
+      return await run();
+    } finally {
+      if (rest !== null && rest.allowed) rest.release();
+    }
+  } finally {
+    entry.release();
+  }
 }
 
 function serve<T>(route: RouteName, options: ApiOptions, handler: (context: ApiContext) => Promise<T>,
@@ -182,17 +203,10 @@ function serve<T>(route: RouteName, options: ApiOptions, handler: (context: ApiC
     let source: ResponseSource | null = null;
     let failure: ApiFailure | null = null;
     try {
-      const work = (async () => {
-        if (request.method === 'POST') context.body = await readJsonBody(request);
-        const admitted = createAdmission().acquire(request, options.pool ?? 'json', options.cost?.(context) ?? 1);
-        if (!admitted.allowed) throw new RateLimitedError(admitted.retryAfter);
-        try {
-          assertActive(context.signal);
-          return await handler(context);
-        } finally {
-          admitted.release();
-        }
-      })();
+      const work = admitted(request, context, options, async () => {
+        assertActive(context.signal);
+        return await handler(context);
+      });
       work.catch(() => undefined);
       const rendered = render(await Promise.race([work, deadline.expired]));
       response = rendered.response;

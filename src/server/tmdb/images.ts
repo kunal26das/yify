@@ -1,5 +1,6 @@
+import {cappedStream, declaredLength} from '@/server/http/body';
 import {clock} from '@/server/http/clock';
-import {fetchBytes} from '@/server/http/fetchJson';
+import {fetchStream} from '@/server/http/fetchJson';
 import type {ImageSizeParam} from '@/server/http/params';
 import type {FetchBudget} from '@/server/http/upstream';
 import {parseRetryAfter, UpstreamError} from '@/server/http/upstream';
@@ -9,8 +10,9 @@ export const IMAGE_TIMEOUT_MS = 10_000;
 export const IMAGE_MAX_BYTES = 5_000_000;
 export const IMAGE_TYPES: ReadonlySet<string> = new Set(['image/jpeg', 'image/png']);
 
-export interface LoadedImage {
-  bytes: Uint8Array<ArrayBuffer>;
+export interface StreamedImage {
+  body: ReadableStream<Uint8Array>;
+  length: number | null;
   contentType: string;
 }
 
@@ -21,17 +23,22 @@ export function classifyImage(response: Response): UpstreamError {
   return new UpstreamError('invalid', response.status, null);
 }
 
-export async function loadImage(size: ImageSizeParam, file: string, signal: AbortSignal, budget?: FetchBudget): Promise<LoadedImage> {
-  const result = await fetchBytes({
+export async function openImage(size: ImageSizeParam, file: string, signal: AbortSignal, budget?: FetchBudget): Promise<StreamedImage> {
+  const started = clock().now();
+  const result = await fetchStream({
     url: `${IMAGE_HOST}/${size}/${file}`,
     host: 'image',
     timeoutMs: IMAGE_TIMEOUT_MS,
     signal,
     budget,
-    maxBytes: IMAGE_MAX_BYTES,
     classify: classifyImage,
   }, 'image/jpeg, image/png');
   const contentType = result.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() ?? '';
-  if (!IMAGE_TYPES.has(contentType)) throw new UpstreamError('invalid', result.status, null);
-  return {bytes: result.bytes, contentType};
+  const length = declaredLength(result.headers);
+  if (result.body === null || !IMAGE_TYPES.has(contentType) || (length !== null && length > IMAGE_MAX_BYTES)) {
+    result.body?.cancel().catch(() => undefined);
+    throw new UpstreamError('invalid', result.status, null);
+  }
+  const remaining = Math.max(1, IMAGE_TIMEOUT_MS - (clock().now() - started));
+  return {body: cappedStream(result.body, IMAGE_MAX_BYTES, remaining), length, contentType};
 }

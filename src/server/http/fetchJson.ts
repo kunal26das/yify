@@ -25,11 +25,19 @@ export interface BytesResult {
   headers: Headers;
 }
 
+export interface StreamResult {
+  body: ReadableStream<Uint8Array> | null;
+  status: number;
+  headers: Headers;
+}
+
 export interface JsonResult {
   body: unknown;
   bytes: number;
   status: number;
 }
+
+type Consume<T> = (response: Response, attempt: AbortSignal) => Promise<T>;
 
 function interruption(request: UpstreamRequest, attempt: AbortSignal): UpstreamError | null {
   if (request.signal.aborted) throw request.signal.reason;
@@ -51,7 +59,7 @@ async function readCapped(request: UpstreamRequest, response: Response, attempt:
   }
 }
 
-async function attempt(request: UpstreamRequest, accept: string): Promise<BytesResult | 'network'> {
+async function attempt<T>(request: UpstreamRequest, accept: string, consume: Consume<T>): Promise<T | 'network'> {
   spend(request.budget);
   const attemptTimer = timer(request.timeoutMs);
   const started = clock().now();
@@ -73,21 +81,29 @@ async function attempt(request: UpstreamRequest, accept: string): Promise<BytesR
       discardBody(response);
       throw request.classify(response);
     }
-    return await readCapped(request, response, attemptTimer.signal);
+    return await consume(response, attemptTimer.signal);
   } finally {
     attemptTimer.cancel();
     recordUpstream(request.budget, {host: request.host, status, ms: clock().now() - started});
   }
 }
 
-export async function fetchBytes(request: UpstreamRequest, accept: string = '*/*'): Promise<BytesResult> {
+async function withRetry<T>(request: UpstreamRequest, accept: string, consume: Consume<T>): Promise<T> {
   request.signal.throwIfAborted();
-  const first = await attempt(request, accept);
+  const first = await attempt(request, accept, consume);
   if (first !== 'network') return first;
   await sleep(NETWORK_RETRY_DELAY_MS, request.signal);
-  const second = await attempt(request, accept);
+  const second = await attempt(request, accept, consume);
   if (second !== 'network') return second;
   throw new UpstreamError('unavailable', null, null);
+}
+
+export function fetchBytes(request: UpstreamRequest, accept: string = '*/*'): Promise<BytesResult> {
+  return withRetry(request, accept, (response, signal) => readCapped(request, response, signal));
+}
+
+export function fetchStream(request: UpstreamRequest, accept: string = '*/*'): Promise<StreamResult> {
+  return withRetry(request, accept, async (response) => ({body: response.body, status: response.status, headers: response.headers}));
 }
 
 export async function fetchJson(request: JsonRequest): Promise<JsonResult> {
