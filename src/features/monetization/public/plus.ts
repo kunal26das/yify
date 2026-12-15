@@ -1,51 +1,57 @@
+import {useMemo} from 'react';
+import {useStore} from '@/core/store/createStore';
+import {isPaywallSheetOpen, paywallSheet, showPaywallSheet} from '../plus/paywallSheet';
+import type {PaywallSheetState} from '../plus/paywallSheet';
+import type {PlusState} from '../plus/plusMachine';
+import {plusStatusAt} from '../plus/plusMachine';
+import {plusController} from '../plus/plusRuntime';
 import type {PaywallPlacement, PlusEntitlement, PlusStatus} from './types';
-import {FREE_CUSTOM_LIST_LIMIT} from './types';
 
-export const FREE_ENTITLEMENT: PlusEntitlement = {
-  active: false,
-  productId: null,
-  store: null,
-  expiresAt: null,
-  willRenew: false,
-  billingIssue: false,
-  managementUrl: null,
-  status: 'free',
-  source: 'none',
-  appUserId: null,
-  checkedAt: null,
-};
+export {FREE_ENTITLEMENT} from '../plus/entitlementCache';
+export {canCreateCustomList, effectiveAccent, insightsAccess} from '../plus/gates';
+
+function selectEntitlement(state: PlusState): PlusEntitlement {
+  return state.entitlement;
+}
+
+function selectStatus(state: PlusState): PlusStatus {
+  return plusStatusAt(state, Date.now());
+}
+
+function selectSheetOpen(state: PaywallSheetState): boolean {
+  return state.open;
+}
 
 export function getPlusStatus(): PlusStatus {
-  return 'free';
+  return plusController().status();
 }
 
 export function openPaywall(placement: PaywallPlacement): void {
-  return;
+  const controller = plusController();
+  controller.boot();
+  controller.dispatch({type: 'WEB_IDENTIFY_REQUESTED', reason: 'paywall'});
+  showPaywallSheet(placement);
 }
 
-async function ensureKnown(): Promise<'free' | 'plus'> {
-  return 'free';
+function ensureKnown(): Promise<'free' | 'plus'> {
+  return plusController().ensureKnown();
 }
-
-const PLUS = {status: getPlusStatus(), entitlement: FREE_ENTITLEMENT, ensureKnown, openPaywall};
 
 export function usePlus(): {status: PlusStatus; entitlement: PlusEntitlement; ensureKnown(): Promise<'free' | 'plus'>; openPaywall(placement: PaywallPlacement): void} {
-  return PLUS;
+  const {store} = plusController();
+  const entitlement = useStore(store, selectEntitlement);
+  const status = useStore(store, selectStatus);
+  return useMemo(() => ({status, entitlement, ensureKnown, openPaywall}), [status, entitlement]);
 }
 
-export function canCreateCustomList(input: {customListCount: number; status: PlusStatus}): {allowed: true} | {allowed: false; reason: 'limit'} {
-  if (input.status === 'plus' || input.customListCount < FREE_CUSTOM_LIST_LIMIT) return {allowed: true};
-  return {allowed: false, reason: 'limit'};
+export function usePlusSheetOpen(): boolean {
+  return useStore(paywallSheet, selectSheetOpen);
 }
 
-export function effectiveAccent<T extends string>(input: {stored: T; status: PlusStatus; fallback: T}): T {
-  return input.status === 'plus' ? input.stored : input.fallback;
-}
-
-export function insightsAccess(status: PlusStatus): 'full' | 'teaser' {
-  return status === 'plus' ? 'full' : 'teaser';
+export function isPlusSheetOpen(): boolean {
+  return isPaywallSheetOpen();
 }
 
 export function startPlus(): void {
-  return;
+  plusController().start();
 }
