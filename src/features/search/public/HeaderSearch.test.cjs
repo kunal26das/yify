@@ -45,6 +45,23 @@ function region(children) {
   };
 }
 
+function createLocation(pathname, params) {
+  let current = {pathname, params};
+  const listeners = new Set();
+  return {
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    pathname: () => current.pathname,
+    params: () => current.params,
+    go(nextPathname, nextParams = {}) {
+      current = {pathname: nextPathname, params: nextParams};
+      for (const listener of [...listeners]) listener();
+    },
+  };
+}
+
 const prepared = new WeakSet();
 
 function prepare(t) {
@@ -66,8 +83,13 @@ function setup(t, options = {}) {
   kit.rn.setWindowDimensions({width: options.width ?? 1280});
   const headerQuery = kit.load('src/features/search/headerQuery.ts');
   const keyboard = kit.load('src/features/search/platform/keyboard.web.ts');
+  const location = createLocation(options.pathname ?? '/', options.params ?? {});
   const {HeaderSearch} = kit.load('src/features/search/public/HeaderSearch.tsx', {
-    'expo-router': {useRouter: () => kit.router},
+    'expo-router': {
+      useRouter: () => kit.router,
+      usePathname: () => React.useSyncExternalStore(location.subscribe, location.pathname),
+      useGlobalSearchParams: () => React.useSyncExternalStore(location.subscribe, location.params),
+    },
     '../headerQuery': headerQuery,
     '../platform/keyboard': keyboard,
   });
@@ -106,6 +128,7 @@ function setup(t, options = {}) {
       });
       return () => act(() => unregister());
     },
+    go: (pathname, params) => act(() => location.go(pathname, params)),
     navigations: () => kit.router.navigate.calls.map(([href]) => href),
     recent: () => {
       const stored = kit.kv.data.get(RECENT_KEY);
@@ -201,6 +224,32 @@ test('leaving Search keeps the text, and later typing navigates again', (t) => {
   s.type('dunes');
   s.tick(300);
   assert.deepEqual(s.navigations(), ['/search?q=dunes']);
+});
+
+test('on /search the field shows the URL query before the screen registers, and the registered query wins after that', (t) => {
+  const s = setup(t, {pathname: '/search', params: {q: 'dune', type: 'movie', genres: '878', rating_min: '7'}});
+  assert.equal(s.value(), 'dune');
+  const commit = spy();
+  s.register(commit, {query: 'dune'});
+  assert.equal(s.value(), 'dune');
+  s.type('dune part');
+  s.tick(300);
+  assert.deepEqual(commit.calls, [['dune part']]);
+  s.register(commit, {query: 'dune part'});
+  assert.equal(s.value(), 'dune part');
+  s.go('/search', {q: 'dune part'});
+  assert.equal(s.value(), 'dune part');
+  s.register(commit, {query: 'arrival'});
+  assert.equal(s.value(), 'arrival');
+  assert.deepEqual(s.navigations(), []);
+
+  const away = setup(t, {pathname: '/library', params: {q: 'dune'}});
+  assert.equal(away.value(), '');
+  away.go('/search', {q: 'heat'});
+  assert.equal(away.value(), 'heat');
+  away.go('/title/movie/603-the-matrix', {id: '603-the-matrix'});
+  assert.equal(away.value(), 'heat');
+  assert.deepEqual(away.navigations(), []);
 });
 
 test('focus returns to the header field when the Search screen it opened takes focus for main', (t) => {
