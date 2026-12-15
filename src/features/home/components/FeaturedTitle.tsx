@@ -24,6 +24,7 @@ import {useSectionGutter} from '../hooks/useSectionGutter';
 
 export const FEATURED_IMAGE_SHARE = '40%';
 export const FEATURED_IMAGE_MAX_WIDTH = 400;
+export const FEATURED_OVERVIEW_LINES = 2;
 
 export interface FeaturedTitleProps {
   hero: HeroItem;
@@ -110,7 +111,7 @@ export function FeaturedTitle({hero, details, windowClass, onOpen, onPlayTrailer
           {eyebrow}
           <Heading level={2} variant="displaySmall" numberOfLines={2}>{hero.title}</Heading>
           {meta}
-          {hero.overview ? <Text variant="bodyLarge" color="onSurfaceVariant" numberOfLines={3}>{hero.overview}</Text> : null}
+          {hero.overview ? <Text variant="bodyLarge" color="onSurfaceVariant" numberOfLines={FEATURED_OVERVIEW_LINES}>{hero.overview}</Text> : null}
         </Touchable>
         <FeaturedActions hero={hero} onPlayTrailer={onPlayTrailer}/>
       </View>
