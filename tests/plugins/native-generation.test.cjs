@@ -1,0 +1,63 @@
+const assert = require('node:assert/strict');
+const {spawnSync} = require('node:child_process');
+const {test} = require('node:test');
+const {projectRoot} = require('./expoTemplate.cjs');
+
+const app = require('../../app.json');
+const pkg = require('../../package.json');
+const KEPT_PERMISSIONS = ['android.permission.INTERNET', 'android.permission.VIBRATE'];
+
+function introspect() {
+    const cli = require.resolve('expo/bin/cli', {paths: [projectRoot]});
+    const result = spawnSync(process.execPath, [cli, 'config', '--type', 'introspect', '--json'], {
+        cwd: projectRoot,
+        encoding: 'utf8',
+        maxBuffer: 64 * 1024 * 1024,
+        env: {...process.env, EXPO_NO_TELEMETRY: '1', EXPO_OFFLINE: '1'},
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout)._internal.modResults.android;
+}
+
+const generated = introspect();
+const manifest = generated.manifest.manifest;
+const application = manifest.application[0];
+const mainActivity = application.activity.find((activity) => activity.$['android:name'] === '.MainActivity');
+const properties = Object.fromEntries(generated.gradleProperties.filter((entry) => entry.type === 'property').map((entry) => [entry.key, entry.value]));
+
+test('the generated strings carry the package version as the update runtime', () => {
+    const strings = generated.strings.resources.string;
+    assert.deepEqual(strings.filter((entry) => entry.$.name === 'expo_runtime_version').map((entry) => entry._), [pkg.version]);
+});
+
+test('the generated manifest removes every blocked permission and requests only the kept ones', () => {
+    const permissions = manifest['uses-permission'].map((entry) => entry.$);
+    const removed = permissions.filter((entry) => entry['tools:node'] === 'remove').map((entry) => entry['android:name']);
+    const requested = permissions.filter((entry) => entry['tools:node'] !== 'remove').map((entry) => entry['android:name']);
+    assert.deepEqual([...removed].sort(), [...app.expo.android.blockedPermissions].sort());
+    assert.deepEqual([...requested].sort(), KEPT_PERMISSIONS);
+});
+
+test('the application opts into predictive back and keeps GWP-ASan', () => {
+    assert.equal(application.$['android:enableOnBackInvokedCallback'], 'true');
+    assert.equal(application.$['android:gwpAsanMode'], 'always');
+});
+
+test('one verified App Links filter covers the yify.expo.app paths of app.json', () => {
+    const verified = mainActivity['intent-filter'].filter((filter) => filter.$?.['android:autoVerify'] === 'true');
+    assert.equal(verified.length, 1);
+    const [filter] = verified;
+    assert.deepEqual(filter.action.map((entry) => entry.$['android:name']), ['android.intent.action.VIEW']);
+    assert.deepEqual(filter.category.map((entry) => entry.$['android:name']).sort(), ['android.intent.category.BROWSABLE', 'android.intent.category.DEFAULT']);
+    const expected = app.expo.android.intentFilters[0].data.map((entry) => `${entry.scheme}://${entry.host}${entry.pathPrefix}`);
+    assert.deepEqual(filter.data.map((entry) => `${entry.$['android:scheme']}://${entry.$['android:host']}${entry.$['android:pathPrefix']}`), expected);
+    assert.ok(expected.every((url) => url.startsWith('https://yify.expo.app/')));
+});
+
+test('release builds minify, shrink and package native libraries uncompressed from min SDK 24', () => {
+    assert.equal(properties['android.enableMinifyInReleaseBuilds'], 'true');
+    assert.equal(properties['android.enableShrinkResourcesInReleaseBuilds'], 'true');
+    assert.equal(properties['android.minSdkVersion'], '24');
+    assert.equal(properties['expo.useLegacyPackaging'], 'false');
+    assert.equal(JSON.stringify(app).includes('useLegacyPackaging'), false);
+});
