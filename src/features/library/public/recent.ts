@@ -1,57 +1,33 @@
+import {useCallback} from 'react';
 import type {EntryKey, TitleKey} from '@/core/domain/keys';
 import type {RecentEntry, RecentState, TitleSnapshot} from '@/core/domain/library';
-import {createStore, useStore} from '@/core/store/createStore';
-
-type KeyedRecent = RecentEntry & {key: EntryKey};
-
-const EMPTY_RECENT: RecentState = {entries: {}, removed: {}, clearedAt: 0};
-
-const recentStore = createStore<RecentState>({load: () => EMPTY_RECENT, serverState: EMPTY_RECENT});
-
-let ordered: {state: RecentState; entries: readonly KeyedRecent[]} | null = null;
-
-function entriesOf(state: RecentState): readonly KeyedRecent[] {
-  if (ordered !== null && ordered.state === state) return ordered.entries;
-  const entries: KeyedRecent[] = [];
-  for (const [key, entry] of Object.entries(state.entries)) {
-    if (entry !== undefined) entries.push({...entry, key: key as EntryKey});
-  }
-  entries.sort((a, b) => b.viewedAt - a.viewedAt);
-  ordered = {state, entries};
-  return entries;
-}
-
-function withEntry(state: RecentState, key: EntryKey, entry: RecentEntry | undefined): RecentState {
-  const entries = {...state.entries};
-  if (entry === undefined) delete entries[key];
-  else entries[key] = entry;
-  return {...state, entries};
-}
+import type {Revisioned} from '@/core/storage/keys';
+import {useStore} from '@/core/store/createStore';
+import {getPreferences} from '@/features/settings/public/preferences';
+import {clearRecentState, liveRecent, recentStore, recordRecentView, removeRecentKey, restoreRecentKey, restoreRecentSnapshot} from '../stores/recentStore';
 
 export function useRecent<T>(select: (entries: readonly (RecentEntry & {key: EntryKey})[]) => T, equals?: (a: T, b: T) => boolean): T {
-  return useStore(recentStore, (state) => select(entriesOf(state)), equals);
+  const derive = useCallback((record: Revisioned<RecentState>) => select(liveRecent(record.state)), [select]);
+  return useStore(recentStore.store, derive, equals);
 }
 
 export function recordView(key: TitleKey, snapshot: TitleSnapshot): void {
-  recentStore.set((state) => withEntry(state, key, {viewedAt: Date.now(), snapshot}));
+  if (getPreferences().recentPaused) return;
+  recordRecentView(key, snapshot);
 }
 
 export function removeRecent(key: EntryKey): RecentEntry | null {
-  const entry = recentStore.get().entries[key] ?? null;
-  if (entry !== null) recentStore.set((state) => withEntry(state, key, undefined));
-  return entry;
+  return removeRecentKey(key);
 }
 
 export function restoreRecent(key: EntryKey, entry: RecentEntry): void {
-  recentStore.set((state) => withEntry(state, key, entry));
+  restoreRecentKey(key, entry);
 }
 
 export function clearRecent(): RecentState {
-  const previous = recentStore.get();
-  recentStore.set(() => ({entries: {}, removed: {}, clearedAt: Date.now()}));
-  return previous;
+  return clearRecentState();
 }
 
 export function restoreRecentState(state: RecentState): void {
-  recentStore.set(() => state);
+  restoreRecentSnapshot(state);
 }
