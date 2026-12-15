@@ -93,10 +93,6 @@ export function SearchScreen() {
     live.submit(text);
     rememberSearch(text);
   };
-  const selectRecent = (term: string) => {
-    rememberSearch(term);
-    url.commit(withQuery(state, term));
-  };
   const clearRecent = () => {
     const cleared = clearRecentSearches();
     if (cleared.length > 0) showUndo(SEARCH_COPY.historyCleared, () => restoreRecentSearches(cleared));
@@ -167,7 +163,7 @@ export function SearchScreen() {
         trending={trending}
         hydrated={hydrated}
         watched={watched}
-        onSelectRecent={selectRecent}
+        onSelectRecent={submit}
         onRemoveRecent={forgetSearch}
         onClearRecent={clearRecent}
         onOpenTitle={openTitle}

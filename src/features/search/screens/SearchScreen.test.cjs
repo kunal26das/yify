@@ -694,6 +694,20 @@ test('recent searches: Enter and opening a result remember the term, Clear all c
   assert.ok(texts(s.root).includes('Recent searches'));
 });
 
+test('choosing a recent search cancels the pending live commit, so the URL and the field keep the chosen term', (t) => {
+  const s = setup(t, {recent: ['heat']});
+  s.type('h');
+  s.tick(100);
+  tap(s.root, 'heat');
+  assert.deepEqual(s.writes().map((update) => update.q), ['heat']);
+  assert.equal(s.field().props.value, 'heat');
+  s.tick(300);
+  assert.deepEqual(s.writes().map((update) => update.q), ['heat']);
+  assert.equal(s.route.get().q, 'heat');
+  assert.equal(s.field().props.value, 'heat');
+  assert.deepEqual(s.recent(), ['heat']);
+});
+
 test('opening a person row records the search, tracks select_content and pushes the person page', (t) => {
   const people = matching('keanu', 'person');
   const s = setup(t, {params: {q: 'keanu', type: 'person'}, queries: [[searchKey('keanu', 'person'), view(pages(people))]]});
