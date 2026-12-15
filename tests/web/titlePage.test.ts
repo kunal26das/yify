@@ -2,15 +2,21 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {APP_NAME} from '@/core/config/app';
 import {UpstreamError} from '@/server/tmdb/client';
-import {loadForDocument, parseIdParam} from '@/server/seo/page';
-import {personLoader} from '@/server/seo/personPage';
+import {isLoaderDataRequest, loadForDocument, parseIdParam} from '@/server/seo/page';
+import {personLoader, personMetadata} from '@/server/seo/personPage';
 import {ENFORCED_CSP} from '@/server/seo/securityHeaders';
 import {titleLoader, titleMetadata} from '@/server/seo/titlePage';
 
 const DEPLOYMENT = 'https://yify-v2-abc123.expo.app';
+const BROWSER_ACCEPT = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
+const API_CLIENT_ACCEPT = 'application/json, text/plain, */*';
 
-function documentRequest(path: string, signal?: AbortSignal): Request {
-  return new Request(`${DEPLOYMENT}${path}`, {headers: {accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'}, signal});
+function documentRequest(path: string, signal?: AbortSignal, accept = BROWSER_ACCEPT): Request {
+  return new Request(`${DEPLOYMENT}${path}`, {headers: {accept}, signal});
+}
+
+function apiClientRequest(path: string): Request {
+  return documentRequest(path, undefined, API_CLIENT_ACCEPT);
 }
 
 function loaderRequest(path: string, signal?: AbortSignal): Request {
@@ -40,6 +46,53 @@ test('loader-data requests answer null with no-store at once, without a TMDB cal
   assert.ok(person instanceof Response);
   assert.equal(await person.json(), null);
   await assert.rejects(titleLoader('movie', documentRequest('/title/movie/603-the-matrix', aborted), {id: '603-the-matrix'}), {name: 'AbortError'});
+});
+
+test('only the exact Accept value that expo-router fetchLoader sends marks a loader-data request', () => {
+  const withAccept = (accept: string | null) => new Request(`${DEPLOYMENT}/title/movie/603`, accept === null ? {} : {headers: {accept}});
+  for (const accept of ['application/json', ' Application/JSON ']) assert.equal(isLoaderDataRequest(withAccept(accept)), true, accept);
+  for (const accept of [API_CLIENT_ACCEPT, 'application/json;q=0.9', 'text/html, application/json', BROWSER_ACCEPT, '*/*', '', null]) {
+    assert.equal(isLoaderDataRequest(withAccept(accept)), false, String(accept));
+  }
+  assert.equal(isLoaderDataRequest(undefined), false);
+});
+
+test('a document request whose Accept lists application/json among others is still canonicalised and 404ed', async () => {
+  const movie = await titleLoader('movie', apiClientRequest('/title/movie/603-the-matrix'), {id: '603-the-matrix'});
+  assert.ok(!(movie instanceof Response));
+  assert.equal(movie.title.key, 'movie:603');
+  assert.equal(JSON.parse(movie.jsonLd)['@type'], 'Movie');
+  const person = await personLoader(apiClientRequest('/person/6384-keanu-reeves'), {id: '6384-keanu-reeves'});
+  assert.ok(!(person instanceof Response));
+  assert.equal(JSON.parse(person.jsonLd)['@type'], 'Person');
+  for (const run of [
+    () => titleLoader('movie', apiClientRequest('/title/movie/603'), {id: '603'}),
+    () => titleMetadata('movie', apiClientRequest('/title/movie/603'), {id: '603'}),
+  ]) {
+    const redirect = await thrown(run());
+    assert.equal(redirect.status, 301);
+    assert.equal(redirect.headers.get('location'), '/title/movie/603-the-matrix');
+  }
+  for (const run of [
+    () => titleLoader('movie', apiClientRequest('/title/movie/999999999'), {id: '999999999'}),
+    () => titleMetadata('movie', apiClientRequest('/title/movie/999999999'), {id: '999999999'}),
+    () => titleLoader('tv', apiClientRequest('/title/tv/abc'), {id: 'abc'}),
+    () => personLoader(apiClientRequest('/person/0'), {id: '0'}),
+    () => personMetadata(apiClientRequest('/person/0'), {id: '0'}),
+  ]) {
+    const missing = await thrown(run());
+    assert.equal(missing.status, 404);
+    assert.equal(missing.headers.get('x-robots-tag'), 'noindex');
+  }
+});
+
+test('metadata still canonicalises and 404s a document asked for with exactly application/json', async () => {
+  const exact = (path: string) => documentRequest(path, undefined, 'application/json');
+  const redirect = await thrown(titleMetadata('movie', exact('/title/movie/603'), {id: '603'}));
+  assert.equal(redirect.status, 301);
+  assert.equal(redirect.headers.get('location'), '/title/movie/603-the-matrix');
+  assert.equal((await thrown(titleMetadata('movie', exact('/title/movie/999999999'), {id: '999999999'}))).status, 404);
+  assert.equal((await thrown(personMetadata(exact('/person/0'), {id: '0'}))).status, 404);
 });
 
 test('a document request with a missing or stale slug gets a relative 301 to the canonical path', async () => {

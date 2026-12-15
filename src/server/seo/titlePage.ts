@@ -39,7 +39,6 @@ export async function titleLoader(type: MediaType, request: PageRequest, params:
   return {title, jsonLd: titleJsonLd(title)};
 }
 
-export async function titleMetadata(type: MediaType, request: PageRequest, params: PageParams): Promise<Metadata | null> {
-  if (isLoaderDataRequest(request)) return null;
+export async function titleMetadata(type: MediaType, request: PageRequest, params: PageParams): Promise<Metadata> {
   return titlePageMetadata(await titleDocument(type, request, params), publicHost(request));
 }

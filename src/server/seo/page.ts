@@ -15,9 +15,10 @@ export interface PageId {
 }
 
 const ID_PARAM = /^(\d{1,10})(?:-[a-z0-9-]*)?$/;
+const LOADER_DATA_ACCEPT = 'application/json';
 
 export function isLoaderDataRequest(request: PageRequest): boolean {
-  return request?.headers.get('accept')?.toLowerCase().includes('application/json') ?? false;
+  return request?.headers.get('accept')?.trim().toLowerCase() === LOADER_DATA_ACCEPT;
 }
 
 export function publicHost(request: PageRequest): string {
