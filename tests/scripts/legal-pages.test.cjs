@@ -50,6 +50,8 @@ test('no public page carries v1 adult, download, tip-jar or retired-catalog lang
     for (const phrase of BANNED_PHRASES) assert.doesNotMatch(text, phrase, `${relative} contains ${phrase}`);
     assert.deepEqual(bannedMatches(text), [], `${relative} matches tests/policy/bannedStrings.cjs`);
     assert.doesNotMatch(text, /kunal26das\.github\.io|adsense|autoplay/i, relative);
+    assert.doesNotMatch(text, /\bno ads\b/i, `${relative} makes a bare ads claim; say "${name} ads" and never claim the web has no ads`);
+    assert.doesNotMatch(text, /download/i, `${relative} says download`);
   }
 });
 
@@ -182,7 +184,7 @@ test('the support page carries the v2 Plus copy and opens the Plus page', () => 
     assert.ok(text.includes(sentence), `the support page states "${sentence}"`);
   }
   assert.ok(html.includes('href="/plus"'));
-  assert.doesNotMatch(html, /\/upgrade|source=website|\bNo ads\b/);
+  assert.doesNotMatch(html, /\/upgrade|source=website/);
 });
 
 test('the account deletion page gives the v2 path and what deletion leaves behind', () => {

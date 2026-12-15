@@ -2,13 +2,13 @@
 
 [Back to README](../README.md)
 
-Yify has two sources of income: Yify Plus, an optional supporter subscription on Google Play, and one paced full-screen ad on Android for people without Plus. The website shows no ads and, by default, sells nothing: it explains Plus and links to Google Play.
+Yify has two sources of income: Yify Plus, an optional supporter subscription on Google Play, and one paced full-screen ad on Android for people without Plus. The website shows no Yify ads and, by default, sells nothing: it explains Plus and links to Google Play.
 
 ## Yify Plus
 
 | Benefit | Android | Web | Without Plus |
 | --- | --- | --- | --- |
-| No Yify ads | the interstitial is off | not applicable: the web has no ads | a paced interstitial |
+| No Yify ads | the interstitial is off | not applicable: the web shows no Yify ads | a paced interstitial |
 | Unlimited custom lists | yes | yes, when signed in | 3 custom lists; Watchlist and Watched are built in and do not count |
 | Your year in review (diary insights) | yes | yes, when signed in | a teaser with the number of titles logged this year and locked cards |
 | Accent themes | yes | yes, when signed in | the default accent |
@@ -130,7 +130,7 @@ These are console tasks for the owner; code never performs them.
 - Detaching `remove_ads_monthly_web` from `$rc_monthly` is optional and only on the owner's explicit decision; `play_link` mode never reads offerings.
 
 **AdMob**
-- `app-ads.txt` (`google.com, pub-2292299294214510, DIRECT, f08c47fec0942fa0`) must be verified for the developer website on the Play listing; `https://yify.expo.app/app-ads.txt` serves a copy for a later change of that website. There is no `ads.txt`: the web has no ads.
+- `app-ads.txt` (`google.com, pub-2292299294214510, DIRECT, f08c47fec0942fa0`) must be verified for the developer website on the Play listing; `https://yify.expo.app/app-ads.txt` serves a copy for a later change of that website. There is no `ads.txt`, because the website sells no ad space.
 - Keep the EEA and UK and the US-state UMP messages published.
 - Maximum ad content rating T.
 - The AdMob app stays linked to the Firebase project, so Google Analytics records `ad_impression` with revenue automatically; the app never logs it.

@@ -65,6 +65,7 @@ test('no listing or release note uses a banned word of its language', () => {
     const entry = listing(language);
     for (const [field, text] of [...Object.entries(entry), ['releaseNotes', releaseNotes(language)]]) {
       assert.deepEqual(bannedIn(text, banned[language]), [], `${language}.${field}`);
+      assert.doesNotMatch(text, /\bno ads\b/i, `${language}.${field} makes a bare ads claim; say "No ${brand.appName} ads"`);
     }
   }
   assert.deepEqual(bannedIn('Free Movies in HD, download now', banned['en-US']), ['download', 'free movies', 'HD']);

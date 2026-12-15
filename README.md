@@ -19,7 +19,7 @@ Yify does not host, stream or sell movies or TV shows. Trailers play from YouTub
 
 **Yify Plus** is an optional supporter subscription on Google Play, monthly or yearly: no Yify ads on Android, unlimited lists, your year in review and accent themes. It can be bought on Android without an account and unlocks on the web after signing in with the same account. The website shows the benefits and links to Google Play; it sells nothing itself.
 
-The **Android app** shows one kind of ad: an occasional full-screen AdMob interstitial on the tap that opens a title, never in the first three titles of a session, at most one every four titles and three minutes, and never around a trailer. The website has no ads. [docs/monetization.md](docs/monetization.md) has the details.
+The **Android app** shows one kind of ad: an occasional full-screen AdMob interstitial on the tap that opens a title, never in the first three titles of a session, at most one every four titles and three minutes, and never around a trailer. The website shows no Yify ads. [docs/monetization.md](docs/monetization.md) has the details.
 
 ## Privacy
 

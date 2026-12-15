@@ -70,10 +70,10 @@ CI (`.github/workflows/ci.yml`) runs the install, `check:pins`, `typecheck`, `li
 - Ad pacing constants live only in `src/features/monetization/ads/adPolicy.ts`. One interstitial, Android only, on the tap that opens a title, before navigation.
 - Never show an ad on or around a YouTube player, never on or after the Play trailer button, never on app start or a deep link.
 - No remote ad flag; the emergency switch is `ADS_ENABLED` in an OTA update.
-- No ads on the web, no AdSense.
+- No Yify ads on the web, no AdSense.
 - No web checkout without the owner's sign-off: `EXPO_PUBLIC_WEB_CHECKOUT` stays unset.
 - No external payment links on Android, and "Manage subscription" opens only Google Play.
-- Copy says "{APP_NAME} ads" or "No {APP_NAME} ads", never a bare "No ads".
+- Copy says "{APP_NAME} ads" or "No {APP_NAME} ads", never a bare "No ads", and web surfaces make no ads claim at all; `tests/scripts/legal-pages.test.cjs` rejects a bare "no ads" anywhere in `public/`.
 
 ## Telemetry rules
 
