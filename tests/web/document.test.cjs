@@ -143,7 +143,7 @@ function loadTwin(file, {hydrated, loaderData}) {
   const kit = createKit({web: true});
   const useLoaderData = spy(() => loaderData);
   const routeProps = [];
-  const route = (name) => (props) => {
+  const route = (name) => function RouteStub(props) {
     routeProps.push(props);
     return React.createElement(name, props);
   };
