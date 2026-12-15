@@ -1,35 +1,68 @@
 import type {Consent} from '@/core/domain/preferences';
-import {DEFAULT_CONSENT} from '@/core/domain/preferences';
+import {isForeground, subscribeForeground} from '@/core/platform/appState';
 import {applyTelemetryConsent} from '@/core/platform/telemetry/consent';
-import {createStore, useStore} from '@/core/store/createStore';
+import {kv} from '@/core/storage/kv';
+import {useStore} from '@/core/store/createStore';
+import {trackSettingChange} from '../settingChanges';
+import type {PromptSession} from '../stores/consent';
+import {createConsentStore, watchVisibleTime} from '../stores/consent';
 
-const consentStore = createStore<Consent>({load: () => DEFAULT_CONSENT, serverState: DEFAULT_CONSENT});
+const consent = createConsentStore({
+  kv,
+  applyTelemetryConsent,
+  onAnalyticsChange: (analytics) => trackSettingChange('analytics', analytics ? 'on' : 'off'),
+});
 
-function selectConsent(consent: Consent): Consent {
-  return consent;
+function selectConsent(value: Consent): Consent {
+  return value;
+}
+
+function selectDeferred(session: PromptSession): boolean {
+  return session.deferred;
 }
 
 export function useConsent(): Consent {
-  return useStore(consentStore, selectConsent);
+  return useStore(consent.store, selectConsent);
 }
 
 export function getConsent(): Consent {
-  return consentStore.get();
+  return consent.get();
 }
 
 export function setConsent(patch: Partial<Pick<Consent, 'analytics' | 'youtube'>>): void {
-  consentStore.set((consent) => ({...consent, ...patch}));
-  if (patch.analytics !== undefined) applyTelemetryConsent(patch.analytics);
+  consent.set(patch);
 }
 
 export function isConsentPromptResolved(): boolean {
-  return true;
+  return consent.isResolved();
 }
 
 export function subscribeConsent(listener: () => void): () => void {
-  return consentStore.subscribe(listener);
+  return consent.subscribe(listener);
 }
 
 export function startConsent(): void {
-  applyTelemetryConsent(false);
+  consent.start();
+}
+
+export function answerConsentPrompt(analytics: boolean): void {
+  consent.answer(analytics);
+}
+
+export function useConsentPromptDeferred(): boolean {
+  return useStore(consent.prompt, selectDeferred);
+}
+
+export function observeConsentPath(pathname: string, visible: boolean): void {
+  consent.observePath(pathname, visible);
+}
+
+export function watchConsentPromptTime(): () => void {
+  return watchVisibleTime(consent, {
+    now: Date.now,
+    setTimer: (callback, ms) => setTimeout(callback, ms),
+    clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+    isForeground,
+    subscribeForeground,
+  });
 }
