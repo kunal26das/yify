@@ -256,24 +256,34 @@ test('slash on compact and medium windows opens Search and focuses its field', (
   assert.deepEqual(medium.navigations(), []);
 });
 
-test('ArrowDown from the field moves focus to the first visible result outside the filters', (t) => {
+test('ArrowDown from the field moves focus to the first visible result outside the filters, in the capture phase', (t) => {
   const s = setup(t);
-  const [wrapper] = s.root.findAll((node) => node.type === 'View' && typeof node.props.onKeyDown === 'function');
+  const wrappers = s.root.findAll((node) => node.type === 'View' && typeof node.props.onKeyDownCapture === 'function');
+  assert.equal(wrappers.length, 1);
+  const [wrapper] = wrappers;
+  assert.equal(findByProp(wrapper, 'role', 'searchbox').length, 1);
+  assert.equal(wrapper.props.onKeyDown, undefined);
   const chip = element({filters: true});
   const hidden = element({visible: false});
   const disabled = element({disabled: true});
   const first = element();
   s.document.regions = [region([chip, hidden, disabled, first])];
+  for (const modified of [{shiftKey: true}, {altKey: true}, {ctrlKey: true}, {metaKey: true}, {nativeEvent: {key: 'ArrowDown', isComposing: true}}]) {
+    const ignored = {key: 'ArrowDown', preventDefault: spy(), ...modified};
+    wrapper.props.onKeyDownCapture(ignored);
+    assert.equal(ignored.preventDefault.calls.length, 0, JSON.stringify(modified));
+  }
+  assert.equal(first.focus.calls.length, 0);
   const arrow = {key: 'ArrowDown', preventDefault: spy()};
-  wrapper.props.onKeyDown(arrow);
+  wrapper.props.onKeyDownCapture(arrow);
   assert.equal(first.focus.calls.length, 1);
   assert.equal(arrow.preventDefault.calls.length, 1);
   assert.equal(chip.focus.calls.length + hidden.focus.calls.length + disabled.focus.calls.length, 0);
   const other = {key: 'ArrowUp', preventDefault: spy()};
-  wrapper.props.onKeyDown(other);
+  wrapper.props.onKeyDownCapture(other);
   assert.equal(other.preventDefault.calls.length, 0);
   s.document.regions = [];
   const none = {nativeEvent: {key: 'ArrowDown'}, preventDefault: spy()};
-  wrapper.props.onKeyDown(none);
+  wrapper.props.onKeyDownCapture(none);
   assert.equal(none.preventDefault.calls.length, 0);
 });

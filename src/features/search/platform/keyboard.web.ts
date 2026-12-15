@@ -12,7 +12,11 @@ export interface SlashEvent {
 
 interface KeyboardLike {
   key?: string;
-  nativeEvent?: {key?: string};
+  altKey?: boolean;
+  ctrlKey?: boolean;
+  metaKey?: boolean;
+  shiftKey?: boolean;
+  nativeEvent?: {key?: string; isComposing?: boolean};
   preventDefault?: () => void;
 }
 
@@ -39,13 +43,19 @@ export function focusFirstResult(): boolean {
   return false;
 }
 
-export function resultKeyHandlers(): Pick<ViewProps, 'onKeyDown'> {
-  const onKeyDown = (event: unknown) => {
+function isPlainArrowDown(event: KeyboardLike): boolean {
+  if ((event.key ?? event.nativeEvent?.key) !== 'ArrowDown') return false;
+  if (event.altKey === true || event.ctrlKey === true || event.metaKey === true || event.shiftKey === true) return false;
+  return event.nativeEvent?.isComposing !== true;
+}
+
+export function resultKeyHandlers(): Pick<ViewProps, 'onKeyDownCapture'> {
+  const onKeyDownCapture = (event: unknown) => {
     const keyboard = event as KeyboardLike;
-    if ((keyboard.key ?? keyboard.nativeEvent?.key) !== 'ArrowDown') return;
+    if (!isPlainArrowDown(keyboard)) return;
     if (focusFirstResult()) keyboard.preventDefault?.();
   };
-  return {onKeyDown} as Pick<ViewProps, 'onKeyDown'>;
+  return {onKeyDownCapture} as Pick<ViewProps, 'onKeyDownCapture'>;
 }
 
 export function isEditableTarget(target: unknown): boolean {
