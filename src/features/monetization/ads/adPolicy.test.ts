@@ -146,6 +146,24 @@ describe('decideAd (C2.2)', () => {
     assert.equal(preload({openOrdinal: 3, adLoadedAt: NOW - 10_000}), false);
     assert.equal(preload({openOrdinal: 3, adLoadedAt: NOW - AD_MAX_AGE_MS - 1}), true);
   });
+
+  it('pacing is checked before consent, connectivity and the loaded ad', () => {
+    assert.deepEqual(decideAd(input({openOrdinal: 1, consent: 'denied'})), skip('session_warmup'));
+    assert.deepEqual(decideAd(input({openOrdinal: 2, online: false})), skip('session_warmup'));
+    assert.deepEqual(decideAd(input({openOrdinal: 3, adLoadedAt: null})), skip('session_warmup'));
+    assert.deepEqual(decideAd(input({openOrdinal: 6, lastAdOrdinal: 4, lastAdShownAt: NOW - 600_000, consent: 'unknown'})), skip('frequency'));
+    assert.deepEqual(decideAd(input({openOrdinal: 8, lastAdOrdinal: 4, lastAdShownAt: NOW - 100_000, online: false})), skip('cooldown'));
+  });
+
+  it('preload needs a connection, consent, the Android app, ads on and no trailer playing', () => {
+    assert.equal(preload({openOrdinal: 3}), true);
+    assert.equal(preload({openOrdinal: 3, online: false}), false);
+    assert.equal(preload({openOrdinal: 3, trailer: {playing: true, lastRequestedAt: null}}), false);
+    assert.equal(preload({openOrdinal: 3, trailer: {playing: false, lastRequestedAt: NOW - 1000}}), true);
+    assert.equal(preload({openOrdinal: 3, consent: 'denied'}), false);
+    assert.equal(preload({openOrdinal: 3, platform: 'web'}), false);
+    assert.equal(preload({openOrdinal: 3, enabled: false}), false);
+  });
 });
 
 describe('pacing helpers', () => {
