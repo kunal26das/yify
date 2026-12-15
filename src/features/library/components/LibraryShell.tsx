@@ -1,5 +1,7 @@
 import {usePathname, useRouter} from 'expo-router';
 import {TabList, TabSlot, TabTrigger, Tabs} from 'expo-router/ui';
+import type {ReactNode} from 'react';
+import type {StyleProp, ViewStyle} from 'react-native';
 import {ScrollView, StyleSheet, View} from 'react-native';
 import type {StaticPage} from '@/core/config/seo';
 import {staticPageTitle} from '@/core/config/seo';
@@ -9,6 +11,7 @@ import {ScreenScaffold} from '@/core/ui/components/ScreenScaffold';
 import {SearchField} from '@/core/ui/components/SearchField';
 import {Text} from '@/core/ui/components/Text';
 import {TopAppBar} from '@/core/ui/components/TopAppBar';
+import {IS_WEB} from '@/core/ui/environment';
 import {Touchable} from '@/core/ui/components/Touchable';
 import {useWindowClass} from '@/core/ui/layout/useWindowClass';
 import {useTheme} from '@/core/ui/theme/useTheme';
@@ -33,6 +36,7 @@ export const LIBRARY_SECTIONS: readonly LibrarySection[] = [
   {name: 'recent', href: '/library/recent', label: 'Recent', page: 'recent'},
 ];
 
+export const LIBRARY_SECTIONS_LABEL = 'Library sections';
 export const SEARCH_LIBRARY = 'Search your library';
 export const HISTORY_CLEARED = 'History cleared';
 export const TAB_HEIGHT = 48;
@@ -99,6 +103,22 @@ function SectionTab({label, isFocused = false, href}: {label: string; isFocused?
   );
 }
 
+function TabScroller({style, inset, children}: {style?: StyleProp<ViewStyle>; inset: number; children: ReactNode}) {
+  const theme = useTheme();
+  return (
+    <ScrollView
+      horizontal
+      role={IS_WEB ? 'navigation' : 'tablist'}
+      aria-label={LIBRARY_SECTIONS_LABEL}
+      showsHorizontalScrollIndicator={false}
+      style={[styles.tabList, {borderBottomColor: theme.colors.outlineVariant}]}
+      contentContainerStyle={[style, styles.tabs, {paddingHorizontal: inset}]}
+    >
+      {children}
+    </ScrollView>
+  );
+}
+
 export function LibraryShell() {
   const theme = useTheme();
   const windowClass = useWindowClass() ?? 'compact';
@@ -123,19 +143,14 @@ export function LibraryShell() {
             <SearchField variant="appBar" value={search.query} onChangeText={setLibraryQuery} autoFocus placeholder={SEARCH_LIBRARY}/>
           </View>
         ) : null}
-        <TabList asChild style={[styles.tabList, {borderBottomColor: theme.colors.outlineVariant}]}>
-          <ScrollView
-            horizontal
-            role="tablist"
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={[styles.tabs, {paddingHorizontal: gutter - theme.space.lg}]}
-          >
+        <TabList asChild>
+          <TabScroller inset={gutter - theme.space.lg}>
             {LIBRARY_SECTIONS.map((item) => (
               <TabTrigger key={item.name} name={item.name} href={item.href} asChild>
                 <SectionTab label={item.label}/>
               </TabTrigger>
             ))}
-          </ScrollView>
+          </TabScroller>
         </TabList>
         <TabSlot/>
       </ScreenScaffold>
@@ -144,8 +159,8 @@ export function LibraryShell() {
 }
 
 const styles = StyleSheet.create({
-  tabList: {flexGrow: 0, flexShrink: 0, borderBottomWidth: 1, justifyContent: 'flex-start'},
-  tabs: {flexDirection: 'row', alignItems: 'stretch'},
+  tabList: {flexGrow: 0, flexShrink: 0, borderBottomWidth: 1},
+  tabs: {flexDirection: 'row', alignItems: 'stretch', justifyContent: 'flex-start'},
   tab: {alignItems: 'center', justifyContent: 'center', position: 'relative'},
   underline: {position: 'absolute', bottom: 0},
 });

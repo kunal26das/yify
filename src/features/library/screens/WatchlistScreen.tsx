@@ -111,7 +111,7 @@ export function WatchlistScreen() {
   ];
 
   const header = (
-    <View style={{gap: theme.space.xs}}>
+    <View style={{gap: theme.space.sm, paddingVertical: theme.space.sm}}>
       <LibraryNotices/>
       {entries.length === 0 ? null : (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginHorizontal: -gutter}} contentContainerStyle={[styles.controls, {gap: theme.space.sm, paddingHorizontal: gutter}]}>
@@ -202,5 +202,5 @@ function noop(): void {
 }
 
 const styles = StyleSheet.create({
-  controls: {flexDirection: 'row', alignItems: 'center', minHeight: 48},
+  controls: {flexDirection: 'row', alignItems: 'center'},
 });
