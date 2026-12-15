@@ -3,7 +3,7 @@ const {test} = require('node:test');
 const {initializeApp, deleteApp} = require('firebase/app');
 const {
     getFirestore, connectFirestoreEmulator, doc, setDoc, updateDoc,
-    deleteDoc, getDoc, terminate, setLogLevel,
+    deleteDoc, getDoc, terminate, setLogLevel, collection, getDocs,
 } = require('firebase/firestore');
 
 test('Firestore rules allow owner deletion while preserving access and payload restrictions', async (t) => {
@@ -127,4 +127,142 @@ test('Firestore rules allow owner deletion while preserving access and payload r
     assert.equal(blockedRestore.status, 403);
     assert.equal((await enroll({exists: false})).status, 403);
     await deleteDoc(ownDoc);
+});
+
+const SECTION_BUDGETS = {watchlist: 400000, diary: 800000, lists: 300000, recent: 150000, preferences: 8000, meta: 4000};
+const EMPTY_JOURNAL = '{"version":1,"clearedAt":0,"entries":{}}';
+
+function emulatorAddress() {
+    const endpoint = process.env.FIRESTORE_EMULATOR_HOST;
+    assert.ok(endpoint, 'FIRESTORE_EMULATOR_HOST must point to a local emulator');
+    const address = new URL(`http://${endpoint}`);
+    assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(address.hostname), 'Use only a local emulator');
+    return {endpoint, address};
+}
+
+function sectionClients(t) {
+    const {address} = emulatorAddress();
+    setLogLevel('silent');
+    const apps = [];
+    const clients = [];
+    t.after(async () => {
+        await Promise.all(clients.map(terminate));
+        await Promise.all(apps.map(deleteApp));
+    });
+    return (uid) => {
+        const app = initializeApp({projectId: 'demo-yify-rules'}, `sections-${uid ?? 'anonymous'}-${Date.now()}-${apps.length}`);
+        const db = getFirestore(app);
+        connectFirestoreEmulator(db, address.hostname, Number(address.port), uid ? {mockUserToken: {sub: uid}} : undefined);
+        apps.push(app);
+        clients.push(db);
+        return db;
+    };
+}
+
+function restToken(uid) {
+    const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+    return `${encode({alg: 'none', typ: 'JWT'})}.${encode({sub: uid, user_id: uid, aud: 'demo-yify-rules',
+        iss: 'https://securetoken.google.com/demo-yify-rules', iat: 0, exp: 4102444800,
+        firebase: {sign_in_provider: 'custom', identities: {}}})}.`;
+}
+
+const isDenied = (error) => error.code === 'permission-denied';
+
+test('A6.3 1: the owner can create, update, read, list and delete every section with a valid payload', async (t) => {
+    const client = sectionClients(t);
+    const owner = client('section-owner');
+    for (const [section, budget] of Object.entries(SECTION_BUDGETS)) {
+        const ref = doc(owner, `users/section-owner/sections/${section}`);
+        await setDoc(ref, {payload: '{"v":1}', schema: 1});
+        await setDoc(ref, {payload: 'x'.repeat(budget), schema: 1});
+        assert.equal((await getDoc(ref)).data().payload.length, budget);
+    }
+    const listed = await getDocs(collection(owner, 'users/section-owner/sections'));
+    assert.deepEqual(listed.docs.map((item) => item.id).sort(), Object.keys(SECTION_BUDGETS).sort());
+    const {endpoint} = emulatorAddress();
+    const base = `http://${endpoint}/v1/projects/demo-yify-rules/databases/(default)/documents`;
+    const headers = {Authorization: `Bearer ${restToken('section-owner')}`, 'Content-Type': 'application/json'};
+    const masked = await fetch(`${base}/users/section-owner/sections?pageSize=10&mask.fieldPaths=schema`, {headers});
+    assert.equal(masked.status, 200);
+    const body = await masked.json();
+    assert.equal(body.documents.length, 6);
+    assert.deepEqual(Object.keys(body.documents[0].fields), ['schema']);
+    const diary = body.documents.find((item) => item.name.endsWith('/sections/diary'));
+    const commit = (currentDocument) => fetch(`${base}:commit`, {method: 'POST', headers, body: JSON.stringify({writes: [{
+        update: {name: 'projects/demo-yify-rules/databases/(default)/documents/users/section-owner/sections/diary',
+            fields: {payload: {stringValue: '{"clearedAt":0,"entries":{},"v":1}'}, schema: {integerValue: '1'}}},
+        currentDocument,
+    }]})});
+    const fresh = await commit({updateTime: diary.updateTime});
+    assert.equal(fresh.status, 200, await fresh.text());
+    const stale = await commit({updateTime: diary.updateTime});
+    assert.equal((await stale.json()).error.status, 'FAILED_PRECONDITION');
+    for (const section of Object.keys(SECTION_BUDGETS)) await deleteDoc(doc(owner, `users/section-owner/sections/${section}`));
+    assert.equal((await getDocs(collection(owner, 'users/section-owner/sections'))).size, 0);
+});
+
+test('A6.3 2: another uid is denied every section operation', async (t) => {
+    const client = sectionClients(t);
+    const owner = client('private-owner');
+    await setDoc(doc(owner, 'users/private-owner/sections/watchlist'), {payload: '{}', schema: 1});
+    for (const stranger of [client('stranger'), client(null)]) {
+        const ref = doc(stranger, 'users/private-owner/sections/watchlist');
+        await assert.rejects(getDoc(ref), isDenied);
+        await assert.rejects(getDocs(collection(stranger, 'users/private-owner/sections')), isDenied);
+        await assert.rejects(setDoc(doc(stranger, 'users/private-owner/sections/diary'), {payload: '{}', schema: 1}), isDenied);
+        await assert.rejects(updateDoc(ref, {payload: '{"v":1}'}), isDenied);
+        await assert.rejects(deleteDoc(ref), isDenied);
+    }
+    assert.equal((await getDoc(doc(owner, 'users/private-owner/sections/watchlist'))).data().payload, '{}');
+});
+
+test('A6.3 3: unknown sections, extra fields, other schemas, non-string payloads and over-budget payloads are denied', async (t) => {
+    const client = sectionClients(t);
+    const owner = client('strict-owner');
+    const ref = (section) => doc(owner, `users/strict-owner/sections/${section}`);
+    await assert.rejects(setDoc(ref('history'), {payload: '{}', schema: 1}), isDenied);
+    await assert.rejects(setDoc(ref('watchlist'), {payload: '{}', schema: 1, extra: true}), isDenied);
+    await assert.rejects(setDoc(ref('watchlist'), {payload: '{}'}), isDenied);
+    await assert.rejects(setDoc(ref('watchlist'), {payload: '{}', schema: 2}), isDenied);
+    await assert.rejects(setDoc(ref('watchlist'), {payload: '{}', schema: '1'}), isDenied);
+    await assert.rejects(setDoc(ref('watchlist'), {payload: {entries: {}}, schema: 1}), isDenied);
+    await assert.rejects(setDoc(ref('watchlist'), {payload: 42, schema: 1}), isDenied);
+    for (const [section, budget] of Object.entries(SECTION_BUDGETS)) {
+        await assert.rejects(setDoc(ref(section), {payload: 'x'.repeat(budget + 1), schema: 1}), isDenied, section);
+        await setDoc(ref(section), {payload: 'x'.repeat(budget), schema: 1});
+        await assert.rejects(updateDoc(ref(section), {payload: 'x'.repeat(budget + 1)}), isDenied, section);
+    }
+    await assert.rejects(setDoc(ref('meta'), {payload: '界'.repeat(1334), schema: 1}), isDenied);
+    await setDoc(ref('meta'), {payload: '界'.repeat(1333), schema: 1});
+});
+
+test('A6.3 4: with the deletion barrier set, section reads and writes are denied and deletes are allowed', async (t) => {
+    const client = sectionClients(t);
+    const owner = client('leaving-owner');
+    const ref = doc(owner, 'users/leaving-owner/sections/diary');
+    await setDoc(ref, {payload: '{}', schema: 1});
+    await setDoc(doc(owner, 'users/leaving-owner/sections/lists'), {payload: '{}', schema: 1});
+    await setDoc(doc(owner, 'journals/leaving-owner'), {payload: EMPTY_JOURNAL, updatedAt: 1, deleting: true});
+    await assert.rejects(getDoc(ref), isDenied);
+    await assert.rejects(getDocs(collection(owner, 'users/leaving-owner/sections')), isDenied);
+    await assert.rejects(updateDoc(ref, {payload: '{"v":1}'}), isDenied);
+    await assert.rejects(setDoc(doc(owner, 'users/leaving-owner/sections/recent'), {payload: '{}', schema: 1}), isDenied);
+    await deleteDoc(ref);
+    await deleteDoc(doc(owner, 'users/leaving-owner/sections/lists'));
+    await deleteDoc(doc(owner, 'users/leaving-owner/sections/recent'));
+    await assert.rejects(setDoc(ref, {payload: '{}', schema: 1}), isDenied);
+});
+
+test('A6.3 5: a v1 write to users/{uid} still succeeds when section documents exist', async (t) => {
+    const client = sectionClients(t);
+    const owner = client('mixed-owner');
+    await setDoc(doc(owner, 'users/mixed-owner/sections/watchlist'), {payload: '{"entries":{},"removed":{},"v":1}', schema: 1});
+    await setDoc(doc(owner, 'users/mixed-owner/sections/meta'), {payload: '{"v":1}', schema: 1});
+    const v1 = doc(owner, 'users/mixed-owner');
+    await setDoc(v1, {watchlist: '{"version":2,"items":[],"marks":{}}', watchlistUpdatedAt: 1});
+    await updateDoc(v1, {library: '{}', libraryUpdatedAt: 2, preferences: '{}', preferencesUpdatedAt: 3});
+    const data = (await getDoc(v1)).data();
+    assert.deepEqual(Object.keys(data).sort(), ['library', 'libraryUpdatedAt', 'preferences', 'preferencesUpdatedAt', 'watchlist', 'watchlistUpdatedAt']);
+    assert.equal((await getDoc(doc(owner, 'users/mixed-owner/sections/watchlist'))).data().schema, 1);
+    await assert.rejects(updateDoc(v1, {sections: 'x'}), isDenied);
 });
