@@ -150,11 +150,15 @@ test('the privacy policy describes the v2 providers and data flows', () => {
     assert.ok(text.includes(fact), `the privacy policy states "${fact}"`);
   }
   assert.ok(text.includes('https://yify.expo.app') || html.includes('href="https://yify.expo.app/"'));
-  assert.doesNotMatch(text, /\biOS\b|desktop|connects directly to TMDB|adult/i);
+  assert.doesNotMatch(text, /\biOS\b|desktop|adult/i);
+  const current = visibleText(html.slice(0, html.indexOf('id="older-versions"')));
+  assert.ok(current.includes('Your device does not send catalog requests to TMDB itself.'));
+  assert.doesNotMatch(current, /directly to TMDB|TMDB directly/i, 'version 2 never sends catalog requests to TMDB from the device');
   assert.match(html, new RegExp(`<h2 id="older-versions">\\d+\\. <span class="app-name">${escape(name)}</span> 1\\.8 and earlier \\(Android\\)</h2>`),
     'keep the 1.8 section until 2.0.0 is at 100 % and no track distributes 1.8.x (I-60)');
   const older = visibleText(html.slice(html.indexOf('id="older-versions"'), html.indexOf('id="changes"')));
-  for (const item of ['Firebase Crashlytics', 'location permission', 'notifications', 'EAS Insights', 'third-party catalog services through our legacy API']) {
+  for (const item of ['Firebase Crashlytics', 'Firebase Remote Config', 'before version 1.8.10', 'without asking first', 'location permission',
+    'notifications', 'EAS Insights', 'TMDB directly', 'from version 1.8.17 through our legacy API', 'in 1.8.16 and earlier directly']) {
     assert.ok(older.includes(item), `the 1.8 section lists ${item}`);
   }
 });

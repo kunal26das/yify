@@ -171,13 +171,16 @@
 
     <section aria-labelledby="older-versions">
       <h2 id="older-versions">8. <span class="app-name">Yify</span> 1.8 and earlier (Android)</h2>
-      <p>Until every Android user has moved to version 2, <span class="app-name">Yify</span> 1.8 and earlier stay installed on some devices. Besides what this policy describes, those versions:</p>
+      <p>Until every Android user has moved to version 2, <span class="app-name">Yify</span> 1.8 and earlier stay installed on some devices. Besides what this policy describes, some or all of those versions:</p>
       <ul>
         <li>report crashes to Firebase Crashlytics as well as Sentry;</li>
+        <li>fetch settings from Firebase Remote Config, which receives a Firebase installation ID, app and device details and your IP address;</li>
+        <li>before version 1.8.10, send usage analytics, including purchase and ad measurements, to Google Analytics for Firebase and RevenueCat without asking first;</li>
         <li>ask for approximate location permission, only when you choose to detect your viewing country, and keep only the resulting country;</li>
         <li>check for new titles in the background and show local notifications if you turn them on;</li>
         <li>send a launch event with app and device details to Expo's EAS Insights;</li>
-        <li>load their movie catalog from third-party catalog services through our legacy API, which receives the pages and titles you request and your IP address.</li>
+        <li>request streaming availability from TMDB directly, so TMDB receives the titles and country concerned and your IP address;</li>
+        <li>load their catalog from third-party catalog services: from version 1.8.17 through our legacy API, which receives the pages, titles and search words you request and your IP address and passes the requests on without your IP address; in 1.8.16 and earlier directly, so those services receive the pages, titles and search words you request and your IP address.</li>
       </ul>
       <p>Updating to version 2 from Google Play stops all of these. We will remove this section once version 2 has replaced the older versions.</p>
     </section>

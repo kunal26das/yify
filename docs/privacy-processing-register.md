@@ -34,7 +34,16 @@ Approve each row with its data categories, recipients, necessity, ground and evi
 
 ### Yify 1.8 and earlier (until 2.0.0 is at 100 % and no track distributes 1.8.x)
 
-Play requires the privacy policy and Data safety to cover every version it still distributes, so the policy keeps a section for these versions and Data safety keeps their declarations. They add: Firebase Crashlytics crash reports; approximate location permission for one-time country detection (OS reverse geocoder on Android); background new-title checks with local notifications (`expo-background-task`, `expo-notifications`); the EAS Insights launch event; and the movie catalog through the legacy `/api/catalog/*` route, whose upstream is a third-party catalog service. Remove this subsection, the policy section and the 1.8.x Data safety entries together once the rollout finishes.
+Play requires the privacy policy and Data safety to cover every version it still distributes, so the policy keeps a section for these versions and Data safety keeps their declarations. Some or all of them add:
+
+- Firebase Crashlytics crash reports, and Firebase Remote Config fetches (Firebase installation ID, app and device details, IP).
+- Before 1.8.10, which added the consent prompt: usage analytics, purchase and ad measurements, and the RevenueCat instance-ID link, all without asking.
+- Approximate location permission for one-time country detection (OS reverse geocoder on Android).
+- Background new-title checks with local notifications (`expo-background-task`, `expo-notifications`), and the EAS Insights launch event.
+- Streaming-availability requests from the device straight to TMDB's API, which sees the titles, the country and the user's IP.
+- The catalog from third-party catalog services. From 1.8.17 it goes through the legacy `/api/catalog/*` route, which forwards no user IP upstream. In 1.8.16 and earlier the device calls the services directly: the movie host comes from the Remote Config parameter `base_url_yify` and the TV feed from a host compiled into the app, so both see the user's IP. Remote Config can point that movie host at a path with no route so those builds fail closed; their TV feed cannot be switched off.
+
+Remove this subsection, the policy section and the 1.8.x Data safety entries together once the rollout finishes.
 
 ## Retention evidence and unresolved periods
 
