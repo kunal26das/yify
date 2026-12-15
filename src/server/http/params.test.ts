@@ -151,6 +151,39 @@ test('a body that fails mid-upload is a 400, not an internal error', async () =>
   await assert.rejects(readJsonBody(request), (error: unknown) => error instanceof RequestError && error.status === 400);
 });
 
+test('an aborted body read rejects with the abort reason, cancels the body and never parses the bytes it already has', async () => {
+  let pulls = 0;
+  let cancels = 0;
+  const stalled = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      pulls += 1;
+      if (pulls > 1) return new Promise<void>(() => undefined);
+      controller.enqueue(new TextEncoder().encode('{"region":"IN","keys":[]}'));
+    },
+    cancel() {
+      cancels += 1;
+    },
+  }, {highWaterMark: 0});
+  const request = new Request('https://x/api/v2/availability', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: stalled, duplex: 'half'} as RequestInit);
+  const controller = new AbortController();
+  let settled = false;
+  const reading = readJsonBody(request, MAX_BODY_BYTES, controller.signal).finally(() => {
+    settled = true;
+  });
+  reading.catch(() => undefined);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(pulls, 2);
+  const reason = new Error('deadline passed');
+  controller.abort(reason);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(settled, true);
+  await assert.rejects(reading, (error: unknown) => error === reason);
+  assert.equal(cancels, 1);
+  const untouched = countedBody(() => new TextEncoder().encode('{}'));
+  await assert.rejects(readJsonBody(streamedRequest(untouched), MAX_BODY_BYTES, controller.signal), (error: unknown) => error === reason);
+  assert.equal(untouched.pulled(), 0);
+});
+
 test('availability and resolve bodies are validated and capped', () => {
   assert.deepEqual(availabilityRequest({region: 'IN', keys: ['movie:603', 'tv:1399']}), {region: 'IN', keys: ['movie:603', 'tv:1399']});
   rejects(() => availabilityRequest({region: 'IN', keys: []}), 400);

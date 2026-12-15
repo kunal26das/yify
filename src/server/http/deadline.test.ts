@@ -245,6 +245,83 @@ test('a chunked POST over 16 KiB answers 413 after reading at most the cap plus 
   assert.equal(active(), 0);
 });
 
+interface StalledBody {
+  stream: ReadableStream<Uint8Array>;
+  cancels(): number;
+}
+
+function stalledBody(): StalledBody {
+  let sent = false;
+  let cancels = 0;
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (sent) return new Promise<void>(() => undefined);
+      sent = true;
+      controller.enqueue(new TextEncoder().encode('{"region":"IN","keys":['));
+    },
+    cancel() {
+      cancels += 1;
+    },
+  }, {highWaterMark: 0});
+  return {stream, cancels: () => cancels};
+}
+
+function isolateActive(): number {
+  return (getServerState().admission.get('isolate') as {active: number}).active;
+}
+
+test('a POST body that stalls past the deadline answers 504, is cancelled and returns its lease at once', async () => {
+  let reached = 0;
+  const route = withApi('availability', {deadlineMs: 50, maxBytes: KB, cost: () => 1}, async () => {
+    reached += 1;
+    return {body: {}, policy: 'availability'};
+  });
+  const genres = withApi('genres', {deadlineMs: 1000, maxBytes: KB}, async () => ({body: {genres: []}, policy: 'reference'}));
+  const first = stalledBody();
+  const pending = route(post(first.stream), {});
+  await fake.advance(0);
+  assert.deepEqual([active(), isolateActive()], [1, 1]);
+  await fake.advance(50);
+  const response = await pending;
+  assert.equal(response.status, 504);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal((await response.json()).error.code, 'upstream_timeout');
+  assert.deepEqual([active(), isolateActive()], [0, 0]);
+  assert.equal(first.cancels(), 1);
+  const bodies = Array.from({length: 16}, stalledBody);
+  const stalled = bodies.map((body) => route(post(body.stream), {}));
+  await fake.advance(0);
+  assert.deepEqual([active(), isolateActive()], [16, 16]);
+  assert.equal((await genres(request('/api/v2/genres'), {})).status, 429);
+  await fake.advance(50);
+  assert.deepEqual((await Promise.all(stalled)).map((answer) => answer.status), Array.from({length: 16}, () => 504));
+  assert.deepEqual([active(), isolateActive()], [0, 0]);
+  assert.deepEqual(bodies.map((body) => body.cancels()), Array.from({length: 16}, () => 1));
+  assert.equal((await genres(request('/api/v2/genres'), {})).status, 200);
+  assert.equal(reached, 0);
+});
+
+test('the lease returns at the deadline even when a cancelled body read never settles', async () => {
+  let cancels = 0;
+  const reader = {read: () => new Promise<never>(() => undefined), cancel: async () => {
+    cancels += 1;
+  }};
+  const stuck = {
+    method: 'POST',
+    url: 'https://yify.expo.app/api/v2/availability',
+    headers: new Headers({'Content-Type': 'application/json', 'X-Real-IP': IP}),
+    signal: new AbortController().signal,
+    body: {getReader: () => reader},
+  } as unknown as Request;
+  const route = withApi('availability', {deadlineMs: 50, maxBytes: KB, cost: () => 1}, async () => ({body: {}, policy: 'availability'}));
+  const pending = route(stuck, {});
+  await fake.advance(0);
+  assert.equal(active(), 1);
+  await fake.advance(50);
+  assert.equal((await pending).status, 504);
+  assert.deepEqual([active(), isolateActive(), cancels], [0, 0, 1]);
+});
+
 test('successful work releases capacity once and detaches later caller cancellation', async () => {
   const caller = new AbortController();
   let seen: AbortSignal | undefined;

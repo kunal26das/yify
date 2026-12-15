@@ -217,15 +217,16 @@ export function discoverParams(url: URL): {params: DiscoverParams; page: number}
   };
 }
 
-export async function readJsonBody(request: Request, maxBytes: number = MAX_BODY_BYTES): Promise<unknown> {
+export async function readJsonBody(request: Request, maxBytes: number = MAX_BODY_BYTES, signal?: AbortSignal): Promise<unknown> {
   const type = request.headers.get('content-type') ?? '';
   if (!/^application\/json(\s*;|$)/i.test(type.trim())) throw invalidRequest('Content-Type must be application/json.');
   const declared = declaredLength(request.headers);
   if (declared !== null && declared > maxBytes) throw payloadTooLarge();
   let bytes: Uint8Array;
   try {
-    bytes = await readBytes(request.body, maxBytes);
+    bytes = await readBytes(request.body, maxBytes, signal);
   } catch (error) {
+    if (signal?.aborted) throw signal.reason;
     if (error instanceof BodyTooLargeError) throw payloadTooLarge();
     throw invalidRequest('The body could not be read.');
   }

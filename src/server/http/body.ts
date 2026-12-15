@@ -17,20 +17,31 @@ export function discardBody(response: Response): void {
   response.body?.cancel().catch(() => undefined);
 }
 
-export async function readBytes(stream: ReadableStream<Uint8Array> | null, maxBytes: number): Promise<Uint8Array<ArrayBuffer>> {
+export async function readBytes(stream: ReadableStream<Uint8Array> | null, maxBytes: number,
+  signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
+  signal?.throwIfAborted();
   if (stream === null) return new Uint8Array(0);
   const reader = stream.getReader();
+  const stop = () => {
+    reader.cancel().catch(() => undefined);
+  };
+  signal?.addEventListener('abort', stop, {once: true});
   const chunks: Uint8Array[] = [];
   let total = 0;
-  for (;;) {
-    const {done, value} = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      reader.cancel().catch(() => undefined);
-      throw new BodyTooLargeError();
+  try {
+    for (;;) {
+      const {done, value} = await reader.read();
+      signal?.throwIfAborted();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        reader.cancel().catch(() => undefined);
+        throw new BodyTooLargeError();
+      }
+      chunks.push(value);
     }
-    chunks.push(value);
+  } finally {
+    signal?.removeEventListener('abort', stop);
   }
   const bytes = new Uint8Array(total);
   let offset = 0;

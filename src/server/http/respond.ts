@@ -7,7 +7,7 @@ import {CACHE_POLICIES, errorCacheControl} from './cachePolicy';
 import {clock} from './clock';
 import {assertActive, DeadlineError, startDeadline} from './deadline';
 import {logLine} from './log';
-import {readJsonBody, RequestError} from './params';
+import {MAX_BODY_BYTES, readJsonBody, RequestError} from './params';
 import {reportServerEvent} from './report';
 import type {FetchBudget} from './upstream';
 import {createFetchBudget, UpstreamError} from './upstream';
@@ -164,13 +164,22 @@ function renderBytes(result: BytesResult): Rendered {
   return {response: new Response(result.body, {status: 200, headers}), source};
 }
 
+async function bodyWithinDeadline(request: Request, signal: AbortSignal, release: () => void): Promise<unknown> {
+  signal.addEventListener('abort', release, {once: true});
+  try {
+    return await readJsonBody(request, MAX_BODY_BYTES, signal);
+  } finally {
+    signal.removeEventListener('abort', release);
+  }
+}
+
 async function admitted<T>(request: Request, context: ApiContext, options: ApiOptions, run: () => Promise<T>): Promise<T> {
   const admission = createAdmission();
   const pool = options.pool ?? 'json';
   const entry = admission.acquire(request, pool, 1);
   if (!entry.allowed) throw new RateLimitedError(entry.retryAfter);
   try {
-    if (request.method === 'POST') context.body = await readJsonBody(request);
+    if (request.method === 'POST') context.body = await bodyWithinDeadline(request, context.signal, entry.release);
     const extra = Math.max(0, (options.cost?.(context) ?? 1) - 1);
     const rest = extra > 0 ? admission.acquire(request, pool, extra) : null;
     if (rest !== null && !rest.allowed) throw new RateLimitedError(rest.retryAfter);
