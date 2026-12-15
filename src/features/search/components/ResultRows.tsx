@@ -56,8 +56,8 @@ export function ResultRows({results, header, empty, watched, onOpenTitle, onOpen
         keyboardDismissMode="on-drag"
         onEndReachedThreshold={0.6}
         onEndReached={results.loadMore}
-        ListHeaderComponent={<>{header}</>}
-        ListEmptyComponent={results.status === 'loading' ? <RowSkeletons count={INITIAL_SKELETONS}/> : <>{empty}</>}
+        ListHeaderComponent={<View>{header}</View>}
+        ListEmptyComponent={<View>{results.status === 'loading' ? <RowSkeletons count={INITIAL_SKELETONS}/> : empty}</View>}
         ListFooterComponent={<Footer results={results}/>}
         contentContainerStyle={{paddingBottom: theme.space.xxl}}
         renderItem={({item}) => (
