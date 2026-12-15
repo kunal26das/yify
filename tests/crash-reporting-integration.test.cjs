@@ -235,3 +235,26 @@ test('web entry resolution retains Sentry defaults without loading or forwarding
     assert.equal(f.nativeImports(), 0);
     assert.equal(f.hasOriginalHandler(), true);
 });
+
+test('installed Sentry error handlers leave fatal reporting to the crash bridge when native disables onerror', () => {
+    const handleException = () => {};
+    const manager = {handleException};
+    const globalHandler = () => {};
+    let installed = globalHandler;
+    const errorUtils = {getGlobalHandler: () => installed, setGlobalHandler: handler => { installed = handler; }};
+    const load = () => loadTypeScript('node_modules/@sentry/react-native/dist/js/integrations/reactnativeerrorhandlers.js', {
+        '../utils/rnlibraries': {ReactNativeLibraries: {ExceptionsManager: manager}},
+        '../utils/worldwide': {RN_GLOBAL_OBJ: {ErrorUtils: errorUtils}},
+        '../utils/environment': {isHermesEnabled: () => false, isWeb: () => false},
+        './globalErrorBus': {hasInterestedSubscribers: () => false, publishGlobalError: () => {}},
+        './reactnativeerrorhandlersutils': {
+            checkPromiseAndWarn: () => {}, polyfillPromise: () => {}, requireRejectionTracking: () => ({enable: () => {}}),
+        },
+    });
+    load().reactNativeErrorHandlersIntegration({onerror: false}).setupOnce();
+    assert.equal(manager.handleException, handleException);
+    assert.equal(installed, globalHandler);
+    load().reactNativeErrorHandlersIntegration({onerror: true}).setupOnce();
+    assert.notEqual(manager.handleException, handleException);
+    assert.notEqual(installed, globalHandler);
+});
