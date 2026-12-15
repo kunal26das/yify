@@ -66,7 +66,7 @@ test('export reads the v1 documents and every v2 section, paginating collections
     assert.equal(bundle.provenance.consistentSnapshot, false);
     assert.equal(bundle.erasureReview.status, 'plan-only-no-deletion-performed');
     const actions = Object.fromEntries(bundle.erasureReview.resources.map(item => [item.path, item.reviewAction]));
-    assert.ok(actions['journals/test-user'].includes('barrier'));
+    assert.equal(actions['journals/test-user'], 'establish-empty-deletion-barrier-first-and-retain');
     assert.equal(actions['users/test-user/sections/watchlist'], 'delete-section-after-barrier');
     assert.equal(actions['users/test-user'], 'delete-v1-document-after-barrier');
     assert.equal(actions['users/test-user/legacy/missing/notes/old'], 'review-for-erasure');

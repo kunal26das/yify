@@ -46,7 +46,7 @@ function decoded(value) {
 }
 
 function reviewAction(documentPath, uid) {
-    if (documentPath === `journals/${uid}`) return 'retain-or-establish-empty-deletion-barrier-after-content-erasure';
+    if (documentPath === `journals/${uid}`) return 'establish-empty-deletion-barrier-first-and-retain';
     const section = documentPath.startsWith(`users/${uid}/sections/`) ? documentPath.slice(`users/${uid}/sections/`.length) : null;
     if (section !== null && SECTION_NAMES.includes(section)) return 'delete-section-after-barrier';
     if (documentPath === `users/${uid}`) return 'delete-v1-document-after-barrier';
