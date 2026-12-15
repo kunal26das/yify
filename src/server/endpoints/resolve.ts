@@ -4,7 +4,7 @@ import {fixtureFind, fixtureLegacyMovie} from '@/server/fixtures/mappings';
 import type {CachedSource} from '@/server/http/lastGood';
 import {combineSources} from '@/server/http/lastGood';
 import {resolveRequest, queryParams} from '@/server/http/params';
-import {runPool, startCutoff} from '@/server/http/pool';
+import {createGate, runPool, startCutoff} from '@/server/http/pool';
 import {KB, withApi} from '@/server/http/respond';
 import type {FetchBudget} from '@/server/http/upstream';
 import {hasBudget} from '@/server/http/upstream';
@@ -43,14 +43,18 @@ export async function resolveIds(request: ResolveRequest, signal: AbortSignal, b
     body.v1[String(id)] = value;
     doneV1.add(id);
   };
+  const legacyGate = createGate(RESOLVE_LEGACY_CONCURRENCY);
   const legacy = async (candidate: V1Candidate) => {
     if (!legacyOn) {
       settleV1(candidate.id, null);
       return;
     }
-    const found = await legacyMovieLookup(candidate.id, signal, budget);
-    if (found !== null) sources.push(found.match.source);
-    settleV1(candidate.id, found === null ? null : found.match.value);
+    await legacyGate(async () => {
+      if (stop()) return;
+      const found = await legacyMovieLookup(candidate.id, signal, budget);
+      if (found !== null) sources.push(found.match.source);
+      settleV1(candidate.id, found === null ? null : found.match.value);
+    });
   };
   const unmatched: V1Candidate[] = [];
   const tmdbItems: TmdbItem[] = [

@@ -188,6 +188,51 @@ test('a spent fetch budget lists the unfinished ids in failed and uses the lastG
   }
 });
 
+test('untitled and unmatched ids share one limit of four concurrent legacy lookups', async () => {
+  const held: (() => void)[] = [];
+  let inFlight = 0;
+  let peak = 0;
+  upstream(async (request, url) => {
+    if (url.pathname === '/3/search/movie') return json({page: 1, results: [], total_pages: 0, total_results: 0});
+    const legacyId = url.searchParams.get('movie_id');
+    if (url.hostname === LEGACY_HOST && legacyId !== null) {
+      inFlight += 1;
+      peak = Math.max(peak, inFlight);
+      await new Promise<void>((resolve) => held.push(resolve));
+      inFlight -= 1;
+      return json({status: 'ok', data: {movie: {id: Number(legacyId), title: `Film ${legacyId}`, imdb_code: `tt${legacyId.padStart(7, '0')}`}}});
+    }
+    const found = /^\/3\/find\/tt(\d+)$/.exec(url.pathname);
+    if (found !== null) {
+      return json({movie_results: [{id: 900_000 + Number(found[1]), title: `Film ${Number(found[1])}`, release_date: '2000-01-01'}], tv_results: []});
+    }
+    return null;
+  });
+  const untitled = [11, 12, 13, 14].map((id) => ({id, title: null, year: null}));
+  const unmatched = [21, 22, 23, 24].map((id) => ({id, title: `Unmatched ${id}`, year: 2000}));
+  const pending = resolve({imdb: [], v1: [...untitled, ...unmatched]});
+  const turn = () => new Promise<void>((resolve) => setImmediate(resolve));
+  for (let index = 0; index < 50; index += 1) await turn();
+  assert.equal(inFlight, 4);
+  let released = 0;
+  for (let guard = 0; released < 8 && guard < 1000; guard += 1) {
+    const next = held.shift();
+    if (next === undefined) {
+      await turn();
+      continue;
+    }
+    next();
+    released += 1;
+    for (let index = 0; index < 10; index += 1) await turn();
+    assert.ok(inFlight <= 4, `in flight after ${released} releases: ${inFlight}`);
+  }
+  assert.equal(released, 8);
+  const body = await readJson(await pending) as unknown as Resolved;
+  assert.equal(peak, 4);
+  assert.deepEqual(body.failed, {imdb: [], v1: []});
+  for (const {id} of [...untitled, ...unmatched]) assert.equal(body.v1[String(id)]?.key, `movie:${900_000 + id}`, String(id));
+});
+
 test('a transient search failure fails that id, and after the sunset unmatched ids are null without legacy calls', async () => {
   const calls = upstream((request, url) => url.pathname === '/3/search/movie' && url.searchParams.get('query') === 'Broken' ? json({}, 500) : null);
   const first = await readJson(await resolve({imdb: [], v1: [{id: 7, title: 'Broken', year: 2001}]})) as unknown as Resolved;
