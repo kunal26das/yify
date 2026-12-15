@@ -5,11 +5,57 @@ import {fileURLToPath} from 'node:url';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-export const NATIVE_PATHS = ['yarn.lock', 'app.json', 'app.config.js', 'plugins', 'patches'];
+export const NATIVE_PATHS = [
+    'yarn.lock',
+    'app.json',
+    'app.config.js',
+    'plugins',
+    'patches',
+    'config/brand.json',
+    'config/android',
+    'sentry.options.json',
+    'firebase.json',
+];
 export const NATIVE_PACKAGE_SECTIONS = ['dependencies', 'devDependencies', 'resolutions', 'workspaces', 'expo'];
+
+const CONFIG_FILES = `
+const fs = require('node:fs');
+const path = require('node:path');
+const read = (name) => fs.existsSync(name) ? JSON.parse(fs.readFileSync(name, 'utf8')) : {};
+const file = ['app.config.js', 'app.json'].find((name) => fs.existsSync(name));
+const exported = file ? require(path.resolve(file)) : {};
+const appJson = read('app.json');
+const config = typeof exported === 'function' ? exported({config: appJson.expo ?? appJson}) : exported;
+const {web, ios, ...expo} = config.expo ?? config;
+const found = new Set();
+const visit = (value) => {
+    if (typeof value === 'string') {
+        if (value.startsWith('./')) found.add(value);
+    } else if (Array.isArray(value)) {
+        value.forEach(visit);
+    } else if (value && typeof value === 'object') {
+        Object.values(value).forEach(visit);
+    }
+};
+visit(expo);
+process.stdout.write(JSON.stringify([...found]));
+`;
 
 function git(cwd, args) {
     return execFileSync('git', args, {cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']});
+}
+
+export function configFiles(cwd = projectRoot) {
+    let output;
+    try {
+        output = execFileSync(process.execPath, ['-e', CONFIG_FILES], {cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']});
+    } catch (error) {
+        const stderr = String(error.stderr ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
+        const detail = stderr.find((line) => /^(?:[A-Z][A-Za-z]*)?Error\b/.test(line)) ?? stderr.at(-1) ?? `exit status ${error.status}`;
+        throw new Error(`Cannot read the files the Expo config embeds, so native changes cannot be ruled out: ${detail}`);
+    }
+    const files = JSON.parse(output).map((file) => path.posix.normalize(file.replaceAll('\\', '/')));
+    return [...new Set(files)].filter((file) => file !== '..' && !file.startsWith('../') && !file.startsWith('node_modules/')).sort();
 }
 
 function lines(output) {
@@ -41,7 +87,7 @@ export function checkOtaCompat({cwd = projectRoot} = {}) {
     } catch {
         return {ok: false, version: pkg.version, tag, differences: [], missingTag: true};
     }
-    const paths = [...NATIVE_PATHS];
+    const paths = [...new Set([...NATIVE_PATHS, ...configFiles(cwd)])];
     if (lines(git(cwd, ['ls-files', '--', 'android'])).length > 0) paths.push('android');
     const changed = lines(git(cwd, ['diff', '--name-only', tag, '--', ...paths]));
     const untracked = lines(git(cwd, ['ls-files', '--others', '--exclude-standard', '--', ...paths]));
