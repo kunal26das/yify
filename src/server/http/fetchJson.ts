@@ -6,7 +6,7 @@ import {recordUpstream, spend, UpstreamError} from './upstream';
 export const UPSTREAM_MAX_BYTES = 3_000_000;
 export const NETWORK_RETRY_DELAY_MS = 250;
 
-export interface JsonRequest {
+export interface UpstreamRequest {
   url: string;
   host: UpstreamHost;
   timeoutMs: number;
@@ -17,39 +17,41 @@ export interface JsonRequest {
   classify(response: Response): UpstreamError;
 }
 
+export type JsonRequest = UpstreamRequest;
+
+export interface BytesResult {
+  bytes: Uint8Array<ArrayBuffer>;
+  status: number;
+  headers: Headers;
+}
+
 export interface JsonResult {
   body: unknown;
   bytes: number;
   status: number;
 }
 
-function interruption(request: JsonRequest, attempt: AbortSignal): UpstreamError | null {
+function interruption(request: UpstreamRequest, attempt: AbortSignal): UpstreamError | null {
   if (request.signal.aborted) throw request.signal.reason;
   return attempt.aborted ? new UpstreamError('timeout', null, null) : null;
 }
 
-async function readJson(request: JsonRequest, response: Response, attempt: AbortSignal): Promise<JsonResult> {
+async function readCapped(request: UpstreamRequest, response: Response, attempt: AbortSignal): Promise<BytesResult> {
   const maxBytes = request.maxBytes ?? UPSTREAM_MAX_BYTES;
   const declared = declaredLength(response.headers);
   if (declared !== null && declared > maxBytes) {
     discardBody(response);
     throw new UpstreamError('invalid', response.status, null);
   }
-  let bytes: Uint8Array;
   try {
-    bytes = await readBytes(response.body, maxBytes);
+    return {bytes: await readBytes(response.body, maxBytes), status: response.status, headers: response.headers};
   } catch (error) {
     if (error instanceof BodyTooLargeError) throw new UpstreamError('invalid', response.status, null);
     throw interruption(request, attempt) ?? new UpstreamError('unavailable', response.status, null);
   }
-  try {
-    return {body: JSON.parse(utf8(bytes)), bytes: bytes.byteLength, status: response.status};
-  } catch {
-    throw new UpstreamError('invalid', response.status, null);
-  }
 }
 
-async function attempt(request: JsonRequest): Promise<JsonResult | 'network'> {
+async function attempt(request: UpstreamRequest, accept: string): Promise<BytesResult | 'network'> {
   spend(request.budget);
   const attemptTimer = timer(request.timeoutMs);
   const started = clock().now();
@@ -58,7 +60,7 @@ async function attempt(request: JsonRequest): Promise<JsonResult | 'network'> {
     let response: Response;
     try {
       response = await fetch(request.url, {
-        headers: {'Accept': 'application/json', ...request.headers},
+        headers: {'Accept': accept, ...request.headers},
         signal: AbortSignal.any([request.signal, attemptTimer.signal]),
       });
     } catch {
@@ -71,19 +73,28 @@ async function attempt(request: JsonRequest): Promise<JsonResult | 'network'> {
       discardBody(response);
       throw request.classify(response);
     }
-    return await readJson(request, response, attemptTimer.signal);
+    return await readCapped(request, response, attemptTimer.signal);
   } finally {
     attemptTimer.cancel();
     recordUpstream(request.budget, {host: request.host, status, ms: clock().now() - started});
   }
 }
 
-export async function fetchJson(request: JsonRequest): Promise<JsonResult> {
+export async function fetchBytes(request: UpstreamRequest, accept: string = '*/*'): Promise<BytesResult> {
   request.signal.throwIfAborted();
-  const first = await attempt(request);
+  const first = await attempt(request, accept);
   if (first !== 'network') return first;
   await sleep(NETWORK_RETRY_DELAY_MS, request.signal);
-  const second = await attempt(request);
+  const second = await attempt(request, accept);
   if (second !== 'network') return second;
   throw new UpstreamError('unavailable', null, null);
+}
+
+export async function fetchJson(request: JsonRequest): Promise<JsonResult> {
+  const result = await fetchBytes(request, 'application/json');
+  try {
+    return {body: JSON.parse(utf8(result.bytes)), bytes: result.bytes.byteLength, status: result.status};
+  } catch {
+    throw new UpstreamError('invalid', result.status, null);
+  }
 }

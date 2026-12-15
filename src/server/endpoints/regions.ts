@@ -1,8 +1,12 @@
+import {fixturesEnabled} from '@/server/env';
+import {fixtureRegions} from '@/server/fixtures/regions';
 import {queryParams} from '@/server/http/params';
 import {KB, withApi} from '@/server/http/respond';
-import {fixtureRegions} from '@/server/fixtures/regions';
+import {loadRegions} from '@/server/tmdb/reference';
 
-export const regionsRoute = withApi('regions', {deadlineMs: 12_000, maxBytes: 20 * KB}, async ({url}) => {
+export const regionsRoute = withApi('regions', {deadlineMs: 12_000, maxBytes: 20 * KB}, async ({url, signal, budget}) => {
   queryParams(url, []);
-  return {body: fixtureRegions(), policy: 'reference', source: 'fixture'};
+  if (fixturesEnabled()) return {body: fixtureRegions(), policy: 'reference', source: 'fixture'};
+  const loaded = await loadRegions(signal, budget);
+  return {body: {v: 2, regions: loaded.value}, policy: 'reference', source: loaded.source};
 });

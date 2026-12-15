@@ -2,7 +2,7 @@ import type {MediaType} from '@/core/domain/keys';
 import type {PersonDetails, PersonSummary} from '@/core/domain/person';
 import type {RegionCode} from '@/core/domain/providers';
 import type {DiscoverParams, Paged} from '@/core/domain/search';
-import type {MovieDetails, TitleDetails, TitleSummary, TvDetails} from '@/core/domain/title';
+import type {MovieDetails, SeasonDetails, TitleDetails, TitleSummary, TvDetails} from '@/core/domain/title';
 import {fixturesEnabled} from '@/server/env';
 import {fixtureDiscoverPage} from '@/server/fixtures/discover';
 import {fixturePopularPeople} from '@/server/fixtures/people';
@@ -14,8 +14,8 @@ import type {FetchBudget} from '@/server/http/upstream';
 import {isUpstreamError} from '@/server/http/upstream';
 import {defaultDiscoverParams, discoverQuery} from './discover';
 import {record} from './dto';
-import {page, personSummary, projectDetails, projectPerson, summaries} from './project';
-import {discoverList, person, popularPeopleList, titleDetails, titleVideos} from './requests';
+import {page, personSummary, projectDetails, projectPerson, projectSeason, summaries} from './project';
+import {discoverList, person, popularPeopleList, season, titleDetails, titleVideos} from './requests';
 import {needsOriginalLanguageVideos, selectVideos} from './trailer';
 
 export const DISCOVER_PAGE_SIZE = 20;
@@ -61,6 +61,12 @@ export async function loadPerson(id: number, signal: AbortSignal, budget?: Fetch
   if (raw === null) return null;
   const projected = projectPerson(raw.value);
   return projected === null ? null : {value: projected, source: raw.source};
+}
+
+export async function loadSeason(id: number, seasonNumber: number, signal: AbortSignal,
+  budget?: FetchBudget): Promise<Cached<SeasonDetails> | null> {
+  const raw = await orNull(season(id, seasonNumber)(signal, budget));
+  return raw === null ? null : {value: projectSeason(raw.value, id), source: raw.source};
 }
 
 export async function loadDiscover(params: DiscoverParams, pageNumber: number, signal: AbortSignal,

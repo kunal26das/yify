@@ -20,14 +20,15 @@ export function decoded(value: string): string {
   return result.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, '');
 }
 
-export function text(value: unknown, maximum: number = 20_000): string {
+export function text(value: unknown, maximum: number = 20_000, strip?: RegExp): string {
   if (typeof value !== 'string') return '';
   const inspected = decoded(value.slice(0, maximum * 4));
   if (/%[a-f\d]{2}|&#(?:x[a-f\d]+|\d+);?|&(amp|colon|sol|bsol);/i.test(inspected)) return '';
-  return inspected
+  const unlinked = inspected
     .replace(/<[^>]*>/g, '')
     .replace(/(?:[a-z][a-z\d+.-]*:\/\/|(?:magnet|urn|https?|ftp|ed2k|thunder)\s*:|www\.)[^\s<>"']*/gi, '')
-    .replace(/(?:^|\s)\/\/[^\s<>"']*/g, ' ')
+    .replace(/(?:^|\s)\/\/[^\s<>"']*/g, ' ');
+  return (strip === undefined ? unlinked : unlinked.replace(strip, ''))
     .replace(HASH, '')
     .replace(/[ \t]{2,}/g, ' ')
     .trim()
