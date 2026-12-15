@@ -35,6 +35,7 @@ function setup(options = {}) {
     },
     reauthenticateWithCredential: async (user, credential) => {
       calls.push(['reauthenticateWithCredential', user.uid, credential.idToken]);
+      if (options.reauthError) throw errorWith(options.reauthError);
       return {user: firebaseUser(options.reauthUid ?? user.uid)};
     },
     deleteUser: async (user) => {
@@ -123,6 +124,29 @@ test('reauthenticate is public, uses a fresh Google credential and rejects anoth
   cancelled.auth.start();
   assert.equal(await cancelled.auth.reauthenticate(), false);
   assert.equal(cancelled.calls.some(([name]) => name === 'reauthenticateWithCredential'), false);
+});
+
+test('reauthentication tells a cancel from a failure', async () => {
+  const alice = firebaseUser('alice');
+  const cases = [
+    [{}, 'ok'],
+    [{google: [{type: 'cancelled', data: null}]}, 'cancelled'],
+    [{google: [Object.assign(new Error('cancelled'), {code: 'SIGN_IN_CANCELLED'})]}, 'cancelled'],
+    [{reauthUid: 'mallory'}, 'cancelled'],
+    [{reauthError: 'auth/user-mismatch'}, 'cancelled'],
+    [{google: [Object.assign(new Error('network'), {code: '7'})]}, 'failed'],
+    [{google: [{type: 'success', data: {idToken: null}}]}, 'failed'],
+    [{reauthError: 'auth/network-request-failed'}, 'failed'],
+    [{reauthError: 'auth/internal-error'}, 'failed'],
+  ];
+  for (const [options, expected] of cases) {
+    const {adapter, auth} = setup({currentUser: alice, ...options});
+    auth.start();
+    assert.equal(await adapter.reauthenticateWithOutcome(), expected, JSON.stringify(options));
+  }
+  const signedOut = setup();
+  signedOut.auth.start();
+  assert.equal(await signedOut.adapter.reauthenticateWithOutcome(), 'failed');
 });
 
 test('deleteUser does not reauthenticate, and revokes Google access only after a successful delete', async () => {

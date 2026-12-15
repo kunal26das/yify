@@ -1,10 +1,10 @@
-import type {DeleteUserResult} from '@/core/platform/auth/firebaseAuth';
+import type {DeleteUserResult, ReauthOutcome} from '@/core/platform/auth/firebaseAuth';
 
 export type DeleteAccountResult = 'deleted' | 'cancelled' | 'failed' | 'incomplete';
 
 export interface DeletionDependencies {
   currentUid(): string | null;
-  reauthenticate(): Promise<boolean>;
+  reauthenticate(): Promise<ReauthOutcome>;
   deleteUser(): Promise<DeleteUserResult>;
   pauseSync(): Promise<void>;
   resumeSync(): void;
@@ -25,7 +25,7 @@ export function createAccountDeletion(deps: DeletionDependencies): AccountDeleti
     const first = await deps.deleteUser();
     if (first === 'deleted') return true;
     if (first !== 'requires-recent-login') return false;
-    if (!(await deps.reauthenticate())) return false;
+    if ((await deps.reauthenticate()) !== 'ok') return false;
     return (await deps.deleteUser()) === 'deleted';
   };
 
@@ -45,8 +45,8 @@ export function createAccountDeletion(deps: DeletionDependencies): AccountDeleti
   };
 
   const paused = async (work: () => Promise<DeleteAccountResult>): Promise<DeleteAccountResult> => {
-    await deps.pauseSync();
     try {
+      await deps.pauseSync();
       return await work();
     } finally {
       deps.resumeSync();
@@ -64,7 +64,8 @@ export function createAccountDeletion(deps: DeletionDependencies): AccountDeleti
     deleteAccount: () => once(async () => {
       const uid = deps.currentUid();
       if (uid === null) return 'failed';
-      if (!(await deps.reauthenticate())) return 'cancelled';
+      const reauthentication = await deps.reauthenticate();
+      if (reauthentication !== 'ok') return reauthentication;
       if (deps.currentUid() !== uid) return 'cancelled';
       return paused(async () => {
         if ((await deps.deleteRemoteAccountData(uid)) !== 'ok') return 'failed';

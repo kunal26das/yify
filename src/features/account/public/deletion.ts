@@ -1,4 +1,4 @@
-import {auth} from '@/core/platform/auth/firebaseAuth';
+import {auth, reauthenticateWithOutcome} from '@/core/platform/auth/firebaseAuth';
 import {createStore, useStore} from '@/core/store/createStore';
 import {clearLocalAccountData, deleteRemoteAccountData, pauseSync, resumeSync} from '@/features/sync/public/sync';
 import {accountDeleted} from '../accountEvents';
@@ -10,7 +10,7 @@ export type {DeleteAccountResult};
 
 const deletion = createAccountDeletion({
   currentUid: () => getSession().account?.uid ?? null,
-  reauthenticate: () => auth.reauthenticate(),
+  reauthenticate: () => reauthenticateWithOutcome(),
   deleteUser: () => auth.deleteUser(),
   pauseSync,
   resumeSync,

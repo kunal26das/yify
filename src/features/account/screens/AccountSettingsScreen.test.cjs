@@ -43,6 +43,34 @@ function loadScreen({session = SIGNED_IN, status = {state: 'syncing', lastSynced
   return {kit, AccountSettingsScreen, confirm, showSnackbar, syncNow, signOut, importV1Again, deleteAccount, finishAccountDeletion};
 }
 
+function loadScreenWithDeletion(reauthOutcome) {
+  const kit = createKit();
+  const showSnackbar = spy();
+  const sync = {
+    useSyncStatus: () => ({state: 'idle', lastSyncedAt: null, pending: 0}),
+    syncNow: spy(),
+    importV1Again: spy(async () => 'ok'),
+    useV1ImportStatus: () => ({lastImportedAt: null, running: false}),
+    pauseSync: spy(async () => undefined),
+    resumeSync: spy(),
+    deleteRemoteAccountData: spy(async () => 'ok'),
+    clearLocalAccountData: spy(),
+  };
+  const firebaseAuth = {auth: {deleteUser: spy(async () => 'deleted')}, reauthenticateWithOutcome: spy(async () => reauthOutcome)};
+  const sessionModule = {useSession: () => SIGNED_IN, getSession: () => SIGNED_IN, signIn: async () => false, dismissSignInError: () => undefined};
+  const {AccountSettingsScreen} = kit.load('src/features/account/screens/AccountSettingsScreen.tsx', {
+    'expo-router': {...kit.mocks['expo-router'], Redirect: (props) => React.createElement('Redirect', props)},
+    '@/core/ui/components/ConfirmDialog': {useConfirm: () => spy()},
+    '@/core/ui/components/SnackbarHost': {showSnackbar},
+    '@/core/platform/auth/firebaseAuth': firebaseAuth,
+    '@/features/sync/public/sync': sync,
+    '../public/session': sessionModule,
+    './session': sessionModule,
+    '../public/signOut': {signOut: spy(async () => undefined)},
+  });
+  return {kit, AccountSettingsScreen, showSnackbar, sync, firebaseAuth};
+}
+
 function modal(root) {
   return hosts(root, 'Modal')[0];
 }
@@ -159,5 +187,27 @@ test('an interrupted deletion offers Finish deleting account', async () => {
     assert.equal(finishAccountDeletion.calls.length, 1);
     assert.deepEqual(showSnackbar.calls, [[{message: "Couldn't delete your account. Try again.", tone: 'error'}]]);
     view.unmount();
+  }
+});
+
+test('a reauthentication that fails says the deletion failed, while a cancel stays quiet, and neither deletes anything', async () => {
+  for (const [outcome, snackbars, open] of [['failed', [[{message: "Couldn't delete your account. Try again.", tone: 'error'}]], false], ['cancelled', [], true]]) {
+    const {kit, AccountSettingsScreen, showSnackbar, sync, firebaseAuth} = loadScreenWithDeletion(outcome);
+    const view = render(React.createElement(AccountSettingsScreen));
+    try {
+      act(() => pressables(view.root, 'Delete account')[0].props.onPress({}));
+      await act(async () => {
+        pressables(modal(view.root), 'Delete account').at(-1).props.onPress({});
+        await new Promise((resolve) => setImmediate(resolve));
+      });
+      assert.equal(firebaseAuth.reauthenticateWithOutcome.calls.length, 1, outcome);
+      assert.deepEqual(showSnackbar.calls, snackbars, outcome);
+      assert.equal(sheetOpen(view.root), open, outcome);
+      assert.equal(sync.pauseSync.calls.length + sync.deleteRemoteAccountData.calls.length + sync.clearLocalAccountData.calls.length, 0, outcome);
+      assert.equal(firebaseAuth.auth.deleteUser.calls.length, 0, outcome);
+      assert.equal(kit.router.push.calls.length + kit.router.replace.calls.length, 0, outcome);
+    } finally {
+      view.unmount();
+    }
   }
 });

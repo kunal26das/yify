@@ -2,9 +2,11 @@ import type {AuthSession} from '@/core/domain/account';
 import {auth, subscribeSignIns} from '@/core/platform/auth/firebaseAuth';
 import {setUserProperties, track} from '@/core/platform/telemetry/events';
 import {useStore} from '@/core/store/createStore';
+import {showSnackbar} from '@/core/ui/components/SnackbarHost';
 import {accountDeleted} from '../accountEvents';
 import type {SignInResult} from '../auth/session';
 import {createSession} from '../auth/session';
+import {SIGN_IN_FAILED} from '../signInCopy';
 
 function trackSignIn(event: SignInResult): void {
   if (event.newUser) track({name: 'sign_up', params: {method: 'google'}});
@@ -22,6 +24,7 @@ const session = createSession(
   {
     interactiveSignIn: trackSignIn,
     signedInChanged: (signedIn) => setUserProperties({signed_in: signedIn}),
+    unattendedSignInError: () => showSnackbar({message: SIGN_IN_FAILED, tone: 'error'}),
   },
 );
 

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import type {DeleteUserResult} from '@/core/platform/auth/firebaseAuth';
+import type {DeleteUserResult, ReauthOutcome} from '@/core/platform/auth/firebaseAuth';
 import type {DeletionDependencies} from './deletion';
 import {createAccountDeletion} from './deletion';
 
 interface FakeOptions {
   uid?: string | null;
-  reauth?: boolean[];
+  reauth?: ReauthOutcome[];
   deleteUser?: DeleteUserResult[];
   remote?: 'ok' | 'failed';
   throwOn?: keyof DeletionDependencies;
@@ -14,7 +14,7 @@ interface FakeOptions {
 
 function fake(options: FakeOptions = {}) {
   const calls: string[] = [];
-  const reauth = [...(options.reauth ?? [true])];
+  const reauth = [...(options.reauth ?? ['ok'])];
   const deletions = [...(options.deleteUser ?? ['deleted'])];
   let uid = options.uid === undefined ? 'alice' : options.uid;
   const guard = (name: keyof DeletionDependencies) => {
@@ -25,7 +25,7 @@ function fake(options: FakeOptions = {}) {
     reauthenticate: async () => {
       calls.push('reauthenticate');
       guard('reauthenticate');
-      return reauth.shift() ?? false;
+      return reauth.shift() ?? 'cancelled';
     },
     deleteUser: async () => {
       calls.push('deleteUser');
@@ -74,15 +74,24 @@ test('deletion runs the A6.7 steps in order: reauthenticate, pause, remote data,
 });
 
 test('a cancelled reauthentication changes nothing', async () => {
-  const {calls, deletion} = fake({reauth: [false]});
+  const {calls, deletion} = fake({reauth: ['cancelled']});
   assert.equal(await deletion.deleteAccount(), 'cancelled');
   assert.deepEqual(calls, ['reauthenticate']);
 });
 
-test('a reauthentication that fails outright also stops before anything is deleted', async () => {
-  const {calls, deletion} = fake({throwOn: 'reauthenticate'});
+test('a failed reauthentication reports failure and stops before anything is deleted', async () => {
+  const {calls, deletion} = fake({reauth: ['failed']});
   assert.equal(await deletion.deleteAccount(), 'failed');
   assert.deepEqual(calls, ['reauthenticate']);
+});
+
+test('a pause that fails still resumes sync and reports failure', async () => {
+  const {calls, deletion} = fake({throwOn: 'pauseSync'});
+  assert.equal(await deletion.deleteAccount(), 'failed');
+  assert.deepEqual(calls, ['reauthenticate', 'pauseSync', 'resumeSync']);
+  const finishing = fake({throwOn: 'pauseSync'});
+  assert.equal(await finishing.deletion.finishAccountDeletion(), 'failed');
+  assert.deepEqual(finishing.calls, ['pauseSync', 'resumeSync']);
 });
 
 test('reauthenticating as a different account cancels the deletion', async () => {
@@ -106,7 +115,7 @@ test('a throwing step reports failure and still resumes sync', async () => {
 });
 
 test('requires-recent-login reauthenticates once and retries the Firebase deletion', async () => {
-  const {calls, deletion} = fake({reauth: [true, true], deleteUser: ['requires-recent-login', 'deleted']});
+  const {calls, deletion} = fake({reauth: ['ok', 'ok'], deleteUser: ['requires-recent-login', 'deleted']});
   assert.equal(await deletion.deleteAccount(), 'deleted');
   assert.deepEqual(calls, [
     'reauthenticate',
@@ -121,11 +130,14 @@ test('requires-recent-login reauthenticates once and retries the Firebase deleti
   ]);
 });
 
-test('cancelling the second reauthentication leaves the deletion incomplete with local data intact', async () => {
-  const {calls, deletion} = fake({reauth: [true, false], deleteUser: ['requires-recent-login']});
-  assert.equal(await deletion.deleteAccount(), 'incomplete');
-  assert.equal(calls.includes('clearLocal:alice'), false);
-  assert.equal(calls.at(-1), 'resumeSync');
+test('cancelling or failing the second reauthentication leaves the deletion incomplete with local data intact', async () => {
+  for (const second of ['cancelled', 'failed'] as const) {
+    const {calls, deletion} = fake({reauth: ['ok', second], deleteUser: ['requires-recent-login']});
+    assert.equal(await deletion.deleteAccount(), 'incomplete', second);
+    assert.equal(calls.includes('clearLocal:alice'), false, second);
+    assert.equal(calls.filter((call) => call === 'deleteUser').length, 1, second);
+    assert.equal(calls.at(-1), 'resumeSync', second);
+  }
 });
 
 test('a failed Firebase deletion is incomplete and finishing retries only that step', async () => {
