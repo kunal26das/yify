@@ -284,6 +284,16 @@ test('loading keeps the bar and shows busy skeletons; not found, error and offli
   assert.ok(texts(away.root).includes('Open Library'));
 });
 
+test('while details load, a cached summary already renders the H1, the year and the poster (A10 item 12)', () => {
+  const summary = {key: MOVIE.key, type: 'movie', id: 603, slug: MOVIE.slug, title: MOVIE.title, originalTitle: MOVIE.originalTitle, year: MOVIE.year, releaseDate: MOVIE.releaseDate, overview: MOVIE.overview, posterPath: MOVIE.posterPath, backdropPath: MOVIE.backdropPath, rating: MOVIE.rating, voteCount: MOVIE.voteCount, genreIds: [], originalLanguage: MOVIE.originalLanguage};
+  const {element} = setup({web: true, view: viewOf(null, {status: 'loading', availabilityStatus: 'loading', header: summary})});
+  const view = render(element());
+  assert.deepEqual(headings(view.root, 1), ['The Matrix']);
+  assert.ok(texts(view.root).some((text) => text.includes('1999')));
+  assert.equal(findByProp(view.root, 'aria-label', 'Poster for The Matrix').length, 1);
+  assert.equal(texts(view.root).includes('Loading title'), false);
+});
+
 test('a failed background refresh keeps the page and shows a short snackbar', () => {
   const {element, calls} = setup({view: viewOf(MOVIE, {refreshFailed: true})});
   const view = render(element());
