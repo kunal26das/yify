@@ -21,11 +21,14 @@ import type {PersonKey, TitleKey} from '@/core/domain/keys';
 import type {Region, RegionCode} from '@/core/domain/providers';
 import type {DiscoverParams, SearchType} from '@/core/domain/search';
 import type {Genre} from '@/core/domain/title';
+import {HYDRATES} from '@/core/platform/hydration';
 import {readValue, writeValue} from '@/core/storage/json';
 import type {HomeCache, ReferenceCache} from '@/core/storage/keys';
 import {CODECS, KEY_PREFIXES, KEYS} from '@/core/storage/keys';
 import {kv} from '@/core/storage/kv';
 import {queryKeys} from './keys';
+import type {QuerySnapshot} from './snapshots';
+import {snapshotMeta} from './snapshots';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -111,8 +114,23 @@ function once<T>(read: () => T): () => T {
   };
 }
 
+function snapshotSeed<T>(read: () => QuerySnapshot<T> | null) {
+  const snapshot = once(read);
+  return {
+    initialData: (): T | undefined => (HYDRATES ? undefined : snapshot()?.data),
+    initialDataUpdatedAt: (): number | undefined => (HYDRATES ? undefined : snapshot()?.savedAt),
+    meta: HYDRATES ? snapshotMeta(snapshot) : undefined,
+  };
+}
+
+function referenceSnapshot<T>(list: (cache: ReferenceCache) => readonly T[]): QuerySnapshot<T[]> | null {
+  const cached = readReferenceSnapshot();
+  if (cached === null) return null;
+  const items = list(cached);
+  return nonEmpty(items) ? {data: [...items], savedAt: cached.savedAt} : null;
+}
+
 export function homeQueryOptions(region: RegionCode) {
-  const snapshot = once(() => readHomeSnapshot(region));
   return queryOptions({
     queryKey: queryKeys.home(region),
     queryFn: async ({signal}) => {
@@ -120,8 +138,7 @@ export function homeQueryOptions(region: RegionCode) {
       writeHomeSnapshot(data);
       return data;
     },
-    initialData: () => snapshot()?.data,
-    initialDataUpdatedAt: () => snapshot()?.savedAt,
+    ...snapshotSeed(() => readHomeSnapshot(region)),
     ...QUERY_TIMES.home,
   });
 }
@@ -175,7 +192,6 @@ export function personQueryOptions(key: PersonKey) {
 }
 
 export function genresQueryOptions() {
-  const snapshot = once(readReferenceSnapshot);
   return queryOptions({
     queryKey: queryKeys.genres(),
     queryFn: async ({signal}) => {
@@ -183,17 +199,12 @@ export function genresQueryOptions() {
       writeReferenceSnapshot({genres});
       return genres;
     },
-    initialData: () => {
-      const genres = snapshot()?.genres;
-      return nonEmpty(genres) ? [...genres] : undefined;
-    },
-    initialDataUpdatedAt: () => snapshot()?.savedAt,
+    ...snapshotSeed(() => referenceSnapshot((cache) => cache.genres)),
     ...QUERY_TIMES.genres,
   });
 }
 
 export function regionsQueryOptions() {
-  const snapshot = once(readReferenceSnapshot);
   return queryOptions({
     queryKey: queryKeys.regions(),
     queryFn: async ({signal}) => {
@@ -201,11 +212,7 @@ export function regionsQueryOptions() {
       writeReferenceSnapshot({regions});
       return regions;
     },
-    initialData: () => {
-      const regions = snapshot()?.regions;
-      return nonEmpty(regions) ? [...regions] : undefined;
-    },
-    initialDataUpdatedAt: () => snapshot()?.savedAt,
+    ...snapshotSeed(() => referenceSnapshot((cache) => cache.regions)),
     ...QUERY_TIMES.regions,
   });
 }
