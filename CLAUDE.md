@@ -2,9 +2,9 @@
 
 Guidance for agents working in this repository.
 
-**Status (interim v2 file on `redesign/v2`).** Auto-memory notes about the v1 layers, barrels, the release console, GitHub Pages, Crashlytics or sign-in-gated purchases are historical; `docs/v2/SPEC.md` governs until v2 ships, then this file does. The docs stream replaces this interim version with the final one.
+**Status.** Auto-memory notes about the v1 layers, barrels, the release console, GitHub Pages, Crashlytics or sign-in-gated purchases are historical; `docs/v2/SPEC.md` governs until v2 ships, then this file does.
 
-Yify v2 is a movie and TV discovery and watch-diary app for Android and the web, built with Expo SDK 58, React Native 0.88, React 19.3 and TypeScript 7. TMDB is the only catalog, always reached through the app's own edge API under `/api/v2` on EAS Hosting. v1 is the git tag `v1-baseline`; read a v1 file with `git show v1-baseline:<path>`.
+Yify is a movie and TV discovery and watch-diary app for Android and the web: what to watch, where to stream it in your country, official trailers, and a library of watchlist, diary and lists that syncs when you sign in. It is built with Expo SDK 58, React Native 0.88, React 19.3, expo-router with server rendering, TanStack Query and TypeScript 7. TMDB is the only catalog, always reached through the app's own edge API under `/api/v2` on EAS Hosting at `https://yify.expo.app`. Version 1 is the git tag `v1-baseline`; read a v1 file with `git show v1-baseline:<path>`. [README.md](README.md) describes the product; `docs/` holds the guides.
 
 ## Commands
 
@@ -17,68 +17,100 @@ Yify v2 is a movie and TV discovery and watch-diary app for Android and the web,
 | Tests | `yarn test` |
 | One test file | `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/setup/register.mjs --test src/core/domain/slug.test.ts` |
 | Expo dependency compatibility | `yarn check:expo` |
-| Web export, then render and budget checks | `yarn export:web && yarn check:web` |
-| Serve the web export | `yarn serve:web` |
-| Dev server | `yarn start`, `yarn web`, `yarn dev` (installed development client) |
+| Web export, then render, metadata, data boundary and budget checks | `yarn export:web && yarn check:web` |
+| Serve the web export (server output) | `yarn serve:web` |
+| Dev server; development client | `yarn start`, `yarn web`, `yarn dev` |
+| Local API without a TMDB key | `YIFY_API_FIXTURES=1 yarn web` |
 | Android | `yarn android`, `yarn android:debug` (JDK 17) |
 | Regenerate `android/` | `yarn prebuild` |
-| Brand files | `yarn brand:stamp`; `yarn check:release` before a release |
+| Brand files; release gate | `yarn brand:stamp`; `yarn check:release` |
 | Icon font and web fonts | `yarn build:icons`, `yarn build:fonts` |
-| EAS | `yarn eas <args>` (`scripts/eas.sh`), `yarn build:android:preview`, `yarn build:android:production`, `yarn submit:android:production --id <buildId>`, `yarn update:android`, `yarn deploy:web:preview` |
+| EAS (always through `scripts/eas.sh`) | `yarn eas <args>`, `yarn build:android:preview`, `yarn build:android:production`, `yarn submit:android:production --id <buildId>`, `yarn update:android`, `yarn deploy:web:preview` |
 | Play listing and staged rollout | `yarn release:play` |
 
-Some scripts land with later parts: `check:web` (F0-D), `build:icons` and `build:fonts` (F0-C), `release:play` (P9).
+CI (`.github/workflows/ci.yml`) runs the first six rows as `Typecheck and tests` and the web export as `Web exports render and isolate catalog data`; branch protection requires exactly those two names. `Native crash guards` and `Firestore rules` run when their inputs change. `deploy-web.yml` deploys `main` to EAS Hosting.
 
 ## Architecture
 
-- **Feature-sliced `src/`.** `src/core/` holds `domain`, `config`, `api`, `query`, `storage`, `store`, `navigation`, `platform` and `ui`. `src/features/<name>/` holds `shell`, `home`, `search`, `title`, `person`, `player`, `library`, `sync`, `account`, `settings`, `you`, `monetization` and `legacy`, each with `screens/`, `components/`, `hooks/`, `stores/`, `platform/` and `public/` as needed. `src/server/` is the edge API. Routes stay in the root `app/` as adapters of at most 30 lines. `src/app/` must never exist.
+- **Feature-sliced `src/`.** `src/core/` holds `domain`, `config`, `api`, `query`, `storage`, `store`, `navigation`, `platform` and `ui` (the component kit and theme). `src/features/<name>/` holds `shell`, `home`, `search`, `title`, `person`, `player`, `library`, `sync`, `account`, `settings`, `you`, `monetization` and `legacy`, each with `screens/`, `components/`, `hooks/`, `stores/`, `platform/` and `public/` as needed. `src/server/` is the edge API. Routes stay in the root `app/` as thin adapters of at most 30 lines. `src/app/` must never exist.
 - **Aliases.** `@/*` maps to `src/*` and `@assets/*` to `assets/*`.
-- **No barrels.** No `index.ts` or `index.tsx` under `src/`; import the module file directly.
-- **Import boundaries** (A1.2, enforced by `yarn lint`): `core/domain` imports only `core/domain`; `core/config` imports only `core/domain` and `core/config`; the rest of `core` never imports features, server code or routes; a feature uses another feature only through its `public/` folder; routes import feature `screens/` and `public/` files only; server code imports only `src/server`, `core/domain` and `core/config`.
+- **Direct imports, no barrels.** There is no `index.ts` or `index.tsx` under `src/`; import the module file itself.
+- **Import boundaries** (enforced by `yarn lint` and `src/core/architecture.test.ts`): `core/domain` imports only `core/domain`; `core/config` imports only `core/domain` and `core/config`; the rest of `core` never imports features, server code or routes; a feature uses another feature only through its `public/` folder; routes import feature `screens/` and `public/` files only; server code, API routes and `app/+middleware.ts` import only `src/server`, `core/domain`, `core/config` and types from `expo-router/server`.
+- **Platform splits only through `.web.ts(x)` twins inside platform adapters:** `src/core/platform/**`, `src/core/ui/**`, `src/features/<name>/platform/**`, the three named core adapters (`core/api/baseUrl`, `core/query/lifecycle`, `core/storage/kv`) and the three SSR route twins. No `Platform.OS`, `typeof window`, `typeof document` or `typeof navigator` anywhere else.
+- **SDK containment.** Ads and purchases only in `src/features/monetization/platform/`; YouTube and WebView only in `src/features/player/platform/`; Sentry only in `src/core/platform/telemetry/`; Firebase only in `src/core/platform/{auth,firebase,telemetry}/`; `expo-sqlite` only in `src/core/storage/`. Clients call TMDB only through `/api/v2`; images come from `imageUrl()`.
 - **Platform-free core.** `core/domain` and `core/config` import no React, React Native, Expo, Firebase, Sentry or TanStack package.
-- **Platform twins.** `.web.ts(x)` twins exist only in `src/core/platform/**`, `src/core/ui/**`, `src/features/<name>/platform/**`, the three named core adapters (`core/api/baseUrl`, `core/query/lifecycle`, `core/storage/kv`) and the three SSR route twins. No `Platform.OS`, `typeof window`, `typeof document` or `typeof navigator` in features, routes or server code outside `platform/` folders.
-- **SDK containment.** Ads and purchases only in `src/features/monetization/platform/`; YouTube and WebView only in `src/features/player/platform/`; Sentry only in `src/core/platform/telemetry/`; Firebase only in `src/core/platform/{auth,firebase,telemetry}/`; `expo-sqlite` only in `src/core/storage/` (A1.5).
 - **Erasable TypeScript.** No `enum`, `namespace`, parameter properties or `import x = require()`; type-only imports use `import type`. Pure tests run under Node's type stripping.
-- **No import-time side effects**, except the Sentry module that `entry.ts` loads first. Everything else starts from `src/features/shell/start.ts` after mount. Server state lives only in `getServerState()` on `globalThis`.
-- **Tests** sit next to their subject: `*.test.ts` for pure logic, `*.test.cjs` through `tests/helpers/loadTs.cjs` (with `rnMock.cjs` and `render.cjs`) for React, React Native and Expo modules. `tests/` holds the setup, helpers, contract tests and the plugin, script, Firestore rules and web tests.
-- **Brand.** `config/brand.json` is the only source of the app name, colours, accents and fonts: the final Lights Down identity with Archivo and four accent slots (`default` and the Plus accents `accent1` to `accent3`). Code uses `APP_NAME` from `src/core/config/app.ts`, never the literal name; run `yarn brand:stamp` after changing the JSON. Colours, type and radii come only from `src/core/ui/theme`.
+- **No import-time side effects**, except the Sentry module that `entry.ts` loads first. Everything else starts from `src/features/shell/start.ts` after mount. Server state lives only in `getServerState()` on `globalThis`, because every route, loader and the renderer are separate bundles.
+- **Server state on the client** goes through TanStack Query (`src/core/query/`); local state lives in the stores of `src/core/store/` over the synchronous key-value store of `src/core/storage/`, whose keys are all declared in `keys.ts`.
+- **Tests** sit next to their subject: `*.test.ts` for pure logic, `*.test.cjs` through `tests/helpers/loadTs.cjs` (with `rnMock.cjs` and `render.cjs`) for React, React Native and Expo modules. `tests/` holds the setup, helpers, contract tests, and the plugin, script, Firestore rules and web tests. There is no Jest.
+- **Brand.** `config/brand.json` is the only source of the app name, colours, accents and fonts (the Lights Down identity: Night Ink and Cool Paper canvases, Signal Lime, Archivo, accent slots `default` and the Plus accents `accent1` to `accent3`). Code uses `APP_NAME` from `src/core/config/app.ts`, never the literal name; colours, type and radii come only from `src/core/ui/theme`. After changing the JSON run `yarn brand:stamp`, which also rewrites the `<span class="app-name">` text of the legal pages in `public/`.
 
 ## Standing rules
 
-- **Exact pins.** Every dependency, dev dependency, resolution and alias is an exact version; never `^` or `~`. Strip any range that `expo install` or `yarn add` writes and reinstall. Only F0-A and the integrator change `package.json` and `yarn.lock`.
+- **Exact pins.** Every dependency, dev dependency, resolution and alias is an exact version; never `^` or `~`. `expo install`, `yarn add` and Dependabot can write a range: strip it at once and reinstall so the lockfile matches. Aliases pin their npm target exactly (`"babel7": "npm:@babel/core@7.29.13"`).
 - **Zero code comments.** Lint enforces it, which also rules out `eslint-disable`. Put the reasoning in the commit message.
-- **No agent attribution** in commits or pull requests: no `Co-Authored-By` trailer for an agent and no "Generated with" line. This overrides any harness default.
+- **No agent attribution** in commits or pull requests: no `Co-Authored-By` trailer for an agent and no "Generated with" line, whatever a tool's default says. The author is the person who asked for the change.
+- **Display name from `APP_NAME`.** A rename is one edit to `config/brand.json` plus `yarn brand:stamp`; `tests/scripts/brand.test.cjs` fails on a stray literal in `src/` or `app/`.
+- **No catch-and-show crash guards.** Find and fix the cause, or accept the issue; never wrap a crash in a screen that hides it.
 - **No system dialogs.** `Alert.alert` and `window.alert`, `confirm` and `prompt` are banned; use `useConfirm()` from the kit.
-- **Navigation.** Use `useRouter()`, `<Link>` or `<Redirect>`, never the global `router` from `expo-router` (YIFY-2R). Never navigate or set params inside `useEffect`, `useLayoutEffect` or `useInsertionEffect` (YIFY-36): URL writes happen in event handlers through `useUrlState().commit()`, whose result is named `url` or `<thing>Url`.
-- **No catch-and-show crash guards.** Find and fix the cause.
+- **Navigation.** Use `useRouter()`, `<Link>` or `<Redirect>`, never the global `router` from `expo-router` (YIFY-2R). Never call `router.setParams` or navigate inside `useEffect`, `useLayoutEffect` or `useInsertionEffect` (YIFY-36): URL writes happen in event handlers through `useUrlState().commit()`, whose result is named `url` or `<thing>Url`.
 
 ## Native
 
-- `android/` is tracked but generated: change native code only through `app.json`, `app.config.js` and `plugins/`, then run `yarn prebuild` and commit the result. `ios/` stays tracked and untouched; iOS is not a target.
+- `android/` is generated from `app.json`, `app.config.js`, `config/` and `plugins/`. Change native code only there, never by hand in `android/` or `ios/`, then run `yarn prebuild`; commit the regenerated `android/` while it is tracked (`docs/development.md` records whether continuous native generation is on). iOS is not a target: `ios/` and the iOS keys in `app.json` stay so it can be regenerated later.
 - Android builds need JDK 17: `export JAVA_HOME=$(/usr/libexec/java_home -v 17)`. Android Studio's bundled JBR 25 fails with a misleading CMake error.
-- Prebuild deletes `android/keystore.properties`; restore it from your private copy before a signed local build and never commit it.
-- `runtimeVersion` is the package `version`, so bump `version` and `versionCode` whenever native code changes (dependencies, `app.json`, `app.config.js`, `plugins/`, `patches/`, `android/`).
+- Every prebuild deletes `android/keystore.properties`. Production builds sign with EAS remote credentials; for a local signed build copy your private `keystore.properties` back after prebuild and never commit it or the keystore.
 - Launch the app with `adb shell am start -n io.github.kunal26das.yify/.MainActivity`, never with `adb shell monkey`.
+- `plugins/withCoreLibraryDesugaring.js` stays while `minSdkVersion` is 24: Expo Modules v2 loads `java.nio.file.Path`, and Android 7.x crashes at launch without NIO desugaring (YIFY-2Z).
 
-## Work protocol on `redesign/v2` (Part W, W0)
+## Monetization rules
 
-- **Branches.** Every part and stream works on its own branch from `redesign/v2` and merges into it through a pull request: `v2/f0a-reset`, `v2/f0b-core` (first PR `v2/f0b1-core`), `v2/f0c-design`, `v2/f0d-shell`, `v2/s1-spike` (never merged), `v2/p1-server` to `v2/p9-android`, `v2/c-docs`; the integrator uses `v2/kit-<n>`, `v2/identity` and `v2/release`. `redesign/v2` merges into `main` only at release step (c), with the owner's approval.
-- **Worktrees.** One worktree per stream, outside the repository folder, installed with `yarn install --frozen-lockfile --cache-folder "$HOME/.cache/yify-yarn/<branch>"` so concurrent installs never share a Yarn cache.
-- **Ownership.** A stream edits only the paths Part W gives it. Everything F0 creates outside a stream's list is frozen.
-- **Requests for frozen files.** A stream that needs a change to `src/core/**`, a frozen contract or another frozen file writes it under "Requests for frozen files" in its pull request and tells the integrator, who lands it as a `v2/kit-<n>` pull request. Never build a local one-off of a kit component.
-- **Dependencies.** Request a package from the integrator; never edit `package.json` or `yarn.lock` in a stream.
-- **Contracts.** The F0.5 signatures are frozen. A stream may add exports to its own `public/` files.
-- **Porting** means reading the v1 file with `git show v1-baseline:<path>` and re-creating the logic in the v2 file.
-- **Definition of done.** `yarn check:pins`, `yarn typecheck`, `yarn lint`, `yarn test` and, for web-visible changes, `yarn export:web && yarn check:web` pass in the worktree; the stream's acceptance criteria are demonstrated in the pull request; checks that need a later stream, a deployment or a Play-installed build are listed under "Deferred checks" with the W-I or Part Q step that runs them; no F0 placeholder text remains in the stream's own files.
-- **Delivery.** No merge to `main`, deploy, store submission or console change without the owner.
-- **EAS only through `scripts/eas.sh`** (or the `yarn eas` scripts that call it); never invoke `eas` directly.
-- **Render, don't trust the export.** A successful `expo export` does not prove the page renders: load the build in a browser before calling web work done.
+- Yify Plus is the `remove_ads` entitlement on the existing Play subscriptions; the app reads only that entitlement and the current offering's monthly and annual packages, never prices or product ids. Benefits: no Yify ads on Android, unlimited lists (free keeps 3), the year in review, accent themes. Android purchases need no sign-in.
+- The paywall opens only from the You card, `/plus` and the four contextual moments (fourth list, insights, the "Ad-free with Plus" row, an accent swatch). No automatic pop-ups.
+- Ad pacing constants live only in `src/features/monetization/ads/adPolicy.ts`. One interstitial, Android only, on the tap that opens a title, before navigation.
+- Never show an ad on or around a YouTube player, never on or after the Play trailer button, never on app start or a deep link.
+- No remote ad flag; the emergency switch is `ADS_ENABLED` in an OTA update.
+- No ads on the web, no AdSense.
+- No web checkout without the owner's sign-off: `EXPO_PUBLIC_WEB_CHECKOUT` stays unset.
+- No external payment links on Android, and "Manage subscription" opens only Google Play.
+- Copy says "{APP_NAME} ads" or "No {APP_NAME} ads", never a bare "No ads".
+
+## Telemetry rules
+
+- Expected failures go through `reportOperation()` (`src/core/platform/telemetry/operations.ts`) as metrics; only unexpected outcomes become Sentry error events.
+- Never log a client-side `purchase` or `ad_impression`: RevenueCat and AdMob send those.
+- Google Analytics, Sentry metrics and traces, and the RevenueCat instance-ID link run only with analytics consent, which is off until the user allows it. Crash and error reports stay on, scrubbed, without stored IPs.
+- Events come only from the typed catalog in `src/core/platform/telemetry/events.ts`: no titles, search text, notes or other free text.
+
+## Web
+
+- `web.output` is `server`: EAS Hosting server-renders the pages and serves the `/api/v2` routes from the same deployment. Title and person pages carry metadata and JSON-LD from their `.web.tsx` route twins, which load server code only with `await import('@/server/seo/…')`.
+- `yarn check:web` serves the export with `YIFY_API_FIXTURES=1` (no TMDB call) and checks routes, metadata, headers, the client data boundary and the budget: at most 750,000 bytes of brotli JavaScript per route and 120,000 bytes of fonts.
+- A successful `expo export` does not prove the page renders: load the build in a browser before calling web work done. `EXPO_PUBLIC_*` values are inlined at export time.
+- The legal pages are static files in `public/` that load `/brand.css` and `/legal.css` only; `tests/scripts/legal-pages.test.cjs` guards them.
+
+## Releases
+
+- [docs/releases.md](docs/releases.md) is the procedure.
+- The runtime is the `package.json` `version` string, so bump `version` (and `versionCode`, and `APP_VERSION`, which a test keeps equal) whenever native code changes: dependencies, `app.json`, `app.config.js`, `plugins/`, `patches/` or tracked `android/`. A `versionCode` is never reused.
+- OTA updates go only through `scripts/eas.sh`, which refuses to publish when native inputs changed since the `android-v<version>` tag.
+- Deploy the Firestore rules, and verify the live ruleset, before any release that changes sync.
+
+## Delivery
+
+- Work on branches and open pull requests. No merge, deploy, store submission, OTA update or console change (Firebase, Google Cloud, RevenueCat, AdMob, Play, Sentry, EAS, GitHub settings) without the owner.
+- Run EAS only through `scripts/eas.sh` or the `yarn` scripts that call it, never `eas` directly.
+- Never write to production Firestore or Firebase Auth from development work; use the Firebase Local Emulator Suite. Use Google's test ad unit IDs outside production builds. Never print, log or commit a key or token.
+
+## Until 2.0.0 ships
+
+Work happens on `redesign/v2`, cut from `v1-baseline`; it merges into `main` only at release step (c) with the owner's approval. Branches merge into `redesign/v2` through pull requests. Only the integrator changes `package.json` and `yarn.lock`, and requests for changes to `src/core/**`, frozen contracts or other frozen files go under "Requests for frozen files" in the pull request. `docs/v2/SPEC.md` is the contract; the release pull request removes it and this section.
 
 ## Task completion
 
-Cleanup is part of finishing every part and stream:
+Cleanup is part of finishing every task:
 
-- Reuse a suitable existing checkout. After a pull request merges or is intentionally closed, stop task-owned helpers (dev servers, emulators) and remove the temporary worktree.
+- Reuse a suitable existing checkout. After a pull request merges or is intentionally closed, stop the helpers you started (dev servers, emulators) by their process id and remove the temporary worktree.
 - Inspect tracked, untracked and needed ignored files before removal; preserve unfinished work, credentials and release evidence. Never force-remove a dirty worktree or discard unrelated changes to clean up.
-- Delete the merged local and remote branch, then prune stale remote references. Keep `main`, `redesign/v2`, open pull request branches and the retained `release/*` update-source branches.
+- Delete merged local and remote branches, then prune stale remote references. Keep `main`, open pull request branches, branches still owned by an active task and the retained `release/*` update-source branches.
 - Report anything deliberately kept and why.
