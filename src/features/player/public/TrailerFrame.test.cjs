@@ -180,6 +180,8 @@ test('compact windows get the fullscreen frame with a hidden status bar; larger 
   const [dialogPlayer] = livePlayer(desktop.root);
   assert.equal(dialogPlayer.props.width, 720);
   assert.equal(dialogPlayer.props.height, 405);
+  const [stage] = hosts(desktop.root, 'View').filter((node) => node.props.style?.marginHorizontal === -24);
+  assert.equal(stage.props.style.marginBottom + 16, 28, 'the dialog keeps its 28 px corner radius below the player, so the rounded corners never clip the iframe');
 });
 
 test('the player is never smaller than 200 by 200 and fits a landscape phone by height', () => {
