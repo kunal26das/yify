@@ -145,24 +145,27 @@ function WebSignIn({paywall}: SectionProps) {
 function StorePlans({paywall}: SectionProps) {
   const theme = useTheme();
   const selected = paywall.offers.find((offer) => offer.id === paywall.selectedOfferId) ?? null;
+  const offered = selected !== null && paywall.offersStatus === 'ready' && paywall.billingAvailable;
   return (
     <View style={{gap: theme.space.lg, paddingHorizontal: theme.space.lg}}>
       <Plans paywall={paywall}/>
       <Message paywall={paywall}/>
-      {selected !== null && paywall.offersStatus === 'ready' ? (
-        <Button
-          variant="filled"
-          size="large"
-          fullWidth
-          label={subscribeLabel(selected)}
-          loading={paywall.busy === 'purchasing'}
-          disabled={!paywall.canPurchase}
-          onPress={paywall.purchase}
-        />
-      ) : null}
-      {paywall.disclosure !== null ? <Text variant="bodySmall" color="onSurfaceVariant">{paywall.disclosure}</Text> : null}
-      {paywall.mode === 'store' && !paywall.signedIn ? (
-        <Text variant="bodySmall" color="onSurfaceVariant">{PLUS_COPY.androidSignedOutNote}</Text>
+      {offered ? (
+        <>
+          <Button
+            variant="filled"
+            size="large"
+            fullWidth
+            label={subscribeLabel(selected)}
+            loading={paywall.busy === 'purchasing'}
+            disabled={!paywall.canPurchase}
+            onPress={paywall.purchase}
+          />
+          {paywall.disclosure !== null ? <Text variant="bodySmall" color="onSurfaceVariant">{paywall.disclosure}</Text> : null}
+          {paywall.mode === 'store' && !paywall.signedIn ? (
+            <Text variant="bodySmall" color="onSurfaceVariant">{PLUS_COPY.androidSignedOutNote}</Text>
+          ) : null}
+        </>
       ) : null}
     </View>
   );

@@ -173,6 +173,7 @@ describe('PlusOfferView on Android (B4.12)', () => {
     const loading = show(configured);
     assert.equal(findByProp(loading.view.root, 'role', 'radiogroup').length, 0);
     assert.equal(loading.shown.some((text) => text.startsWith('Subscribe')), false);
+    assert.equal(loading.shown.includes(PLUS_COPY.disclosure), false);
     const failed = play(configured, [{type: 'OFFERS_FAILED', revision: 0, error: {code: 'store', sdkCode: '2'}}]);
     const {view, paywall, shown} = show(failed);
     assert.ok(shown.includes(PLUS_COPY.plansUnavailable));
@@ -185,7 +186,13 @@ describe('PlusOfferView on Android (B4.12)', () => {
     const {view, shown} = show(unavailable);
     assert.deepEqual(texts(findByProp(view.root, 'role', 'alert')[0]), [PLUS_COPY.messages.billing_unavailable]);
     assert.equal(shown.some((text) => text.startsWith('Subscribe')), false);
+    assert.equal(shown.includes(PLUS_COPY.disclosure), false);
+    assert.equal(shown.includes(PLUS_COPY.androidSignedOutNote), false);
     assert.equal(button(view.root, 'Restore purchases').props.disabled, true);
+    const noKey = play(machine.initialPlusState('store'), [{type: 'BOOT', now: NOW, cache: null, support: 'no_key'}]);
+    const keyless = show(noKey);
+    assert.ok(keyless.shown.includes(PLUS_COPY.plansUnavailable));
+    assert.equal(keyless.shown.includes(PLUS_COPY.disclosure), false);
   });
 
   it('a member sees the status line, checked benefits, their plan and Manage', () => {
