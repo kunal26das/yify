@@ -14,5 +14,5 @@ export const titleRoute = withApi('title', {deadlineMs: 12_000, maxBytes: 80 * K
   }
   const loaded = await loadTitle(type, id, region, signal, budget);
   if (loaded === null) throw notFound('The title was not found.');
-  return {body: {v: 2, title: loaded.value}, policy: 'detail', source: loaded.source};
+  return {body: {v: 2, title: loaded.value}, policy: loaded.partial ? 'lastGood' : 'detail', source: loaded.source};
 });

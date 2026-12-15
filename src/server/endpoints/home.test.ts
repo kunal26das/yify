@@ -128,22 +128,39 @@ test('in-theaters and streaming-now are omitted below eight items without degrad
   assert.deepEqual(body.rails.map((rail) => rail.id), ['trending', 'popular-movies', 'popular-tv', 'acclaimed', 'new-episodes']);
 });
 
-test('a failed rail is omitted and the partial home uses the lastGood policy', async () => {
+test('a failed rail without last-good is omitted and the home keeps the list policy', async () => {
   upstream((request, url) => url.pathname === '/3/tv/popular' ? json({}, 500) : null);
   const response = await home();
   assert.equal(response.status, 200);
-  assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.lastGood);
+  assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.list);
+  assert.equal(response.headers.get('x-yify-source'), 'upstream');
   const body = await readJson(response) as unknown as Home;
   assert.deepEqual(body.rails.map((rail) => rail.id), RAIL_ORDER.filter((id) => id !== 'popular-tv'));
 });
 
-test('rails still pending at the 12 s assembly deadline are dropped', async () => {
+test('a failed rail with last-good keeps its stale items, says last-good and uses the lastGood policy', async () => {
+  let failing = false;
+  upstream((request, url) => failing && url.pathname === '/3/tv/popular' ? json({}, 500) : null);
+  const fresh = await readJson(await home()) as unknown as Home;
+  failing = true;
+  await clock.advance(30 * 60 * 1000 + 1);
+  const response = await home();
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('x-yify-source'), 'last-good');
+  assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.lastGood);
+  const body = await readJson(response) as unknown as Home;
+  assert.deepEqual(body.rails.map((rail) => rail.id), RAIL_ORDER);
+  assert.deepEqual(body.rails.find((rail) => rail.id === 'popular-tv'), fresh.rails.find((rail) => rail.id === 'popular-tv'));
+});
+
+test('rails still pending at the 12 s assembly deadline are dropped and the home uses the lastGood policy', async () => {
   upstream((request, url) => url.pathname === '/3/movie/top_rated' ? new Promise<Response>(() => undefined) : null);
   const pending = home();
   await clock.advance(12_000);
   const response = await pending;
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.lastGood);
+  assert.equal(response.headers.get('x-yify-source'), 'upstream');
   const body = await readJson(response) as unknown as Home;
   assert.deepEqual(body.rails.map((rail) => rail.id), RAIL_ORDER.filter((id) => id !== 'acclaimed'));
   assert.equal(body.hero.length, 5);

@@ -8,5 +8,5 @@ export const homeRoute = withApi('home', {deadlineMs: HOME_ASSEMBLY_MS + 500, ma
   const region = regionParam(queryParams(url, ['region']).region);
   if (fixturesEnabled()) return {body: fixtureHome(region), policy: 'list', source: 'fixture'};
   const home = await loadHome(region, signal, budget);
-  return {body: home.body, policy: home.degraded ? 'lastGood' : 'list', source: home.source};
+  return {body: home.body, policy: home.pending ? 'lastGood' : 'list', source: home.source};
 });

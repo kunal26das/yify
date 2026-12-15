@@ -33,8 +33,12 @@ function results(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
 }
 
+export interface LoadedTitle extends Cached<TitleDetails> {
+  partial: boolean;
+}
+
 export async function loadTitle(type: MediaType, id: number, region: RegionCode | null, signal: AbortSignal,
-  budget?: FetchBudget): Promise<Cached<TitleDetails> | null> {
+  budget?: FetchBudget): Promise<LoadedTitle | null> {
   const details = await orNull(titleDetails(type, id)(signal, budget));
   if (details === null || details.value.adult === true) return null;
   const raw = details.value;
@@ -42,6 +46,7 @@ export async function loadTitle(type: MediaType, id: number, region: RegionCode 
   const appended = results(record(raw.videos)?.results);
   let picked = selectVideos(appended, originalLanguage);
   const sources: CachedSource[] = [details.source];
+  let partial = false;
   if (needsOriginalLanguageVideos(picked.trailer, originalLanguage)) {
     try {
       const extra = await titleVideos(type, id, originalLanguage)(signal, budget);
@@ -49,11 +54,11 @@ export async function loadTitle(type: MediaType, id: number, region: RegionCode 
       picked = selectVideos([...appended, ...extra.value.results], originalLanguage);
     } catch (error) {
       if (signal.aborted) throw error;
-      if (!isUpstreamError(error, 'not_found')) sources.push('last-good');
+      partial = !isUpstreamError(error, 'not_found');
     }
   }
   const title = projectDetails(raw, type, region, picked);
-  return title === null ? null : {value: title, source: combineSources(sources)};
+  return title === null ? null : {value: title, source: combineSources(sources), partial};
 }
 
 export async function loadPerson(id: number, signal: AbortSignal, budget?: FetchBudget): Promise<Cached<PersonDetails> | null> {

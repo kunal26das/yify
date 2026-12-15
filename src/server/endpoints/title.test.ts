@@ -130,6 +130,31 @@ test('a title without a trailer in English asks TMDB for original-language video
   assert.deepEqual(calls.paths('api.themoviedb.org'), [MOVIE_603, '/movie/603/videos?language=ja']);
 });
 
+test('a failed original-language videos call keeps a truthful source and only shortens the cache to lastGood', async () => {
+  const raw = await fixtureJson(MOVIE_603);
+  const calls = upstream((request, url) => {
+    if (url.pathname === '/3/movie/603') return json({...raw, original_language: 'ja', videos: {results: []}});
+    if (url.pathname === '/3/movie/603/videos') return json({}, 500);
+    return null;
+  });
+  const response = await movie('603');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('x-yify-source'), 'upstream');
+  assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.lastGood);
+  assert.equal((await readJson(response) as {title: {trailer: unknown}}).title.trailer, null);
+  assert.deepEqual(calls.paths('api.themoviedb.org'), [MOVIE_603, '/movie/603/videos?language=ja']);
+  upstreams?.restore();
+  const missing = upstream((request, url) => {
+    if (url.pathname === '/3/movie/603') return json({...raw, original_language: 'ja', videos: {results: []}});
+    if (url.pathname === '/3/movie/603/videos') return json({success: false, status_code: 34}, 404);
+    return null;
+  });
+  const settled = await movie('603');
+  assert.equal(settled.headers.get('x-yify-source'), 'upstream');
+  assert.equal(settled.headers.get('cache-control'), CACHE_POLICIES.detail);
+  assert.equal(missing.paths('api.themoviedb.org').length, 2);
+});
+
 test('upstream failures map to the error envelope with Retry-After and no-store per status', async () => {
   const cases: {upstream: () => Response | never; status: number; code: string; retryAfter: string}[] = [
     {upstream: () => json({status_code: 25}, 429, {'Retry-After': '7'}), status: 503, code: 'upstream_rate_limited', retryAfter: '7'},

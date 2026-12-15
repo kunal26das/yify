@@ -32,7 +32,7 @@ interface RailPlan {
 export interface HomeResult {
   body: HomeResponse;
   source: CachedSource;
-  degraded: boolean;
+  pending: boolean;
 }
 
 type Outcome<T> = {state: 'done'; value: Cached<T>} | {state: 'failed'} | {state: 'pending'};
@@ -115,14 +115,14 @@ export async function loadHome(region: RegionCode, signal: AbortSignal, budget?:
     cutoff.cancel();
   }
   const sources: CachedSource[] = [];
-  let degraded = false;
+  let pending = false;
   let failedRails = 0;
   const output: Rail[] = [];
   plans.forEach((plan, index) => {
     const outcome = rails[index].outcome();
     if (outcome.state !== 'done') {
-      degraded = true;
-      if (outcome.state === 'failed') failedRails += 1;
+      if (outcome.state === 'pending') pending = true;
+      else failedRails += 1;
       return;
     }
     sources.push(outcome.value.source);
@@ -132,8 +132,8 @@ export async function loadHome(region: RegionCode, signal: AbortSignal, budget?:
     output.push({id: plan.id, kind: plan.kind, items});
   });
   const heroOutcome = hero.outcome();
-  if (heroOutcome.state !== 'done') degraded = true;
-  else sources.push(heroOutcome.value.source);
+  if (heroOutcome.state === 'pending') pending = true;
+  if (heroOutcome.state === 'done') sources.push(heroOutcome.value.source);
   if (heroOutcome.state === 'failed' && failedRails >= HOME_FAILURE_RAILS) throw new UpstreamError('unavailable', null, null);
   const body: HomeResponse = {
     v: 2,
@@ -142,5 +142,5 @@ export async function loadHome(region: RegionCode, signal: AbortSignal, budget?:
     hero: heroOutcome.state === 'done' ? heroOutcome.value.value : [],
     rails: output,
   };
-  return {body, source: combineSources(sources), degraded};
+  return {body, source: combineSources(sources), pending};
 }
