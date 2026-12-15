@@ -1,6 +1,6 @@
 import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
-import {documentTitle, isAllowedLocation, isNoindex, jsonLdBlocks, linkHrefs, metaContent, SITE_ORIGIN} from './check-web-export.mjs';
+import {API_CLIENT_ACCEPT, documentTitle, isAllowedLocation, isNoindex, jsonLdBlocks, linkHrefs, LOADER_DATA_ACCEPT, metaContent, SITE_ORIGIN} from './check-web-export.mjs';
 
 const require = createRequire(import.meta.url);
 const {HTML_CACHE} = require('../config/webHeaders.cjs');
@@ -24,6 +24,20 @@ function liveOrigin(value) {
   if (url.protocol !== 'https:' && url.hostname !== '127.0.0.1' && url.hostname !== 'localhost') throw new Error('--origin must use https');
   if (url.pathname !== '/' || url.search || url.hash || url.username || url.password) throw new Error('--origin must be a bare origin');
   return url;
+}
+
+function hasMovieJsonLd(html) {
+  try {
+    const blocks = jsonLdBlocks(html);
+    return blocks.length === 1 && blocks[0]['@type'] === 'Movie';
+  } catch {
+    return false;
+  }
+}
+
+function isNoindexNofollow(html) {
+  const robots = metaContent(html, 'robots') ?? '';
+  return /noindex/.test(robots) && /nofollow/.test(robots);
 }
 
 export function torrentArraysEmpty(value) {
@@ -75,26 +89,34 @@ export async function checkLiveWeb(origin, {preview = false, tmdbKey = 'env', le
   const moved = await load(LIVE_TITLE.redirect);
   expect(moved, moved.status === 301 && moved.headers.get('location') === LIVE_TITLE.path, `answers 301 with the relative Location ${LIVE_TITLE.path}`);
   const title = await load(LIVE_TITLE.path);
-  let blocks = [];
-  try {
-    blocks = jsonLdBlocks(title.text);
-  } catch {
-    blocks = [];
-  }
+  const canonical = `${SITE_ORIGIN}${LIVE_TITLE.path}`;
   expect(title, title.status === 200, 'is 200');
-  expect(title, linkHrefs(title.text, 'canonical').includes(`${SITE_ORIGIN}${LIVE_TITLE.path}`), 'has the canonical link');
-  expect(title, blocks.length === 1 && blocks[0]['@type'] === 'Movie', 'has the Movie JSON-LD');
+  expect(title, linkHrefs(title.text, 'canonical').includes(canonical), 'has the canonical link');
+  expect(title, hasMovieJsonLd(title.text), 'has the Movie JSON-LD');
   expect(title, title.headers.get('cache-control') === HTML_CACHE, `has Cache-Control ${HTML_CACHE}`);
   if (preview) {
-    const robots = metaContent(title.text, 'robots') ?? '';
-    expect(title, /noindex/.test(robots) && /nofollow/.test(robots), 'is noindex,nofollow on the preview alias');
+    expect(title, isNoindexNofollow(title.text), 'is noindex,nofollow on the preview alias');
   } else {
     expect(title, !isNoindex(title.text, title.headers), 'has no noindex in production');
+  }
+  const apiClient = await load(LIVE_TITLE.path, {headers: {accept: API_CLIENT_ACCEPT}});
+  expect(apiClient, apiClient.status === 200 && linkHrefs(apiClient.text, 'canonical').includes(canonical) && hasMovieJsonLd(apiClient.text), `is the full document (canonical link and Movie JSON-LD) with Accept: ${API_CLIENT_ACCEPT}`);
+  if (preview) {
+    const nonce = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+    const acceptProbe = `${LIVE_TITLE.path}?accept-probe=${nonce}`;
+    await load(acceptProbe, {headers: {accept: LOADER_DATA_ACCEPT}});
+    const afterAccept = await load(acceptProbe);
+    expect(afterAccept, afterAccept.status === 200 && hasMovieJsonLd(afterAccept.text), `still has the Movie JSON-LD right after an Accept: ${LOADER_DATA_ACCEPT} request for the same URL, so the edge cache never serves the loader-less HTML to every client`);
+    const hostProbe = `${LIVE_TITLE.path}?host-probe=${nonce}`;
+    const forwarded = await load(hostProbe, {headers: {'x-forwarded-host': 'yify.expo.app'}});
+    expect(forwarded, forwarded.status === 200 && !isNoindex(forwarded.text, forwarded.headers), 'is indexable with X-Forwarded-Host: yify.expo.app');
+    const afterHost = await load(hostProbe);
+    expect(afterHost, isNoindexNofollow(afterHost.text), 'stays noindex,nofollow right after an X-Forwarded-Host: yify.expo.app request for the same URL, so the forwarded host never leaks into the shared cache');
   }
 
   const missing = await load('/title/movie/999999999');
   expect(missing, missing.status === 404, 'is 404');
-  const loader = await load(LIVE_TITLE.loader, {headers: {accept: 'application/json'}});
+  const loader = await load(LIVE_TITLE.loader, {headers: {accept: LOADER_DATA_ACCEPT}});
   expect(loader, loader.status === 200 && loader.text.trim() === 'null' && (loader.headers.get('cache-control') ?? '').includes('no-store'), 'is 200 null with Cache-Control no-store');
 
   const legacyMovie = await load('/movie/8462');

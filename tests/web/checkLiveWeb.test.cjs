@@ -8,13 +8,20 @@ const checker = import('../../scripts/check-live-web.mjs');
 
 const PAGE = '<!DOCTYPE html><html><head><title>Page</title></head><body>Privacy</body></html>';
 
-function titleHtml(robots) {
+function titleHtml(robots, jsonLd = true) {
   return [
     '<!DOCTYPE html><html><head><title>The Matrix (1999) | Yify</title>',
     robots ? `<meta name="robots" content="${robots}"/>` : '',
     '<link rel="canonical" href="https://yify.expo.app/title/movie/603-the-matrix"/></head>',
-    '<body><script type="application/ld+json">{"@context":"https://schema.org","@type":"Movie","name":"The Matrix"}</script></body></html>',
+    '<body>',
+    jsonLd ? '<script type="application/ld+json">{"@context":"https://schema.org","@type":"Movie","name":"The Matrix"}</script>' : '',
+    '</body></html>',
   ].join('');
+}
+
+function renderTitle(request, preview) {
+  const indexable = !preview || request.headers['x-forwarded-host'] === 'yify.expo.app';
+  return titleHtml(indexable ? null : 'noindex, nofollow', request.headers.accept !== 'application/json');
 }
 
 function liveSite({preview = false, ...overrides} = {}) {
@@ -24,7 +31,7 @@ function liveSite({preview = false, ...overrides} = {}) {
     '/api/v2/health': () => ({type: 'application/json', body: JSON.stringify({v: 2, ok: true, upstream: 'ok', legacy: 'ok', tmdbKey: 'env'})}),
     '/': () => html('<!DOCTYPE html><html><head><title>Yify — find where to watch movies and TV</title></head><body></body></html>'),
     '/title/movie/603': () => moved('/title/movie/603-the-matrix'),
-    '/title/movie/603-the-matrix': () => html(titleHtml(preview ? 'noindex, nofollow' : null), {'cache-control': HTML_CACHE}),
+    '/title/movie/603-the-matrix': (request) => html(renderTitle(request, preview), {'cache-control': HTML_CACHE}),
     '/title/movie/999999999': () => ({status: 404, type: 'text/html', body: PAGE}),
     '/_expo/loaders/title/movie/603': () => ({type: 'application/json', body: 'null', headers: {'cache-control': 'no-store'}}),
     '/movie/8462': () => moved('/title/movie/299536-avengers-infinity-war'),
@@ -86,7 +93,37 @@ test('the preview alias must be noindex, nofollow and production must not be', a
   const production = await checkLiveWeb(preview.origin);
   assert.deepEqual(production.failures.map((failure) => failure.assertion), ['has no noindex in production']);
   const indexable = await serve(t, liveSite());
-  assert.deepEqual((await checkLiveWeb(indexable.origin, {preview: true})).failures.map((failure) => failure.assertion), ['is noindex,nofollow on the preview alias']);
+  assert.deepEqual((await checkLiveWeb(indexable.origin, {preview: true})).failures.map((failure) => failure.assertion), [
+    'is noindex,nofollow on the preview alias',
+    'stays noindex,nofollow right after an X-Forwarded-Host: yify.expo.app request for the same URL, so the forwarded host never leaks into the shared cache',
+  ]);
+});
+
+test('a document asked for with an API-client Accept must be the full page', async (t) => {
+  const {checkLiveWeb} = await checker;
+  const site = await serve(t, liveSite({
+    '/title/movie/603-the-matrix': (request) => ({type: 'text/html', body: titleHtml(null, !request.headers.accept?.includes('application/json')), headers: {'cache-control': HTML_CACHE}}),
+  }));
+  const {failures} = await checkLiveWeb(site.origin);
+  assert.deepEqual(failures.map((failure) => failure.assertion), ['is the full document (canonical link and Movie JSON-LD) with Accept: application/json, text/plain, */*']);
+});
+
+test('on the preview alias, an edge cache keyed only by URL fails both cache-isolation probes', async (t) => {
+  const {checkLiveWeb} = await checker;
+  const cached = new Map();
+  const site = await serve(t, liveSite({
+    preview: true,
+    '/title/movie/603-the-matrix': (request) => {
+      if (!cached.has(request.url)) cached.set(request.url, renderTitle(request, true));
+      return {type: 'text/html', body: cached.get(request.url), headers: {'cache-control': HTML_CACHE}};
+    },
+  }));
+  const {failures} = await checkLiveWeb(site.origin, {preview: true});
+  assert.deepEqual(failures.map((failure) => `${new URL(failure.url).search.split('=')[0]} ${failure.assertion}`), [
+    '?accept-probe still has the Movie JSON-LD right after an Accept: application/json request for the same URL, so the edge cache never serves the loader-less HTML to every client',
+    '?host-probe stays noindex,nofollow right after an X-Forwarded-Host: yify.expo.app request for the same URL, so the forwarded host never leaks into the shared cache',
+  ]);
+  assert.ok(site.requests.filter((url) => url.includes('-probe=')).length === 4);
 });
 
 test('each failure names the URL, the status and the failed assertion', async (t) => {
