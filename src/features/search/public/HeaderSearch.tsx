@@ -1,14 +1,59 @@
 import {useRouter} from 'expo-router';
 import type {JSX} from 'react';
-import {useState} from 'react';
+import {useEffect, useRef} from 'react';
+import type {TextInputInstance} from 'react-native';
+import {StyleSheet, View} from 'react-native';
+import {normalizeSearchQuery} from '@/core/api/endpoints';
 import {searchHref} from '@/core/navigation/hrefs';
 import {SearchField} from '@/core/ui/components/SearchField';
+import {useWindowClass} from '@/core/ui/layout/useWindowClass';
+import {commitHeaderQuery, requestSearchFocus, useRegisteredQuery} from '../headerQuery';
+import {useLiveQuery} from '../hooks/useLiveQuery';
+import {rememberSearch} from '../hooks/useRecentSearches';
+import {focusSearchInput, resultKeyHandlers, useSlashShortcut} from '../platform/keyboard';
 
 export function HeaderSearch(): JSX.Element {
   const router = useRouter();
-  const [q, setQ] = useState('');
-  const submit = (text: string) => {
-    router.navigate(searchHref({q: text}));
+  const windowClass = useWindowClass();
+  const registered = useRegisteredQuery();
+  const inputRef = useRef<TextInputInstance>(null);
+  const restoreFocus = useRef(false);
+
+  const send = (q: string) => {
+    if (commitHeaderQuery(q)) return;
+    if (normalizeSearchQuery(q).length === 0) return;
+    restoreFocus.current = inputRef.current?.isFocused() ?? false;
+    router.navigate(searchHref({q}));
   };
-  return <SearchField variant="header" value={q} onChangeText={setQ} onSubmit={submit}/>;
+  const live = useLiveQuery(registered, send);
+
+  useEffect(() => {
+    if (registered === null || !restoreFocus.current) return;
+    restoreFocus.current = false;
+    focusSearchInput(inputRef.current, false);
+  }, [registered]);
+
+  useSlashShortcut(() => {
+    if (windowClass === 'expanded') {
+      focusSearchInput(inputRef.current, true);
+      return;
+    }
+    if (requestSearchFocus()) return;
+    router.navigate(searchHref({}));
+  });
+
+  const submit = (text: string) => {
+    live.submit(text);
+    rememberSearch(text);
+  };
+
+  return (
+    <View {...resultKeyHandlers()} style={styles.field}>
+      <SearchField variant="header" value={live.text} onChangeText={live.onChangeText} onSubmit={submit} inputRef={inputRef}/>
+    </View>
+  );
 }
+
+const styles = StyleSheet.create({
+  field: {flexDirection: 'row', flexGrow: 1, flexShrink: 1, minWidth: 0},
+});
