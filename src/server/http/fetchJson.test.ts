@@ -81,6 +81,38 @@ test('the attempt timeout is a timeout failure and the caller abort is rethrown 
   await assert.rejects(aborted, /caller left/);
 });
 
+test('a stalled upstream body that ignores the abort still ends at the attempt timeout and at the caller abort, and is cancelled', async () => {
+  let cancels = 0;
+  stub = stubFetch(() => {
+    let sent = false;
+    return new Response(new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (sent) return new Promise<void>(() => undefined);
+        sent = true;
+        controller.enqueue(new TextEncoder().encode('{"results":['));
+      },
+      cancel() {
+        cancels += 1;
+      },
+    }, {highWaterMark: 0}));
+  });
+  let settled = false;
+  const timedOut = fetchJson(jsonRequest({timeoutMs: 8000})).finally(() => {
+    settled = true;
+  });
+  const failure = assert.rejects(timedOut, (error: unknown) => error instanceof UpstreamError && error.failure === 'timeout');
+  await fake.advance(8000);
+  assert.equal(settled, true);
+  await failure;
+  assert.equal(cancels, 1);
+  const caller = new AbortController();
+  const aborted = fetchJson(jsonRequest({signal: caller.signal}));
+  await fake.advance(0);
+  caller.abort(new Error('caller left'));
+  await assert.rejects(aborted, /caller left/);
+  assert.equal(cancels, 2);
+});
+
 test('bodies above the cap are invalid by content-length and by streamed bytes; bad JSON is invalid', async () => {
   stub = stubFetch(() => new Response('{}', {headers: {'Content-Length': String(UPSTREAM_MAX_BYTES + 1)}}));
   await assert.rejects(fetchJson(jsonRequest()), (error: unknown) => error instanceof UpstreamError && error.failure === 'invalid');

@@ -151,6 +151,30 @@ test('POST bodies up to 64 KiB are forwarded and larger ones are refused before 
   assert.equal(stub.requests.length, 2);
 });
 
+test('a POST body that stalls answers 408 at the proxy timeout, is cancelled and never reaches the upstream', async () => {
+  stub = stubFetch(() => new Response('unexpected'));
+  let sent = false;
+  let cancels = 0;
+  const stalled = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (sent) return new Promise<void>(() => undefined);
+      sent = true;
+      controller.enqueue(new TextEncoder().encode('a='));
+    },
+    cancel() {
+      cancels += 1;
+    },
+  }, {highWaterMark: 0});
+  const pending = proxyFirebase(new Request(`${ORIGIN}/__/auth/handler`, {method: 'POST', body: stalled, duplex: 'half'} as RequestInit), 'auth', 'handler');
+  await clock.advance(PROXY_TIMEOUT_MS);
+  const response = await pending;
+  assert.equal(response.status, 408);
+  assertProxyHeaders(response);
+  assert.equal(cancels, 1);
+  assert.equal(stub.requests.length, 0);
+  assert.equal(clock.pending(), 0);
+});
+
 test('invalid paths and methods never reach the upstream', async () => {
   stub = stubFetch(() => new Response('unexpected'));
   for (const path of ['../secret', 'a/../../b', 'handler%00', 'a//b', '', 'x'.repeat(201), 'handler?x=1']) {

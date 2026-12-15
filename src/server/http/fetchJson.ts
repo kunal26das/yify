@@ -52,7 +52,7 @@ async function readCapped(request: UpstreamRequest, response: Response, attempt:
     throw new UpstreamError('invalid', response.status, null);
   }
   try {
-    return {bytes: await readBytes(response.body, maxBytes), status: response.status, headers: response.headers};
+    return {bytes: await readBytes(response.body, maxBytes, AbortSignal.any([request.signal, attempt])), status: response.status, headers: response.headers};
   } catch (error) {
     if (error instanceof BodyTooLargeError) throw new UpstreamError('invalid', response.status, null);
     throw interruption(request, attempt) ?? new UpstreamError('unavailable', response.status, null);

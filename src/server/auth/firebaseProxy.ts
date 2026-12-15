@@ -50,11 +50,11 @@ export function forwardedHeaders(source: Headers): Headers {
   return headers;
 }
 
-async function requestBody(request: Request): Promise<Uint8Array<ArrayBuffer> | undefined> {
+async function requestBody(request: Request, signal: AbortSignal): Promise<Uint8Array<ArrayBuffer> | undefined> {
   if (request.method !== 'POST') return undefined;
   const declared = request.headers.get('content-length');
   if (declared !== null && /^\d+$/.test(declared) && Number(declared) > PROXY_MAX_BODY_BYTES) throw new BodyTooLargeError();
-  return readBytes(request.body, PROXY_MAX_BODY_BYTES);
+  return readBytes(request.body, PROXY_MAX_BODY_BYTES, signal);
 }
 
 export async function proxyFirebase(request: Request, area: FirebaseProxyArea, path: string): Promise<Response> {
@@ -67,15 +67,17 @@ export async function proxyFirebase(request: Request, area: FirebaseProxyArea, p
   };
   if (!METHODS[area].includes(request.method)) return finish(failure(405, 'Method not allowed', {'Allow': METHODS[area].join(', ')}));
   if (!validProxyPath(path)) return finish(failure(404, 'Not found'));
+  const deadline = timer(PROXY_TIMEOUT_MS);
   let body: Uint8Array<ArrayBuffer> | undefined;
   try {
-    body = await requestBody(request);
+    body = await requestBody(request, deadline.signal);
   } catch (error) {
+    deadline.cancel();
+    if (deadline.signal.aborted) return finish(failure(408, 'Request timeout'));
     return finish(error instanceof BodyTooLargeError ? failure(413, 'Payload too large') : failure(400, 'Bad request'));
   }
   const target = new URL(`https://${firebaseAuthHost()}/__/${area}/${path}`);
   target.search = new URL(request.url).search;
-  const deadline = timer(PROXY_TIMEOUT_MS);
   try {
     const upstream = await fetch(target, {
       method: request.method,
