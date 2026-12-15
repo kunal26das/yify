@@ -1,6 +1,6 @@
 import type {TextInputInstance, ViewProps} from 'react-native';
 
-export function resultKeyHandlers(): Pick<ViewProps, 'onKeyDown'> {
+export function resultKeyHandlers(): Pick<ViewProps, 'onKeyDownCapture'> {
   return {};
 }
 

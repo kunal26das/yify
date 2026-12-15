@@ -181,6 +181,38 @@ function createTabs() {
   return tabs;
 }
 
+const DATA_SELECTORS = {'[data-search-results]': 'searchResults', '[data-search-filters]': 'searchFilters', '[data-focusable]': 'focusable'};
+
+function matchesData(node, selector) {
+  const name = DATA_SELECTORS[selector];
+  return typeof node.type === 'string' && name !== undefined && node.props.dataSet !== undefined && name in node.props.dataSet;
+}
+
+function treeDocument(root, focused) {
+  const element = (node) => ({
+    getClientRects: () => [{}],
+    getAttribute: (name) => (node.props[name] === undefined || node.props[name] === false ? null : String(node.props[name])),
+    closest: (selector) => {
+      for (let current = node; current !== null; current = current.parent) {
+        if (matchesData(current, selector)) return element(current);
+      }
+      return null;
+    },
+    querySelectorAll: (selector) => node.findAll((child) => child !== node && matchesData(child, selector)).map(element),
+    focus: () => focused.push(node),
+  });
+  return {querySelectorAll: (selector) => root.findAll((node) => matchesData(node, selector)).map(element)};
+}
+
+function useDocument(t, document) {
+  const previous = globalThis.document;
+  globalThis.document = document;
+  t.after(() => {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  });
+}
+
 function renderWithNodes(element) {
   const nodes = [];
   let renderer;
@@ -241,7 +273,10 @@ function setup(t, options = {}) {
     '@/features/settings/public/ServicesPickerSheet': {ServicesPickerSheet: (props) => React.createElement('ServicesPickerSheet', props)},
     '@/features/library/public/diary': {useDiary: (select) => select([])},
     '../headerQuery': headerQuery,
-    ...(options.web ? {'../platform/ResultCountRegion': kit.load('src/features/search/platform/ResultCountRegion.web.tsx')} : {}),
+    ...(options.web ? {
+      '../platform/ResultCountRegion': kit.load('src/features/search/platform/ResultCountRegion.web.tsx'),
+      '../platform/keyboard': kit.load('src/features/search/platform/keyboard.web.ts'),
+    } : {}),
   };
   const {SearchScreen} = kit.load('src/features/search/screens/SearchScreen.tsx', extra);
   const screen = renderWithNodes(React.createElement(SearchScreen));
@@ -583,6 +618,25 @@ test('on web the count goes to a polite live region that is empty while a query 
   s.run(() => s.queries.set(searchKey('dun'), view(pages(matching('dun')))));
   assert.deepEqual(region(), ['2 results']);
   assert.equal(s.kit.rn.AccessibilityInfo.announceForAccessibility.calls.length, 0);
+});
+
+test('on web, ArrowDown from the screen field moves focus past the chips to the first result, in the capture phase', (t) => {
+  const s = setup(t, {web: true, params: {q: 'dune'}, queries: [[searchKey('dune'), view(pages(matching('dune')))]]});
+  const wrappers = s.root.findAll((node) => node.type === 'View' && typeof node.props.onKeyDownCapture === 'function');
+  assert.equal(wrappers.length, 1);
+  const [wrapper] = wrappers;
+  assert.equal(findByProp(wrapper, 'role', 'searchbox').length, 1);
+  assert.equal(wrapper.props.onKeyDown, undefined);
+  const focused = [];
+  useDocument(t, treeDocument(s.root, focused));
+  const arrow = {key: 'ArrowDown', preventDefault: spy()};
+  act(() => wrapper.props.onKeyDownCapture(arrow));
+  assert.equal(focused.length, 1);
+  assert.match(focused[0].props['aria-label'], /^Dune, 2021/);
+  assert.equal(arrow.preventDefault.calls.length, 1);
+
+  const android = setup(t, {params: {q: 'dune'}});
+  assert.equal(android.root.findAll((node) => typeof node.props.onKeyDownCapture === 'function' || (node.type === 'View' && typeof node.props.onKeyDown === 'function')).length, 0);
 });
 
 test('empty, error and offline states use the B4.3 and B4.0.3 copy', (t) => {
