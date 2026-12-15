@@ -1,4 +1,5 @@
 internal import Expo
+import RNSentry
 import FirebaseCore
 import React
 import ReactAppDependencyProvider
@@ -14,6 +15,7 @@ class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
   ) -> Bool {
+    RNSentrySDK.start()
     let delegate = ReactNativeDelegate()
     let factory = ExpoReactNativeFactory(delegate: delegate)
     delegate.dependencyProvider = RCTAppDependencyProvider()
