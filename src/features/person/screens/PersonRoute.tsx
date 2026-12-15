@@ -55,7 +55,7 @@ const INITIAL_ROWS = 24;
 
 function StatePage({title, children}: {title: string; children: ReactNode}) {
   return (
-    <ScreenScaffold title={title} width="reading" topBar={<TopAppBar variant="small" back/>}>
+    <ScreenScaffold title={title} width="reading" topBar={<TopAppBar variant="small" title={title} back/>}>
       {children}
     </ScreenScaffold>
   );
