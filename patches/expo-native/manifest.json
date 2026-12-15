@@ -14,13 +14,14 @@
     },
     {
       "package": "expo-router",
-      "version": "58.0.33",
-      "file": "build/hooks/useLoaderData.js",
-      "before": "c2461898c9724e6d1cc1c54d19451fc28629be7c1eb1a4a24c83de23f8465349",
-      "after": "cb3a9141e10a69b8322c45c5d086d3e56b4097d27c2825118365ac8b39ad5bb0",
+      "version": "58.1.0",
+      "file": "build/loaders/resolveLoaderPath.js",
+      "before": "607db5e43c241061353f8f09de660e5123468be68f7b3010408ba9527bce19ba",
+      "after": "9e2ef2dc3c900ed0084304e7c03f8bde2ae4befdc5bdcd899a847df5b58ea3b0",
       "patch": "expo-router-loader-keys-array-groups.patch",
       "upstream": [
-        "https://github.com/kunal26das/yify/commit/5cbf854"
+        "https://github.com/expo/expo/blob/main/packages/expo-router/src/loaders/resolveLoaderPath.ts",
+        "https://github.com/kunal26das/yify/commit/2988cba"
       ]
     }
   ]

@@ -143,7 +143,7 @@ test('the manifest keeps only the reviewed Reanimated lifecycle and expo-router 
   assert.equal(manifest.sources, undefined);
   assert.deepEqual(manifest.files.map((entry) => `${entry.package}/${entry.file}`), [
     'react-native-reanimated/android/src/main/java/com/swmansion/reanimated/NodesManager.kt',
-    'expo-router/build/hooks/useLoaderData.js',
+    'expo-router/build/loaders/resolveLoaderPath.js',
   ]);
   const { applyCompatibility } = await modulePromise;
   assert.deepEqual(await applyCompatibility({ check: true }), { applied: 0, verified: 2, reactNative: manifest.reactNative });
