@@ -1,8 +1,7 @@
+import {BodyTooLargeError, declaredLength, discardBody, readBytes, utf8} from './body';
 import {clock, sleep, timer} from './clock';
-import type {UpstreamHost} from './log';
-import {recordUpstream} from './log';
-import type {FetchBudget} from './upstream';
-import {spend, UpstreamError} from './upstream';
+import type {FetchBudget, UpstreamHost} from './upstream';
+import {recordUpstream, spend, UpstreamError} from './upstream';
 
 export const UPSTREAM_MAX_BYTES = 3_000_000;
 export const NETWORK_RETRY_DELAY_MS = 250;
@@ -24,31 +23,27 @@ export interface JsonResult {
   status: number;
 }
 
-export function discardBody(response: Response): void {
-  response.body?.cancel().catch(() => undefined);
-}
-
 function interruption(request: JsonRequest, attempt: AbortSignal): UpstreamError | null {
   if (request.signal.aborted) throw request.signal.reason;
   return attempt.aborted ? new UpstreamError('timeout', null, null) : null;
 }
 
-async function readBody(request: JsonRequest, response: Response, attempt: AbortSignal): Promise<JsonResult> {
+async function readJson(request: JsonRequest, response: Response, attempt: AbortSignal): Promise<JsonResult> {
   const maxBytes = request.maxBytes ?? UPSTREAM_MAX_BYTES;
-  const declared = Number(response.headers.get('content-length') ?? '');
-  if (Number.isFinite(declared) && declared > maxBytes) {
+  const declared = declaredLength(response.headers);
+  if (declared !== null && declared > maxBytes) {
     discardBody(response);
     throw new UpstreamError('invalid', response.status, null);
   }
-  let text: string;
+  let bytes: Uint8Array;
   try {
-    text = await response.text();
-  } catch {
+    bytes = await readBytes(response.body, maxBytes);
+  } catch (error) {
+    if (error instanceof BodyTooLargeError) throw new UpstreamError('invalid', response.status, null);
     throw interruption(request, attempt) ?? new UpstreamError('unavailable', response.status, null);
   }
-  if (text.length > maxBytes) throw new UpstreamError('invalid', response.status, null);
   try {
-    return {body: JSON.parse(text), bytes: text.length, status: response.status};
+    return {body: JSON.parse(utf8(bytes)), bytes: bytes.byteLength, status: response.status};
   } catch {
     throw new UpstreamError('invalid', response.status, null);
   }
@@ -76,7 +71,7 @@ async function attempt(request: JsonRequest): Promise<JsonResult | 'network'> {
       discardBody(response);
       throw request.classify(response);
     }
-    return await readBody(request, response, attemptTimer.signal);
+    return await readJson(request, response, attemptTimer.signal);
   } finally {
     attemptTimer.cancel();
     recordUpstream(request.budget, {host: request.host, status, ms: clock().now() - started});

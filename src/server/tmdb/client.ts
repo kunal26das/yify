@@ -3,9 +3,9 @@ import {clock} from '@/server/http/clock';
 import {fetchJson} from '@/server/http/fetchJson';
 import type {Cached} from '@/server/http/lastGood';
 import {cached} from '@/server/http/lastGood';
-import {logLine, markAuthFailure} from '@/server/http/log';
+import {logLine} from '@/server/http/log';
 import type {FetchBudget} from '@/server/http/upstream';
-import {budgetSpent, hasBudget, parseRetryAfter, UpstreamError} from '@/server/http/upstream';
+import {budgetSpent, hasBudget, markAuthFailure, parseRetryAfter, UpstreamError} from '@/server/http/upstream';
 import {acquireUpstream} from './limiter';
 
 export type {FetchBudget, UpstreamFailure} from '@/server/http/upstream';

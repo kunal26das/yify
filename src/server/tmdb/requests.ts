@@ -6,6 +6,7 @@ import type {TmdbQuery} from './client';
 import {tmdbGet} from './client';
 import type {TmdbFindDto, TmdbListDto, TmdbProviderDto, TmdbRecord, TmdbRegionDto, TmdbWatchProvidersDto} from './dto';
 import {
+  decodeConfiguration,
   decodeEntity,
   decodeFind,
   decodeGenres,
@@ -31,6 +32,7 @@ export const TTL = {
   reference: DAY,
   mapping: 30 * DAY,
   search: 15 * MINUTE,
+  probe: MINUTE,
 } as const;
 
 export const MOVIE_APPEND = 'videos,credits,release_dates,recommendations,external_ids,watch/providers';
@@ -102,4 +104,8 @@ export function providerList(type: MediaType, region: RegionCode): TmdbCall<{res
 
 export function findByImdb(imdbId: string): TmdbCall<TmdbFindDto> {
   return (signal, budget) => tmdbGet(`/find/${imdbId}`, {external_source: 'imdb_id'}, TTL.mapping, decodeFind, signal, budget);
+}
+
+export function configuration(): TmdbCall<TmdbRecord> {
+  return (signal, budget) => tmdbGet('/configuration', {}, TTL.probe, decodeConfiguration, signal, budget);
 }

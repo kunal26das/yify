@@ -17,6 +17,8 @@ import {searchRoute} from './search';
 import {seasonRoute} from './season';
 import {titleRoute} from './title';
 
+process.env.YIFY_API_FIXTURES = '1';
+
 const originalLog = console.log;
 
 beforeEach(() => {

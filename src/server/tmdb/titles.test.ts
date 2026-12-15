@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {discover, getMovie, getPerson, getTv, popularPeople} from './titles';
 
+process.env.YIFY_API_FIXTURES = '1';
+
 const signal = new AbortController().signal;
 
 test('the title helpers answer from the fixtures and return null for unknown ids', async () => {

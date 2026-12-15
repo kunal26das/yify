@@ -14,14 +14,24 @@ export class UpstreamError extends Error {
   }
 }
 
+export type UpstreamHost = 'tmdb' | 'legacy' | 'image' | 'firebase';
+
+export interface UpstreamCall {
+  host: UpstreamHost;
+  status: number | null;
+  ms: number;
+}
+
 export interface FetchBudget {
   remaining: number;
+  calls: UpstreamCall[];
+  authFailed: boolean;
 }
 
 export const FETCH_BUDGET = 40;
 
 export function createFetchBudget(remaining: number = FETCH_BUDGET): FetchBudget {
-  return {remaining};
+  return {remaining, calls: [], authFailed: false};
 }
 
 export function budgetSpent(): UpstreamError {
@@ -36,6 +46,14 @@ export function spend(budget: FetchBudget | undefined): void {
 
 export function hasBudget(budget: FetchBudget | undefined): boolean {
   return budget === undefined || budget.remaining > 0;
+}
+
+export function recordUpstream(budget: FetchBudget | undefined, call: UpstreamCall): void {
+  budget?.calls.push(call);
+}
+
+export function markAuthFailure(budget: FetchBudget | undefined): void {
+  if (budget !== undefined) budget.authFailed = true;
 }
 
 export function isUpstreamError(error: unknown, failure?: UpstreamFailure): error is UpstreamError {
