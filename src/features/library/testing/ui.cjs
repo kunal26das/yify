@@ -97,7 +97,7 @@ function libraryUi(options = {}) {
     },
     'expo-router/ui': {
       Tabs: ({children}) => children,
-      TabList: ({children}) => React.createElement('TabList', null, children),
+      TabList: ({children, style}) => React.cloneElement(children, {style: [{flexDirection: 'row', justifyContent: 'space-between'}, style]}),
       TabSlot: () => React.createElement('TabSlot'),
       TabTrigger: ({children, href}) => React.cloneElement(children, {href, isFocused: href === route.pathname}),
     },

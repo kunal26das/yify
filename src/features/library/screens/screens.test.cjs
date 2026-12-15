@@ -317,6 +317,11 @@ test('the shell marks the current section, toggles library search, and adds hist
   const view = env.mount(React.createElement(env.lib.LibraryShell));
   const tabs = view.root.findAll((node) => node.type === 'Pressable' && node.props.role === 'tab');
   assert.deepEqual(tabs.map((tab) => [textsOf(tab)[0], tab.props['aria-selected']]), [['Watchlist', false], ['Watched', false], ['Lists', false], ['Recent', true]]);
+  const [scroller] = view.root.findAll((node) => node.type === 'ScrollView' && node.props.role === 'tablist');
+  assert.equal(scroller.props['aria-label'], 'Library sections');
+  const outer = env.kit.rn.StyleSheet.flatten(scroller.props.style);
+  assert.deepEqual(['justifyContent', 'alignItems'].filter((prop) => outer[prop] !== undefined), []);
+  assert.equal(env.kit.rn.StyleSheet.flatten(scroller.props.contentContainerStyle).flexDirection, 'row');
   pressNamed(view.root, 'Search your library');
   assert.equal(view.root.findAll((node) => node.type === 'TextInput').length, 1);
   act(() => view.root.findAll((node) => node.type === 'TextInput')[0].props.onChangeText('matrix'));
