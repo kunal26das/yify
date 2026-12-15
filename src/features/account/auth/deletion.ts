@@ -29,14 +29,25 @@ export function createAccountDeletion(deps: DeletionDependencies): AccountDeleti
     return (await deps.deleteUser()) === 'deleted';
   };
 
-  const destroy = async (uid: string): Promise<DeleteAccountResult> => {
+  const clearLocal = (uid: string): void => {
+    try {
+      deps.clearLocalAccountData(uid);
+    } catch {
+      return;
+    }
+  };
+
+  const complete = async (uid: string): Promise<DeleteAccountResult> => {
+    if (!(await removeFirebaseUser())) return 'incomplete';
+    clearLocal(uid);
+    await deps.runAccountDeleted(uid);
+    return 'deleted';
+  };
+
+  const paused = async (work: () => Promise<DeleteAccountResult>): Promise<DeleteAccountResult> => {
     await deps.pauseSync();
     try {
-      if ((await deps.deleteRemoteAccountData(uid)) !== 'ok') return 'failed';
-      if (!(await removeFirebaseUser())) return 'incomplete';
-      deps.clearLocalAccountData(uid);
-      await deps.runAccountDeleted(uid);
-      return 'deleted';
+      return await work();
     } finally {
       deps.resumeSync();
     }
@@ -55,11 +66,14 @@ export function createAccountDeletion(deps: DeletionDependencies): AccountDeleti
       if (uid === null) return 'failed';
       if (!(await deps.reauthenticate())) return 'cancelled';
       if (deps.currentUid() !== uid) return 'cancelled';
-      return destroy(uid);
+      return paused(async () => {
+        if ((await deps.deleteRemoteAccountData(uid)) !== 'ok') return 'failed';
+        return complete(uid);
+      });
     }),
     finishAccountDeletion: () => once(async () => {
       const uid = deps.currentUid();
-      return uid === null ? 'failed' : destroy(uid);
+      return uid === null ? 'failed' : paused(() => complete(uid));
     }),
   };
 }

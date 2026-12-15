@@ -9,7 +9,7 @@ export function createSignOut(deps: SignOutDependencies): () => Promise<void> {
   return () => {
     running ??= (async () => {
       const uid = deps.currentUid();
-      if (uid !== null) await deps.prepareSignOut(uid);
+      if (uid !== null) await deps.prepareSignOut(uid).catch(() => undefined);
       await deps.signOut();
     })().finally(() => {
       running = null;
