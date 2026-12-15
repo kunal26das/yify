@@ -2,8 +2,7 @@ import type {JSX} from 'react';
 import {ScrollView, StyleSheet, View} from 'react-native';
 import {ProviderLogo} from '@/core/ui/components/ProviderLogo';
 import {railGutter} from '@/core/ui/components/Rail';
-import {Tag} from '@/core/ui/components/Tag';
-import {Text} from '@/core/ui/components/Text';
+import {Heading, Text} from '@/core/ui/components/Text';
 import {Touchable} from '@/core/ui/components/Touchable';
 import {useWindowClass} from '@/core/ui/layout/useWindowClass';
 import {useTheme} from '@/core/ui/theme/useTheme';
@@ -18,68 +17,65 @@ export interface ProviderRowProps {
   offers: readonly ProviderOffer[];
   watchLink: string | null;
   onOpen: (offer: ProviderOffer) => void;
-  highlight?: boolean;
+  showOfferType?: boolean;
 }
 
-export const TILE_MIN_HEIGHT = 48;
-const TILE_MAX_WIDTH = 260;
-const TILE_PADDING = 4;
+export const TILE_WIDTH = 72;
+export const TILE_LOGO = 48;
+export const TILE_HEIGHT = 84;
+export const OPENS_IN_BROWSER = 'Opens viewing options in your browser.';
+
+export function providerTileLabel(offer: ProviderOffer, showOfferType: boolean): string {
+  return showOfferType ? `${offer.provider.name} · ${OFFER_LABELS[offer.type]}` : offer.provider.name;
+}
 
 export function providerTileName(offer: ProviderOffer, interactive: boolean): string {
   const base = `${offer.provider.name}, ${OFFER_LABELS[offer.type]}`;
-  return interactive ? `${base}. Opens viewing options in your browser.` : base;
+  return interactive ? `${base}. ${OPENS_IN_BROWSER}` : base;
 }
 
-function TileBody({offer, highlight}: {offer: ProviderOffer; highlight: boolean}) {
-  const theme = useTheme();
+function TileBody({offer, showOfferType}: {offer: ProviderOffer; showOfferType: boolean}) {
   return (
     <>
-      <ProviderLogo provider={offer.provider} size={40} decorative/>
-      <Text variant="labelLarge" numberOfLines={1} style={[styles.name, {paddingRight: theme.space.xs}]}>
-        {offer.provider.name}
-        {highlight ? <Text variant="bodyMedium" color="onSurfaceVariant">{` · ${OFFER_LABELS[offer.type]}`}</Text> : null}
-      </Text>
+      <ProviderLogo provider={offer.provider} size={TILE_LOGO} decorative/>
+      <Text variant="bodySmall" align="center" numberOfLines={2} style={styles.name}>{providerTileLabel(offer, showOfferType)}</Text>
     </>
   );
 }
 
-export function ProviderRow({label, offers, watchLink, onOpen, highlight = false}: ProviderRowProps): JSX.Element | null {
+export function ProviderRow({label, offers, watchLink, onOpen, showOfferType = false}: ProviderRowProps): JSX.Element | null {
   const theme = useTheme();
   const windowClass = useWindowClass() ?? 'compact';
   const gutter = railGutter(theme.layout.gutter[windowClass]);
   if (offers.length === 0) return null;
-  const tile = [
-    styles.tile,
-    {
-      minHeight: TILE_MIN_HEIGHT,
-      gap: theme.space.sm,
-      padding: TILE_PADDING,
-      paddingRight: theme.space.md,
-      borderRadius: theme.shape.small,
-      borderColor: theme.colors.outline,
-    },
-  ];
+  const tile = [styles.tile, {minHeight: TILE_HEIGHT, gap: theme.space.xs}];
   return (
     <View style={[styles.row, {gap: theme.space.sm}]}>
       <View style={gutter}>
-        {highlight ? <Tag label={label}/> : <Text variant="titleMedium">{label}</Text>}
+        <Heading level={3} variant="titleMedium">{label}</Heading>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} role="list" aria-label={label} contentContainerStyle={[styles.list, {gap: theme.space.sm}, gutter]}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        role="list"
+        aria-label={label}
+        contentContainerStyle={[styles.list, {gap: theme.space.sm}, gutter]}
+      >
         {offers.map((offer) => (
           <View role="listitem" key={`${offer.type}:${offer.provider.id}`}>
             {watchLink === null ? (
               <View role="img" aria-label={providerTileName(offer, false)} style={tile}>
-                <TileBody offer={offer} highlight={highlight}/>
+                <TileBody offer={offer} showOfferType={showOfferType}/>
               </View>
             ) : (
               <Touchable
                 {...externalLinkProps(watchLink, () => onOpen(offer))}
+                role="link"
                 aria-label={providerTileName(offer, true)}
-                accessibilityRole="link"
                 shape="small"
                 style={tile}
               >
-                <TileBody offer={offer} highlight={highlight}/>
+                <TileBody offer={offer} showOfferType={showOfferType}/>
               </Touchable>
             )}
           </View>
@@ -91,7 +87,7 @@ export function ProviderRow({label, offers, watchLink, onOpen, highlight = false
 
 const styles = StyleSheet.create({
   row: {alignSelf: 'stretch'},
-  list: {flexDirection: 'row'},
-  tile: {flexDirection: 'row', alignItems: 'center', borderWidth: 1, maxWidth: TILE_MAX_WIDTH},
-  name: {flexShrink: 1},
+  list: {flexDirection: 'row', alignItems: 'flex-start'},
+  tile: {width: TILE_WIDTH, alignItems: 'center'},
+  name: {alignSelf: 'stretch'},
 });

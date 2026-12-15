@@ -27,7 +27,7 @@ export function CreditLinks({label, people, windowClass, onOpenPerson}: CreditLi
           <Touchable
             href={personHref(person.key, person.slug)}
             onPress={() => onOpenPerson(person)}
-            accessibilityRole="link"
+            role="link"
             shape="extraSmall"
             style={[styles.link, {minHeight: theme.layout.minTouchTarget}]}
           >
