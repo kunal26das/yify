@@ -1,0 +1,9 @@
+--- a/build/loaders/resolveLoaderPath.js
++++ b/build/loaders/resolveLoaderPath.js
+@@ -11,4 +11,5 @@
+ const _getPathFromStateforks = require("../fork/getPathFromState-forks");
++const _matchers = require("../matchers");
+ const _getSingularId = require("../utils/getSingularId");
+ function resolveLoaderPath(contextKey, routeInfo) {
+-    const contextPath = contextKey.startsWith('/') ? contextKey.slice(1) : contextKey;
++    const contextPath = (0, _matchers.stripGroupSegmentsFromPath)(contextKey.startsWith('/') ? contextKey.slice(1) : contextKey);

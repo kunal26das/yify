@@ -1,11 +1,7 @@
-import {EmptyState} from '@/core/ui/components/EmptyState';
-import {ScreenScaffold} from '@/core/ui/components/ScreenScaffold';
-import {TopAppBar} from '@/core/ui/components/TopAppBar';
+import {legacyShowsToSearch} from '@/core/domain/legacyUrls';
+import {searchHref} from '@/core/navigation/hrefs';
+import {SearchRedirect} from '../components/SearchRedirect';
 
 export function LegacyShowsRedirect() {
-  return (
-    <ScreenScaffold title="Older link" width="reading" topBar={<TopAppBar variant="small" title="Older link" back/>}>
-      <EmptyState icon="info" title="Support for older links is being rebuilt"/>
-    </ScreenScaffold>
-  );
+  return <SearchRedirect href={searchHref(legacyShowsToSearch())}/>;
 }

@@ -1,19 +1,128 @@
 import {spawn} from 'node:child_process';
-import {existsSync, readdirSync, readFileSync} from 'node:fs';
+import {existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {createServer} from 'node:net';
+import {tmpdir} from 'node:os';
 import {dirname, join, relative, resolve, sep} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const {bannedMatches} = createRequire(import.meta.url)('../tests/policy/bannedStrings.cjs');
+const APP_NAME = readJson('config/brand.json').appName;
 
-export const HTML_ROUTES = ['/', '/search', '/library', '/you', '/plus', '/title/movie/603-the-matrix', '/person/6384-keanu-reeves'];
-export const CLIENT_MARKERS = ['api.themoviedb.org', 'TMDB_API_KEY', 'YIFY_API_FIXTURES'];
+export const SITE_ORIGIN = 'https://yify.expo.app';
+export const PREVIEW_HOST = 'yify--v2.expo.app';
+export const HTML_ROUTES = ['/', '/search', '/library', '/you', '/plus', '/title/movie/603-the-matrix', '/title/tv/1399-game-of-thrones', '/person/6384-keanu-reeves'];
+export const CLIENT_MARKERS = ['api.themoviedb.org', 'TMDB_API_KEY', 'YIFY_API_FIXTURES', 'RNGoogleMobileAds'];
 export const LEGAL_PAGES = new Set(['privacy.html', 'privacy/index.html']);
+export const MANIFEST_HTML_ROUTES = ['/', '/search', '/plus', '/title/movie/[id]', '/title/tv/[id]', '/person/[id]'];
+export const MANIFEST_API_ROUTES = [
+  '/sitemap.xml',
+  '/sitemaps/[name]',
+  '/api/catalog/[operation]',
+  '/api/v2/home',
+  '/api/v2/discover',
+  '/api/v2/search',
+  '/api/v2/genres',
+  '/api/v2/providers',
+  '/api/v2/regions',
+  '/api/v2/geo',
+  '/api/v2/health',
+  '/api/v2/title/[type]/[id]',
+  '/api/v2/title/[type]/[id]/season/[season]',
+  '/api/v2/person/[id]',
+  '/api/v2/availability',
+  '/api/v2/resolve',
+  '/api/v2/find/[imdbId]',
+  '/api/v2/legacy/movie/[v1Id]',
+  '/api/v2/img/[size]/[file]',
+  '/__/auth/[...path]',
+  '/__/firebase/[...path]',
+];
+export const SSR_PAGES = [
+  {
+    path: '/title/movie/603-the-matrix',
+    loader: '/_expo/loaders/title/movie/603',
+    schemaType: 'Movie',
+    name: 'The Matrix',
+    title: `The Matrix (1999) — trailer, cast & where to watch | ${APP_NAME}`,
+    ogType: 'video.movie',
+    image: /^https:\/\/image\.tmdb\.org\/t\/p\/w1280\/[A-Za-z0-9_-]+\.jpg$/,
+  },
+  {
+    path: '/title/tv/1399-game-of-thrones',
+    loader: '/_expo/loaders/title/tv/1399',
+    schemaType: 'TVSeries',
+    name: 'Game of Thrones',
+    title: `Game of Thrones (TV series 2011) — trailer & where to watch | ${APP_NAME}`,
+    ogType: 'video.tv_show',
+    image: /^https:\/\/image\.tmdb\.org\/t\/p\/w1280\/[A-Za-z0-9_-]+\.jpg$/,
+  },
+  {
+    path: '/person/6384-keanu-reeves',
+    loader: '/_expo/loaders/person/6384',
+    schemaType: 'Person',
+    name: 'Keanu Reeves',
+    title: `Keanu Reeves — movies and TV shows | ${APP_NAME}`,
+    ogType: 'profile',
+    image: /^https:\/\/image\.tmdb\.org\/t\/p\/h632\/[A-Za-z0-9_-]+\.jpg$/,
+  },
+];
+export const STATIC_PAGES = [
+  {path: '/', title: `${APP_NAME} — find where to watch movies and TV`, indexable: true},
+  {path: '/search', title: `Search | ${APP_NAME}`, indexable: false},
+  {path: '/plus', title: `${APP_NAME} Plus | ${APP_NAME}`, indexable: false},
+];
+export const CANONICAL_REDIRECTS = [
+  {path: '/title/movie/603', location: '/title/movie/603-the-matrix'},
+  {path: '/title/movie/603-matrix?ref=share', location: '/title/movie/603-the-matrix?ref=share'},
+  {path: '/title/tv/1399', location: '/title/tv/1399-game-of-thrones'},
+  {path: '/person/6384', location: '/person/6384-keanu-reeves'},
+];
+export const NOT_FOUND_PATHS = [
+  {path: '/title/movie/999999999', noindex: true},
+  {path: '/title/tv/abc', noindex: true},
+  {path: '/person/0', noindex: true},
+  {path: '/no-such-page', noindex: false},
+];
+export const MISSING_LOADER_PATH = '/_expo/loaders/title/movie/999999999';
+export const LEGAL_FILES = ['/privacy.html', '/terms.html', '/delete-account.html', '/support.html'];
+export const LEGAL_REDIRECTS = ['/privacy', '/privacy/', '/terms/', '/delete-account/', '/support/'];
+export const CLIENT_LEGACY_ROWS = [
+  {path: '/movie/8462', destination: '/title/movie/299536-avengers-infinity-war', text: 'Avengers: Infinity War'},
+  {path: '/show/944947', destination: '/title/tv/1399-game-of-thrones', text: 'Game of Thrones'},
+  {path: '/movies?query=the%20matrix&genre=sci-fi&minimum_rating=7.4&sort_by=rating&quality=1080p', destination: '/search?q=the%20matrix&type=movie&genres=878&sort=rating&rating_min=7'},
+  {path: '/shows', destination: '/search?type=tv'},
+  {path: '/movie/abc', destination: '/movie/abc', text: `This link is from an older version of ${APP_NAME}`},
+];
+export const QUERY_KEPT_REDIRECTS = {'/journal': '?tab=insights', '/upgrade': '?source=website'};
+export const LOADER_DATA_ACCEPT = 'application/json';
+export const API_CLIENT_ACCEPT = 'application/json, text/plain, */*';
+export const UNTITLED_ROUTE_PATHS = ['/title/tv/1399-game-of-thrones/season/1', '/movie/8462', '/show/944947', '/movies', '/shows', '/no-such-page'];
+export const SERVER_BUDGET_BYTES = 5_000_000;
+export const BUNDLED_FIXTURE_ALLOWANCE = 'bundled-fixtures';
+export const RENDER_P50_BUDGET_MS = 150;
+export const NAV_WIDTHS = [{width: 360, nav: 'bar'}, {width: 700, nav: 'rail'}, {width: 1280, nav: 'header'}];
+export const TELEMETRY_HOSTS = ['*.ingest.us.sentry.io', '*.google-analytics.com', '*.analytics.google.com', 'www.googletagmanager.com'];
+
 const TEXT_FILE = /\.(?:js|mjs|cjs|map|css|html|json|txt|xml|webmanifest|svg)$/;
 const READY_TIMEOUT_MS = 90_000;
+const THEME_SETTLE_MS = 1000;
+const THEME_SCRIPT_DELAY_MS = 750;
 const REQUEST_TIMEOUT_MS = 30_000;
+const RENDER_SAMPLES = 15;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+const SITEMAP_NS = 'http://www.sitemaps.org/schemas/sitemap/0.9';
+const HYDRATION_ERROR = /hydrat|did not match|server rendered HTML|Minified React error #(?:418|423|425)/i;
+const ENTITIES = {amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' '};
+
+function readJson(path) {
+  return JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
+}
+
+function delay(ms) {
+  return new Promise((done) => setTimeout(done, ms));
+}
 
 export function freePort() {
   return new Promise((resolvePort, reject) => {
@@ -25,10 +134,6 @@ export function freePort() {
       server.close(() => resolvePort(port));
     });
   });
-}
-
-function delay(ms) {
-  return new Promise((done) => setTimeout(done, ms));
 }
 
 export async function serveExport(distDirectory) {
@@ -82,48 +187,563 @@ export function filesUnder(directory) {
   });
 }
 
+export function decodeEntities(text) {
+  return text.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (match, code) => {
+    if (code[0] !== '#') return ENTITIES[code.toLowerCase()] ?? match;
+    return String.fromCodePoint(code[1].toLowerCase() === 'x' ? Number.parseInt(code.slice(2), 16) : Number(code.slice(1)));
+  });
+}
+
 export function visibleText(html) {
-  return html
+  return decodeEntities(html
     .replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/g, ' ')
+    .replace(/<[^>]+>/g, ' '))
     .replace(/\s+/g, ' ')
     .trim();
 }
 
-export function documentTitle(html) {
-  return /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1]?.trim() ?? null;
+export function documentTitles(html) {
+  return [...html.matchAll(/<title\b[^>]*>([\s\S]*?)<\/title>/gi)].map((match) => decodeEntities(match[1].trim()));
 }
 
-async function checkRoutes(origin, failures, rows) {
+export function documentTitle(html) {
+  return documentTitles(html)[0] ?? null;
+}
+
+export function tagAttributes(html, name) {
+  return [...html.matchAll(new RegExp(`<${name}\\b([^>]*)>`, 'gi'))].map((match) => {
+    const values = {};
+    for (const attribute of match[1].matchAll(/([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)) {
+      values[attribute[1].toLowerCase()] = decodeEntities(attribute[2] ?? attribute[3] ?? attribute[4] ?? '');
+    }
+    return values;
+  });
+}
+
+function headOf(html) {
+  const end = html.search(/<\/head>/i);
+  return end < 0 ? html : html.slice(0, end);
+}
+
+export function metaContent(html, key) {
+  const tag = tagAttributes(headOf(html), 'meta').find((attributes) => attributes.name === key || attributes.property === key);
+  return tag?.content ?? null;
+}
+
+export function linkHrefs(html, rel) {
+  return tagAttributes(headOf(html), 'link')
+    .filter((attributes) => (attributes.rel ?? '').toLowerCase().split(/\s+/).includes(rel))
+    .map((attributes) => attributes.href);
+}
+
+export function jsonLdBlocks(html) {
+  return [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/gi)].map((match) => JSON.parse(match[1]));
+}
+
+export function loaderDataKeys(html) {
+  const match = /globalThis\.__EXPO_ROUTER_LOADER_DATA__ = JSON\.parse\(("(?:[^"\\]|\\.)*")\);/.exec(html);
+  if (match === null) return null;
+  return Object.keys(JSON.parse(JSON.parse(match[1])));
+}
+
+export function isNoindex(html, headers) {
+  return /noindex/i.test(metaContent(html, 'robots') ?? '') || /noindex/i.test(headers?.get?.('x-robots-tag') ?? '');
+}
+
+export function bootColors(html) {
+  const match = /\}\)\((\{"prefsKey":[^<]*?\})\);/.exec(html);
+  if (match === null) return null;
+  const config = JSON.parse(match[1]);
+  return typeof config.light === 'string' && typeof config.dark === 'string' ? {light: config.light, dark: config.dark} : null;
+}
+
+export function routePattern(page) {
+  const segments = page.split(/[?#]/)[0].split('/').filter((segment) => segment !== '' && !/^\(.*\)$/.test(segment));
+  const path = `/${segments.join('/')}`.replace(/\/index$/, '');
+  return path === '' ? '/' : path;
+}
+
+export function missingRoutes(manifest) {
+  const html = new Set((manifest.htmlRoutes ?? []).map((route) => routePattern(route.page)));
+  const api = new Set((manifest.apiRoutes ?? []).map((route) => routePattern(route.page)));
+  return {
+    html: MANIFEST_HTML_ROUTES.filter((route) => !html.has(route)),
+    api: MANIFEST_API_ROUTES.filter((route) => !api.has(route)),
+  };
+}
+
+export function pageCacheControl(manifest, path) {
+  const entry = (manifest.pageHeaders ?? []).find((candidate) => new RegExp(candidate.namedRegex).test(path));
+  return entry?.headers?.['Cache-Control'] ?? null;
+}
+
+export function isAllowedLocation(location) {
+  if (typeof location !== 'string' || location === '') return false;
+  if (location.startsWith('/')) return !location.startsWith('//') && !location.startsWith('/\\');
+  return location.startsWith(`${SITE_ORIGIN}/`);
+}
+
+export function localTarget(location, origin) {
+  const url = new URL(location, origin);
+  return url.origin === SITE_ORIGIN ? new URL(`${url.pathname}${url.search}`, origin) : url;
+}
+
+export function sameDestination(actual, expected) {
+  const left = new URL(actual, SITE_ORIGIN);
+  const right = new URL(expected, SITE_ORIGIN);
+  const query = (url) => [...url.searchParams.entries()].map(([key, value]) => `${key}=${value}`).sort().join('&');
+  return routePattern(left.pathname) === routePattern(right.pathname) && query(left) === query(right);
+}
+
+export function percentile(values, fraction) {
+  if (values.length === 0) return Number.NaN;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(fraction * sorted.length) - 1))];
+}
+
+export function fixtureFingerprints(directory = join(ROOT, 'src/server/fixtures/v2')) {
+  const fingerprints = [];
+  for (const file of filesUnder(directory).filter((path) => path.endsWith('.json'))) {
+    const strings = [];
+    const walk = (value) => {
+      if (typeof value === 'string') {
+        if (/^[A-Za-z0-9 ,.:;!?()-]{24,}$/.test(value)) strings.push(value);
+      } else if (Array.isArray(value)) value.forEach(walk);
+      else if (value !== null && typeof value === 'object') Object.values(value).forEach(walk);
+    };
+    walk(JSON.parse(readFileSync(file, 'utf8')));
+    fingerprints.push(...strings.sort((a, b) => b.length - a.length).slice(0, 3));
+  }
+  return [...new Set(fingerprints)];
+}
+
+function literalEnd(source, start) {
+  let depth = 0;
+  let quote = null;
+  for (let index = start; index < source.length; index += 1) {
+    const character = source[index];
+    if (quote !== null) {
+      if (character === '\\') index += 1;
+      else if (character === quote) quote = null;
+    } else if (character === '"' || character === "'" || character === '`') quote = character;
+    else if (character === '{' || character === '[') depth += 1;
+    else if (character === '}' || character === ']') {
+      depth -= 1;
+      if (depth === 0) return index + 1;
+    }
+  }
+  return source.length;
+}
+
+export function fixtureModuleBytes(source, fingerprints) {
+  const needles = fingerprints.map((value) => JSON.stringify(value));
+  let bytes = 0;
+  for (const match of source.matchAll(/__d\(function\((?:\w+,){4}(\w+)(?:,\w+)*\)\{\1\.exports=(?=[{[])/g)) {
+    const start = match.index + match[0].length;
+    const literal = source.slice(start, literalEnd(source, start));
+    if (needles.some((needle) => literal.includes(needle))) bytes += Buffer.byteLength(literal);
+  }
+  return bytes;
+}
+
+export function serverBundleSize(dist, fingerprints = fixtureFingerprints()) {
+  let bytes = 0;
+  let maps = 0;
+  let fixtureBytes = 0;
+  let fixtureBundles = 0;
+  for (const file of filesUnder(join(dist, 'server'))) {
+    const size = statSync(file).size;
+    if (file.endsWith('.map')) {
+      maps += size;
+      continue;
+    }
+    bytes += size;
+    if (!file.endsWith('.js')) continue;
+    const found = fixtureModuleBytes(readFileSync(file, 'utf8'), fingerprints);
+    if (found > 0) {
+      fixtureBytes += found;
+      fixtureBundles += 1;
+    }
+  }
+  return {bytes, maps, fixtureBytes, fixtureBundles};
+}
+
+export function strictServerBudget(strict, env = process.env) {
+  return strict === true || env.GITHUB_BASE_REF === 'main' || env.GITHUB_REF === 'refs/heads/main';
+}
+
+export function serverBudgetVerdict(size, {strict = false, budget = SERVER_BUDGET_BYTES} = {}) {
+  const over = size.bytes - budget;
+  const withoutFixtures = size.bytes - size.fixtureBytes;
+  const measured = `dist/server: ${size.bytes} bytes without source maps against the ${budget} byte budget of C3.3 S1-4`;
+  if (over <= 0) return {verdict: 'pass', message: measured};
+  const fixtures = `${size.fixtureBytes} of them are src/server/fixtures/v2 JSON in ${size.fixtureBundles} bundles (${withoutFixtures} bytes without it)`;
+  if (size.fixtureBytes === 0) return {verdict: 'fail', message: `${measured}: ${over} bytes over`};
+  if (withoutFixtures > budget) return {verdict: 'fail', message: `${measured}: ${over} bytes over, and still over without fixture data; ${fixtures}`};
+  if (strict) return {verdict: 'fail', message: `${measured}: ${over} bytes over; ${fixtures}; the ${BUNDLED_FIXTURE_ALLOWANCE} allowance does not apply to main or with --strict`};
+  return {verdict: 'allowed', message: `${measured}: ${over} bytes over; ${fixtures}. Allowance ${BUNDLED_FIXTURE_ALLOWANCE} until P1 keeps fixture JSON out of production bundles; it never applies to main or with --strict`};
+}
+
+export function hexToRgb(hex) {
+  const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  if (match === null) return null;
+  return `rgb(${match.slice(1).map((pair) => Number.parseInt(pair, 16)).join(', ')})`;
+}
+
+export function themeFramePhase(frame) {
+  if (frame.hydrated) return 'after hydration';
+  return frame.root ? 'while hydrating' : 'before hydration';
+}
+
+export function themeFrameFailures(frames, theme, surface, settleMs = THEME_SETTLE_MS) {
+  if (!Array.isArray(frames) || frames.length === 0) return ['no frame was recorded'];
+  const hex = surface.toLowerCase();
+  const rgb = hexToRgb(surface);
+  const wrong = (frame) => frame.theme !== theme
+    || (frame.surface ?? '').toLowerCase() !== hex
+    || (frame.themeColor ?? '').toLowerCase() !== hex
+    || frame.background !== rgb
+    || (frame.screen !== null && frame.screen !== undefined && frame.screen !== rgb);
+  const failures = [];
+  const bad = frames.filter(wrong);
+  if (bad.length > 0) {
+    const first = bad[0];
+    const index = frames.indexOf(first);
+    failures.push(`${bad.length} of ${frames.length} frames were not ${theme} ${surface}; the first is frame ${index} (t = ${first.t} ms, ${themeFramePhase(first)}), which painted ${JSON.stringify({theme: first.theme, surface: first.surface, background: first.background, screen: first.screen, themeColor: first.themeColor})}`);
+  }
+  if (themeFramePhase(frames[0]) !== 'before hydration') failures.push(`no frame was sampled before hydration (${frames.length} frames)`);
+  const hydratedAt = frames.find((frame) => frame.hydrated)?.t;
+  if (hydratedAt === undefined) failures.push(`no frame was sampled after hydration (${frames.length} frames)`);
+  else if (frames[frames.length - 1].t - hydratedAt < settleMs) failures.push(`sampling stopped ${frames[frames.length - 1].t - hydratedAt} ms after hydration, before ${settleMs} ms`);
+  return failures;
+}
+
+function adsPublisherId() {
+  const plugin = readJson('app.json').expo.plugins.find((entry) => Array.isArray(entry) && entry[0] === 'react-native-google-mobile-ads');
+  const match = /^ca-app-pub-(\d+)~/.exec(plugin?.[1]?.androidAppId ?? '');
+  return match ? `pub-${match[1]}` : null;
+}
+
+function createContext(origin, manifest) {
+  const failures = [];
+  const allowed = [];
+  const notes = [];
+  const rows = [];
+  const redirects = [];
+  const fetchPage = async (path, init = {}) => {
+    const response = await request(origin, path, init);
+    if (REDIRECT_STATUSES.has(response.status)) redirects.push({path, status: response.status, location: response.headers.get('location')});
+    return response;
+  };
+  const follow = async (path, maxRedirects, init = {}) => {
+    let target = new URL(path, origin);
+    const hops = [];
+    for (;;) {
+      const response = await fetchPage(`${target.pathname}${target.search}`, init);
+      if (!REDIRECT_STATUSES.has(response.status) || hops.length >= maxRedirects) {
+        return {response, hops, url: target, body: await response.text()};
+      }
+      await response.arrayBuffer();
+      const location = response.headers.get('location') ?? '';
+      hops.push({status: response.status, location});
+      target = localTarget(location, origin);
+      if (target.origin !== new URL(origin).origin) return {response, hops, url: target, body: ''};
+    }
+  };
+  return {origin, manifest, failures, allowed, notes, rows, redirects, fetchPage, follow};
+}
+
+function checkHeaders(context, path, response) {
+  const csp = response.headers.get('content-security-policy') ?? '';
+  if (!csp.includes("frame-ancestors 'none'")) context.failures.push(`${path}: content-security-policy lacks frame-ancestors 'none' (${csp || 'absent'})`);
+  if ((response.headers.get('x-content-type-options') ?? '').toLowerCase() !== 'nosniff') context.failures.push(`${path}: x-content-type-options is not nosniff`);
+}
+
+function checkManifest(context) {
+  const {html, api} = missingRoutes(context.manifest);
+  for (const route of html) context.failures.push(`routes.json: htmlRoutes has no ${route}`);
+  for (const route of api) context.failures.push(`routes.json: apiRoutes has no ${route}`);
+  if (context.manifest.rendering?.mode !== 'ssr') context.failures.push(`routes.json: rendering mode is ${context.manifest.rendering?.mode ?? 'absent'}, expected ssr`);
+  context.rows.push({check: 'route manifest', path: 'routes.json', status: '-', detail: `${context.manifest.htmlRoutes?.length ?? 0} html, ${context.manifest.apiRoutes?.length ?? 0} api`});
+}
+
+async function checkHtmlRoutes(context) {
   for (const path of HTML_ROUTES) {
-    const response = await request(origin, path);
+    const response = await context.fetchPage(path);
     const html = await response.text();
     const type = response.headers.get('content-type') ?? '';
-    rows.push({path, status: response.status, bytes: Buffer.byteLength(html), title: documentTitle(html) ?? '(none)'});
-    if (response.status !== 200) failures.push(`${path}: expected HTTP 200, received ${response.status}`);
-    if (!type.includes('text/html')) failures.push(`${path}: expected text/html, received ${type || 'no content type'}`);
-    if (!/<div[^>]*\bid="root"/.test(html)) failures.push(`${path}: the server HTML has no root element (<div id="root">)`);
-    if (visibleText(html).includes('18+')) failures.push(`${path}: the page text contains "18+"`);
+    const titles = documentTitles(html);
+    context.rows.push({check: 'html route', path, status: response.status, detail: `${Buffer.byteLength(html)} bytes, ${titles[0] ?? '(no title)'}`});
+    if (response.status !== 200) context.failures.push(`${path}: expected HTTP 200, received ${response.status}`);
+    if (!type.includes('text/html')) context.failures.push(`${path}: expected text/html, received ${type || 'no content type'}`);
+    if (!/<div[^>]*\bid="root"/.test(html)) context.failures.push(`${path}: the server HTML has no root element (<div id="root">)`);
+    if (titles.length !== 1) context.failures.push(`${path}: expected exactly one <title>, found ${titles.length}`);
+    if ((html.match(/\bid="main"/g) ?? []).length !== 1) context.failures.push(`${path}: expected exactly one id="main"`);
+    if (visibleText(html).includes('18+')) context.failures.push(`${path}: the page text contains "18+"`);
+    if (/aria-modal="true"/.test(html)) context.failures.push(`${path}: the server HTML renders a modal over the page`);
+    checkHeaders(context, path, response);
+  }
+  for (const page of STATIC_PAGES) {
+    const response = await context.fetchPage(page.path);
+    const html = await response.text();
+    if (documentTitle(html) !== page.title) context.failures.push(`${page.path}: <title> is "${documentTitle(html)}", expected "${page.title}" from its synchronous generateMetadata`);
+    if (isNoindex(html, response.headers) === page.indexable) context.failures.push(`${page.path}: expected ${page.indexable ? 'an indexable page' : 'robots noindex'}`);
   }
 }
 
-async function checkHealth(origin, failures, rows) {
-  const response = await request(origin, '/api/v2/health');
+async function checkSsrPages(context) {
+  for (const page of SSR_PAGES) {
+    const response = await context.fetchPage(page.path);
+    const html = await response.text();
+    const canonical = `${SITE_ORIGIN}${page.path}`;
+    const fail = (message) => context.failures.push(`${page.path}: ${message}`);
+    if (response.status !== 200) fail(`expected HTTP 200, received ${response.status}`);
+    if (documentTitle(html) !== page.title) fail(`<title> is "${documentTitle(html)}", expected "${page.title}"`);
+    const canonicals = linkHrefs(html, 'canonical');
+    if (canonicals.length !== 1 || canonicals[0] !== canonical) fail(`canonical links ${JSON.stringify(canonicals)}, expected ["${canonical}"]`);
+    if (!page.image.test(metaContent(html, 'og:image') ?? '')) fail(`og:image is ${metaContent(html, 'og:image') ?? 'absent'}`);
+    if (metaContent(html, 'og:type') !== page.ogType) fail(`og:type is ${metaContent(html, 'og:type') ?? 'absent'}, expected ${page.ogType}`);
+    if (metaContent(html, 'og:url') !== canonical) fail(`og:url is ${metaContent(html, 'og:url') ?? 'absent'}`);
+    if (metaContent(html, 'twitter:card') !== 'summary_large_image') fail('twitter:card is not summary_large_image');
+    const description = metaContent(html, 'description') ?? '';
+    if (description.length === 0 || description.length > 156) fail(`description has ${description.length} characters`);
+    let blocks = [];
+    try {
+      blocks = jsonLdBlocks(html);
+    } catch (error) {
+      fail(`JSON-LD does not parse: ${error.message}`);
+    }
+    const data = blocks[0] ?? {};
+    if (blocks.length !== 1) fail(`expected one JSON-LD block, found ${blocks.length}`);
+    if (data['@context'] !== 'https://schema.org' || data['@type'] !== page.schemaType) fail(`JSON-LD is ${data['@type'] ?? 'untyped'}, expected ${page.schemaType}`);
+    if (data.name !== page.name || data.url !== canonical) fail(`JSON-LD name or url is wrong (${data.name}, ${data.url})`);
+    if ('aggregateRating' in data) fail('JSON-LD carries aggregateRating');
+    if (!visibleText(html).includes(page.name)) fail(`the body text does not contain "${page.name}"`);
+    if (!/<a\b[^>]*href="\/"[^>]*aria-current="page"/.test(html)) fail('the HTML does not render inside the Home tab (no current Home tab link)');
+    const keys = loaderDataKeys(html);
+    if (keys === null || keys.length !== 1) fail(`expected one loader data entry, found ${keys?.length ?? 0}`);
+    else if (keys[0].includes('(') || routePattern(keys[0]) !== page.path) fail(`the loader data key ${keys[0]} is not the group-free route path`);
+    const expectedCache = pageCacheControl(context.manifest, page.path);
+    const head = await context.fetchPage(page.path, {method: 'HEAD'});
+    await head.arrayBuffer();
+    if (expectedCache === null || !expectedCache.includes('s-maxage')) fail('routes.json has no HTML cache pageHeaders entry for this path');
+    if (head.headers.get('cache-control') !== expectedCache) fail(`HEAD Cache-Control is ${head.headers.get('cache-control')}, expected ${expectedCache}`);
+    checkHeaders(context, page.path, response);
+    context.rows.push({check: `SSR ${page.schemaType}`, path: page.path, status: response.status, detail: `${blocks.length} JSON-LD, loader key ${keys?.[0] ?? 'none'}, HEAD ${head.status}`});
+    await checkSsrAccept(context, page, canonical);
+  }
+}
+
+function safeJsonLdBlocks(html) {
+  try {
+    return jsonLdBlocks(html);
+  } catch {
+    return [];
+  }
+}
+
+async function checkSsrAccept(context, page, canonical) {
+  for (const accept of [API_CLIENT_ACCEPT, LOADER_DATA_ACCEPT]) {
+    const response = await context.fetchPage(page.path, {headers: {accept}});
+    const html = await response.text();
+    const fail = (message) => context.failures.push(`${page.path} with Accept: ${accept}: ${message}`);
+    const blocks = safeJsonLdBlocks(html);
+    if (response.status !== 200) fail(`expected HTTP 200, received ${response.status}`);
+    if (documentTitle(html) !== page.title) fail(`<title> is "${documentTitle(html)}", expected "${page.title}"`);
+    if (JSON.stringify(linkHrefs(html, 'canonical')) !== JSON.stringify([canonical])) fail(`canonical links ${JSON.stringify(linkHrefs(html, 'canonical'))}`);
+    if (!page.image.test(metaContent(html, 'og:image') ?? '')) fail(`og:image is ${metaContent(html, 'og:image') ?? 'absent'}`);
+    if (isNoindex(html, response.headers)) fail('the document is noindex');
+    if (accept === API_CLIENT_ACCEPT) {
+      if (blocks.length !== 1 || blocks[0]['@type'] !== page.schemaType) fail(`expected one ${page.schemaType} JSON-LD block, found ${blocks.length}`);
+      if (!visibleText(html).includes(page.name)) fail(`the body text does not contain "${page.name}"`);
+    }
+    context.rows.push({check: 'SSR by Accept', path: `${page.path} [${accept}]`, status: response.status, detail: `${documentTitles(html).length} title, ${blocks.length} JSON-LD`});
+  }
+}
+
+async function checkDocumentErrors(context) {
+  for (const {path, noindex} of NOT_FOUND_PATHS) {
+    for (const accept of [null, API_CLIENT_ACCEPT, LOADER_DATA_ACCEPT]) {
+      const label = accept === null ? path : `${path} with Accept: ${accept}`;
+      const response = await context.fetchPage(path, accept === null ? {} : {headers: {accept}});
+      const html = await response.text();
+      if (response.status !== 404) context.failures.push(`${label}: expected HTTP 404, received ${response.status}`);
+      if (!(response.headers.get('content-type') ?? '').includes('text/html') || !/<html/i.test(html)) context.failures.push(`${label}: the 404 has no HTML body`);
+      if (noindex && !isNoindex(html, response.headers)) context.failures.push(`${label}: the 404 is not noindex`);
+      checkHeaders(context, label, response);
+      context.rows.push({check: 'not found', path: accept === null ? path : `${path} [${accept}]`, status: response.status, detail: documentTitle(html) ?? '(no title)'});
+    }
+  }
+  for (const {path, location} of CANONICAL_REDIRECTS) {
+    for (const accept of [null, API_CLIENT_ACCEPT, LOADER_DATA_ACCEPT]) {
+      const label = accept === null ? path : `${path} with Accept: ${accept}`;
+      const response = await context.fetchPage(path, accept === null ? {} : {headers: {accept}});
+      await response.arrayBuffer();
+      if (response.status !== 301 || response.headers.get('location') !== location) {
+        context.failures.push(`${label}: expected 301 to ${location}, received ${response.status} ${response.headers.get('location') ?? ''}`);
+      }
+      if (!response.headers.get('cache-control')) context.failures.push(`${label}: the 301 has no Cache-Control`);
+      context.rows.push({check: 'canonical redirect', path: accept === null ? path : `${path} [${accept}]`, status: response.status, detail: response.headers.get('location') ?? ''});
+    }
+  }
+  for (const path of [...SSR_PAGES.map((page) => page.loader), `${SSR_PAGES[0].loader}-the-matrix`, MISSING_LOADER_PATH]) {
+    const response = await context.fetchPage(path, {headers: {accept: LOADER_DATA_ACCEPT}});
+    const body = (await response.text()).trim();
+    if (response.status !== 200 || body !== 'null') context.failures.push(`${path}: expected 200 null for a loader-data request, received ${response.status} ${body.slice(0, 80)}`);
+    if (!(response.headers.get('cache-control') ?? '').includes('no-store')) context.failures.push(`${path}: loader data must be Cache-Control: no-store`);
+    context.rows.push({check: 'loader data', path, status: response.status, detail: `${body.slice(0, 20)} ${response.headers.get('cache-control') ?? ''}`});
+  }
+}
+
+async function checkFiles(context) {
+  const robots = await context.fetchPage('/robots.txt');
+  const robotsText = await robots.text();
+  const robotsLines = robotsText.split(/\r?\n/).map((line) => line.trim());
+  if (robots.status !== 200 || !robotsLines.includes('Disallow: /api/')) context.failures.push('/robots.txt: no "Disallow: /api/"');
+  if (robotsLines.some((line) => /^Disallow:\s*\/_expo/i.test(line))) context.failures.push('/robots.txt: disallows /_expo/');
+  if (!robotsLines.includes(`Sitemap: ${SITE_ORIGIN}/sitemap.xml`)) context.failures.push('/robots.txt: no Sitemap line for the production sitemap index');
+  const index = await context.fetchPage('/sitemap.xml');
+  const indexXml = await index.text();
+  const sitemaps = [...indexXml.matchAll(/<sitemap><loc>([^<]+)<\/loc><\/sitemap>/g)].map((match) => decodeEntities(match[1]));
+  if (index.status !== 200 || !indexXml.includes(`<sitemapindex xmlns="${SITEMAP_NS}">`) || sitemaps.length === 0) {
+    context.failures.push(`/sitemap.xml: not a sitemapindex (${index.status})`);
+  }
+  let urls = 0;
+  for (const loc of sitemaps) {
+    if (!loc.startsWith(`${SITE_ORIGIN}/sitemaps/`)) context.failures.push(`/sitemap.xml: ${loc} is not a production sitemap URL`);
+    const target = localTarget(loc, context.origin);
+    const response = await context.fetchPage(target.pathname);
+    const xml = await response.text();
+    const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => decodeEntities(match[1]));
+    urls += locs.length;
+    if (response.status !== 200 || !xml.includes(`<urlset xmlns="${SITEMAP_NS}">`) || locs.length === 0) context.failures.push(`${target.pathname}: not a non-empty urlset (${response.status})`);
+    if (locs.some((url) => !url.startsWith(`${SITE_ORIGIN}/`))) context.failures.push(`${target.pathname}: lists a URL outside ${SITE_ORIGIN}`);
+    if (target.pathname === '/sitemaps/movie-1.xml' && !locs.some((url) => url.startsWith(`${SITE_ORIGIN}/title/movie/`))) context.failures.push('/sitemaps/movie-1.xml: no title URLs');
+  }
+  context.rows.push({check: 'sitemaps', path: '/sitemap.xml', status: index.status, detail: `${sitemaps.length} files, ${urls} URLs`});
+  const publisher = adsPublisherId();
+  const appAds = await context.fetchPage('/app-ads.txt');
+  const appAdsText = await appAds.text();
+  if (publisher === null || appAds.status !== 200 || !appAdsText.includes(`google.com, ${publisher}, DIRECT`)) context.failures.push(`/app-ads.txt: does not serve ${publisher ?? 'the AdMob publisher id'}`);
+  const ads = await context.fetchPage('/ads.txt');
+  await ads.arrayBuffer();
+  if (ads.status !== 404) context.failures.push(`/ads.txt: expected 404, received ${ads.status}`);
+  const assetLinks = await context.fetchPage('/.well-known/assetlinks.json');
+  const assetLinksText = await assetLinks.text();
+  let statements = null;
+  try {
+    statements = JSON.parse(assetLinksText);
+  } catch {
+    statements = null;
+  }
+  if (assetLinks.status !== 200 || !Array.isArray(statements)) context.failures.push(`/.well-known/assetlinks.json: expected a 200 JSON array, received ${assetLinks.status}`);
+  for (const path of LEGAL_FILES) {
+    const response = await context.fetchPage(path);
+    await response.arrayBuffer();
+    if (response.status !== 200 || !(response.headers.get('content-type') ?? '').includes('text/html')) context.failures.push(`${path}: expected a 200 HTML page, received ${response.status}`);
+  }
+  for (const path of LEGAL_REDIRECTS) {
+    const result = await context.follow(path, 1);
+    if (result.response.status !== 200) context.failures.push(`${path}: no 200 page within one redirect (${result.response.status} after ${result.hops.length})`);
+    context.rows.push({check: 'legal page', path, status: result.response.status, detail: result.hops.map((hop) => `${hop.status} ${hop.location}`).join(' > ') || 'direct'});
+  }
+}
+
+async function checkHosts(context) {
+  const path = SSR_PAGES[0].path;
+  const production = await context.fetchPage(path);
+  if (isNoindex(await production.text(), production.headers)) context.failures.push(`${path}: production HTML is noindex`);
+  const named = await context.fetchPage(path, {headers: {'x-forwarded-host': 'yify.expo.app'}});
+  if (isNoindex(await named.text(), named.headers)) context.failures.push(`${path}: X-Forwarded-Host yify.expo.app is noindex`);
+  for (const target of [path, '/']) {
+    const preview = await context.fetchPage(target, {headers: {'x-forwarded-host': PREVIEW_HOST}});
+    const html = await preview.text();
+    if (!/noindex/.test(metaContent(html, 'robots') ?? '') || !/nofollow/.test(metaContent(html, 'robots') ?? '')) {
+      context.failures.push(`${target}: X-Forwarded-Host ${PREVIEW_HOST} is not noindex, nofollow`);
+    }
+  }
+  context.rows.push({check: 'hosts', path, status: production.status, detail: `indexable on ${SITE_ORIGIN}, noindex on ${PREVIEW_HOST}`});
+}
+
+async function checkLegacyRows(context) {
+  for (const {source, destination} of readJson('config/legacy-redirects.json')) {
+    if (!destination.startsWith('/')) continue;
+    const query = QUERY_KEPT_REDIRECTS[source] ?? '';
+    const result = await context.follow(`${source}${query}`, 2);
+    const first = result.hops[0];
+    const reached = `${result.url.pathname}${result.url.search}`;
+    if (first === undefined || first.status !== 301) context.failures.push(`${source}: expected a 301, received ${result.response.status}`);
+    if (result.response.status !== 200 || !sameDestination(reached, `${destination}${query}`)) {
+      context.failures.push(`${source}${query}: reached ${result.response.status} ${reached}, expected ${destination}${query}`);
+    }
+    if (first !== undefined && /\/\([^/]+\)/.test(first.location ?? '')) {
+      context.notes.push(`${source}: Location ${first.location} carries group segments; the expo-router config redirect answers before P1's middleware`);
+    }
+    context.rows.push({check: 'legacy redirect', path: `${source}${query}`, status: result.response.status, detail: reached});
+  }
+  for (const row of CLIENT_LEGACY_ROWS) {
+    const result = await context.follow(row.path, 1);
+    const first = result.hops[0];
+    if (result.response.status !== 200) context.failures.push(`${row.path}: expected 200, received ${result.response.status}`);
+    if (first !== undefined && !sameDestination(first.location ?? '', row.destination)) context.failures.push(`${row.path}: 301 to ${first.location}, expected ${row.destination}`);
+    context.rows.push({check: 'legacy page', path: row.path, status: result.response.status, detail: first === undefined ? 'client resolver' : first.location});
+  }
+}
+
+async function checkUntitledRoutes(context) {
+  for (const path of UNTITLED_ROUTE_PATHS) {
+    const response = await context.fetchPage(path);
+    const titles = documentTitles(await response.text());
+    if (titles.length !== 1) context.notes.push(`${path}: the server HTML (${response.status}) has ${titles.length} <title> elements; Q2 expects one`);
+    context.rows.push({check: 'title coverage', path, status: response.status, detail: `${titles.length} title${titles.length === 1 ? `: ${titles[0]}` : 's'}`});
+  }
+}
+
+async function measureRender(context, dist, strict) {
+  const size = serverBundleSize(dist);
+  const budget = serverBudgetVerdict(size, {strict});
+  context.rows.push({check: 'server bundle', path: 'dist/server', status: budget.verdict, detail: `${size.bytes} bytes without maps (${size.maps} in maps), ${size.fixtureBytes} fixture data in ${size.fixtureBundles} bundles, ${size.bytes - size.fixtureBytes} without it`});
+  if (budget.verdict === 'fail') context.failures.push(budget.message);
+  if (budget.verdict === 'allowed') context.allowed.push(budget.message);
+  const timings = [];
+  for (const page of SSR_PAGES) {
+    for (let warm = 0; warm < 3; warm += 1) await (await request(context.origin, page.path)).arrayBuffer();
+    const samples = [];
+    for (let index = 0; index < RENDER_SAMPLES; index += 1) {
+      const started = performance.now();
+      await (await request(context.origin, page.path)).arrayBuffer();
+      samples.push(performance.now() - started);
+    }
+    const p50 = percentile(samples, 0.5);
+    timings.push({path: page.path, p50, p90: percentile(samples, 0.9)});
+    if (p50 > RENDER_P50_BUDGET_MS) context.failures.push(`${page.path}: render p50 ${p50.toFixed(1)} ms is over ${RENDER_P50_BUDGET_MS} ms`);
+    context.rows.push({check: 'render time', path: page.path, status: 200, detail: `p50 ${p50.toFixed(1)} ms, p90 ${percentile(samples, 0.9).toFixed(1)} ms over ${RENDER_SAMPLES}`});
+  }
+  return {size, timings};
+}
+
+async function checkHealth(context) {
+  const response = await context.fetchPage('/api/v2/health');
   const text = await response.text();
-  rows.push({path: '/api/v2/health', status: response.status, bytes: Buffer.byteLength(text), title: response.headers.get('content-type') ?? ''});
-  if (response.status !== 200) failures.push(`/api/v2/health: expected HTTP 200, received ${response.status}`);
-  if (!(response.headers.get('content-type') ?? '').includes('application/json')) failures.push('/api/v2/health: expected a JSON response');
   let body = null;
   try {
     body = JSON.parse(text);
   } catch {
-    failures.push('/api/v2/health: the body is not JSON');
+    context.failures.push('/api/v2/health: the body is not JSON');
   }
-  if (body !== null && (body.v !== 2 || body.ok !== true || body.tmdbKey !== 'fixtures')) {
-    failures.push(`/api/v2/health: expected {v: 2, ok: true, tmdbKey: "fixtures"}, received ${text}`);
+  if (response.status !== 200 || body?.v !== 2 || body?.ok !== true || body?.tmdbKey !== 'fixtures') {
+    context.failures.push(`/api/v2/health: expected 200 {v: 2, ok: true, tmdbKey: "fixtures"}, received ${response.status} ${text}`);
   }
+  checkHeaders(context, '/api/v2/health', response);
+  context.rows.push({check: 'health', path: '/api/v2/health', status: response.status, detail: text.slice(0, 80)});
+}
+
+function checkRedirectLocations(context) {
+  for (const redirect of context.redirects) {
+    if (!isAllowedLocation(redirect.location)) context.failures.push(`${redirect.path}: ${redirect.status} Location ${redirect.location ?? '(none)'} does not start with / or ${SITE_ORIGIN}/`);
+  }
+  context.rows.push({check: 'redirect locations', path: '*', status: '-', detail: `${context.redirects.length} redirects checked`});
 }
 
 function checkClientFiles(dist, failures, notes) {
@@ -154,37 +774,510 @@ function checkClientFiles(dist, failures, notes) {
   return scanned;
 }
 
-export async function checkWebExport(distDirectory) {
-  const failures = [];
-  const notes = [];
-  const rows = [];
-  const server = await serveExport(distDirectory);
+function connectDevTools(endpoint) {
+  return new Promise((resolveConnection, reject) => {
+    const socket = new WebSocket(endpoint);
+    const pending = new Map();
+    const listeners = new Set();
+    let nextId = 1;
+    socket.addEventListener('open', () => resolveConnection({
+      send(method, params = {}, sessionId = undefined) {
+        const id = nextId;
+        nextId += 1;
+        socket.send(JSON.stringify(sessionId === undefined ? {id, method, params} : {id, method, params, sessionId}));
+        return new Promise((done, fail) => pending.set(id, {done, fail, method}));
+      },
+      listen(listener) {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+      close() {
+        socket.close();
+      },
+    }));
+    socket.addEventListener('error', () => reject(new Error(`cannot open the DevTools socket ${endpoint}`)));
+    socket.addEventListener('message', (event) => {
+      const message = JSON.parse(String(event.data));
+      if (message.id === undefined) {
+        for (const listener of listeners) listener(message);
+        return;
+      }
+      const entry = pending.get(message.id);
+      pending.delete(message.id);
+      if (entry === undefined) return;
+      if (message.error) entry.fail(new Error(`${entry.method}: ${message.error.message}`));
+      else entry.done(message.result);
+    });
+    socket.addEventListener('close', () => {
+      for (const entry of pending.values()) entry.fail(new Error(`${entry.method}: the DevTools socket closed`));
+      pending.clear();
+    });
+  });
+}
+
+export async function launchBrowser(binary, profile = null) {
+  const ownsProfile = profile === null;
+  const userDataDir = profile ?? mkdtempSync(join(tmpdir(), 'yify-web-check-'));
+  mkdirSync(userDataDir, {recursive: true});
+  const portFile = join(userDataDir, 'DevToolsActivePort');
+  rmSync(portFile, {force: true});
+  const child = spawn(binary, [
+    '--headless=new',
+    `--user-data-dir=${userDataDir}`,
+    '--remote-debugging-port=0',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-extensions',
+    '--disable-background-networking',
+    '--disable-component-update',
+    '--disable-default-apps',
+    '--disable-sync',
+    '--mute-audio',
+    '--hide-scrollbars',
+    'about:blank',
+  ], {stdio: ['ignore', 'ignore', 'pipe']});
+  const stderr = [];
+  child.stderr.on('data', (chunk) => stderr.push(String(chunk)));
+  let exited = null;
+  child.on('error', (error) => {
+    stderr.push(error.message);
+    exited = {code: error.code, signal: null};
+  });
+  child.on('exit', (code, signal) => {
+    exited = {code, signal};
+  });
+  const shutdown = async () => {
+    if (exited === null) {
+      child.kill('SIGTERM');
+      for (let waited = 0; exited === null && waited < 5000; waited += 100) await delay(100);
+      if (exited === null) child.kill('SIGKILL');
+    }
+    if (ownsProfile) rmSync(userDataDir, {recursive: true, force: true});
+  };
+  let endpoint = null;
+  for (const deadline = Date.now() + 30_000; endpoint === null && Date.now() < deadline;) {
+    if (exited !== null) break;
+    if (existsSync(portFile)) {
+      const [port, path] = readFileSync(portFile, 'utf8').split('\n');
+      if (port && path) endpoint = `ws://127.0.0.1:${port}${path}`;
+    }
+    if (endpoint === null) await delay(100);
+  }
+  if (endpoint === null) {
+    await shutdown();
+    throw new Error(`${binary} did not open a DevTools port: ${stderr.join('').slice(0, 500)}`);
+  }
+  const devTools = await connectDevTools(endpoint);
+  return {
+    devTools,
+    async close() {
+      devTools.close();
+      await shutdown();
+    },
+  };
+}
+
+async function openTab(devTools, origin, {width = 1280, height = 800, scripts = true, scriptDelayMs = 0} = {}) {
+  const {targetId} = await devTools.send('Target.createTarget', {url: 'about:blank'});
+  const {sessionId} = await devTools.send('Target.attachToTarget', {targetId, flatten: true});
+  const send = (method, params = {}) => devTools.send(method, params, sessionId);
+  const log = {requests: [], blocked: [], console: [], exceptions: []};
+  const waiters = new Set();
+  const local = new URL(origin).origin;
+  const stop = devTools.listen((message) => {
+    if (message.sessionId !== sessionId) return;
+    const {method, params} = message;
+    for (const waiter of waiters) {
+      if (waiter.method === method) {
+        waiters.delete(waiter);
+        waiter.done(params);
+      }
+    }
+    if (method === 'Fetch.requestPaused') {
+      let allowed = false;
+      try {
+        allowed = new URL(params.request.url).origin === local;
+      } catch {
+        allowed = false;
+      }
+      if (allowed) {
+        const proceed = () => send('Fetch.continueRequest', {requestId: params.requestId}).catch(() => undefined);
+        if (scriptDelayMs > 0 && params.resourceType === 'Script') setTimeout(proceed, scriptDelayMs);
+        else proceed();
+      } else {
+        log.blocked.push(params.request.url);
+        send('Fetch.failRequest', {requestId: params.requestId, errorReason: 'BlockedByClient'}).catch(() => undefined);
+      }
+    } else if (method === 'Network.requestWillBeSent') log.requests.push(params.request.url);
+    else if (method === 'Runtime.consoleAPICalled' && ['error', 'warning', 'assert'].includes(params.type)) {
+      log.console.push(`${params.type}: ${params.args.map((argument) => argument.value ?? argument.description ?? '').join(' ')}`);
+    } else if (method === 'Runtime.exceptionThrown') {
+      const details = params.exceptionDetails;
+      log.exceptions.push(details.exception?.description ?? details.text);
+    }
+  });
+  const waitFor = (method, timeoutMs) => new Promise((done, fail) => {
+    const waiter = {method, done};
+    waiters.add(waiter);
+    setTimeout(() => {
+      if (waiters.delete(waiter)) fail(new Error(`${method} did not arrive within ${timeoutMs} ms`));
+    }, timeoutMs);
+  });
+  await send('Fetch.enable', {patterns: [{urlPattern: '*'}]});
+  await send('Network.enable');
+  await send('Runtime.enable');
+  await send('Page.enable');
+  await send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false});
+  if (!scripts) await send('Emulation.setScriptExecutionDisabled', {value: true});
+  const evaluate = async (expression) => {
+    const result = await send('Runtime.evaluate', {expression, returnByValue: true, awaitPromise: true});
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+    return result.result.value;
+  };
+  return {
+    log,
+    send,
+    evaluate,
+    async navigate(path) {
+      const loaded = waitFor('Page.loadEventFired', 30_000);
+      const result = await send('Page.navigate', {url: new URL(path, origin).href});
+      if (result.errorText) throw new Error(`${path}: ${result.errorText}`);
+      await loaded;
+    },
+    async waitUntil(expression, timeoutMs, label) {
+      const deadline = Date.now() + timeoutMs;
+      for (;;) {
+        const value = await evaluate(expression).catch(() => null);
+        if (value) return value;
+        if (Date.now() > deadline) throw new Error(`${label} did not happen within ${timeoutMs} ms`);
+        await delay(100);
+      }
+    },
+    async screenshot(file) {
+      if (file === null) return;
+      const {data} = await send('Page.captureScreenshot', {format: 'png'});
+      writeFileSync(file, Buffer.from(data, 'base64'));
+    },
+    async close() {
+      stop();
+      await devTools.send('Target.closeTarget', {targetId}).catch(() => undefined);
+    },
+  };
+}
+
+const HYDRATED = `(() => { const main = document.getElementById('main'); return !!main && Object.keys(main).some((key) => key.startsWith('__reactFiber$')); })()`;
+const PAGE_STATE = `(() => ({path: location.pathname + location.search, title: document.title, mains: document.querySelectorAll('#main').length, jsonLd: document.querySelectorAll('script[type="application/ld+json"]').length, text: document.getElementById('main')?.innerText ?? ''}))()`;
+const VISIBLE_NAV = `[...document.querySelectorAll('[data-nav]')].filter((node) => { const style = getComputedStyle(node); const box = node.getBoundingClientRect(); return style.display !== 'none' && style.visibility !== 'hidden' && box.width > 0 && box.height > 0; }).map((node) => node.getAttribute('data-nav'))`;
+const FRAME_PROBE = `(() => {
+  window.__webCheckFrames = [];
+  const sample = () => {
+    const screens = document.querySelectorAll('main[data-screen]');
+    const top = screens[screens.length - 1];
+    const header = top ? [...top.querySelectorAll('[data-page-title], [data-top-app-bar]')].map((node) => node.textContent).join(' | ') : '';
+    window.__webCheckFrames.push({path: location.pathname, screens: screens.length, mains: document.querySelectorAll('#main').length, header});
+    if (window.__webCheckFrames.length < 900) requestAnimationFrame(sample);
+  };
+  requestAnimationFrame(sample);
+  return true;
+})()`;
+
+const THEME_FRAMES = `(() => {
+  window.__webCheckThemeFrames = [];
+  window.__webCheckThemeDone = false;
+  let hydratedAt = null;
+  const sample = () => {
+    if (document.body) {
+      const root = document.documentElement;
+      const screens = document.querySelectorAll('main[data-screen]');
+      const top = screens[screens.length - 1];
+      const now = performance.now();
+      const fiber = (node) => Object.keys(node ?? {}).some((key) => key.startsWith('__reactFiber$'));
+      const hydrated = fiber(document.getElementById('main'));
+      if (hydrated && hydratedAt === null) hydratedAt = now;
+      window.__webCheckThemeFrames.push({
+        t: Math.round(now),
+        root: fiber(document.getElementById('root')?.firstElementChild),
+        theme: root.getAttribute('data-theme'),
+        surface: getComputedStyle(root).getPropertyValue('--c-surface').trim(),
+        background: getComputedStyle(document.body).backgroundColor,
+        screen: top ? getComputedStyle(top).backgroundColor : null,
+        themeColor: document.querySelector('meta[name="theme-color"]')?.getAttribute('content') ?? null,
+        hydrated,
+      });
+      if ((hydratedAt !== null && now - hydratedAt > ${THEME_SETTLE_MS}) || window.__webCheckThemeFrames.length >= 3000) {
+        window.__webCheckThemeDone = true;
+        return;
+      }
+    }
+    requestAnimationFrame(sample);
+  };
+  requestAnimationFrame(sample);
+})();`;
+const THEME_STATE = `({theme: document.documentElement.getAttribute('data-theme'), surface: getComputedStyle(document.documentElement).getPropertyValue('--c-surface').trim(), themeColor: document.querySelector('meta[name="theme-color"]')?.getAttribute('content') ?? null})`;
+const LIGHT_PREFERENCES = JSON.stringify({v: 1, d: {values: {theme: 'light'}, stamps: {theme: 1}}});
+
+function shotPath(shots, name) {
+  return shots === null ? null : join(shots, `${name}.png`);
+}
+
+function loaderRequests(tab) {
+  return tab.log.requests.filter((url) => new URL(url).pathname.startsWith('/_expo/loaders/'));
+}
+
+function reportConsole(context, label, tab) {
+  for (const exception of tab.log.exceptions) context.failures.push(`${label}: uncaught ${exception.split('\n')[0]}`);
+  for (const line of tab.log.console) {
+    if (HYDRATION_ERROR.test(line)) context.failures.push(`${label}: hydration error: ${line.slice(0, 200)}`);
+    else context.notes.push(`${label}: console ${line.slice(0, 200)}`);
+  }
+}
+
+async function browserColdLoads(context, devTools, shots) {
+  const pages = [...STATIC_PAGES.slice(0, 2).map((page) => ({path: page.path, title: page.title, jsonLd: 0})), ...SSR_PAGES.map((page) => ({path: page.path, title: page.title, jsonLd: 1, name: page.name}))];
+  for (const page of pages) {
+    const tab = await openTab(devTools, context.origin);
+    try {
+      await tab.navigate(page.path);
+      await tab.waitUntil(HYDRATED, 20_000, `${page.path} hydration`);
+      await delay(1500);
+      const state = await tab.evaluate(PAGE_STATE);
+      const loaders = loaderRequests(tab);
+      if (loaders.length > 0) context.failures.push(`${page.path}: the cold load requested loader data (${loaders.join(', ')})`);
+      if (state.mains !== 1) context.failures.push(`${page.path}: ${state.mains} elements carry id="main" after hydration`);
+      if (state.title !== page.title) context.failures.push(`${page.path}: document.title is "${state.title}" after hydration`);
+      if (state.jsonLd !== page.jsonLd) context.failures.push(`${page.path}: ${state.jsonLd} JSON-LD scripts after hydration, expected ${page.jsonLd}`);
+      if (page.name && !state.text.includes(page.name)) context.failures.push(`${page.path}: the hydrated screen does not show "${page.name}"`);
+      reportConsole(context, page.path, tab);
+      await tab.screenshot(shotPath(shots, `cold${page.path === '/' ? '-home' : page.path.replaceAll('/', '-')}`));
+      context.rows.push({check: 'browser cold load', path: page.path, status: 'hydrated', detail: `${loaders.length} loader requests, ${tab.log.blocked.length} external requests blocked`});
+    } finally {
+      await tab.close();
+    }
+  }
+}
+
+async function homeTitles(origin) {
+  const titles = new Set();
+  for (const region of ['US', 'IN']) {
+    const response = await request(origin, `/api/v2/home?region=${region}`);
+    if (response.status !== 200) continue;
+    const body = await response.json();
+    for (const rail of body.rails ?? []) for (const item of rail.items ?? []) titles.add(item.title);
+  }
+  return [...titles];
+}
+
+async function browserClientNavigation(context, devTools, shots) {
+  const titles = await homeTitles(context.origin);
+  const tab = await openTab(devTools, context.origin);
   try {
-    await checkRoutes(server.origin, failures, rows);
-    await checkHealth(server.origin, failures, rows);
+    await tab.navigate('/');
+    await tab.waitUntil(HYDRATED, 20_000, '/ hydration');
+    const findTarget = `(() => {
+      const titles = ${JSON.stringify(titles)};
+      const main = document.getElementById('main');
+      const nodes = main ? [...main.querySelectorAll('a[href^="/title/"], [role="link"], [role="button"]')] : [];
+      for (const node of nodes) {
+        const name = titles.find((title) => node.textContent.trim().length > 0 && node.textContent.includes(title));
+        if (!name) continue;
+        node.scrollIntoView({block: 'center'});
+        const box = node.getBoundingClientRect();
+        return {name, x: box.left + box.width / 2, y: box.top + box.height / 2};
+      }
+      return null;
+    })()`;
+    const target = await tab.waitUntil(findTarget, 20_000, 'a Home rail item');
+    await delay(300);
+    const point = await tab.evaluate(findTarget);
+    const before = tab.log.requests.length;
+    await tab.evaluate(FRAME_PROBE);
+    await tab.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x: point.x, y: point.y});
+    await tab.send('Input.dispatchMouseEvent', {type: 'mousePressed', x: point.x, y: point.y, button: 'left', clickCount: 1});
+    await tab.send('Input.dispatchMouseEvent', {type: 'mouseReleased', x: point.x, y: point.y, button: 'left', clickCount: 1});
+    await tab.waitUntil(`location.pathname.startsWith('/title/')`, 10_000, 'navigation to the title');
+    await delay(1500);
+    const frames = await tab.evaluate('window.__webCheckFrames');
+    const initial = frames[0]?.screens ?? 1;
+    const first = frames.findIndex((frame) => frame.screens > initial);
+    const pathFrame = frames.findIndex((frame) => frame.path.startsWith('/title/'));
+    const firstFrame = frames[first];
+    const later = first < 0 ? [] : frames.slice(first);
+    const state = await tab.evaluate(PAGE_STATE);
+    const loaders = tab.log.requests.slice(before).filter((url) => new URL(url).pathname.startsWith('/_expo/loaders/'));
+    const chunks = tab.log.requests.slice(before).filter((url) => new URL(url).pathname.endsWith('.js')).map((url) => new URL(url).pathname.split('/').pop());
+    if (first < 0) context.failures.push('client navigation: the title screen never mounted');
+    else if (!firstFrame.header.includes(target.name)) context.failures.push(`client navigation: the first title frame shows "${firstFrame.header}" without "${target.name}"`);
+    if (later.some((frame) => !frame.header.includes(target.name))) context.failures.push('client navigation: a later title frame lost the header text');
+    if (loaders.length > 0) context.failures.push(`client navigation: requested loader data (${loaders.join(', ')})`);
+    if (state.mains !== 1) context.failures.push(`client navigation: ${state.mains} elements carry id="main" after navigating`);
+    const duplicateFrames = later.filter((frame) => frame.mains !== 1).length;
+    if (duplicateFrames > 0) context.notes.push(`client navigation: ${duplicateFrames} transition frames had ${later.find((frame) => frame.mains !== 1).mains} id="main" elements`);
+    reportConsole(context, 'client navigation', tab);
+    await tab.screenshot(shotPath(shots, 'client-navigation'));
+    context.rows.push({check: 'client navigation', path: state.path, status: first < 0 ? 'missing' : `frame ${first}`, detail: `"${target.name}" in the first title frame (URL changed at frame ${pathFrame}), ${loaders.length} loader requests, chunks loaded on tap: ${chunks.join(' ') || 'none'}`});
+  } finally {
+    await tab.close();
+  }
+}
+
+async function browserNoScriptNavigation(context, devTools, shots) {
+  for (const {width, nav} of NAV_WIDTHS) {
+    for (const path of ['/', '/search', SSR_PAGES[0].path]) {
+      const tab = await openTab(devTools, context.origin, {width, scripts: false});
+      try {
+        await tab.navigate(path);
+        const visible = await tab.evaluate(VISIBLE_NAV);
+        if (visible.length !== 1 || visible[0] !== nav) context.failures.push(`${path} at ${width} px without JavaScript: visible navigation ${JSON.stringify(visible)}, expected ["${nav}"]`);
+        await tab.screenshot(shotPath(shots, `nojs-${width}${path === '/' ? '-home' : path.replaceAll('/', '-')}`));
+        context.rows.push({check: 'no-JS navigation', path: `${path} @ ${width}px`, status: visible.join(',') || 'none', detail: `expected ${nav}`});
+      } finally {
+        await tab.close();
+      }
+    }
+  }
+}
+
+async function browserLightTheme(context, devTools, shots) {
+  const path = SSR_PAGES[0].path;
+  const colors = bootColors(await (await request(context.origin, path)).text());
+  if (colors === null) {
+    context.failures.push(`${path}: the server HTML has no theme boot script`);
+    return;
+  }
+  const tab = await openTab(devTools, context.origin, {scriptDelayMs: THEME_SCRIPT_DELAY_MS});
+  try {
+    await tab.navigate('/robots.txt');
+    await tab.evaluate(`localStorage.setItem('v2.prefs', ${JSON.stringify(LIGHT_PREFERENCES)}); true`);
+    await tab.send('Page.addScriptToEvaluateOnNewDocument', {source: THEME_FRAMES});
+    await tab.navigate(path);
+    await tab.waitUntil(HYDRATED, 20_000, 'light theme hydration');
+    await tab.waitUntil('window.__webCheckThemeDone === true', 20_000, 'light theme frame sampling');
+    const frames = await tab.evaluate('window.__webCheckThemeFrames ?? []');
+    const settled = await tab.evaluate(THEME_STATE);
+    const first = frames[0] ?? null;
+    for (const failure of themeFrameFailures(frames, 'light', colors.light)) context.failures.push(`light theme: ${failure}`);
+    if (settled.theme !== 'light' || settled.surface.toLowerCase() !== colors.light.toLowerCase()) {
+      context.failures.push(`light theme: after hydration the document is ${settled.theme} ${settled.surface}; the preferences store must start from ${LIGHT_PREFERENCES} in v2.prefs (B2.11)`);
+    }
+    reportConsole(context, 'light theme', tab);
+    await tab.screenshot(shotPath(shots, 'light-theme-title'));
+    const before = frames.filter((frame) => themeFramePhase(frame) === 'before hydration').length;
+    context.rows.push({check: 'light theme boot', path, status: first?.theme ?? 'none', detail: `${frames.length} frames (${before} before hydration), first ${first?.surface ?? '?'} theme-color ${first?.themeColor ?? '?'}, after hydration ${settled.theme} ${settled.surface}`});
+  } finally {
+    await tab.close();
+  }
+}
+
+async function browserLegacy(context, devTools, shots) {
+  const rows = [
+    ...CLIENT_LEGACY_ROWS,
+    ...readJson('config/legacy-redirects.json')
+      .filter((entry) => entry.destination.startsWith('/'))
+      .map((entry) => ({path: `${entry.source}${QUERY_KEPT_REDIRECTS[entry.source] ?? ''}`, destination: `${entry.destination}${QUERY_KEPT_REDIRECTS[entry.source] ?? ''}`})),
+  ];
+  for (const row of rows) {
+    const tab = await openTab(devTools, context.origin);
+    try {
+      await tab.navigate(row.path);
+      let state = null;
+      const deadline = Date.now() + 15_000;
+      while (Date.now() < deadline) {
+        state = await tab.evaluate(PAGE_STATE).catch(() => null);
+        if (state !== null && sameDestination(state.path, row.destination) && (!row.text || state.text.includes(row.text))) break;
+        await delay(150);
+      }
+      const reached = state !== null && sameDestination(state.path, row.destination) && (!row.text || state.text.includes(row.text));
+      if (reached) {
+        await delay(1000);
+        state = await tab.evaluate(PAGE_STATE);
+      }
+      if (!reached) context.failures.push(`${row.path}: the browser ended at ${state?.path ?? 'nothing'}, expected ${row.destination}${row.text ? ` showing "${row.text}"` : ''}`);
+      else if (/\/\([^/]+\)/.test(state.path)) context.notes.push(`${row.path}: the address bar shows the grouped path ${state.path}`);
+      reportConsole(context, row.path, tab);
+      if (row.text) await tab.screenshot(shotPath(shots, `legacy${row.path.split('?')[0].replaceAll('/', '-')}`));
+      context.rows.push({check: 'browser legacy', path: row.path, status: reached ? 'reached' : 'missed', detail: state?.path ?? ''});
+    } finally {
+      await tab.close();
+    }
+  }
+}
+
+async function browserChecks(context, {browser, profile, shots}) {
+  if (shots !== null) mkdirSync(shots, {recursive: true});
+  const chrome = await launchBrowser(browser, profile);
+  try {
+    await browserColdLoads(context, chrome.devTools, shots);
+    await browserClientNavigation(context, chrome.devTools, shots);
+    await browserNoScriptNavigation(context, chrome.devTools, shots);
+    await browserLightTheme(context, chrome.devTools, shots);
+    await browserLegacy(context, chrome.devTools, shots);
+  } finally {
+    await chrome.close();
+  }
+}
+
+export async function checkWebExport(distDirectory, {browser = null, profile = null, shots = null, strict = false} = {}) {
+  const server = await serveExport(distDirectory);
+  const manifest = JSON.parse(readFileSync(join(server.dist, 'server/_expo/routes.json'), 'utf8'));
+  const context = createContext(server.origin, manifest);
+  let metrics = null;
+  try {
+    checkManifest(context);
+    await checkHealth(context);
+    await checkHtmlRoutes(context);
+    await checkSsrPages(context);
+    await checkDocumentErrors(context);
+    await checkFiles(context);
+    await checkHosts(context);
+    await checkLegacyRows(context);
+    await checkUntitledRoutes(context);
+    metrics = await measureRender(context, server.dist, strictServerBudget(strict));
+    if (browser !== null) await browserChecks(context, {browser, profile, shots});
+    checkRedirectLocations(context);
   } finally {
     await server.stop();
   }
-  const scanned = checkClientFiles(server.dist, failures, notes);
-  return {failures, notes, rows, scanned};
+  const scanned = checkClientFiles(server.dist, context.failures, context.notes);
+  return {failures: context.failures, allowed: context.allowed, notes: context.notes, rows: context.rows, scanned, metrics};
+}
+
+export function parseArguments(argv) {
+  const options = {browser: null, profile: null, shots: null, strict: false};
+  const positional = [];
+  for (let index = 0; index < argv.length; index += 1) {
+    const flag = argv[index];
+    if (flag === '--browser' || flag === '--profile' || flag === '--shots') {
+      const value = argv[index + 1];
+      if (value === undefined || value.startsWith('--')) return null;
+      options[flag.slice(2)] = value;
+      index += 1;
+    } else if (flag === '--strict') options.strict = true;
+    else if (flag.startsWith('--')) return null;
+    else positional.push(flag);
+  }
+  if (positional.length !== 1) return null;
+  return {distDirectory: positional[0], ...options};
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [distDirectory, ...extra] = process.argv.slice(2);
-  if (!distDirectory || extra.length > 0) {
-    console.error('usage: node scripts/check-web-export.mjs <export-dir>');
+  const parsed = parseArguments(process.argv.slice(2));
+  if (parsed === null) {
+    console.error('usage: node scripts/check-web-export.mjs <export-dir> [--strict] [--browser <chrome-binary>] [--profile <dir>] [--shots <dir>]');
     process.exit(2);
   }
   try {
-    const {failures, notes, rows, scanned} = await checkWebExport(distDirectory);
+    const {failures, allowed, notes, rows, scanned} = await checkWebExport(parsed.distDirectory, parsed);
     console.table(rows);
-    console.log(`Scanned ${scanned} text files in ${distDirectory}/client for banned strings and server-only markers.`);
+    console.log(`Scanned ${scanned} text files in ${parsed.distDirectory}/client for banned strings and server-only markers.`);
+    if (parsed.browser !== null) console.log(`Browser checks blocked every request outside the export origin, including ${TELEMETRY_HOSTS.join(', ')}.`);
     for (const note of notes) console.log(`note: ${note}`);
+    for (const failure of allowed) console.error(`FAIL (allowed: ${BUNDLED_FIXTURE_ALLOWANCE}) ${failure}`);
     if (failures.length > 0) {
       for (const failure of failures) console.error(`FAIL ${failure}`);
       process.exitCode = 1;
     } else {
-      console.log(`Web export check passed: ${HTML_ROUTES.length} HTML routes and /api/v2/health answered from fixtures.`);
+      const suffix = allowed.length === 0 ? '' : `, with ${allowed.length} allowed failure${allowed.length === 1 ? '' : 's'} that --strict and main reject`;
+      console.log(`Web export check passed (C3.8${parsed.browser === null ? '' : ' with browser checks'}${suffix}).`);
     }
   } catch (error) {
     console.error(`FAIL ${error.message}`);
