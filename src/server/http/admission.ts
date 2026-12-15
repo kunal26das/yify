@@ -21,7 +21,7 @@ export const FULL_TABLE_RETRY_SECONDS = 60;
 export type AdmissionResult = {allowed: true; release: () => void} | {allowed: false; retryAfter: number};
 
 export interface Admission {
-  acquire(request: Request, pool: AdmissionPool, cost: number): AdmissionResult;
+  acquire(request: Pick<Request, 'headers'>, pool: AdmissionPool, cost: number): AdmissionResult;
 }
 
 export interface AdmissionOptions {
@@ -40,7 +40,7 @@ interface Bucket {
 const ISOLATE_KEY = 'isolate';
 const IPV4 = /^(?:0|[1-9]\d{0,2})(?:\.(?:0|[1-9]\d{0,2})){3}$/;
 
-export function clientKey(request: Request): string {
+export function clientKey(request: Pick<Request, 'headers'>): string {
   const value = request.headers.get('X-Real-IP')?.trim();
   if (!value || value.length > 45 || value.includes('%')) return 'unknown';
   if (IPV4.test(value) && value.split('.').every((part) => Number(part) <= 255)) return value;
