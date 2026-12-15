@@ -20,6 +20,18 @@ function memoryKv(options = {}) {
     },
     keys: () => [...data.keys()],
   };
+  store.module = {
+    default: {
+      getItemSync: (key) => (data.has(key) ? data.get(key) : null),
+      setItemSync: (key, value) => {
+        if (!store.setString(key, value)) throw new Error('disk full');
+      },
+      removeItemSync: (key) => {
+        data.delete(key);
+      },
+      getAllKeysSync: () => [...data.keys()],
+    },
+  };
   return store;
 }
 
@@ -41,6 +53,7 @@ function libraryMocks({kv = memoryKv(), clock = fixedClock(), preferences = {rec
   const track = spy();
   const mocks = {
     '@/core/storage/kv': {kv},
+    'expo-sqlite/kv-store': kv.module,
     '@/core/ui/components/SnackbarHost': {showSnackbar},
     '@/core/platform/telemetry/events': {track},
     '@/features/settings/public/preferences': {getPreferences: () => preferences},
