@@ -195,6 +195,18 @@ export function convertCollections(library: V1Library, index: LegacyIndex): List
   return mergeLists({lists, clearedAt: library.clearedAt}, {lists: {}, clearedAt: 0});
 }
 
+export interface ConvertedAccount {
+  diary: DiaryState | null;
+  lists: ListsState | null;
+}
+
+export function convertAccountLibrary(journal: V1Journal | null, library: V1Library | null, index: LegacyIndex): ConvertedAccount {
+  const journalDiary = journal === null ? null : convertJournal(journal, index);
+  const marks = library === null ? null : convertWatchedMarks(library, journalMovieIds(journal === null ? [] : [journal]), index);
+  const diary = journalDiary !== null && marks !== null ? mergeDiary(journalDiary, marks) : (journalDiary ?? marks);
+  return {diary, lists: library === null ? null : convertCollections(library, index)};
+}
+
 export function convertHistory(history: V1History, index: LegacyIndex): RecentState {
   let state: RecentState = {entries: {}, removed: {}, clearedAt: history.clearedAt};
   for (const entry of history.entries) {
