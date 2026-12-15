@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const {spawnSync} = require('node:child_process');
 const {test} = require('node:test');
-const {projectRoot} = require('./expoTemplate.cjs');
+const {projectRoot, templateFile} = require('./expoTemplate.cjs');
 
 const app = require('../../app.json');
 const pkg = require('../../package.json');
@@ -23,7 +23,8 @@ const generated = introspect();
 const manifest = generated.manifest.manifest;
 const application = manifest.application[0];
 const mainActivity = application.activity.find((activity) => activity.$['android:name'] === '.MainActivity');
-const properties = Object.fromEntries(generated.gradleProperties.filter((entry) => entry.type === 'property').map((entry) => [entry.key, entry.value]));
+const templateProperties = templateFile('android/gradle.properties').split('\n').map((line) => line.trim()).filter((line) => line && !line.startsWith('#') && line.includes('=')).map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]);
+const properties = Object.fromEntries([...templateProperties, ...generated.gradleProperties.filter((entry) => entry.type === 'property').map((entry) => [entry.key, entry.value])]);
 
 test('the generated strings carry the package version as the update runtime', () => {
     const strings = generated.strings.resources.string;
