@@ -28,6 +28,7 @@ let started = false;
 let due = false;
 let checked = false;
 let waiting = false;
+let holds = 0;
 let flowType: StoreUpdateType = 'flexible';
 let flowVersion: string | null = null;
 
@@ -37,6 +38,10 @@ function fail(stage: string, error: unknown): void {
 
 function record(result: StoreUpdateResult): void {
   track({name: 'store_update', params: {type: flowType, result}});
+}
+
+function storeVersionOf(info: StoreUpdateInfo): string | null {
+  return typeof info.storeVersion === 'string' && info.storeVersion !== '' ? info.storeVersion : null;
 }
 
 function promptedWithinThrottle(version: string, now: number): boolean {
@@ -65,9 +70,8 @@ function awaitRestart(version: string | null): void {
   showSnackbar({message: READY_MESSAGE, action: {label: RESTART_LABEL, onPress: restart}, duration: 'indefinite', key: STORE_UPDATE_SNACKBAR_KEY});
 }
 
-function begin(type: StoreUpdateType, version: string | null, start: () => Promise<boolean>): void {
+function begin(type: StoreUpdateType, start: () => Promise<boolean>): void {
   flowType = type;
-  flowVersion = version;
   start().catch((error: unknown) => {
     record('failed');
     fail('start', error);
@@ -83,15 +87,15 @@ export async function maybePromptStoreUpdate(): Promise<void> {
     return;
   }
   if (!info.updateAvailable) return;
-  const version = info.storeVersion ?? null;
+  const version = storeVersionOf(info);
   const priority = info.serverPriority ?? 0;
+  flowVersion = version;
   if (info.updateInProgress) {
     if (info.installStatus === INSTALL_STATUS_DOWNLOADED || downloadedBefore(version)) {
-      flowVersion = version;
       awaitRestart(version);
       return;
     }
-    if (priority >= IMMEDIATE_UPDATE_PRIORITY) begin('immediate', version, () => startUpdate());
+    if (priority >= IMMEDIATE_UPDATE_PRIORITY) begin('immediate', () => startUpdate());
     return;
   }
   if (version === null) return;
@@ -99,14 +103,14 @@ export async function maybePromptStoreUpdate(): Promise<void> {
   if (promptedWithinThrottle(version, now)) return;
   kv.setString(KEYS.updatesPrompted(version), String(now));
   if (priority >= IMMEDIATE_UPDATE_PRIORITY && info.immediateAllowed) {
-    begin('immediate', version, () => startUpdate(true));
+    begin('immediate', () => startUpdate(true));
   } else if (info.flexibleAllowed) {
-    begin('flexible', version, () => startUpdate(false));
+    begin('flexible', () => startUpdate(false));
   }
 }
 
 function checkWhenReady(): void {
-  if (!due || checked || !isForeground() || isPlayerOpen()) return;
+  if (!due || checked || holds > 0 || !isForeground() || isPlayerOpen()) return;
   checked = true;
   void maybePromptStoreUpdate();
 }
@@ -116,7 +120,18 @@ function onForegroundChange(active: boolean): void {
     checkWhenReady();
     return;
   }
-  if (waiting) finishUpdate('background');
+  if (waiting && holds === 0) finishUpdate('background');
+}
+
+export function holdStoreUpdates(): () => void {
+  holds += 1;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    holds -= 1;
+    checkWhenReady();
+  };
 }
 
 function onUpdateStart(event: UpdateStartEvent): void {

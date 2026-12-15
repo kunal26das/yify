@@ -181,7 +181,54 @@ test('an interrupted immediate update resumes without the throttle while a flexi
   assert.deepEqual(flexible.calls.snackbars, []);
   flexible.emit('updateDownloaded', {readyToInstall: true});
   assert.equal(flexible.calls.snackbars.at(-1).message, `Update ready. Restart ${APP_NAME} to finish.`);
+  assert.equal(flexible.store.get(KEYS.updatesDownloaded('117')), String(CHECKED_AT));
   assert.deepEqual(flexible.calls.starts, []);
+});
+
+test('a missing or empty store version prompts nothing and writes no key', async (t) => {
+  for (const storeVersion of ['', null, undefined]) {
+    const app = setup(t, {info: {...AVAILABLE, storeVersion}});
+    await app.start();
+    assert.deepEqual(app.calls.starts, [], String(storeVersion));
+    assert.deepEqual(app.calls.writes, [], String(storeVersion));
+    assert.deepEqual(app.calls.operations, [], String(storeVersion));
+    t.mock.timers.reset();
+  }
+  const inProgress = setup(t, {info: {updateAvailable: true, updateInProgress: true, installStatus: 11, storeVersion: ''}});
+  await inProgress.start();
+  assert.equal(inProgress.calls.snackbars.length, 1);
+  assert.deepEqual(inProgress.calls.writes, []);
+});
+
+test('a hold defers the check and the background install, never the Restart tap', async (t) => {
+  const app = setup(t);
+  app.updates.startStoreUpdates();
+  const release = app.updates.holdStoreUpdates();
+  t.mock.timers.tick(app.updates.STORE_UPDATE_DELAY_MS);
+  await flush();
+  assert.equal(app.calls.checks, 0);
+  release();
+  release();
+  await flush();
+  assert.equal(app.calls.checks, 1);
+  app.emit('updateDownloaded', {readyToInstall: true});
+  const ready = app.calls.snackbars.at(-1);
+  assert.deepEqual(app.calls.starts, [[false]]);
+  const releaseAd = app.updates.holdStoreUpdates();
+  const releasePurchase = app.updates.holdStoreUpdates();
+  app.setForeground(false);
+  assert.deepEqual(app.calls.starts, [[false]]);
+  releaseAd();
+  app.setForeground(true);
+  app.setForeground(false);
+  assert.deepEqual(app.calls.starts, [[false]]);
+  ready.action.onPress();
+  assert.deepEqual(app.calls.starts, [[false], [false]]);
+  releasePurchase();
+  assert.deepEqual(app.calls.starts, [[false], [false]]);
+  app.setForeground(true);
+  app.setForeground(false);
+  assert.deepEqual(app.calls.starts, [[false], [false], [false]]);
 });
 
 test('a flexible download shows progress, then waits for a Restart tap or the background to install', async (t) => {
@@ -257,5 +304,7 @@ test('declined, installed and failed flows are recorded as store_update events',
 });
 
 test('the web twin never touches Play in-app updates', () => {
-  assert.equal(loadTs('src/core/platform/updates/storeUpdates.web.ts').startStoreUpdates(), undefined);
+  const web = loadTs('src/core/platform/updates/storeUpdates.web.ts');
+  assert.equal(web.startStoreUpdates(), undefined);
+  assert.equal(web.holdStoreUpdates()(), undefined);
 });
