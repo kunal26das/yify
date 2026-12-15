@@ -1,18 +1,23 @@
-import {ScrollView} from 'react-native';
-import {PLUS_NAME} from '@/core/config/app';
-import {staticPageTitle} from '@/core/config/seo';
-import {EmptyState} from '@/core/ui/components/EmptyState';
-import {ListItem} from '@/core/ui/components/ListItem';
+import {ScrollView, View} from 'react-native';
+import {STATIC_PAGE_NAMES, staticPageTitle} from '@/core/config/seo';
 import {ScreenScaffold} from '@/core/ui/components/ScreenScaffold';
 import {TopAppBar} from '@/core/ui/components/TopAppBar';
+import {useTheme} from '@/core/ui/theme/useTheme';
+import {AccountCard} from '@/features/account/public/AccountCard';
+import {SettingsList} from '@/features/settings/public/SettingsList';
+import {PlusCard} from '../components/PlusCard';
 
 export function YouScreen() {
+  const theme = useTheme();
+  const title = STATIC_PAGE_NAMES.you;
   return (
-    <ScreenScaffold title="You" documentTitle={staticPageTitle('you')} width="reading" topBar={<TopAppBar variant="small" title="You"/>}>
-      <ScrollView>
-        <EmptyState icon="info" title="The You tab is being rebuilt"/>
-        <ListItem headline={PLUS_NAME} leading={{kind: 'icon', icon: 'workspace_premium'}} trailing={{kind: 'chevron'}} href="/plus"/>
-        <ListItem headline="Settings" leading={{kind: 'icon', icon: 'tune'}} trailing={{kind: 'chevron'}} href="/settings"/>
+    <ScreenScaffold title={title} documentTitle={staticPageTitle('you')} width="reading" topBar={<TopAppBar variant="small" title={title}/>}>
+      <ScrollView contentContainerStyle={{paddingTop: theme.space.lg, paddingBottom: theme.space.xl}}>
+        <View style={{paddingHorizontal: theme.space.lg, gap: theme.space.lg}}>
+          <AccountCard/>
+          <PlusCard/>
+        </View>
+        <SettingsList/>
       </ScrollView>
     </ScreenScaffold>
   );
