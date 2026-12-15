@@ -1,0 +1,180 @@
+const assert = require('node:assert/strict');
+const {mkdtempSync, mkdirSync, rmSync, writeFileSync} = require('node:fs');
+const {tmpdir} = require('node:os');
+const {join} = require('node:path');
+const {test} = require('node:test');
+
+const checker = import('../../scripts/check-web-export.mjs');
+
+const TITLE_HTML = [
+  '<!DOCTYPE html><html lang="en"><head><meta charSet="utf-8"/>',
+  '<title>The Matrix (1999) — trailer, cast &amp; where to watch | Yify</title>',
+  '<meta name="description" content="Set in the 22nd century &#x27;quoted&#x27;"/>',
+  '<meta property="og:image" content="https://image.tmdb.org/t/p/w1280/a.jpg"/>',
+  '<meta name="robots" content="noindex, nofollow"/>',
+  '<link rel="canonical" href="https://yify.expo.app/title/movie/603-the-matrix"/>',
+  '<link rel="preload stylesheet" href="/a.css"/>',
+  '</head><body><div id="root"><main id="main">The Matrix</main></div>',
+  '<script type="application/ld+json">{"@context":"https://schema.org","@type":"Movie","name":"The \\u003cMatrix"}</script>',
+  '<meta name="robots" content="index"/>',
+  '<script id="_R_">globalThis.__EXPO_ROUTER_LOADER_DATA__ = JSON.parse("{\\"/title/tv/1399-game-of-thrones/index\\":{\\"title\\":null}}");</script>',
+  '</body></html>',
+].join('');
+
+test('route patterns drop group segments, index routes and queries', async () => {
+  const {routePattern} = await checker;
+  assert.equal(routePattern('/(tabs)/(home)/index'), '/');
+  assert.equal(routePattern('/(tabs)/(home)/title/tv/[id]/index'), '/title/tv/[id]');
+  assert.equal(routePattern('/(tabs)/(search)/search'), '/search');
+  assert.equal(routePattern('/(tabs)/(library)/library/watched?tab=insights'), '/library/watched');
+  assert.equal(routePattern('/api/v2/title/[type]/[id]/season/[season]'), '/api/v2/title/[type]/[id]/season/[season]');
+  assert.equal(routePattern('/sitemap.xml'), '/sitemap.xml');
+});
+
+test('the route manifest check names every missing HTML and API route', async () => {
+  const {MANIFEST_API_ROUTES, MANIFEST_HTML_ROUTES, missingRoutes} = await checker;
+  const complete = {
+    htmlRoutes: [
+      {page: '/(tabs)/(home)/index'},
+      {page: '/(tabs)/(search)/search'},
+      {page: '/(tabs)/(you)/plus'},
+      {page: '/(tabs)/(home)/title/movie/[id]'},
+      {page: '/(tabs)/(library)/title/tv/[id]/index'},
+      {page: '/(tabs)/(you)/person/[id]'},
+    ],
+    apiRoutes: MANIFEST_API_ROUTES.map((page) => ({page})),
+  };
+  assert.deepEqual(missingRoutes(complete), {html: [], api: []});
+  assert.equal(MANIFEST_HTML_ROUTES.length, 6);
+  assert.equal(MANIFEST_API_ROUTES.filter((route) => route.startsWith('/api/v2/')).length, 16);
+  const partial = {htmlRoutes: complete.htmlRoutes.slice(1), apiRoutes: complete.apiRoutes.filter((route) => route.page !== '/sitemap.xml')};
+  assert.deepEqual(missingRoutes(partial), {html: ['/'], api: ['/sitemap.xml']});
+  assert.deepEqual(missingRoutes({}).html, MANIFEST_HTML_ROUTES);
+});
+
+test('page cache headers come from the manifest entry that matches the request path', async () => {
+  const {pageCacheControl} = await checker;
+  const manifest = {
+    pageHeaders: [
+      {namedRegex: '^/_expo/loaders/.+$', headers: {'Cache-Control': 'no-store'}},
+      {namedRegex: '^/title/movie/(?<id>[^/]+?)(?:/)?$', headers: {'Cache-Control': 'public, s-maxage=600'}},
+    ],
+  };
+  assert.equal(pageCacheControl(manifest, '/title/movie/603-the-matrix'), 'public, s-maxage=600');
+  assert.equal(pageCacheControl(manifest, '/_expo/loaders/title/movie/603'), 'no-store');
+  assert.equal(pageCacheControl(manifest, '/person/6384'), null);
+  assert.equal(pageCacheControl({}, '/'), null);
+});
+
+test('redirect locations must stay relative or on the production origin', async () => {
+  const {isAllowedLocation, localTarget} = await checker;
+  for (const location of ['/', '/title/movie/603-the-matrix', '/(tabs)/(home)', 'https://yify.expo.app/privacy.html']) {
+    assert.equal(isAllowedLocation(location), true, location);
+  }
+  for (const location of ['//evil.example/', '/\\evil.example', 'https://yify.expo.app.evil.example/', 'http://yify.expo.app/', 'https://yify--v2.expo.app/', 'title', '', null]) {
+    assert.equal(isAllowedLocation(location), false, String(location));
+  }
+  assert.equal(localTarget('https://yify.expo.app/privacy.html?x=1', 'http://127.0.0.1:9').href, 'http://127.0.0.1:9/privacy.html?x=1');
+  assert.equal(localTarget('/privacy/', 'http://127.0.0.1:9').href, 'http://127.0.0.1:9/privacy/');
+  assert.equal(localTarget('https://example.com/a', 'http://127.0.0.1:9').href, 'https://example.com/a');
+});
+
+test('destinations compare the group-free path and the query as a set', async () => {
+  const {sameDestination} = await checker;
+  assert.equal(sameDestination('/(tabs)/(library)/library/watched?tab=insights', '/library/watched?tab=insights'), true);
+  assert.equal(sameDestination('/search?type=movie&q=the%20matrix', '/search?q=the+matrix&type=movie'), true);
+  assert.equal(sameDestination('/(tabs)/(home)', '/'), true);
+  assert.equal(sameDestination('/search?type=tv', '/search'), false);
+  assert.equal(sameDestination('/library', '/library/recent'), false);
+});
+
+test('head parsing decodes entities and reads only the document head', async () => {
+  const {decodeEntities, documentTitle, documentTitles, isNoindex, jsonLdBlocks, linkHrefs, loaderDataKeys, metaContent, visibleText} = await checker;
+  assert.equal(decodeEntities('&amp;&lt;&gt;&quot;&#39;&#x27;&nbsp;&unknown;'), `&<>"'' &unknown;`);
+  assert.deepEqual(documentTitles(TITLE_HTML), ['The Matrix (1999) — trailer, cast & where to watch | Yify']);
+  assert.equal(documentTitle('<html></html>'), null);
+  assert.equal(metaContent(TITLE_HTML, 'description'), "Set in the 22nd century 'quoted'");
+  assert.equal(metaContent(TITLE_HTML, 'og:image'), 'https://image.tmdb.org/t/p/w1280/a.jpg');
+  assert.equal(metaContent(TITLE_HTML, 'robots'), 'noindex, nofollow');
+  assert.equal(metaContent(TITLE_HTML, 'twitter:card'), null);
+  assert.deepEqual(linkHrefs(TITLE_HTML, 'canonical'), ['https://yify.expo.app/title/movie/603-the-matrix']);
+  assert.deepEqual(linkHrefs(TITLE_HTML, 'stylesheet'), ['/a.css']);
+  assert.deepEqual(jsonLdBlocks(TITLE_HTML), [{'@context': 'https://schema.org', '@type': 'Movie', name: 'The <Matrix'}]);
+  assert.throws(() => jsonLdBlocks('<script type="application/ld+json">{</script>'), SyntaxError);
+  assert.deepEqual(loaderDataKeys(TITLE_HTML), ['/title/tv/1399-game-of-thrones/index']);
+  assert.equal(loaderDataKeys('<html></html>'), null);
+  assert.equal(isNoindex(TITLE_HTML, new Headers()), true);
+  assert.equal(isNoindex('<head></head>', new Headers({'x-robots-tag': 'noindex'})), true);
+  assert.equal(isNoindex('<head><meta name="robots" content="index, follow"/></head>', new Headers()), false);
+  assert.equal(visibleText(TITLE_HTML), 'The Matrix (1999) — trailer, cast & where to watch | Yify The Matrix');
+});
+
+test('percentiles take the nearest rank', async () => {
+  const {percentile} = await checker;
+  assert.equal(percentile([5, 1, 3, 2, 4], 0.5), 3);
+  assert.equal(percentile([5, 1, 3, 2, 4], 0.9), 5);
+  assert.equal(percentile([1, 2, 3, 4], 0.5), 2);
+  assert.equal(percentile([7], 0.5), 7);
+  assert.ok(Number.isNaN(percentile([], 0.5)));
+});
+
+test('fixture data is measured from JSON modules that carry a fixture string', async () => {
+  const {fixtureFingerprints, fixtureModuleBytes, serverBundleSize} = await checker;
+  const directory = mkdtempSync(join(tmpdir(), 'yify-web-export-'));
+  try {
+    mkdirSync(join(directory, 'fixtures'));
+    writeFileSync(join(directory, 'fixtures/title.json'), JSON.stringify({v: 2, title: {overview: 'A computer hacker learns the truth about reality', name: 'short'}}));
+    const fingerprints = fixtureFingerprints(join(directory, 'fixtures'));
+    assert.deepEqual(fingerprints, ['A computer hacker learns the truth about reality']);
+    const fixture = '{v:2,title:{overview:"A computer hacker learns the truth about reality",name:"short",list:[1,"}"]}}';
+    const bundle = [
+      '__d(function(g,r,i,a,m,e,d){m.exports={appName:"Yify"}},1,[]);',
+      `__d(function(g,r,i,a,m,e,d){m.exports=${fixture}},2,[]);`,
+      '__d(function(g,r,i,a,m,e,d){"use strict";e.answer=42},3,[]);',
+    ].join('\n');
+    assert.equal(fixtureModuleBytes(bundle, fingerprints), Buffer.byteLength(fixture));
+    assert.equal(fixtureModuleBytes(bundle, []), 0);
+    mkdirSync(join(directory, 'dist/server/_expo/loaders'), {recursive: true});
+    writeFileSync(join(directory, 'dist/server/_expo/loaders/a.js'), bundle);
+    writeFileSync(join(directory, 'dist/server/_expo/loaders/a.js.map'), '{"mappings":""}');
+    writeFileSync(join(directory, 'dist/server/_expo/routes.json'), '{}');
+    assert.deepEqual(serverBundleSize(join(directory, 'dist'), fingerprints), {
+      bytes: Buffer.byteLength(bundle) + 2,
+      maps: 15,
+      fixtureBytes: Buffer.byteLength(fixture),
+      fixtureBundles: 1,
+    });
+  } finally {
+    rmSync(directory, {recursive: true, force: true});
+  }
+});
+
+test('the repository fixtures yield fingerprints for the large fixture files', async () => {
+  const {fixtureFingerprints} = await checker;
+  const fingerprints = fixtureFingerprints();
+  assert.ok(fingerprints.length >= 30);
+  assert.ok(fingerprints.every((value) => /^[A-Za-z0-9 ,.:;!?()-]{24,}$/.test(value)));
+});
+
+test('the command line takes one export directory and optional browser settings', async () => {
+  const {parseArguments} = await checker;
+  assert.deepEqual(parseArguments(['dist']), {distDirectory: 'dist', browser: null, profile: null, shots: null});
+  assert.deepEqual(parseArguments(['dist', '--browser', '/bin/chrome', '--shots', '/tmp/shots', '--profile', '/tmp/p']), {
+    distDirectory: 'dist',
+    browser: '/bin/chrome',
+    profile: '/tmp/p',
+    shots: '/tmp/shots',
+  });
+  assert.equal(parseArguments([]), null);
+  assert.equal(parseArguments(['dist', 'extra']), null);
+  assert.equal(parseArguments(['dist', '--browser']), null);
+  assert.equal(parseArguments(['dist', '--browser', '--shots']), null);
+  assert.equal(parseArguments(['dist', '--verbose']), null);
+});
+
+test('the client scan bans the ads SDK and the server-only markers', async () => {
+  const {CLIENT_MARKERS, LEGAL_PAGES, NAV_WIDTHS} = await checker;
+  assert.deepEqual(CLIENT_MARKERS, ['api.themoviedb.org', 'TMDB_API_KEY', 'YIFY_API_FIXTURES', 'RNGoogleMobileAds']);
+  assert.deepEqual([...LEGAL_PAGES], ['privacy.html', 'privacy/index.html']);
+  assert.deepEqual(NAV_WIDTHS.map(({width, nav}) => `${width}:${nav}`), ['360:bar', '700:rail', '1280:header']);
+});

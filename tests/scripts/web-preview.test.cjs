@@ -1,0 +1,151 @@
+const assert = require('node:assert/strict');
+const {spawn} = require('node:child_process');
+const {once} = require('node:events');
+const {createServer} = require('node:http');
+const {join} = require('node:path');
+const {test} = require('node:test');
+
+const checker = import('../../scripts/check-web-preview.mjs');
+const SCRIPT = join(__dirname, '../../scripts/check-web-preview.mjs');
+
+const HOME = '<!DOCTYPE html><html><head><title>Yify — find where to watch movies and TV</title></head><body><div id="root"></div></body></html>';
+const TITLE = '<!DOCTYPE html><html><head><title>The Matrix | Yify</title><link rel="canonical" href="https://yify.expo.app/title/movie/603-the-matrix"/></head><body><div id="root"></div><script type="application/ld+json">{"@type":"Movie"}</script></body></html>';
+
+function serverExport(overrides = {}) {
+  return {
+    '/api/v2/health': () => ({type: 'application/json', body: JSON.stringify({v: 2, ok: true, upstream: 'ok', legacy: 'ok', tmdbKey: 'fixtures'})}),
+    '/': () => ({type: 'text/html; charset=utf-8', body: HOME}),
+    '/title/movie/603-the-matrix': () => ({type: 'text/html', body: TITLE}),
+    '/api/v2/title/movie/603': () => ({type: 'application/json', body: JSON.stringify({v: 2, title: {key: 'movie:603'}})}),
+    '/_expo/loaders/title/movie/603': () => ({type: 'application/json', body: 'null'}),
+    ...overrides,
+  };
+}
+
+async function serve(t, routes) {
+  const requests = [];
+  const server = createServer((request, response) => {
+    requests.push(request.url);
+    const route = routes[new URL(request.url, 'http://127.0.0.1').pathname] ?? routes['*'];
+    if (route === undefined) {
+      response.writeHead(404, {'content-type': 'text/plain'});
+      response.end('Not Found');
+      return;
+    }
+    const {status = 200, type, body = '', headers = {}} = route(request);
+    response.writeHead(status, type === undefined ? headers : {'content-type': type, ...headers});
+    response.end(body);
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise((done) => {
+    server.closeAllConnections();
+    server.close(done);
+  }));
+  return {url: `http://127.0.0.1:${server.address().port}/`, requests};
+}
+
+async function run(args) {
+  const child = spawn(process.execPath, [SCRIPT, ...args], {stdio: ['ignore', 'pipe', 'pipe']});
+  const output = {stdout: '', stderr: ''};
+  child.stdout.on('data', (chunk) => {
+    output.stdout += chunk;
+  });
+  child.stderr.on('data', (chunk) => {
+    output.stderr += chunk;
+  });
+  const [code] = await once(child, 'exit');
+  return {code, ...output};
+}
+
+test('a server export at the origin root passes every preview check', async (t) => {
+  const {checkWebPreview} = await checker;
+  const server = await serve(t, serverExport());
+  const result = await checkWebPreview(server.url);
+  assert.equal(result.baseUrl, server.url);
+  assert.equal(result.tmdbKey, 'fixtures');
+  assert.deepEqual(result.checks.map((check) => check.path), ['/api/v2/health', '/', '/title/movie/603-the-matrix', '/api/v2/title/movie/603', '/_expo/loaders/title/movie/603']);
+  assert.ok(server.requests.includes('/api/v2/title/movie/603?region=US'));
+});
+
+test('a static server with an SPA fallback fails before any browser navigation', async (t) => {
+  const {checkWebPreview} = await checker;
+  const server = await serve(t, {'*': () => ({type: 'text/html', body: HOME})});
+  await assert.rejects(checkWebPreview(server.url), /\/api\/v2\/health: expected application\/json; a static server cannot run the API routes/);
+  assert.deepEqual(server.requests, ['/api/v2/health']);
+});
+
+test('a static server without API routes reports the missing health route', async (t) => {
+  const {checkWebPreview} = await checker;
+  const server = await serve(t, {'/': () => ({type: 'text/html', body: HOME})});
+  await assert.rejects(checkWebPreview(server.url), /\/api\/v2\/health: expected HTTP 200, received 404/);
+});
+
+test('a client-rendered title page without JSON-LD is not a server export', async (t) => {
+  const {checkWebPreview} = await checker;
+  const server = await serve(t, serverExport({'/title/movie/603-the-matrix': () => ({type: 'text/html', body: HOME})}));
+  await assert.rejects(checkWebPreview(server.url), /no JSON-LD or canonical link; serve the server export/);
+});
+
+test('health, title data and loader data must keep their v2 shapes', async (t) => {
+  const {checkWebPreview} = await checker;
+  const legacy = await serve(t, serverExport({'/api/v2/health': () => ({type: 'application/json', body: '{"ok":true}'})}));
+  await assert.rejects(checkWebPreview(legacy.url), /\/api\/v2\/health: expected \{v: 2, ok: true\}/);
+  const title = await serve(t, serverExport({'/api/v2/title/movie/603': () => ({type: 'application/json', body: '{"v":2,"title":{"key":"movie:604"}}'})}));
+  await assert.rejects(checkWebPreview(title.url), /invalid title response shape/);
+  const loader = await serve(t, serverExport({'/_expo/loaders/title/movie/603': () => ({type: 'application/json', body: '{"title":{}}'})}));
+  await assert.rejects(checkWebPreview(loader.url), /loader-data requests must answer null/);
+  const broken = await serve(t, serverExport({'/api/v2/health': () => ({type: 'application/json', body: '{'})}));
+  await assert.rejects(checkWebPreview(broken.url), /\/api\/v2\/health: invalid JSON/);
+  const untitled = await serve(t, serverExport({'/': () => ({type: 'text/html', body: '<html><head><title>Other</title></head><body><div id="root"></div></body></html>'})}));
+  await assert.rejects(checkWebPreview(untitled.url), /\/: the page title does not start with Yify/);
+});
+
+test('a redirect, even to another origin, is never followed', async (t) => {
+  const {checkWebPreview} = await checker;
+  const server = await serve(t, serverExport({'/api/v2/health': () => ({status: 302, headers: {location: 'https://example.com/api/v2/health'}})}));
+  await assert.rejects(checkWebPreview(server.url), /\/api\/v2\/health: preview request failed, timed out or redirected/);
+});
+
+test('the preview URL must be a bare HTTP origin root', async () => {
+  const {checkWebPreview} = await checker;
+  await assert.rejects(checkWebPreview('not a url'), /absolute HTTP URL/);
+  await assert.rejects(checkWebPreview('ftp://127.0.0.1/'), /HTTP origin without credentials/);
+  await assert.rejects(checkWebPreview('http://user:secret@127.0.0.1/'), /HTTP origin without credentials/);
+  await assert.rejects(checkWebPreview('http://127.0.0.1/?q=1'), /HTTP origin without credentials, query/);
+  await assert.rejects(checkWebPreview('http://127.0.0.1/yify/'), /origin root: the v2 web build has no base path/);
+});
+
+test('browser requests stay on the preview origin and named asset origins', async () => {
+  const {isPreviewRequestAllowed} = await checker;
+  const preview = 'http://127.0.0.1:8858/';
+  assert.equal(isPreviewRequestAllowed('http://127.0.0.1:8858/_expo/static/js/web/entry.js', preview), true);
+  assert.equal(isPreviewRequestAllowed('https://image.tmdb.org/t/p/w780/a.jpg', preview, ['https://image.tmdb.org']), true);
+  assert.equal(isPreviewRequestAllowed('https://image.tmdb.org/t/p/w780/a.jpg', preview), false);
+  assert.equal(isPreviewRequestAllowed('https://o1.ingest.us.sentry.io/api/1/envelope/', preview), false);
+  assert.equal(isPreviewRequestAllowed('https://www.google-analytics.com/g/collect', preview), false);
+  assert.equal(isPreviewRequestAllowed('http://127.0.0.1:8859/', preview), false);
+  assert.equal(isPreviewRequestAllowed('http://user:secret@127.0.0.1:8858/', preview), false);
+  assert.equal(isPreviewRequestAllowed('javascript:alert(1)', preview), false);
+  assert.equal(isPreviewRequestAllowed('not a url', preview), false);
+});
+
+test('the command line prints usage, the readiness error and the telemetry hosts to block', async (t) => {
+  const usage = await run([]);
+  assert.equal(usage.code, 2);
+  assert.match(usage.stderr, /usage: node scripts\/check-web-preview\.mjs <preview-origin>/);
+  const closed = createServer();
+  closed.listen(0, '127.0.0.1');
+  await once(closed, 'listening');
+  const port = closed.address().port;
+  await new Promise((done) => closed.close(done));
+  const refused = await run([`http://127.0.0.1:${port}/`]);
+  assert.equal(refused.code, 1);
+  assert.match(refused.stderr, /^Preview is not ready: \/api\/v2\/health: preview request failed, timed out or redirected\. Serve the server export with YIFY_API_FIXTURES=1 npx expo serve dist/);
+  assert.doesNotMatch(refused.stderr, /\n\s+at /);
+  const server = await serve(t, serverExport());
+  const ready = await run([server.url]);
+  assert.equal(ready.code, 0);
+  assert.equal(JSON.parse(ready.stdout.slice(0, ready.stdout.lastIndexOf('}') + 1)).checks.length, 5);
+  assert.match(ready.stdout, /Block \*\.ingest\.us\.sentry\.io, \*\.google-analytics\.com, \*\.analytics\.google\.com, www\.googletagmanager\.com in the browser before navigating\./);
+});
