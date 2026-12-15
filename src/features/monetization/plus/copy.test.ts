@@ -13,6 +13,8 @@ import type {PlusOffer} from './plusMachine';
 
 const ROOT = join(import.meta.dirname, '..', '..', '..', '..');
 const NOW = Date.parse('2026-12-01T00:00:00.000Z');
+const NAME_PATTERN = APP_NAME.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const BARE_NO_ADS = new RegExp(String.raw`\bno ads\b(?! in (?:\$\{APP_NAME\}|${NAME_PATTERN}\b))`, 'i');
 
 function sourceFiles(directory: string): string[] {
   return readdirSync(directory, {withFileTypes: true}).flatMap((entry) => {
@@ -40,10 +42,20 @@ const MONTHLY: PlusOffer = {id: 'default:$rc_monthly', packageType: 'monthly', p
 const ANNUAL: PlusOffer = {...MONTHLY, id: 'default:$rc_annual', packageType: 'annual', period: 'P1Y', priceLabel: '$10.00', priceMicros: 10_000_000};
 
 describe('Plus copy (C1.9)', () => {
-  it('never promises "No ads" anywhere under src/', () => {
+  it('the bare "No ads" pattern flags the unqualified claim and allows the app-qualified forms', () => {
+    const bare = ['No ads', 'no ads.', 'Enjoy no ads!', 'NO ADS', 'No ads, ever', 'No ads in trailers', 'No ads in the player', `No ads in ${APP_NAME}s`];
+    const allowed = [
+      `No ${APP_NAME} ads`, `No ads in ${APP_NAME}`, `No ads in ${APP_NAME}.`, 'No ads in ${APP_NAME}', 'No ads in ${APP_NAME}.',
+      'no adsense', 'No adservice', 'piano ads', 'no_ads', 'noAds',
+    ];
+    for (const text of bare) assert.equal(BARE_NO_ADS.test(text), true, text);
+    for (const text of allowed) assert.equal(BARE_NO_ADS.test(text), false, text);
+  });
+
+  it('never promises a bare "No ads" anywhere under src/', () => {
     const offenders = sourceFiles(join(ROOT, 'src'))
       .filter((path) => !path.endsWith(join('plus', 'copy.test.ts')))
-      .filter((path) => /no ads/i.test(readFileSync(path, 'utf8')))
+      .filter((path) => BARE_NO_ADS.test(readFileSync(path, 'utf8')))
       .map((path) => relative(ROOT, path));
     assert.deepEqual(offenders, []);
     assert.equal(PLUS_COPY.benefits.no_ads.headline, `No ${APP_NAME} ads`);
