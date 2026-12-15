@@ -1,0 +1,144 @@
+const assert = require('node:assert/strict');
+const {once} = require('node:events');
+const {createServer} = require('node:http');
+const {test} = require('node:test');
+const {HTML_CACHE} = require('../../config/webHeaders.cjs');
+
+const checker = import('../../scripts/check-live-web.mjs');
+
+const PAGE = '<!DOCTYPE html><html><head><title>Page</title></head><body>Privacy</body></html>';
+
+function titleHtml(robots) {
+  return [
+    '<!DOCTYPE html><html><head><title>The Matrix (1999) | Yify</title>',
+    robots ? `<meta name="robots" content="${robots}"/>` : '',
+    '<link rel="canonical" href="https://yify.expo.app/title/movie/603-the-matrix"/></head>',
+    '<body><script type="application/ld+json">{"@context":"https://schema.org","@type":"Movie","name":"The Matrix"}</script></body></html>',
+  ].join('');
+}
+
+function liveSite({preview = false, ...overrides} = {}) {
+  const html = (body, headers = {}) => ({type: 'text/html; charset=utf-8', body, headers});
+  const moved = (location) => ({status: 301, headers: {location}});
+  return {
+    '/api/v2/health': () => ({type: 'application/json', body: JSON.stringify({v: 2, ok: true, upstream: 'ok', legacy: 'ok', tmdbKey: 'env'})}),
+    '/': () => html('<!DOCTYPE html><html><head><title>Yify — find where to watch movies and TV</title></head><body></body></html>'),
+    '/title/movie/603': () => moved('/title/movie/603-the-matrix'),
+    '/title/movie/603-the-matrix': () => html(titleHtml(preview ? 'noindex, nofollow' : null), {'cache-control': HTML_CACHE}),
+    '/title/movie/999999999': () => ({status: 404, type: 'text/html', body: PAGE}),
+    '/_expo/loaders/title/movie/603': () => ({type: 'application/json', body: 'null', headers: {'cache-control': 'no-store'}}),
+    '/movie/8462': () => moved('/title/movie/299536-avengers-infinity-war'),
+    '/api/catalog/movies': () => ({type: 'application/json', body: JSON.stringify({status: 'ok', data: {movies: [{id: 1, title: 'A', torrents: []}]}})}),
+    '/robots.txt': () => ({type: 'text/plain', body: 'User-agent: *\nAllow: /\nDisallow: /api/\n'}),
+    '/app-ads.txt': () => ({type: 'text/plain', body: 'google.com, pub-2292299294214510, DIRECT, f08c47fec0942fa0\n'}),
+    '/.well-known/assetlinks.json': () => ({type: 'application/json', body: '[]'}),
+    '/privacy.html': () => html(PAGE),
+    '/terms.html': () => html(PAGE),
+    '/delete-account.html': () => html(PAGE),
+    '/support.html': () => html(PAGE),
+    '/privacy': () => moved('/privacy/'),
+    '/privacy/': () => html(PAGE),
+    '/terms/': () => html(PAGE),
+    '/delete-account/': () => html(PAGE),
+    '/support/': () => html(PAGE),
+    ...overrides,
+  };
+}
+
+async function serve(t, routes) {
+  const requests = [];
+  const server = createServer((request, response) => {
+    requests.push(request.url);
+    const route = routes[new URL(request.url, 'http://127.0.0.1').pathname];
+    if (route === undefined) {
+      response.writeHead(404, {'content-type': 'text/plain'});
+      response.end('Not Found');
+      return;
+    }
+    const {status = 200, type, body = '', headers = {}} = route(request);
+    response.writeHead(status, type === undefined ? headers : {'content-type': type, ...headers});
+    response.end(body);
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise((done) => {
+    server.closeAllConnections();
+    server.close(done);
+  }));
+  return {origin: `http://127.0.0.1:${server.address().port}`, requests};
+}
+
+test('a healthy production origin passes every C6.2 assertion', async (t) => {
+  const {checkLiveWeb} = await checker;
+  const site = await serve(t, liveSite());
+  const result = await checkLiveWeb(site.origin);
+  assert.deepEqual(result.failures, []);
+  assert.ok(result.passed.length >= 25);
+  assert.ok(site.requests.includes('/api/catalog/movies?v=2&page=1'));
+  assert.ok(site.requests.includes('/api/subscriber-catalog/movies'));
+  assert.ok(site.requests.includes('/privacy/'));
+});
+
+test('the preview alias must be noindex, nofollow and production must not be', async (t) => {
+  const {checkLiveWeb} = await checker;
+  const preview = await serve(t, liveSite({preview: true}));
+  assert.deepEqual((await checkLiveWeb(preview.origin, {preview: true})).failures, []);
+  const production = await checkLiveWeb(preview.origin);
+  assert.deepEqual(production.failures.map((failure) => failure.assertion), ['has no noindex in production']);
+  const indexable = await serve(t, liveSite());
+  assert.deepEqual((await checkLiveWeb(indexable.origin, {preview: true})).failures.map((failure) => failure.assertion), ['is noindex,nofollow on the preview alias']);
+});
+
+test('each failure names the URL, the status and the failed assertion', async (t) => {
+  const {checkLiveWeb} = await checker;
+  const site = await serve(t, liveSite({
+    '/api/v2/health': () => ({type: 'application/json', body: JSON.stringify({v: 2, ok: true, legacy: 'ok', tmdbKey: 'fixtures'})}),
+    '/title/movie/603': () => ({status: 301, headers: {location: 'https://yify--v2.expo.app/title/movie/603-the-matrix'}}),
+    '/movie/8462': () => ({status: 200, type: 'text/html', body: PAGE}),
+    '/api/catalog/movies': () => ({type: 'application/json', body: JSON.stringify({data: {movies: [{torrents: [{hash: 'x', seeds: 1}]}]}})}),
+    '/app-ads.txt': () => ({type: 'text/plain', body: 'google.com, pub-1, DIRECT\n'}),
+    '/terms/': () => ({status: 301, headers: {location: '/terms/index/'}}),
+  }));
+  const {failures} = await checkLiveWeb(site.origin);
+  const byUrl = failures.map((failure) => `${new URL(failure.url).pathname}${new URL(failure.url).search} ${failure.status}: ${failure.assertion}`);
+  assert.deepEqual(byUrl, [
+    '/api/v2/health 200: is 200 with tmdbKey "env" and legacy "ok"',
+    '/title/movie/603 301: answers 301 with the relative Location /title/movie/603-the-matrix',
+    '/movie/8462 200: answers 301 to a /title/movie/ URL',
+    '/api/catalog/movies?v=2&page=1 200: contains none of "hash", "seeds", "peers", magnet:',
+    '/api/catalog/movies?v=2&page=1 200: has only empty torrents arrays',
+    '/app-ads.txt 200: contains pub-2292299294214510',
+    '/terms/index/ 404: reaches a 200 page from /terms/ in at most one redirect',
+    '/title/movie/603 301: Location https://yify--v2.expo.app/title/movie/603-the-matrix starts with / or https://yify.expo.app/',
+  ]);
+});
+
+test('an unreachable origin reports network errors instead of throwing', async () => {
+  const {checkLiveWeb} = await checker;
+  const closed = createServer();
+  closed.listen(0, '127.0.0.1');
+  await once(closed, 'listening');
+  const origin = `http://127.0.0.1:${closed.address().port}`;
+  await new Promise((done) => closed.close(done));
+  const {failures, passed} = await checkLiveWeb(origin);
+  assert.deepEqual(passed, []);
+  assert.ok(failures.length > 10);
+  assert.ok(failures.every((failure) => failure.status === 'network error' || failure.status === undefined));
+});
+
+test('origins and arguments are validated', async () => {
+  const {checkLiveWeb, parseLiveArguments, torrentArraysEmpty} = await checker;
+  await assert.rejects(checkLiveWeb('http://yify.expo.app'), /--origin must use https/);
+  await assert.rejects(checkLiveWeb('https://yify.expo.app/yify/'), /--origin must be a bare origin/);
+  await assert.rejects(checkLiveWeb('yify.expo.app'), /--origin must be an absolute URL/);
+  assert.deepEqual(parseLiveArguments(['--origin', 'https://yify.expo.app']), {origin: 'https://yify.expo.app', preview: false});
+  assert.deepEqual(parseLiveArguments(['--origin', 'https://yify--v2.expo.app', '--preview']), {origin: 'https://yify--v2.expo.app', preview: true});
+  assert.equal(parseLiveArguments([]), null);
+  assert.equal(parseLiveArguments(['--preview']), null);
+  assert.equal(parseLiveArguments(['--origin']), null);
+  assert.equal(parseLiveArguments(['--origin', 'https://yify.expo.app', '--prod']), null);
+  assert.equal(torrentArraysEmpty({data: {movies: [{torrents: []}, {torrents: []}]}}), true);
+  assert.equal(torrentArraysEmpty({data: {movies: [{torrents: [{}]}]}}), false);
+  assert.equal(torrentArraysEmpty({torrents: null}), false);
+  assert.equal(torrentArraysEmpty([1, 'a', null]), true);
+});
