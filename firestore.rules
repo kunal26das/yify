@@ -39,10 +39,34 @@ service cloud.firestore {
              && (!('historyUpdatedAt' in data) || data.historyUpdatedAt is int);
     }
 
+    function withinSectionBudget(section, payload) {
+      return (section == 'watchlist' && payload.toUtf8().size() <= 400000)
+        || (section == 'diary' && payload.toUtf8().size() <= 800000)
+        || (section == 'lists' && payload.toUtf8().size() <= 300000)
+        || (section == 'recent' && payload.toUtf8().size() <= 150000)
+        || (section == 'preferences' && payload.toUtf8().size() <= 8000)
+        || (section == 'meta' && payload.toUtf8().size() <= 4000);
+    }
+
+    function isSectionPayload(section, data) {
+      return data.keys().hasOnly(['payload', 'schema'])
+        && data.keys().hasAll(['payload', 'schema'])
+        && data.schema == 1
+        && data.payload is string
+        && withinSectionBudget(section, data.payload);
+    }
+
     match /users/{uid} {
       allow read: if isOwner(uid) && !accountDeletionRequested(uid);
       allow create, update: if isOwner(uid) && !accountDeletionRequested(uid) && isSyncPayload(request.resource.data);
       allow delete: if isOwner(uid);
+
+      match /sections/{section} {
+        allow read: if isOwner(uid) && !accountDeletionRequested(uid);
+        allow create, update: if isOwner(uid) && !accountDeletionRequested(uid)
+          && isSectionPayload(section, request.resource.data);
+        allow delete: if isOwner(uid);
+      }
     }
 
     match /journals/{uid} {
