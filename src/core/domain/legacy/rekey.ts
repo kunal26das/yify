@@ -58,7 +58,12 @@ export function watchlistLegacyKeys(state: WatchlistState): LegacyKey[] {
   return legacyKeys([...Object.keys(state.entries), ...Object.keys(state.removed)]);
 }
 
+function hasKey(state: {entries: object; removed: object}, key: string): boolean {
+  return Object.hasOwn(state.entries, key) || Object.hasOwn(state.removed, key);
+}
+
 export function rekeyWatchlist(state: WatchlistState, legacy: LegacyKey, title: ResolvedTitle): WatchlistState {
+  if (!hasKey(state, legacy)) return state;
   return rekeyStamped<WatchlistEntry>(state.entries, state.removed, legacy, title, (entry) => entry.addedAt, Math.min,
     (_entry, addedAt, snapshot) => ({addedAt, snapshot}));
 }
@@ -68,6 +73,7 @@ export function recentLegacyKeys(state: RecentState): LegacyKey[] {
 }
 
 export function rekeyRecent(state: RecentState, legacy: LegacyKey, title: ResolvedTitle): RecentState {
+  if (!hasKey(state, legacy)) return state;
   const next = rekeyStamped<RecentEntry>(state.entries, state.removed, legacy, title, (entry) => entry.viewedAt, Math.max,
     (_entry, viewedAt, snapshot) => ({viewedAt, snapshot}));
   return {...next, clearedAt: state.clearedAt};
