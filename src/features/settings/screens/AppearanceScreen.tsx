@@ -65,7 +65,7 @@ function AccentSwatch({id, selected, locked, onPress}: {id: Accent; selected: bo
         style={[styles.center, {width: TARGET, height: TARGET}]}
       >
         <View style={[styles.center, {width: TARGET, height: TARGET, borderRadius: theme.shape.full, borderWidth: 2, borderColor: selected ? theme.colors.onSurface : 'transparent'}]}>
-          <View style={{width: SWATCH, height: SWATCH, borderRadius: theme.shape.full, backgroundColor: tokens.accents[id][theme.scheme].primary}}/>
+          <View style={{width: SWATCH, height: SWATCH, borderRadius: theme.shape.full, backgroundColor: tokens.accents[id][theme.scheme].primaryContainer}}/>
         </View>
         {locked ? (
           <View style={[styles.center, styles.lock, {width: LOCK_BADGE, height: LOCK_BADGE, borderRadius: theme.shape.full, backgroundColor: theme.colors.surfaceContainerHighest}]}>

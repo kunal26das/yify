@@ -93,6 +93,37 @@ test('an unknown Plus status is resolved before deciding', async () => {
   other.unmount();
 });
 
+function swatchColors(scheme) {
+  const kit = createKit();
+  const {tokens} = kit.load('src/core/ui/theme/tokens.ts');
+  const themeModule = kit.load('src/core/ui/theme/useTheme.ts');
+  const {AppearanceScreen} = kit.load('src/features/settings/screens/AppearanceScreen.tsx', {
+    '@/core/ui/theme/useTheme': themeModule,
+    '../public/preferences': {usePreferences: (select) => select(DEFAULTS), setPreference: spy()},
+    '@/features/monetization/public/plus': {
+      usePlus: () => ({status: 'free', entitlement: {billingIssue: false}, ensureKnown: spy(), openPaywall: spy()}),
+      effectiveAccent: ({fallback}) => fallback,
+    },
+  });
+  const theme = themeModule.createTheme(scheme, 'default');
+  const view = render(React.createElement(themeModule.ThemeContext.Provider, {value: theme}, React.createElement(AppearanceScreen)));
+  const colors = radios(view, 'Accent').map((swatch) => {
+    const [circle] = swatch.findAll((node) => node.type === 'View' && node.props.style?.width === 40 && node.props.style?.height === 40);
+    return circle.props.style.backgroundColor;
+  });
+  view.unmount();
+  return {colors, tokens};
+}
+
+test('accent swatches show each accent colour in both schemes, never the light scheme ink primary', () => {
+  for (const scheme of ['light', 'dark']) {
+    const {colors, tokens} = swatchColors(scheme);
+    assert.deepEqual(colors, ['default', 'accent1', 'accent2', 'accent3'].map((id) => tokens.accents[id][scheme].primaryContainer), scheme);
+    assert.equal(new Set(colors).size, 4, scheme);
+  }
+  assert.deepEqual(swatchColors('light').colors, ['#C8F03C', '#6BE4F2', '#E29AFF', '#0F131A']);
+});
+
 test('the captions switch sets trailerCaptions', () => {
   const {AppearanceScreen, setPreference} = loadAppearance();
   const view = render(React.createElement(AppearanceScreen));
