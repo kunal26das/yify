@@ -1,0 +1,14 @@
+{
+  "note": "synthetic",
+  "entries": {
+    "list_movies.json": "list_movies.json",
+    "list_movies.json?query_term=nothing": "list_movies.empty.json",
+    "movie_details.json?movie_id=8462": "movie_details.8462.json",
+    "movie_details.json?movie_id=5523": "movie_details.5523.json",
+    "movie_details.json?movie_id=404": "movie_details.missing.json",
+    "movie_details.json?movie_id=400": "error.json",
+    "movie_suggestions.json?movie_id=8462": "movie_suggestions.8462.json",
+    "movie_suggestions.json?movie_id=404": "movie_suggestions.missing.json",
+    "movie_parental_guides.json?movie_id=8462": "movie_parental_guides.8462.json"
+  }
+}

@@ -4,6 +4,7 @@ import {MAX_TMDB_ID, parseTitleKey} from '@/core/domain/keys';
 import type {OfferType, RegionCode} from '@/core/domain/providers';
 import {OFFER_TYPES} from '@/core/domain/providers';
 import type {DiscoverParams, DiscoverSort, SearchType} from '@/core/domain/search';
+import {BodyTooLargeError, declaredLength, readBytes, utf8} from './body';
 
 export type RequestErrorStatus = 400 | 404 | 405 | 413;
 
@@ -216,15 +217,21 @@ export function discoverParams(url: URL): {params: DiscoverParams; page: number}
   };
 }
 
-export async function readJsonBody(request: Request, maxBytes: number = MAX_BODY_BYTES): Promise<unknown> {
+export async function readJsonBody(request: Request, maxBytes: number = MAX_BODY_BYTES, signal?: AbortSignal): Promise<unknown> {
   const type = request.headers.get('content-type') ?? '';
   if (!/^application\/json(\s*;|$)/i.test(type.trim())) throw invalidRequest('Content-Type must be application/json.');
-  const declared = Number(request.headers.get('content-length') ?? '0');
-  if (Number.isFinite(declared) && declared > maxBytes) throw payloadTooLarge();
-  const text = await request.text();
-  if (new TextEncoder().encode(text).length > maxBytes) throw payloadTooLarge();
+  const declared = declaredLength(request.headers);
+  if (declared !== null && declared > maxBytes) throw payloadTooLarge();
+  let bytes: Uint8Array;
   try {
-    return JSON.parse(text);
+    bytes = await readBytes(request.body, maxBytes, signal);
+  } catch (error) {
+    if (signal?.aborted) throw signal.reason;
+    if (error instanceof BodyTooLargeError) throw payloadTooLarge();
+    throw invalidRequest('The body could not be read.');
+  }
+  try {
+    return JSON.parse(utf8(bytes));
   } catch {
     throw invalidRequest('The body is not valid JSON.');
   }

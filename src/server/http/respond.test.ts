@@ -1,13 +1,18 @@
 import assert from 'node:assert/strict';
 import {afterEach, beforeEach, test} from 'node:test';
+import type {FetchStub} from '@/server/testing/fetchStub';
+import {resetServerState, stubFetch} from '@/server/testing/fetchStub';
 import {UpstreamError} from '@/server/tmdb/client';
 import {invalidRequest, notFound} from './params';
-import {KB, preflight, publicHost, withApi} from './respond';
+import {KB, methodNotAllowed, preflight, publicHost, withApi, withBytes} from './respond';
+import {recordUpstream} from './upstream';
 
 const originalLog = console.log;
 let lines: Record<string, unknown>[] = [];
+let stub: FetchStub | null = null;
 
 beforeEach(() => {
+  resetServerState();
   lines = [];
   console.log = (line: string) => {
     lines.push(JSON.parse(line));
@@ -16,6 +21,8 @@ beforeEach(() => {
 
 afterEach(() => {
   console.log = originalLog;
+  stub?.restore();
+  stub = null;
 });
 
 function request(path = '/api/v2/home', headers: Record<string, string> = {}): Request {
@@ -36,7 +43,78 @@ test('a result becomes JSON with the cache policy, the source header and one log
   assert.equal(response.headers.get('access-control-allow-origin'), null);
   assert.deepEqual(await response.json(), {v: 2, host: 'yify.expo.app', region: 'IN'});
   assert.equal(lines.length, 1);
-  assert.deepEqual({...lines[0], ms: 0}, {t: 'api', route: 'home', status: 200, ms: 0, source: 'fixture', colo: 'bom'});
+  assert.deepEqual({...lines[0], ms: 0}, {t: 'api', route: 'home', status: 200, ms: 0, source: 'fixture', colo: 'bom', upstream: []});
+});
+
+test('the log line lists the upstream calls, and a last-good result switches to the lastGood policy', async () => {
+  const route = withApi('title', {deadlineMs: 1000, maxBytes: KB}, async ({budget}) => {
+    recordUpstream(budget, {host: 'tmdb', status: 503, ms: 12});
+    return {body: {v: 2}, policy: 'detail', source: 'last-good'};
+  });
+  const response = await route(request('/api/v2/title/movie/603', {'eas-colo': 'sin'}), {});
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('x-yify-source'), 'last-good');
+  assert.equal(response.headers.get('cache-control'), 'public, max-age=60, s-maxage=60');
+  assert.deepEqual({...lines[0], ms: 0}, {t: 'api', route: 'title', status: 200, ms: 0, source: 'last-good', colo: 'sin',
+    upstream: [{host: 'tmdb', status: 503, ms: 12}]});
+  const health = await withApi('health', {deadlineMs: 1000, maxBytes: KB}, async () => ({body: {v: 2}, policy: 'private', source: 'last-good'}))(request(), {});
+  assert.equal(health.headers.get('cache-control'), 'private, no-store');
+});
+
+function bytesStream(...chunks: number[][]): ReadableStream<Uint8Array> {
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(Uint8Array.from(chunk));
+      controller.close();
+    },
+  });
+}
+
+test('binary results stream their body with the content type, the declared length and the policy', async () => {
+  const route = withBytes('img', {deadlineMs: 1000, maxBytes: KB, pool: 'img'}, async () => ({
+    body: bytesStream([1, 2], [3]), length: 3, contentType: 'image/png', policy: 'image',
+  }));
+  const response = await route(request('/api/v2/img/w342/abcdef.png'), {});
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'image/png');
+  assert.equal(response.headers.get('content-length'), '3');
+  assert.equal(response.headers.get('cache-control'), 'public, max-age=31536000, s-maxage=31536000, immutable');
+  assert.deepEqual([...new Uint8Array(await response.arrayBuffer())], [1, 2, 3]);
+  const unknown = await withBytes('img', {deadlineMs: 1000, maxBytes: KB, pool: 'img'}, async () => ({
+    body: bytesStream([4]), length: null, contentType: 'image/jpeg', policy: 'image',
+  }))(request('/api/v2/img/w342/abcdef.jpg'), {});
+  assert.equal(unknown.headers.get('content-length'), null);
+  assert.deepEqual([...new Uint8Array(await unknown.arrayBuffer())], [4]);
+});
+
+test('internal errors and TMDB auth failures post one Sentry event each on public hosts', async () => {
+  const posted: string[] = [];
+  stub = stubFetch(async (input) => {
+    posted.push((await input.text()).split('\n')[2]);
+    return new Response('{}');
+  });
+  const crash = withApi('home', {deadlineMs: 1000, maxBytes: KB}, async () => {
+    throw new TypeError('bug');
+  });
+  assert.equal((await crash(request('/api/v2/home', {'x-forwarded-host': 'yify.expo.app'}), {})).status, 500);
+  const auth = withApi('title', {deadlineMs: 1000, maxBytes: KB}, async ({budget}) => {
+    budget.authFailed = true;
+    throw new UpstreamError('auth', 401, null);
+  });
+  assert.equal((await auth(request('/api/v2/title/movie/603', {'x-forwarded-host': 'yify--v2.expo.app'}), {})).status, 502);
+  assert.equal((await auth(request('/api/v2/title/movie/603'), {})).status, 502);
+  assert.deepEqual(posted.map((line) => {
+    const event = JSON.parse(line);
+    return [event.message.formatted, event.environment, event.tags.route];
+  }), [['internal', 'production', 'home'], ['tmdb_auth', 'preview', 'title']]);
+});
+
+test('wrong methods answer the 405 envelope with Allow and no-store', async () => {
+  const response = methodNotAllowed('GET');
+  assert.equal(response.status, 405);
+  assert.equal(response.headers.get('allow'), 'GET, HEAD, OPTIONS');
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await response.json(), {error: {code: 'method_not_allowed', message: 'The method is not allowed.'}});
 });
 
 test('request errors map to the envelope with the error cache policy', async () => {

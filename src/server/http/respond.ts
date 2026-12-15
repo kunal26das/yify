@@ -1,10 +1,16 @@
 import {SITE_ORIGIN} from '@/core/config/app';
 import type {ApiErrorBody, ApiErrorCode} from '@/core/domain/api';
-import type {FetchBudget} from '@/server/tmdb/client';
-import {createFetchBudget, UpstreamError} from '@/server/tmdb/client';
+import type {AdmissionPool} from './admission';
+import {createAdmission} from './admission';
 import type {CachePolicyName} from './cachePolicy';
 import {CACHE_POLICIES, errorCacheControl} from './cachePolicy';
-import {RequestError} from './params';
+import {clock} from './clock';
+import {assertActive, DeadlineError, startDeadline} from './deadline';
+import {logLine} from './log';
+import {MAX_BODY_BYTES, readJsonBody, RequestError} from './params';
+import {reportServerEvent} from './report';
+import type {FetchBudget} from './upstream';
+import {createFetchBudget, UpstreamError} from './upstream';
 
 export type RouteName = 'home' | 'discover' | 'search' | 'title' | 'season' | 'person' | 'genres' | 'regions'
   | 'providers' | 'availability' | 'find' | 'legacy-movie' | 'resolve' | 'geo' | 'health' | 'img';
@@ -18,6 +24,7 @@ export interface ApiContext {
   signal: AbortSignal;
   budget: FetchBudget;
   publicHost: string;
+  body: unknown;
 }
 
 export interface ApiResult {
@@ -27,10 +34,19 @@ export interface ApiResult {
   source?: ResponseSource;
 }
 
+export interface BytesResult {
+  body: ReadableStream<Uint8Array>;
+  length: number | null;
+  contentType: string;
+  policy: CachePolicyName;
+  source?: ResponseSource;
+}
+
 export interface ApiOptions {
   deadlineMs: number;
   maxBytes: number;
   cost?: (context: ApiContext) => number;
+  pool?: AdmissionPool;
 }
 
 export type ApiHandler = (request: Request, params: Record<string, string>) => Promise<Response>;
@@ -46,12 +62,27 @@ export interface ApiFailure {
   retryAfterSeconds?: number;
 }
 
-class DeadlineError extends Error {
-  constructor() {
-    super('The handler deadline passed.');
-    this.name = 'DeadlineError';
+export class RateLimitedError extends Error {
+  readonly retryAfterSeconds: number;
+
+  constructor(retryAfterSeconds: number) {
+    super('Too many requests.');
+    this.name = 'RateLimitedError';
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
+
+class OversizeError extends Error {
+  readonly bytes: number;
+
+  constructor(bytes: number) {
+    super('The response is larger than the cap.');
+    this.name = 'OversizeError';
+    this.bytes = bytes;
+  }
+}
+
+export {DeadlineError};
 
 export function publicHost(request: Request): string {
   const forwarded = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim().toLowerCase();
@@ -72,6 +103,9 @@ export function failureFor(error: unknown): ApiFailure {
     return {status: 504, code: 'upstream_timeout', message: 'The request took too long.', retryAfterSeconds: 10};
   }
   if (error instanceof RequestError) return {status: error.status, code: error.code, message: error.message};
+  if (error instanceof RateLimitedError) {
+    return {status: 429, code: 'rate_limited', message: 'Too many requests.', retryAfterSeconds: clampRetry(error.retryAfterSeconds, 1)};
+  }
   if (error instanceof UpstreamError) {
     switch (error.failure) {
       case 'not_found':
@@ -101,79 +135,135 @@ export function errorResponse(failure: ApiFailure): Response {
   return new Response(JSON.stringify(body), {status: failure.status, headers});
 }
 
-function jsonResponse(status: number, text: string, policy: CachePolicyName, source: ResponseSource): Response {
-  return new Response(text, {
-    status,
-    headers: {
-      'Content-Type': JSON_TYPE,
-      'X-Content-Type-Options': 'nosniff',
-      'Cache-Control': CACHE_POLICIES[policy],
-      'X-Yify-Source': source,
-    },
-  });
+function successHeaders(contentType: string, policy: CachePolicyName, source: ResponseSource): Record<string, string> {
+  return {
+    'Content-Type': contentType,
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': CACHE_POLICIES[policy === 'private' || source !== 'last-good' ? policy : 'lastGood'],
+    'X-Yify-Source': source,
+  };
 }
 
-function log(entry: Record<string, unknown>): void {
-  console.log(JSON.stringify(entry));
+interface Rendered {
+  response: Response;
+  source: ResponseSource;
+}
+
+function renderJson(result: ApiResult, options: ApiOptions): Rendered {
+  const text = JSON.stringify(result.body);
+  const bytes = byteLength(text);
+  if (bytes > options.maxBytes) throw new OversizeError(bytes);
+  const source = result.source ?? 'upstream';
+  return {response: new Response(text, {status: result.status ?? 200, headers: successHeaders(JSON_TYPE, result.policy, source)}), source};
+}
+
+function renderBytes(result: BytesResult): Rendered {
+  const source = result.source ?? 'upstream';
+  const headers = successHeaders(result.contentType, result.policy, source);
+  if (result.length !== null) headers['Content-Length'] = String(result.length);
+  return {response: new Response(result.body, {status: 200, headers}), source};
+}
+
+async function bodyWithinDeadline(request: Request, signal: AbortSignal, release: () => void): Promise<unknown> {
+  signal.addEventListener('abort', release, {once: true});
+  try {
+    return await readJsonBody(request, MAX_BODY_BYTES, signal);
+  } finally {
+    signal.removeEventListener('abort', release);
+  }
+}
+
+async function admitted<T>(request: Request, context: ApiContext, options: ApiOptions, run: () => Promise<T>): Promise<T> {
+  const admission = createAdmission();
+  const pool = options.pool ?? 'json';
+  const entry = admission.acquire(request, pool, 1);
+  if (!entry.allowed) throw new RateLimitedError(entry.retryAfter);
+  try {
+    if (request.method === 'POST') context.body = await bodyWithinDeadline(request, context.signal, entry.release);
+    const extra = Math.max(0, (options.cost?.(context) ?? 1) - 1);
+    const rest = extra > 0 ? admission.acquire(request, pool, extra) : null;
+    if (rest !== null && !rest.allowed) throw new RateLimitedError(rest.retryAfter);
+    try {
+      return await run();
+    } finally {
+      if (rest !== null && rest.allowed) rest.release();
+    }
+  } finally {
+    entry.release();
+  }
+}
+
+function serve<T>(route: RouteName, options: ApiOptions, handler: (context: ApiContext) => Promise<T>,
+  render: (result: T) => Rendered): ApiHandler {
+  return async (request, params) => {
+    const started = clock().now();
+    const budget = createFetchBudget();
+    const deadline = startDeadline(options.deadlineMs, request.signal);
+    const context: ApiContext = {
+      request,
+      url: new URL(request.url),
+      params,
+      signal: deadline.signal,
+      budget,
+      publicHost: publicHost(request),
+      body: undefined,
+    };
+    let response: Response;
+    let source: ResponseSource | null = null;
+    let failure: ApiFailure | null = null;
+    try {
+      const work = admitted(request, context, options, async () => {
+        assertActive(context.signal);
+        return await handler(context);
+      });
+      work.catch(() => undefined);
+      const rendered = render(await Promise.race([work, deadline.expired]));
+      response = rendered.response;
+      source = rendered.source;
+    } catch (error) {
+      failure = failureFor(deadline.isExpired() ? new DeadlineError() : error);
+      if (error instanceof OversizeError) logLine({t: 'api', route, alert: 'oversize', bytes: error.bytes});
+      else if (failure.code === 'internal') logLine({t: 'api', route, alert: 'internal', error: error instanceof Error ? error.name : 'unknown'});
+      response = errorResponse(failure);
+    } finally {
+      deadline.dispose();
+    }
+    const colo = request.headers.get('eas-colo');
+    const forwardedHost = request.headers.get('x-forwarded-host');
+    const reports: Promise<boolean>[] = [];
+    if (failure?.code === 'internal') reports.push(reportServerEvent('internal', {route, colo, forwardedHost}));
+    if (budget.authFailed) reports.push(reportServerEvent('tmdb_auth', {route, colo, forwardedHost}));
+    await Promise.all(reports);
+    logLine({t: 'api', route, status: response.status, ms: clock().now() - started, source, colo, upstream: budget.calls});
+    return response;
+  };
 }
 
 export function withApi(route: RouteName, options: ApiOptions, handler: (context: ApiContext) => Promise<ApiResult>): ApiHandler {
-  return async (request, params) => {
-    const started = Date.now();
-    const controller = new AbortController();
-    let expired = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const deadline = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => {
-        expired = true;
-        controller.abort();
-        reject(new DeadlineError());
-      }, options.deadlineMs);
-    });
-    const relay = () => controller.abort();
-    request.signal?.addEventListener('abort', relay);
-    let response: Response;
-    let source: ResponseSource | null = null;
-    try {
-      const context: ApiContext = {
-        request,
-        url: new URL(request.url),
-        params,
-        signal: controller.signal,
-        budget: createFetchBudget(),
-        publicHost: publicHost(request),
-      };
-      const work = Promise.resolve().then(() => handler(context));
-      work.catch(() => undefined);
-      const result = await Promise.race([work, deadline]);
-      const text = JSON.stringify(result.body);
-      if (byteLength(text) > options.maxBytes) {
-        log({t: 'api', route, alert: 'oversize', bytes: byteLength(text)});
-        response = errorResponse(failureFor(null));
-      } else {
-        source = result.source ?? 'upstream';
-        response = jsonResponse(result.status ?? 200, text, result.policy, source);
-      }
-    } catch (error) {
-      const failure = failureFor(expired ? new DeadlineError() : error);
-      if (failure.code === 'internal') log({t: 'api', route, alert: 'internal', error: error instanceof Error ? error.name : 'unknown'});
-      response = errorResponse(failure);
-    } finally {
-      clearTimeout(timer);
-      request.signal?.removeEventListener('abort', relay);
-    }
-    log({t: 'api', route, status: response.status, ms: Date.now() - started, source, colo: request.headers.get('eas-colo')});
-    return response;
-  };
+  return serve(route, options, handler, (result) => renderJson(result, options));
+}
+
+export function withBytes(route: RouteName, options: ApiOptions, handler: (context: ApiContext) => Promise<BytesResult>): ApiHandler {
+  return serve(route, options, handler, renderBytes);
+}
+
+function allowed(allow: 'GET' | 'POST'): string {
+  return allow === 'GET' ? 'GET, HEAD, OPTIONS' : 'POST, OPTIONS';
 }
 
 export function preflight(allow: 'GET' | 'POST'): Response {
   return new Response(null, {
     status: 204,
     headers: {
-      'Allow': `${allow}, OPTIONS`,
+      'Allow': allowed(allow),
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
     },
   });
+}
+
+export function methodNotAllowed(allow: 'GET' | 'POST'): Response {
+  const response = errorResponse({status: 405, code: 'method_not_allowed', message: 'The method is not allowed.'});
+  response.headers.set('Allow', allowed(allow));
+  return response;
 }
