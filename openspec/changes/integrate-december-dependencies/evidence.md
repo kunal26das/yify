@@ -57,6 +57,42 @@ Read-only API 37 (16 KB pages) and API 25 emulators installed the APK, logged `E
 
 The emulator's HTTP proxy option did not carry Wi-Fi traffic, so the API 37 emulator was online without the intended host filter for about a minute, and the API 25 emulator for about a minute before the adult gate because `svc wifi disable` needs root on that image. In those windows the app checked for an update for runtime 1.8.34 (none exists), loaded the catalog and, on API 37, uploaded a batch of Firebase transport events. Sentry has no events or release for 1.8.34, and the API 25 Sentry outbox was empty with one Firebase transport event still queued.
 
+## Follow-up, 2026-12-22
+
+GitHub opened alerts #225 and #226 on 16 December for [GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6), a ReDoS in semver's range parsing, so the change covers 66 alerts from 39 advisories against nine packages. On 21 December GitHub narrowed the glob advisory to 14.0.0 to 14.0.5 and withdrew its two alerts, which leaves 64 open. It also revised the plist advisory that day and dismissed its one root alert automatically.
+
+| Lockfile | Copy | Declared by | Now | Through |
+| --- | --- | --- | --- | --- |
+| root | 5.7.2 | tiny-async-pool, `^5.5.0` | 5.7.3 | re-resolved lock entry |
+| root | 6.3.1 | `^6.2.0` and `^6.3.1` | 6.3.2 | re-resolved lock entry |
+| root | 7.8.5 | `^7.1.3` to `^7.7.4` | 7.8.6 | re-resolved lock entry |
+| root | 7.7.4 | `app-builder-lib` 26.18.0, `~7.7.3` | 7.8.6 | `**/app-builder-lib/semver` |
+| release | 7.5.2 | `@expo/eas-json` 27.11.0, exactly | 7.8.6 | `**/@expo/eas-json/semver` |
+| release | 7.5.4 | EAS CLI 27.11.0, exactly | 7.8.6 | `**/eas-cli/semver` |
+
+7.8.6 is the newest 7.x release. The root lockfile changes only those semver entries, and the release lockfile also drops lru-cache 6 and yallist 4. The pin review lists the release notes read between 7.5.2 and 7.8.6 and the ranges and versions the three consumers parse. None of them sets `includePrerelease`, and for each replaced copy and its replacement, 3,309 range strings and 671 versions give the same results; the only difference the comparison finds is `1.x.3`, which 7.8.4 rejects and no consumer parses.
+
+The release glob override is now `**/mv/rimraf/glob`, so it applies only to the rimraf 2.4.5 under bunyan's mv. A reinstall from scratch leaves `release/yarn.lock` byte-identical, and that rimraf still gets glob 15.0.5.
+
+The EAS archive test makes a fixture directory read-only (0555) before EAS CLI's `makeProjectTarballAsync` copies it, checks that the copy kept the mode, and asserts that the archive holds the directory as 0755; it no longer calls tar itself. Tar 8 write entries have no `stat`, so EAS CLI's `onWriteEntry` hook no longer sets the write bit, and `portable: true` in the same call does: with `portable: false`, tar 8.1.9 archives the directory as 0555.
+
+The revised plist advisory lists plist before 5.0.1, which matches the 3.x copies by range only. The flaw is in the binary parser that plist added in 5.0.0, and 3.x parses only XML, so the copies stay on 3.x, as the pin review explains.
+
+Recomputing each of the 64 open alerts against the committed lockfiles matches 0 on this head, 2 (the semver alerts) on `d92da44` and 64 on `3c6d6c1`. Neither lockfile has a version inside the full GitHub records of the 39 advisories, and of the 241 npm advisories updated since 1 December only the plist advisory matches. After deleting both `node_modules` directories, frozen installs left `yarn.lock` at SHA-256 `da99bdb85d56df6c79f18140aaf0d6ce648e702ad740e3343149fc8794ac4074` and `release/yarn.lock` at `f62dc85e75e92d13a0e0767a21b6e6cc490066fd7db312cfc6d182972f1c2f5d`, and postinstall again reported `Expo RN 0.88.2 compatibility: 2 applied, 105 verified.`
+
+Exact pins, typecheck, `yarn test` (2,481 of 2,482 app tests with the existing artifact-dependent skip, plus 51 workspace tests), the update channel, both web exports and their checks, the release console's typecheck, 155 tests and build, and `openspec validate --all --strict` pass. The online Expo doctor does not. Expo 58.1.4, published on 16 December after the last CI run, moved SDK 58's recommendations. The patch releases inside installed minors (Expo itself, expo-background-task, expo-blur, expo-notifications, Expo Router, expo-task-manager and expo-updates) are listed for a coordinated update, but two findings are rejected:
+
+- `Unreviewed Expo dependency: @expo/ui@58.1.2; expected ~58.2.0.` 58.2.0 is a minor release that changes Android and iOS sources and adds `androidx.activity:activity-compose` 1.10.1 to the guarded `android/build.gradle`.
+- `Unreviewed Expo dependency: react-native-worklets@0.14.0; expected 0.13.3.` The reviewed deviation names 0.13.0. 0.13.2 and 0.13.3 carry native fixes that the 0.14 line released as 0.14.1 and 0.14.2, so 0.14.0 lacks them.
+
+Neither is aligned here; task 3.6 tracks them.
+
+### Deferred
+
+- The three Babel 7 compatibility records in `scripts/dependency-pin-reviews.json`, for the `babel7` alias (7.29.13), `@babel/helper-create-regexp-features-plugin` (7.29.14) and regjsparser (0.14.1), still name Expo 58.0.26, Babel 8.1.3 and the registry of 24 November. This branch has Expo 58.1.3 and Babel 8.1.4, and the registry now has Babel 7.29.21 and 8.1.9, the helper 7.29.20 and 8.1.9, and regjsparser 1.0.2, so the dependency watch reports all three for review. They are left as they are.
+- The EAS CLI minimatch record names minimatch 11.0.13. Versions 11.0.14 to 11.0.21 were published from 17 to 21 December, so the watch reports it for review as well.
+- plist 3.x, as above.
+
 ## Not done here
 
 No store build, submission, OTA update or deployment. iOS needs a CocoaPods regeneration and simulator builds before any iOS build or update for runtime 1.8.34.

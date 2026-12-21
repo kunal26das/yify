@@ -10,16 +10,20 @@
 
 ## 2. Security
 
-- [x] 2.1 Remove every version inside the 64 open alerts' ranges from both lockfiles with in-range re-resolution or exact consumer-scoped overrides; recomputing each live alert gives 0 of 64 on the branch and 64 of 64 on main.
+- [x] 2.1 Remove every version inside the ranges of the 66 alerts from 39 advisories from both lockfiles with in-range re-resolution or exact consumer-scoped overrides; recomputing the 64 alerts still open gives 0 of 64 on the branch and 64 of 64 on main, and GitHub withdrew the two glob alerts.
 - [x] 2.2 Exercise each override at runtime: Electron Builder packaging and the packaged ASAR, a node-gyp 13 addon loaded in Electron, an EAS project archive of the repository through tar 8, websocket round trips and EAS logging through rimraf.
-- [x] 2.3 Record the advisories, API review and proofs in the pin review, and keep the EAS minimatch 5.1.9 watcher record current.
+- [x] 2.3 Record the advisories, API review and proofs in the pin review, and update the EAS minimatch 5.1.9 watcher record to the registry of 16 December.
+- [x] 2.4 Move every semver copy to a release fixed for GHSA-rfgr-cjwv-66j6: 5.7.3, 6.3.2 and 7.8.6 inside the declared ranges, and 7.8.6 for `app-builder-lib`, `@expo/eas-json` and EAS CLI through exact scoped overrides, after comparing range and version parsing across the replaced releases.
+- [x] 2.5 Scope the release glob override to the rimraf under mv with an unchanged lockfile, and test the writable archive directory through EAS CLI's own tar call.
 
 ## 3. Verification
 
-- [x] 3.1 Pass local gates: frozen installs, exact pins, typecheck, app and workspace tests, update channel, reviewed Expo doctor, both web exports and a blocked-network browser check, the release console and strict specs.
+- [x] 3.1 On 16 December, pass local gates: frozen installs, exact pins, typecheck, app and workspace tests, update channel, reviewed Expo doctor, both web exports and a blocked-network browser check, the release console and strict specs.
 - [x] 3.2 Build a debug-signed Android release APK and AAB locally, pass the R8 and native-library checks and launch it on API 37 and API 25 emulators.
 - [ ] 3.3 Pass the required checks and compile-only Android QA on the final PR head.
 - [ ] 3.4 Merge, confirm each proposal's pin on main and close #1121–#1128 as superseded.
+- [x] 3.5 On 22 December, pass frozen installs that leave both lockfiles unchanged, exact pins, typecheck, app and workspace tests, the update channel, both web export checks, the release console and strict specs.
+- [ ] 3.6 Align with or review Expo 58.1.4's SDK 58 recommendations, which the reviewed doctor rejects for `@expo/ui` (`~58.2.0`) and Worklets (`0.13.3`), and pass the online doctor.
 
 ## 4. Remaining gates
 
