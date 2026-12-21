@@ -165,17 +165,28 @@ test('EAS build jobs retain validation, defaults and unknown-field sanitization'
 
 test('EAS project archives keep the project prefix, links, writable directories and metadata through its installed tar dependency', async (t) => {
     const root = mkdtempSync(join(tmpdir(), 'eas-archive-'));
-    t.after(() => rmSync(root, {recursive: true, force: true}));
     const source = join(root, 'source');
-    mkdirSync(join(source, 'src'), {recursive: true});
+    const assets = join(source, 'assets');
+    mkdirSync(assets, {recursive: true});
+    t.after(() => {
+        chmodSync(assets, 0o755);
+        rmSync(root, {recursive: true, force: true});
+    });
+    mkdirSync(join(source, 'src'));
     mkdirSync(join(source, '.git'));
     writeFileSync(join(source, 'app.json'), '{}');
     writeFileSync(join(source, 'src/index.ts'), 'export {};\n');
     writeFileSync(join(source, '.git/HEAD'), 'ref: refs/heads/main\n');
     symlinkSync('src/index.ts', join(source, 'entry.ts'));
+    chmodSync(assets, 0o555);
     const {makeProjectTarballAsync, makeProjectMetadataFileAsync} = easRequire('eas-cli/build/build/utils/repository');
-    const tarball = await makeProjectTarballAsync({makeShallowCopyAsync: async (destination: string) => cpSync(source, destination, {recursive: true, verbatimSymlinks: true})});
+    const copiedModes: number[] = [];
+    const tarball = await makeProjectTarballAsync({makeShallowCopyAsync: async (destination: string) => {
+        cpSync(source, destination, {recursive: true, verbatimSymlinks: true});
+        copiedModes.push(statSync(join(destination, 'assets')).mode & 0o777);
+    }});
     t.after(() => rmSync(tarball.path, {force: true}));
+    assert.deepEqual(copiedModes, [0o555]);
     assert.equal(statSync(tarball.path).size, tarball.size);
     const metadata = await makeProjectMetadataFileAsync(tarball.path);
     t.after(() => rmSync(metadata.path, {force: true}));
@@ -184,22 +195,10 @@ test('EAS project archives keep the project prefix, links, writable directories 
     const entries = new Map<string, {type: string, mode?: number, linkpath?: string}>();
     await tar.list({file: tarball.path, onentry: (entry: {path: string, type: string, mode?: number, linkpath?: string}) => { entries.set(entry.path, {type: entry.type, mode: entry.mode, linkpath: entry.linkpath}); }});
     assert.deepEqual(entries.get('project/src/'), {type: 'Directory', mode: 0o755, linkpath: undefined});
+    assert.deepEqual(entries.get('project/assets/'), {type: 'Directory', mode: 0o755, linkpath: undefined});
     assert.equal(entries.get('project/entry.ts')?.type, 'SymbolicLink');
     assert.equal(entries.get('project/entry.ts')?.linkpath, 'src/index.ts');
     assert.equal(entries.get('project/.git/HEAD')?.type, 'File');
-    const locked = join(root, 'locked');
-    mkdirSync(join(locked, 'assets'), {recursive: true});
-    writeFileSync(join(locked, 'assets/icon.png'), 'icon');
-    chmodSync(join(locked, 'assets'), 0o555);
-    const archive = join(root, 'locked.tar.gz');
-    try {
-        await tar.create({cwd: locked, file: archive, prefix: 'project', gzip: true, portable: true, onWriteEntry(entry: {type: string, stat?: {mode: number}}) { if (entry.type === 'Directory' && entry.stat) entry.stat.mode |= 0o200; }}, ['.']);
-    } finally {
-        chmodSync(join(locked, 'assets'), 0o755);
-    }
-    const modes = new Map<string, number | undefined>();
-    await tar.list({file: archive, onentry: (entry: {path: string, mode?: number}) => { modes.set(entry.path, entry.mode); }});
-    assert.equal(modes.get('project/assets/'), 0o755);
 });
 
 test('EAS logging loads bunyan, whose log rotation removes paths through rimraf without glob expansion', async (t) => {
