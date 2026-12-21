@@ -48,6 +48,6 @@
     "**/@expo/config/glob": "14.0.6",
     "**/sucrase/glob": "14.0.6",
     "**/@oclif/core/minimatch": "11.0.13",
-    "**/rimraf/glob": "15.0.5"
+    "**/mv/rimraf/glob": "15.0.5"
   }
 }
