@@ -174,6 +174,7 @@
     "**/app-builder-lib/@electron/asar": "4.3.4",
     "**/app-builder-lib/@electron/universal": "3.0.6",
     "**/app-builder-lib/tar": "8.1.9",
+    "**/app-builder-lib/semver": "7.8.6",
     "**/@electron/rebuild/node-gyp": "13.2.0",
     "**/@sentry/bundler-plugins/glob": "14.0.6"
   },

@@ -48,6 +48,8 @@
     "**/@expo/config/glob": "14.0.6",
     "**/sucrase/glob": "14.0.6",
     "**/@oclif/core/minimatch": "11.0.13",
-    "**/mv/rimraf/glob": "15.0.5"
+    "**/mv/rimraf/glob": "15.0.5",
+    "**/@expo/eas-json/semver": "7.8.6",
+    "**/eas-cli/semver": "7.8.6"
   }
 }
