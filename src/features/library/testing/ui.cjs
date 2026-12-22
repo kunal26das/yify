@@ -39,7 +39,13 @@ function libraryUi(options = {}) {
   const preferences = subscribable({recentPaused: false, ...options.preferences});
   const session = {ready: true, signingIn: false, available: false, account: null, error: null, ...options.session};
   const route = {pathname: options.pathname ?? '/library', params: options.params ?? {}};
-  const realPlus = kit.load('src/features/monetization/public/plus.ts');
+  const realPlus = kit.load('src/features/monetization/public/plus.ts', {
+    '../plus/plusRuntime': {
+      plusController: () => {
+        throw new Error('library UI tests replace usePlus and openPaywall, so they never reach the Plus runtime');
+      },
+    },
+  });
   const ensureKnown = spy(() => Promise.resolve(status.get() === 'plus' ? 'plus' : 'free'));
   const plusModule = {
     ...realPlus,
