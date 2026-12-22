@@ -12,7 +12,6 @@ import {titlePath} from '@/server/tmdb/project';
 export const LOOKUP_BUDGET_MS = 5000;
 
 export const APP_REDIRECTS: Readonly<Record<string, string>> = {
-  '/guide': '/',
   '/anime': '/',
   '/watchlist': '/library',
   '/history': '/library/recent',

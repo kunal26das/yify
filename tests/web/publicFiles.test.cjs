@@ -31,3 +31,20 @@ test('the manifest is rooted at / with Search and Library shortcuts and existing
   assert.deepEqual(manifest.icons.map((icon) => icon.purpose), ['any', 'any', 'maskable']);
   assert.equal(JSON.stringify(manifest).includes('history'), false);
 });
+
+test('the guide is a v2 static page: identical folder twin, brand and legal styles, stamped app name, guide canonical', () => {
+  const {appName} = JSON.parse(read('config/brand.json'));
+  const page = read('public/guide.html');
+  assert.equal(read('public/guide/index.html'), page);
+  assert.match(page, /<link rel="canonical" href="https:\/\/yify\.expo\.app\/guide\.html">/);
+  assert.match(page, /<link rel="stylesheet" href="\/brand\.css">\s*<link rel="stylesheet" href="\/legal\.css">/);
+  assert.equal(page.match(/<title>([^<]*)<\/title>/)[1], `How ${appName} works · ${appName}`);
+  const unstamped = page.replace(/<title>[^<]*<\/title>/, '').replaceAll(`<span class="app-name">${appName}</span>`, '');
+  assert.equal(new RegExp(`\\b${appName}\\b`).test(unstamped), false);
+  assert.match(page, /\bid="journal"/);
+  for (const [, href] of page.matchAll(/\bhref="([^"]*)"/g)) {
+    assert.match(href, /^(?:\/|#|https:\/\/|mailto:)/, href);
+    const file = href.split(/[?#]/)[0];
+    if (/^\/[^/].*\.[a-z]+$/.test(file)) assert.ok(fs.existsSync(path.join(root, 'public', file)), href);
+  }
+});

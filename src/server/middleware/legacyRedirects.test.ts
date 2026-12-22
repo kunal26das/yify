@@ -145,6 +145,14 @@ test('app redirects answer with relative, ungrouped locations that keep the quer
   assert.deepEqual(LEGACY_REDIRECT_PATTERNS, [...exact.flatMap((path) => [path, `${path}/`]), '/movie/[id]', '/show/[imdbId]']);
 });
 
+test('the middleware leaves /guide and /guide/ to the static guide page', async () => {
+  const calls = upstream();
+  for (const path of ['/guide', '/guide/', '/guide?ref=support', '/guide.html']) assert.equal(await location(path), undefined, path);
+  assert.equal(LEGACY_REDIRECT_PATTERNS.some((pattern) => pattern.startsWith('/guide')), false);
+  assert.equal(CONFIG_REDIRECTS.find((redirect) => redirect.source === '/guide')?.destination, 'https://yify.expo.app/guide.html');
+  assert.equal(calls.urls.length, 0);
+});
+
 test('a trailing slash reaches the same redirect instead of the grouped config redirect', async () => {
   const calls = upstream();
   for (const [source, destination] of Object.entries(APP_REDIRECTS)) {
