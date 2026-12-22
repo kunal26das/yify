@@ -16,7 +16,7 @@ import {TMDB_PUBLIC_KEY} from '@/server/tmdb/key';
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const ORIGIN = 'https://yify.expo.app';
 const ENVIRONMENT_SENTINEL = 'p1-sentinel-environment-credential';
-const FIXTURE_DIRS = ['src/server/tmdb/fixtures', 'src/server/legacy/yts/fixtures', 'src/server/fixtures/v2', 'src/server/sources/fixtures'];
+const FIXTURE_DIRS = ['src/server/tmdb/fixtures', 'src/server/fixtures/v2', 'src/server/sources/fixtures'];
 const CONSOLE_METHODS = ['log', 'info', 'warn', 'error', 'debug'] as const;
 
 type Handler = (request: Request, params: Record<string, string>) => Response | Promise<Response>;

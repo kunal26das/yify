@@ -4,8 +4,6 @@ import {join} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
 export const FIXTURE_DIR = fileURLToPath(new URL('../../src/server/tmdb/fixtures/', import.meta.url));
-export const LEGACY_FIXTURE_DIR = fileURLToPath(new URL('../../src/server/legacy/yts/fixtures/', import.meta.url));
-export const LEGACY_PREFIX = '/api/v2/';
 export const TODAY = 'TODAY';
 export const DEFAULT_PORT = 8799;
 export const NOT_FOUND_BODY = {success: false, status_code: 34, status_message: 'The resource you requested could not be found.'};
@@ -75,41 +73,6 @@ export function createTmdbHandler(options = {}) {
   };
 }
 
-export function legacyFixtureKey(input) {
-  const url = new URL(String(input), 'http://127.0.0.1');
-  const endpoint = url.pathname.slice(url.pathname.lastIndexOf('/') + 1);
-  for (const name of ['movie_id', 'query_term']) {
-    const value = url.searchParams.get(name);
-    if (value !== null) return `${endpoint}?${name}=${encodeURIComponent(value)}`;
-  }
-  return endpoint;
-}
-
-export function createLegacyHandler(options = {}) {
-  const dir = options.dir ?? LEGACY_FIXTURE_DIR;
-  const {entries} = loadFixtureIndex(dir);
-  const read = readCache(dir);
-  return async (input, init) => {
-    const request = asRequest(input, init);
-    const url = new URL(request.url);
-    if (request.method !== 'GET' && request.method !== 'HEAD') return json(405, {status: 'error'});
-    const key = legacyFixtureKey(url);
-    const endpoint = key.split('?')[0];
-    const file = entries.get(key) ?? (key.startsWith('movie_') && key.includes('?movie_id=') ? entries.get(`${endpoint}?movie_id=404`) : entries.get(endpoint));
-    if (file === undefined) return json(404, {status: 'error', status_message: 'Not found'});
-    return json(200, read(file));
-  };
-}
-
-export function createFixtureHandler(options = {}) {
-  const tmdb = createTmdbHandler(options);
-  const legacy = createLegacyHandler({dir: options.legacyDir});
-  return async (input, init) => {
-    const request = asRequest(input, init);
-    return new URL(request.url).pathname.startsWith(LEGACY_PREFIX) ? legacy(request) : tmdb(request);
-  };
-}
-
 function toRequest(message, origin) {
   return new Request(new URL(message.url ?? '/', origin), {
     method: message.method,
@@ -117,8 +80,8 @@ function toRequest(message, origin) {
   });
 }
 
-export function startFixtureServer({port = DEFAULT_PORT, host = '127.0.0.1', dir = FIXTURE_DIR, legacyDir = LEGACY_FIXTURE_DIR} = {}) {
-  const handle = createFixtureHandler({dir, legacyDir});
+export function startFixtureServer({port = DEFAULT_PORT, host = '127.0.0.1', dir = FIXTURE_DIR} = {}) {
+  const handle = createTmdbHandler({dir});
   const server = createServer((message, reply) => {
     const origin = `http://${host}:${server.address().port}`;
     handle(toRequest(message, origin)).then(async (response) => {
@@ -137,7 +100,6 @@ export function startFixtureServer({port = DEFAULT_PORT, host = '127.0.0.1', dir
       resolve({
         origin: `http://${host}:${address.port}`,
         baseUrl: `http://${host}:${address.port}/3`,
-        legacyBaseUrl: `http://${host}:${address.port}/api/v2`,
         close: () => new Promise((done) => server.close(() => done())),
       });
     });
@@ -156,7 +118,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     const server = await startFixtureServer({port: parsePort(process.argv.slice(2))});
     const {recordedOn, entries} = loadFixtureIndex();
-    console.log(`TMDB fixtures recorded on ${recordedOn}: ${entries.size} responses at ${server.baseUrl}; legacy fixtures at ${server.legacyBaseUrl}`);
+    console.log(`TMDB fixtures recorded on ${recordedOn}: ${entries.size} responses at ${server.baseUrl}`);
     const stop = () => server.close().then(() => process.exit(0));
     process.on('SIGINT', stop);
     process.on('SIGTERM', stop);
