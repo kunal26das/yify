@@ -1,8 +1,8 @@
-import {useQuery} from '@tanstack/react-query';
 import {ScrollView} from 'react-native';
 import {HOME_TITLE} from '@/core/config/seo';
 import type {Rail} from '@/core/domain/api';
 import {homeQueryOptions} from '@/core/query/options';
+import {useSnapshotQuery} from '@/core/query/useSnapshotQuery';
 import {EmptyState} from '@/core/ui/components/EmptyState';
 import {ErrorState} from '@/core/ui/components/ErrorState';
 import {ListItem} from '@/core/ui/components/ListItem';
@@ -17,7 +17,7 @@ const NO_RAILS: readonly Rail[] = [];
 export function HomeScreen() {
   const region = useEffectiveRegion();
   const hydrated = useHydrated();
-  const home = useQuery(homeQueryOptions(region));
+  const home = useSnapshotQuery(homeQueryOptions(region));
   const open = useOpenMedia('home');
   const rails = hydrated ? home.data?.rails ?? NO_RAILS : NO_RAILS;
   return (
