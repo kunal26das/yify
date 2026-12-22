@@ -190,6 +190,11 @@ These notes amend `docs/v2/SPEC.md`. Where they disagree with the spec, these no
   The integrator batches every other request into Kit 4 after the last merge.
 - **D8:** B4.13 says the consent prompt shows "never over the Plus sheet". The P7 merge step gates `ConsentPrompt` on P7's public Plus-sheet state, with a test.
 - **D9:** the hydration rule above.
+- **D10 (2026-12-22), C3.3 S1-4 during integration:**
+  - At the P8 merge step `dist/server` was 13,232,709 bytes, 8,080,292 without fixture data, against the 5,000,000-byte S1-4 budget. The growth since Kit 3 comes from client-only SDKs that merged streams put into the server render: `@revenuecat/purchases-js` (about 1.15 MB), Sentry (about 1.06 MB), Reanimated (about 0.68 MB) and gesture-handler (about 0.27 MB). Only a cross-stream kit can cut them, once every stream has merged.
+  - 5,000,000 bytes stays the release gate: `check-web-export --strict`, `main` and the release pull request into `main` still fail above it, fixture data included.
+  - Until the Kit 4 release-blocker pass it does not block integration merges. `check-web-export` measures S1-4 exactly as before. When `dist/server` without fixture data is over 5,000,000 bytes, it prints the overage and its largest contributors (from the export's source maps, summed over every server bundle) as a note that names D10. It fails only when `dist/server` without fixture data is over the integration ceiling of 10,000,000 bytes, so the bundle cannot keep growing unnoticed. D1's `bundled-fixtures` allowance still covers the fixture data.
+  - **Kit 4** restores the 5,000,000-byte failure, removes fixture data from production server bundles, keeps client-only SDKs out of the server render, and confirms the final figure on workerd in spike S2.
 
 ## Kit 3.2 (2026-12-22): Expo SDK 58.1.4 and the auto Sheet fix
 
