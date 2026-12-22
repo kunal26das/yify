@@ -1,4 +1,4 @@
-import {APP_NAME, PLAY_STORE_URL} from '@/core/config/app';
+import {APP_NAME} from '@/core/config/app';
 import {GUIDE_URL, PRIVACY_URL, TERMS_URL} from '@/core/config/legal';
 import {StyleSheet, View} from 'react-native';
 import {useTheme} from '../theme/useTheme';
@@ -12,7 +12,6 @@ export const FOOTER_LINKS: readonly {label: string; href: string}[] = [
   {label: `How ${APP_NAME} works`, href: GUIDE_URL},
   {label: 'Privacy', href: PRIVACY_URL},
   {label: 'Terms', href: TERMS_URL},
-  {label: 'Get the Android app', href: PLAY_STORE_URL},
 ];
 
 const LINK_TARGET = 40;
