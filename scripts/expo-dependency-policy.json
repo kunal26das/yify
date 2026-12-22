@@ -17,9 +17,9 @@
       "reason": "Gesture Handler 3.5.0 advances the native gesture implementation while retaining the app's Pan, Pinch, Tap and composed gesture API. Expo 58.0.26 bundles 3.3.0; validate Android and iOS native builds plus watch-screen drag and screenshot-lightbox gestures in runtime 1.8.32."
     },
     "react-native-worklets": {
-      "version": "0.14.0",
-      "expected": "0.13.0",
-      "reason": "Worklets 0.14.0 pairs with Reanimated 4.8.0 and supports React Native 0.88. Its Android frame queue starts paused until the host resumes or a headless task runs, and clears its posted flag while taking callbacks. The reviewed Babel 7 adapter still replaces its five Babel core imports. Runtime 1.8.32 rebuilds the native module so the JavaScript and native versions match."
+      "version": "0.14.2",
+      "expected": "0.13.3",
+      "reason": "Reanimated 4.8 requires the Worklets 0.14 line, so the app stays on it instead of Expo's 0.13 recommendation. Every change Worklets shipped in 0.13.1 to 0.13.3 is already in 0.14.0 or was cherry-picked into 0.14.1 and 0.14.2, so 0.14.2 carries the same native fixes: UI scheduler ordering and draining, Event Loop tasks through the Worklet Runtime, timer polyfills after a throwing callback, and errors of synchronous calls and scheduled worklets reported on the right runtime. The Android frame queue source is byte-identical to 0.14.0, and the reviewed Babel 7 adapter replaces the six Babel core imports of its plugin. Runtime 1.8.34 rebuilds the native module so the JavaScript and native versions match."
     },
     "react-native-web": {
       "version": "0.21.4",

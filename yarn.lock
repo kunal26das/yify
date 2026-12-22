@@ -1768,10 +1768,10 @@
   resolved "https://registry.yarnpkg.com/@expo/sudo-prompt/-/sudo-prompt-9.3.2.tgz#0fd2813402a42988e49145cab220e25bea74b308"
   integrity sha512-HHQigo3rQWKMDzYDLkubN5WQOYXJJE2eNqIQC2axC2iO3mHdwnIR7FgZVvHWtBwAdzBgAP0ECp8KqS8TiMKvgw==
 
-"@expo/ui@58.1.2":
-  version "58.1.2"
-  resolved "https://registry.yarnpkg.com/@expo/ui/-/ui-58.1.2.tgz#d0b6cde0a4257e07504713be2e2cfa6b83e6a1a6"
-  integrity sha512-NVtopj3sn39QH9DudfdEw2EZ+jXcl1az+Zn05W8VfZAWJdAbpVy7FWmR9kRvClM99XTcD14ag0kteI75LgvfnA==
+"@expo/ui@58.2.0":
+  version "58.2.0"
+  resolved "https://registry.yarnpkg.com/@expo/ui/-/ui-58.2.0.tgz#4bf6d573db05b032b376984b11876cfc6b7c249d"
+  integrity sha512-E+i1jPaEV/6GrM6ttL1ycv6XM1u07xok/Al6FlQoaXcMSXRzpOlyh2G5zn7HLltdnFwv4o/Nctx3Y4lDUTa8Vw==
   dependencies:
     sf-symbols-typescript "^2.1.0"
 
@@ -8501,10 +8501,10 @@ react-native-webview@14.0.1:
     escape-string-regexp "^4.0.0"
     invariant "2.2.4"
 
-react-native-worklets@0.14.0:
-  version "0.14.0"
-  resolved "https://registry.yarnpkg.com/react-native-worklets/-/react-native-worklets-0.14.0.tgz#be8259367ed57a18053391727ca025157b306c11"
-  integrity sha512-FAMNVHF8ClJmC61V+2jDOCUDjaZPnda+PBK5QqMkGtn13D3itDkkJxrFb0pCSnIfRTuIS/muE338usqEcRbuSg==
+react-native-worklets@0.14.2:
+  version "0.14.2"
+  resolved "https://registry.yarnpkg.com/react-native-worklets/-/react-native-worklets-0.14.2.tgz#e19b16ded99327969a6c3e8b663f17600432866e"
+  integrity sha512-BQql/FhHiL0SsbwGd9y2lU0uk5ijDiGWcyIxSCAjVgWigRY5vHIPe5QHDN6BYiS4uu9rEk8BJahVUDBZrW4Bsw==
   dependencies:
     "@babel/generator" "^7.27.1"
     "@babel/plugin-transform-arrow-functions" "^7.27.1"
@@ -8518,7 +8518,8 @@ react-native-worklets@0.14.0:
     "@babel/preset-typescript" "^7.28.5"
     "@babel/traverse" "^7.27.1"
     "@babel/types" "^7.27.1"
-    "@jridgewell/remapping" "^2.3.5"
+    "@jridgewell/sourcemap-codec" "^1.5.5"
+    "@jridgewell/trace-mapping" "^0.3.31"
     convert-source-map "^2.0.0"
     semver "^7.7.4"
     whatwg-fetch "^3.6.20"

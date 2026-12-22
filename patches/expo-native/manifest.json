@@ -108,15 +108,16 @@
     },
     {
       "package": "@expo/ui",
-      "version": "58.1.2",
+      "version": "58.2.0",
       "file": "android/build.gradle",
-      "sha256": "05e1c1aa1079ec4bdbd21d03a408ba0874c62cd905aa2e968219af9111b22804",
+      "sha256": "546a840248cf380203473c5d5fd7b4e93c2db914c5bc43794ea8457b9ae6d102",
       "upstream": [
         "https://github.com/expo/expo/pull/48770",
         "https://github.com/expo/expo/releases/tag/%40expo%2Fui%4058.0.14",
         "https://github.com/expo/expo/pull/51426",
         "https://github.com/expo/expo/releases/tag/%40expo%2Fui%4058.0.21",
-        "https://github.com/expo/expo/releases/tag/%40expo%2Fui%4058.0.23"
+        "https://github.com/expo/expo/releases/tag/%40expo%2Fui%4058.0.23",
+        "https://github.com/expo/expo/pull/55620"
       ]
     },
     {
@@ -398,7 +399,7 @@
     },
     {
       "package": "react-native-worklets",
-      "version": "0.14.0",
+      "version": "0.14.2",
       "file": "compatibility.json",
       "sha256": "8bc345ab4c2b51a5e388306c041f167e2cd49e0c0cf9502c571600968687d635",
       "upstream": [
@@ -407,7 +408,7 @@
     },
     {
       "package": "react-native-worklets",
-      "version": "0.14.0",
+      "version": "0.14.2",
       "file": "android/src/main/java/com/swmansion/worklets/runloop/AnimationFrameQueue.kt",
       "sha256": "be595eb53b3b7b8fc8a457c5a36d4d392fa60369b2a439b9f259f1269e3aedf6"
     },
@@ -552,7 +553,7 @@
     },
     {
       "package": "@expo/ui",
-      "version": "58.1.2",
+      "version": "58.2.0",
       "file": "android/src/main/java/expo/modules/ui/DatePickerView.kt",
       "sha256": "cd6bcc5c23244e2a8130a05edcddb97ac89062e087bf3005fc874cfd7abd3664",
       "upstream": [
@@ -561,31 +562,31 @@
     },
     {
       "package": "@expo/ui",
-      "version": "58.1.2",
+      "version": "58.2.0",
       "file": "ios/ArrangementViewView.swift",
       "sha256": "dbf560e837eec7ef2860df5d4dae932c3a10ae193526a2da4b4f0be838d8a26d"
     },
     {
       "package": "@expo/ui",
-      "version": "58.1.2",
+      "version": "58.2.0",
       "file": "ios/ExpoUIModule.swift",
       "sha256": "c5c872cb159afa181d1be0cff72c1501f05d7959c7547863eef0815b8834aa2d"
     },
     {
       "package": "@expo/ui",
-      "version": "58.1.2",
+      "version": "58.2.0",
       "file": "ios/Modifiers/ArrangementModifiers.swift",
       "sha256": "7a9b811792402a4130010f8fc3d3dc81de0e3549e2caafdb5b675270a77c277a"
     },
     {
       "package": "@expo/ui",
-      "version": "58.1.2",
+      "version": "58.2.0",
       "file": "ios/Modifiers/HingeObservationModifiers.swift",
       "sha256": "ed39b754fc61b6be78bb55e6ed3d66d3a64c4834712cbea31d2f1a51d713f44a"
     },
     {
       "package": "@expo/ui",
-      "version": "58.1.2",
+      "version": "58.2.0",
       "file": "ios/Modifiers/ViewModifierRegistry.swift",
       "sha256": "e0b5855ae893c4629bcffe9154927f58e69b34b9b91687971f6d676722392a68",
       "upstream": [
@@ -675,7 +676,7 @@
     },
     {
       "package": "@expo/ui",
-      "version": "58.1.2",
+      "version": "58.2.0",
       "file": "ios/HostView.swift",
       "sha256": "6650d57762f7e5aeb47ba6a49713016095aba96be9a98d128f3f1132f2e0e898",
       "upstream": [

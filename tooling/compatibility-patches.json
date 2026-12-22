@@ -1,13 +1,13 @@
 [
   {
     "package": "node_modules/react-native-worklets",
-    "version": "0.14.0",
+    "version": "0.14.2",
     "file": "plugin/index.js",
-    "before": "098dd250b890648117d7c5c1f3ee79c33e56acaf7fd4f1e5ee0150549655a267",
-    "after": "b9407ca361a209fc07a5fc0059f2c251e988c71905a6cf6988f63e895399c07a",
+    "before": "e20494081e79b805388c853a2cbf42b09585eb56c73d304aa6d8d7ba961006db",
+    "after": "a37a4968e49504315868fe742c00bfde1f0234ca2414481b7dd3d9e393440b01",
     "find": "require(\"@babel/core\")",
     "replace": "require(\"@yify/tooling/babel\")",
-    "count": 5
+    "count": 6
   },
   {
     "package": "tooling/node_modules/ts-api-utils",
