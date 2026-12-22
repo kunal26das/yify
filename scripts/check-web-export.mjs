@@ -5,6 +5,7 @@ import {createServer} from 'node:net';
 import {tmpdir} from 'node:os';
 import {dirname, join, relative, resolve, sep} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {CASES} from '../tests/contracts/v1-goldens/harness.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const {bannedMatches} = createRequire(import.meta.url)('../tests/policy/bannedStrings.cjs');
@@ -880,6 +881,51 @@ async function checkLegacyRows(context) {
   }
 }
 
+const TRANSPORT_HEADERS = new Set(['connection', 'content-length', 'date', 'keep-alive', 'transfer-encoding', 'vary']);
+const SERVE_HEADERS = new Set(['access-control-allow-headers', 'access-control-allow-methods']);
+const SERVE_METHODS = new Set(['HEAD', 'OPTIONS']);
+const CASE_DEPENDENCIES = ['auth', 'env', 'upstream', 'before', 'aborted', 'revenueCat', 'offsetMs'];
+
+export function exportGoldenCases(cases = CASES, goldens = readJson('tests/contracts/v1-goldens/goldens.json').cases) {
+  return cases
+    .filter((testCase) => !SERVE_METHODS.has(testCase.method) && CASE_DEPENDENCIES.every((key) => testCase[key] === undefined))
+    .map((testCase) => ({testCase, golden: goldens.find((entry) => entry.name === testCase.name)}))
+    .filter(({golden}) => golden?.response !== undefined);
+}
+
+export function goldenDifferences(golden, status, headers, body) {
+  const differences = [];
+  if (status !== golden.status) differences.push(`status ${status}, expected ${golden.status}`);
+  for (const [name, value] of golden.headers) {
+    const actual = headers.get(name);
+    if (name === 'vary' ? !(actual ?? '').split(/,\s*/).includes(value) : actual !== value) differences.push(`${name}: ${actual ?? 'absent'}, expected ${value}`);
+  }
+  if (body !== golden.body) differences.push('the body bytes differ');
+  return differences;
+}
+
+async function checkV1Goldens(context) {
+  const added = new Map();
+  const cases = exportGoldenCases();
+  let matched = 0;
+  for (const [index, {testCase, golden}] of cases.entries()) {
+    const response = await context.fetchPage(testCase.path, {
+      method: testCase.method ?? 'GET',
+      headers: {Accept: 'application/json', ...testCase.headers, 'X-Real-IP': `198.18.${Math.floor(index / 250)}.${(index % 250) + 1}`},
+    });
+    const differences = goldenDifferences(golden.response, response.status, response.headers, await response.text());
+    for (const [name, value] of response.headers) {
+      if (!TRANSPORT_HEADERS.has(name) && !SERVE_HEADERS.has(name) && !golden.response.headers.some(([key]) => key === name)) added.set(name, value);
+    }
+    if (differences.length > 0) context.failures.push(`${testCase.path}: differs from the v1 golden "${testCase.name}": ${differences.join('; ')}`);
+    else matched += 1;
+  }
+  if (cases.length === 0) context.failures.push('tests/contracts/v1-goldens/goldens.json: no golden can be replayed against the export');
+  const extra = [...added].sort().map(([name, value]) => `${name}: ${value}`).join(' | ');
+  context.rows.push({check: 'v1 goldens', path: '/api/{catalog,subscriber-catalog,native-subscriber-catalog,availability-alerts}', status: '-', detail: `${matched}/${cases.length} replayed byte for byte`});
+  context.notes.push(`v1 goldens over the export: ${matched}/${cases.length} match; headers the export adds to v1 route responses: ${extra || 'none'}`);
+}
+
 async function checkUntitledRoutes(context) {
   for (const path of UNTITLED_ROUTE_PATHS) {
     const response = await context.fetchPage(path);
@@ -1457,6 +1503,7 @@ export async function checkWebExport(distDirectory, {browser = null, profile = n
   try {
     checkManifest(context);
     await checkHealth(context);
+    await checkV1Goldens(context);
     await checkHtmlRoutes(context);
     await checkSsrPages(context);
     await checkDocumentErrors(context);

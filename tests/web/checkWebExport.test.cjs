@@ -179,6 +179,23 @@ test('the repository fixtures yield fingerprints for the large fixture files, th
   assert.ok(recordings.every((value) => fingerprints.includes(value)));
 });
 
+test('the export replays every v1 golden that needs no token, environment, upstream override or preflight', async () => {
+  const {exportGoldenCases, goldenDifferences} = await checker;
+  const cases = exportGoldenCases();
+  const names = cases.map(({testCase}) => testCase.name);
+  assert.ok(cases.length >= 45, String(cases.length));
+  for (const name of ['catalog movies v=2', 'catalog missing movie', 'catalog anime v=2', 'catalog POST 405', 'subscriber without authorization 401', 'status disabled']) assert.ok(names.includes(name), name);
+  assert.ok(cases.every(({testCase, golden}) => !['HEAD', 'OPTIONS'].includes(testCase.method) && testCase.auth === undefined && testCase.upstream === undefined && golden.response !== undefined));
+  const golden = {status: 200, headers: [['cache-control', 'no-store'], ['vary', 'Authorization']], body: '{}'};
+  assert.deepEqual(goldenDifferences(golden, 200, new Headers({'cache-control': 'no-store', 'vary': 'Authorization, Accept-Encoding'}), '{}'), []);
+  assert.deepEqual(goldenDifferences(golden, 502, new Headers({'vary': 'Accept'}), '{"error":1}'), [
+    'status 502, expected 200',
+    'cache-control: absent, expected no-store',
+    'vary: Accept, expected Authorization',
+    'the body bytes differ',
+  ]);
+});
+
 test('the command line takes one export directory, --strict and optional browser settings', async () => {
   const {parseArguments} = await checker;
   assert.deepEqual(parseArguments(['dist']), {distDirectory: 'dist', browser: null, profile: null, shots: null, strict: false});
