@@ -1,0 +1,109 @@
+import type {
+  CatalogListResponse,
+  CatalogPage,
+  CatalogQuery,
+  CatalogSearchResponse,
+  MovieReleasesResponse,
+  MovieSummary,
+  MovieTitleResponse,
+} from '@/core/domain/catalog';
+import {CATALOG_PAGE_SIZE} from '@/core/domain/catalog';
+import {createMovieRepository} from '@/server/catalog/sourceRepositories';
+import type {Cached} from '@/server/http/lastGood';
+import {cached, combineSources} from '@/server/http/lastGood';
+import {UpstreamError} from '@/server/http/upstream';
+import type {ListMoviesParams, ListMoviesResult, Movie, MovieDetails} from '@/server/sources/types/movie';
+import type {CatalogContext, CatalogResult, CatalogSource} from './context';
+import {catalogCached, DETAIL_TTL_MS, LIST_TTL_MS, MAPPING_TTL_MS, SEARCH_TTL_MS} from './context';
+import {imdbTitleId, movieSummaries, movieTitle, releasesOf} from './project';
+
+function repository(source: CatalogSource) {
+  return createMovieRepository(source.environment, {signal: source.signal, fetch: source.fetch});
+}
+
+export function listParams(query: CatalogQuery, term: string | null = null): ListMoviesParams {
+  return {
+    page: query.page,
+    limit: CATALOG_PAGE_SIZE,
+    query: term ?? undefined,
+    quality: query.quality ?? undefined,
+    minimum_rating: query.minimumRating > 0 ? query.minimumRating : undefined,
+    genre: query.genre ?? undefined,
+    sort_by: query.sort,
+    order_by: query.order,
+  };
+}
+
+export function movieListKey(params: ListMoviesParams): string {
+  const search = new URLSearchParams({page: String(params.page), limit: String(params.limit ?? 20)});
+  if (params.query?.trim()) search.set('query_term', params.query.trim());
+  if (params.quality) search.set('quality', params.quality);
+  if (params.minimum_rating != null && params.minimum_rating > 0) search.set('minimum_rating', String(params.minimum_rating));
+  if (params.genre) search.set('genre', params.genre);
+  if (params.sort_by) search.set('sort_by', params.sort_by);
+  if (params.order_by) search.set('order_by', params.order_by);
+  return `catalog:movies?${search.toString()}`;
+}
+
+export function movieImdbKey(id: number): string {
+  return `catalog:imdb:movie:${id}`;
+}
+
+export function movieList(params: ListMoviesParams, ttlMs: number, context: CatalogContext): Promise<Cached<ListMoviesResult>> {
+  return catalogCached(movieListKey(params), ttlMs, 'movies', context, (source) => repository(source).listMovies(params));
+}
+
+function rememberImdbId(id: number, imdbCode: string): void {
+  const imdbId = imdbTitleId(imdbCode);
+  if (imdbId === null) return;
+  void cached(movieImdbKey(id), MAPPING_TTL_MS, async () => ({value: imdbId, bytes: imdbId.length})).catch(() => undefined);
+}
+
+export function movieDetails(id: number, context: CatalogContext): Promise<Cached<MovieDetails>> {
+  return catalogCached(`catalog:movie:${id}`, DETAIL_TTL_MS, 'movies', context, async (source) => {
+    const details = await repository(source).getMovieDetails(id);
+    rememberImdbId(id, details.imdbCode);
+    return details;
+  });
+}
+
+export function movieSuggestions(id: number, context: CatalogContext): Promise<Cached<Movie[]>> {
+  return catalogCached(`catalog:suggestions:${id}`, DETAIL_TTL_MS, 'movies', context, (source) => repository(source).getMovieSuggestions(id));
+}
+
+export function catalogPage(result: ListMoviesResult): CatalogPage<MovieSummary> {
+  return {
+    page: result.pageNumber,
+    totalPages: Math.ceil(result.movieCount / CATALOG_PAGE_SIZE),
+    totalResults: result.movieCount,
+    hasMore: result.hasMore,
+    results: movieSummaries(result.movies),
+  };
+}
+
+export async function loadCatalogList(query: CatalogQuery, context: CatalogContext): Promise<CatalogResult<CatalogListResponse>> {
+  const params = listParams(query);
+  const list = await movieList(params, LIST_TTL_MS, context);
+  return {body: {v: 2, ...catalogPage(list.value)}, source: list.source};
+}
+
+export async function loadCatalogSearch(q: string, query: CatalogQuery, context: CatalogContext): Promise<CatalogResult<CatalogSearchResponse>> {
+  const term = q.trim();
+  const params = listParams(query, term);
+  const list = await movieList(params, SEARCH_TTL_MS, context);
+  return {body: {v: 2, q: term, ...catalogPage(list.value)}, source: list.source};
+}
+
+export async function loadMovieTitle(id: number, context: CatalogContext): Promise<CatalogResult<MovieTitleResponse>> {
+  const pendingSuggestions = movieSuggestions(id, context).catch(() => null);
+  const details = await movieDetails(id, context);
+  const suggestions = await pendingSuggestions;
+  const title = movieTitle(details.value, suggestions?.value ?? []);
+  if (title === null) throw new UpstreamError('invalid', 200, null);
+  return {body: {v: 2, title}, source: combineSources(suggestions === null ? [details.source] : [details.source, suggestions.source])};
+}
+
+export async function loadMovieReleases(id: number, context: CatalogContext): Promise<CatalogResult<MovieReleasesResponse>> {
+  const details = await movieDetails(id, context);
+  return {body: {v: 2, key: `movie:${id}`, releases: releasesOf(details.value)}, source: details.source};
+}

@@ -1,0 +1,30 @@
+{
+  "v": 2,
+  "show": {
+    "key": "tv:9100001",
+    "type": "tv",
+    "id": 9100001,
+    "imdbId": "tt9100001",
+    "slug": "harbor-lights",
+    "title": "Harbor Lights",
+    "thumbnailPath": "https://artwork.example.org/eztv/harbor-lights-s01e05-1080p-large.jpg",
+    "updatedAt": "2025-12-22T10:00:00.000Z",
+    "latestEpisode": {
+      "id": 2600110,
+      "season": 1,
+      "episode": 5,
+      "name": "Harbor Lights S01E05 1080p WEB h264-EXAMPLE EZTV",
+      "sizeBytes": 1610612736,
+      "seeds": 412,
+      "peers": 61,
+      "releasedAt": "2025-12-22T10:00:00.000Z"
+    },
+    "releaseCount": 5,
+    "seasons": [
+      {
+        "season": 1,
+        "releaseCount": 5
+      }
+    ]
+  }
+}

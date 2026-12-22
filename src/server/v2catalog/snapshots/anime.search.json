@@ -1,0 +1,35 @@
+{
+  "v": 2,
+  "releases": [
+    {
+      "id": 1900106,
+      "title": "[Example] Moonlight Bakery - 12 (1080p) [0A1B2C3D].mkv",
+      "category": "english",
+      "uploadedAt": "2026-12-22T09:41:07.000Z",
+      "size": "1.4 GiB",
+      "seeds": 812,
+      "peers": 64,
+      "downloadCount": 2210
+    },
+    {
+      "id": 1900104,
+      "title": "[Beispiel] Moonlight Bakery - 12 (1080p) [German]",
+      "category": "non-english",
+      "uploadedAt": "2026-12-22T07:30:00.000Z",
+      "size": "1.4 GiB",
+      "seeds": 44,
+      "peers": 6,
+      "downloadCount": 120
+    },
+    {
+      "id": 1900103,
+      "title": "Moonlight Bakery - 12 (BS11 1920x1080 x264 AAC).mkv",
+      "category": "raw",
+      "uploadedAt": "2026-12-22T06:58:41.000Z",
+      "size": "2.9 GiB",
+      "seeds": 120,
+      "peers": 15,
+      "downloadCount": 400
+    }
+  ]
+}

@@ -3,9 +3,9 @@ import type {Genre, ListMoviesParams, OrderBy, Quality, SortBy} from '@/server/s
 import type {ListShowsParams} from '@/server/sources/types/show';
 
 const MOVIE_PARAMETERS = ['page', 'limit', 'query', 'quality', 'minimum_rating', 'genre', 'sort_by', 'order_by'];
-const QUALITIES = ['', '480p', '720p', '1080p', '1080p.x265', '2160p', '3D'];
-const GENRES = ['', 'action', 'adventure', 'animation', 'comedy', 'crime', 'documentary', 'drama', 'fantasy', 'horror', 'mystery', 'romance', 'sci-fi', 'thriller', 'war', 'western'];
-const SORTS = ['date_added', 'title', 'year', 'rating', 'download_count', 'like_count', 'seeds', 'peers'];
+export const QUALITIES = ['', '480p', '720p', '1080p', '1080p.x265', '2160p', '3D'];
+export const GENRES = ['', 'action', 'adventure', 'animation', 'comedy', 'crime', 'documentary', 'drama', 'fantasy', 'horror', 'mystery', 'romance', 'sci-fi', 'thriller', 'war', 'western'];
+export const SORTS = ['date_added', 'title', 'year', 'rating', 'download_count', 'like_count', 'seeds', 'peers'];
 
 export class InvalidCatalogRequest extends Error {}
 

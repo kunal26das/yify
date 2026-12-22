@@ -14,7 +14,7 @@ export class UpstreamError extends Error {
   }
 }
 
-export type UpstreamHost = 'tmdb' | 'legacy' | 'image' | 'firebase';
+export type UpstreamHost = 'tmdb' | 'legacy' | 'image' | 'firebase' | 'movies' | 'shows';
 
 export interface UpstreamCall {
   host: UpstreamHost;
