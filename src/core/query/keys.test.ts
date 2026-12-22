@@ -19,7 +19,7 @@ test('discover keys drop defaults and sort lists, so equal filters share one key
 test('query keys are versioned and normalise search text', () => {
   assert.deepEqual(queryKeys.home('IN'), ['v2', 'home', 'IN']);
   assert.deepEqual(queryKeys.search('  The   MATRIX ', 'all'), ['v2', 'search', 'all', 'the matrix']);
-  assert.deepEqual(queryKeys.title('movie:603', 'US'), ['v2', 'title', 'movie:603', 'US']);
+  assert.deepEqual(queryKeys.title('movie:603'), ['v2', 'title', 'movie:603']);
   assert.deepEqual(queryKeys.season('tv:1399', 1), ['v2', 'season', 'tv:1399', 1]);
   assert.deepEqual(queryKeys.person('person:6384'), ['v2', 'person', 'person:6384']);
   assert.deepEqual(queryKeys.availability('IN', 'tv:1399'), ['v2', 'availability', 'IN', 'tv:1399']);

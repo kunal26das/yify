@@ -69,7 +69,7 @@ interface TitleDetailsBase extends TitleSummary {
   videos: Video[];
   trailer: Video | null;
   recommendations: TitleSummary[];
-  availability: RegionAvailability;
+  availability?: RegionAvailability;
 }
 
 export interface MovieDetails extends TitleDetailsBase {

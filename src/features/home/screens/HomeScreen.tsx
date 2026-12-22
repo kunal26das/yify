@@ -79,7 +79,7 @@ export function HomeScreen() {
   useScrollToTop(scrollRef);
 
   const hero = home.data?.hero[0] ?? null;
-  const details = useFeaturedDetails(hero?.key ?? null, home.region);
+  const details = useFeaturedDetails(hero?.key ?? null);
   const genresStatus = hydrated ? genres.status : 'loading';
   const sections = buildHomeSections({
     home: home.data,

@@ -69,7 +69,6 @@ test('a wrong top-level shape throws ApiDecodeError naming the route', () => {
   assert.throws(() => decodeHomeResponse({v: 2, region: 'IN', generatedAt: 'now', hero: {}, rails: []}), ApiDecodeError);
   assert.throws(() => decodeDiscoverResponse({v: 2, page: 0, totalPages: 1, totalResults: 1, results: []}), ApiDecodeError);
   assert.throws(() => decodeSearchResponse({v: 2, q: 'x', type: 'anime', page: 1, totalPages: 1, totalResults: 0, results: []}), ApiDecodeError);
-  assert.throws(() => decodeTitleResponse({v: 2, title: {...movie(), availability: null}}), ApiDecodeError);
   assert.throws(() => decodeTitleResponse({v: 2, title: {...movie(), collection: {id: 'x'}}}), ApiDecodeError);
   assert.throws(() => decodeProvidersResponse({v: 2, region: 'india', providers: []}), ApiDecodeError);
   assert.throws(() => decodeGeoResponse({v: 2, country: 'india'}), ApiDecodeError);
@@ -111,6 +110,14 @@ test('summaries reject inconsistent keys, bad years and ratings but keep valid g
   assert.equal(decodeTitleSummary({...summary(1), rating: 11}), null);
   assert.equal(decodeTitleSummary({...summary(1), voteCount: -1}), null);
   assert.deepEqual(decodeTitleSummary({...summary(1), genreIds: [28, 'x', 0, 12]})?.genreIds, [28, 12]);
+});
+
+test('title details decode without availability and keep a valid one as sent', () => {
+  const bare: Record<string, unknown> = movie();
+  delete bare.availability;
+  assert.equal(Object.hasOwn(decodeTitleResponse({v: 2, title: bare}).title, 'availability'), false);
+  assert.equal(Object.hasOwn(decodeTitleResponse({v: 2, title: {...movie(), availability: null}}).title, 'availability'), false);
+  assert.deepEqual(decodeTitleResponse({v: 2, title: movie()}).title.availability, availability());
 });
 
 test('movie and TV details decode their own fields and drop bad credits', () => {

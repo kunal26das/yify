@@ -312,8 +312,8 @@ export function decodeTitleDetails(value: unknown): TitleDetails | null {
   if (!isNullableString(imdbId) || typeof status !== 'string' || !isNullableString(homepage)) return null;
   if (!Array.isArray(cast) || !Array.isArray(crew) || !Array.isArray(videos) || !Array.isArray(recommendations)) return null;
   const trailer = decodeNullableVideo(data.trailer);
-  const availability = decodeRegionAvailability(data.availability);
-  if (trailer === undefined || availability === null) return null;
+  const availability = data.availability === undefined ? null : decodeRegionAvailability(data.availability);
+  if (trailer === undefined) return null;
   rememberSummary(summary);
   const base = {
     ...summary,
@@ -329,7 +329,7 @@ export function decodeTitleDetails(value: unknown): TitleDetails | null {
     videos: list(videos, decodeVideo),
     trailer,
     recommendations: list(recommendations, decodeTitleSummary),
-    availability,
+    ...(availability === null ? {} : {availability}),
   };
   if (summary.type === 'movie') {
     const collection = decodeCollection(data.collection);

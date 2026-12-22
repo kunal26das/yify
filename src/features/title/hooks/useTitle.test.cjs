@@ -14,20 +14,24 @@ function setup() {
   const cache = kit.load('src/core/api/summaryCache.ts');
   const errors = kit.load('src/core/api/errors.ts');
   const decode = kit.load('src/core/api/decode.ts', {'./summaryCache': cache, './errors': errors});
-  const state = {query: query()};
+  const state = {query: query(), options: null};
   const {useTitle} = kit.load('src/features/title/hooks/useTitle.ts', {
-    '@tanstack/react-query': {useQuery: () => state.query},
+    '@tanstack/react-query': {
+      useQuery: (options) => {
+        state.options = options;
+        return state.query;
+      },
+    },
     '@/core/api/errors': errors,
     '@/core/api/summaryCache': cache,
-    '@/features/settings/public/region': {useEffectiveRegion: () => 'US'},
-    '../public/titleQuery': {titleQueryOptions: (key, region) => ({queryKey: ['title', key, region]})},
+    '../public/titleQuery': {titleQueryOptions: (key) => ({queryKey: ['title', key]})},
   });
   const seen = [];
-  function Probe({titleKey}) {
-    seen.push(useTitle(titleKey));
+  function Probe({titleKey, initialData}) {
+    seen.push(useTitle(titleKey, initialData));
     return null;
   }
-  const mount = (titleKey) => render(React.createElement(Probe, {titleKey}));
+  const mount = (titleKey, initialData = null) => render(React.createElement(Probe, {titleKey, initialData}));
   return {errors, decode, state, seen, mount};
 }
 
@@ -64,4 +68,17 @@ test('a 404 is not found, other failures are errors, and a paused query is offli
   state.query = query({isPaused: true});
   mount('movie:3');
   assert.equal(seen.at(-1).status, 'offline');
+});
+
+test('server-rendered details seed the title query, which carries no region, whatever region availability they hold', () => {
+  const {state, seen, mount} = setup();
+  mount('movie:603', {...MOVIE, availability: {...MOVIE.availability, region: ''}});
+  assert.deepEqual(state.options.queryKey, ['title', 'movie:603']);
+  assert.equal(state.options.initialData.key, 'movie:603');
+  assert.equal(state.options.initialData.availability.region, '');
+  assert.equal(seen.at(-1).status, 'ready');
+  assert.equal(seen.at(-1).details.key, 'movie:603');
+  assert.equal(Object.hasOwn(seen.at(-1), 'availabilityStatus'), false);
+  mount('movie:604', MOVIE);
+  assert.equal(state.options.initialData, undefined);
 });

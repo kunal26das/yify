@@ -50,7 +50,7 @@ test('the stale and garbage-collection times follow the A4.3 table', () => {
   assert.deepEqual(options.QUERY_TIMES.genres, {staleTime: 24 * 60 * minute, gcTime: Infinity});
   assert.deepEqual(options.QUERY_TIMES.find, {staleTime: Infinity, gcTime: 24 * 60 * minute});
   assert.deepEqual(options.QUERY_TIMES.geo, {staleTime: 7 * 24 * 60 * minute, gcTime: Infinity});
-  assert.deepEqual(options.titleQueryOptions('movie:603', 'IN').queryKey, ['v2', 'title', 'movie:603', 'IN']);
+  assert.deepEqual(options.titleQueryOptions('movie:603').queryKey, ['v2', 'title', 'movie:603']);
 });
 
 test('a successful home fetch saves a snapshot that later seeds the query, keeping two regions', async () => {

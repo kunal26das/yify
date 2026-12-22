@@ -89,6 +89,19 @@ test('the certification falls back to the US rating when the region has none', a
   assert.equal(title.availability.region, 'AQ');
 });
 
+test('a title request without a region gets the US certification and no regional availability', async () => {
+  const calls = upstream();
+  const response = await titleRoute(get('/api/v2/title/movie/603'), {type: 'movie', id: '603'});
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.detail);
+  const {title} = await readJson(response) as {title: {key: string; certification: string; availability: Record<string, unknown>}};
+  assert.equal(title.key, 'movie:603');
+  assert.equal(title.certification, 'R');
+  assert.deepEqual(title.availability, {region: '', offers: {stream: [], free: [], ads: [], rent: [], buy: []}, link: null, attribution: 'JustWatch'});
+  assert.deepEqual(calls.paths('api.themoviedb.org'), [MOVIE_603]);
+  assert.equal((await titleRoute(get('/api/v2/title/movie/603?region=in'), {type: 'movie', id: '603'})).status, 400);
+});
+
 test('a TV title uses aggregate credits, content ratings and seasons', async () => {
   upstream();
   const response = await titleRoute(get('/api/v2/title/tv/1399?region=IN'), {type: 'tv', id: '1399'});

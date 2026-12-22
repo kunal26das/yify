@@ -44,6 +44,7 @@ import type {TitleView} from '../hooks/useTitle';
 import {useTitle} from '../hooks/useTitle';
 import {BAR_HIDDEN_WHEN_EXPANDED, CAN_COPY_LINK, copyLink} from '../platform/titlePlatform';
 import {ExpandableText} from '../public/ExpandableText';
+import {useAvailability} from '../public/useAvailability';
 import {useOpenMedia} from '../public/useOpenMedia';
 import {isSignInHintShown, markSignInHintShown} from '../stores/titleUi';
 import type {PersonLink} from '../titleModel';
@@ -121,6 +122,7 @@ function TitlePage({view}: {view: TitleView}) {
   const openMedia = useOpenMedia('similar');
   const inWatchlist = useInWatchlist(key);
   const watched = useWatched(key);
+  const availability = useAvailability(key);
   const scrollY = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((event) => {
     scrollY.set(event.contentOffset.y);
@@ -232,7 +234,7 @@ function TitlePage({view}: {view: TitleView}) {
     />
   );
   const where = (
-    <WhereToWatch type={type} id={id} availability={details?.availability ?? null} status={view.availabilityStatus} onRetry={view.retry}/>
+    <WhereToWatch type={type} id={id} availability={availability.availability} status={availability.status} onRetry={availability.retry}/>
   );
   const overview = <Overview text={details?.overview ?? header?.overview ?? ''} windowClass={windowClass}/>;
   const cast = <Cast details={details} windowClass={windowClass} onOpenPerson={openPerson}/>;

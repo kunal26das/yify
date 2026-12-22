@@ -80,15 +80,16 @@ test('detail endpoints build the documented paths and unwrap the payload', async
     '/legacy/movie/8462': () => ({v: 2, v1Id: 8462, imdbId: 'tt4154756', path: '/title/movie/299536',
       match: {key: 'movie:299536', slug: '', title: 'T', year: null, posterPath: null, imdbId: 'tt4154756'}}),
   });
-  assert.equal((await fetchTitle('movie:603', 'IN')).id, 603);
-  assert.ok(requests[0].url.endsWith('/api/v2/title/movie/603?region=IN'));
+  assert.equal((await fetchTitle('movie:603')).id, 603);
+  assert.ok(requests[0].url.endsWith('/api/v2/title/movie/603'));
+  assert.equal(new URL(requests[0].url).search, '');
   assert.equal((await fetchSeason('tv:1399', 2)).seasonNumber, 2);
   assert.equal((await fetchPerson('person:6384')).id, 6384);
   assert.deepEqual((await fetchGenres()).map((genre) => genre.id), [28]);
   assert.equal((await fetchFind('tt0133093')).match.key, 'movie:603');
   assert.equal((await fetchLegacyMovie(8462)).path, '/title/movie/299536');
   await assert.rejects(fetchSeason('movie:603', 1), RangeError);
-  await assert.rejects(fetchTitle('movie:9', 'IN'), (error: unknown) => error instanceof ApiError && error.status === 404);
+  await assert.rejects(fetchTitle('movie:9'), (error: unknown) => error instanceof ApiError && error.status === 404);
 });
 
 test('POST bodies are sorted so equal requests share one edge cache entry', async () => {

@@ -7,7 +7,6 @@ import type {EntryKey, TitleKey} from '@/core/domain/keys';
 import {parseTitleKey} from '@/core/domain/keys';
 import type {DiaryEntry} from '@/core/domain/library';
 import type {TitleDetails} from '@/core/domain/title';
-import {useEffectiveRegion} from '@/features/settings/public/region';
 import {titleQueryOptions} from '@/features/title/public/titleQuery';
 import {useDiary} from '../public/diary';
 
@@ -54,7 +53,6 @@ export function factsOf(detail: TitleDetails): TitleFacts {
 
 export function useDiaryInsights(period: 'year' | 'month', options: DiaryInsightsOptions = {}): DiaryInsightsResult {
   const entries = useDiary(selectEntries);
-  const region = useEffectiveRegion();
   const years = useMemo(() => insightYears(entries), [entries]);
   const today = new Date();
   const year = options.year ?? years[0] ?? today.getFullYear();
@@ -70,7 +68,7 @@ export function useDiaryInsights(period: 'year' | 'month', options: DiaryInsight
     });
     return {table, loading: results.some((result) => result.isPending)};
   }, [keys]);
-  const facts = useQueries({queries: keys.map((key) => titleQueryOptions(key, region)), combine});
+  const facts = useQueries({queries: keys.map((key) => titleQueryOptions(key)), combine});
   const insights = useMemo(() => diaryInsights(entries, window, (key) => facts.table.get(key) ?? null), [entries, window, facts]);
   return {insights, years, factsLoading: facts.loading};
 }

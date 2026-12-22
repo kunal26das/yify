@@ -90,7 +90,7 @@ export type TitleContracts = [
   Expect<Equal<typeof useOpenMedia, (surface: CardSurface) => (item: MediaCardItem) => void>>,
   Expect<Equal<AvailabilityState, {availability: RegionAvailability | null; status: Status; updatedAt: number | null; retry(): void}>>,
   Expect<Equal<typeof useAvailability, (key: TitleKey | null, region?: RegionCode) => AvailabilityState>>,
-  Expect<Equal<Parameters<typeof titleQueryOptions>, [key: TitleKey, region: RegionCode]>>,
+  Expect<Equal<Parameters<typeof titleQueryOptions>, [key: TitleKey]>>,
 ];
 
 export type PlayerContracts = [

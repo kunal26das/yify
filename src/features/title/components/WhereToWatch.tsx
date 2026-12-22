@@ -72,8 +72,8 @@ export function WhereToWatch({type, id, availability, status, onRetry}: WhereToW
   const [countryOpen, setCountryOpen] = useState(false);
   const [servicesOpen, setServicesOpen] = useState(false);
   const country = regionName(region, regions);
-  const ready = status === 'ready' && availability !== null;
-  const rows = ready ? providerRows(availability, services) : [];
+  const ready = status === 'ready';
+  const rows = ready && availability !== null ? providerRows(availability, services) : [];
   const watchLink = availability?.link ?? null;
 
   const onOpen = (offer: ProviderOffer) => {

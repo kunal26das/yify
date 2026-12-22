@@ -74,7 +74,7 @@ test('search filters the fixture titles and people by a case-insensitive substri
   assert.equal((await searchRoute(get('/search?q=%20'), {})).status, 400);
 });
 
-test('title answers the three fixtures with the requested region and 404s everything else', async () => {
+test('title answers the three fixtures with the requested region, or none, and 404s everything else', async () => {
   const matrix = await json(await titleRoute(get('/title/movie/603?region=IN'), {type: 'movie', id: '603'}));
   assert.equal(matrix.title.key, 'movie:603');
   assert.equal(matrix.title.availability.region, 'IN');
@@ -85,7 +85,10 @@ test('title answers the three fixtures with the requested region and 404s everyt
   const missing = await titleRoute(get('/title/movie/1?region=IN'), {type: 'movie', id: '1'});
   assert.equal(missing.status, 404);
   assert.equal(missing.headers.get('cache-control'), 'public, max-age=3600, s-maxage=86400');
-  assert.equal((await titleRoute(get('/title/movie/603'), {type: 'movie', id: '603'})).status, 400);
+  const bare = await json(await titleRoute(get('/title/movie/603'), {type: 'movie', id: '603'}));
+  assert.equal(bare.title.key, 'movie:603');
+  assert.deepEqual(bare.title.availability, {region: '', offers: {stream: [], free: [], ads: [], rent: [], buy: []}, link: null, attribution: 'JustWatch'});
+  assert.equal((await titleRoute(get('/title/movie/603?region=india'), {type: 'movie', id: '603'})).status, 400);
   assert.equal((await titleRoute(get('/title/anime/603?region=IN'), {type: 'anime', id: '603'})).status, 400);
   assert.equal((await titleRoute(get('/title/tv/603?region=IN'), {type: 'tv', id: '603'})).status, 404);
 });
