@@ -47,7 +47,6 @@ afterEach(() => {
   upstreams = null;
   logs.restore();
   clock.restore();
-  delete process.env.YIFY_LEGACY_CATALOG;
 });
 
 function json(body: unknown, status = 200): Response {
@@ -118,11 +117,6 @@ test('removed or rejected legacy ids are 404, an outage is 502 with Retry-After 
   assert.equal(outage.status, 502);
   assert.equal(outage.headers.get('retry-after'), '60');
   assert.equal(outage.headers.get('cache-control'), 'no-store');
-  process.env.YIFY_LEGACY_CATALOG = 'gone';
-  const before = calls.urls.length;
-  const gone = await legacy('8462');
-  assert.equal(gone.status, 404);
-  assert.equal(calls.urls.length, before);
   assert.equal((await legacy('0')).status, 400);
 });
 
@@ -233,16 +227,12 @@ test('untitled and unmatched ids share one limit of four concurrent legacy looku
   for (const {id} of [...untitled, ...unmatched]) assert.equal(body.v1[String(id)]?.key, `movie:${900_000 + id}`, String(id));
 });
 
-test('a transient search failure fails that id, and after the sunset unmatched ids are null without legacy calls', async () => {
-  const calls = upstream((request, url) => url.pathname === '/3/search/movie' && url.searchParams.get('query') === 'Broken' ? json({}, 500) : null);
-  const first = await readJson(await resolve({imdb: [], v1: [{id: 7, title: 'Broken', year: 2001}]})) as unknown as Resolved;
+test('a transient search failure fails that id', async () => {
+  upstream((request, url) => url.pathname === '/3/search/movie' && url.searchParams.get('query') === 'Broken' ? json({}, 500) : null);
+  const response = await resolve({imdb: [], v1: [{id: 7, title: 'Broken', year: 2001}]});
+  assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.lastGood);
+  const first = await readJson(response) as unknown as Resolved;
   assert.deepEqual(first.failed.v1, [7]);
-  process.env.YIFY_LEGACY_CATALOG = 'gone';
-  const response = await resolve({imdb: [], v1: [{id: 5523, title: 'Home', year: 2015}, {id: 8462, title: null, year: null}]});
-  assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.resolve);
-  const body = await readJson(response) as unknown as Resolved;
-  assert.deepEqual(body.v1, {'5523': null, '8462': null});
-  assert.equal(calls.paths(LEGACY_HOST).length, 0);
 });
 
 test('resolve validates its body and charges one token per ten ids', async () => {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {existsSync, readdirSync, statSync} from 'node:fs';
+import {readdirSync, statSync} from 'node:fs';
 import {join, relative} from 'node:path';
 import {test} from 'node:test';
 import {fileURLToPath, pathToFileURL} from 'node:url';
@@ -12,6 +12,7 @@ const V2 = join(ROOT, 'app/api/v2');
 const POST_ROUTES = new Set(['availability+api.ts', 'resolve+api.ts']);
 const OTHER_METHODS = ['PUT', 'PATCH', 'DELETE'];
 const ALL_METHODS = ['HEAD', 'OPTIONS', 'POST', 'PUT', 'PATCH', 'DELETE'];
+const V1_CATALOG_ROUTES = ['catalog', 'subscriber-catalog', 'native-subscriber-catalog'];
 
 type Handler = (request?: Request, params?: Record<string, string>) => Response | Promise<Response>;
 
@@ -51,13 +52,25 @@ test('every v2 route answers OPTIONS, aliases HEAD to GET and returns the 405 en
   }
 });
 
-test('the legacy catalog route keeps every v1 method on one handler and answers HEAD with the v1 405', async () => {
-  const catalog = await load(join(ROOT, 'app/api/catalog/[operation]+api.ts'));
-  for (const method of ALL_METHODS) assert.equal(catalog[method], catalog.GET, method);
-  const head = await (catalog.HEAD as Handler)(new Request(`${ORIGIN}/api/catalog/movies?v=2`, {method: 'HEAD'}), {operation: 'movies'});
-  assert.equal(head.status, 405);
-  assert.equal(head.headers.get('allow'), 'GET, OPTIONS');
-  assert.equal(head.headers.get('cache-control'), 'no-store');
+test('the three v1 catalog routes keep every v1 method on one handler and answer HEAD with the v1 405', async () => {
+  for (const route of V1_CATALOG_ROUTES) {
+    const module = await load(join(ROOT, `app/api/${route}/[operation]+api.ts`));
+    assert.deepEqual(Object.keys(module).sort(), ['DELETE', 'GET', 'HEAD', 'OPTIONS', 'PATCH', 'POST', 'PUT'], route);
+    for (const method of ALL_METHODS) assert.equal(module[method], module.GET, `${route} ${method}`);
+    const head = await (module.HEAD as Handler)(new Request(`${ORIGIN}/api/${route}/movies?v=2`, {method: 'HEAD'}), {operation: 'movies'});
+    assert.equal(head.status, 405, route);
+    assert.equal(head.headers.get('allow'), 'GET, OPTIONS', route);
+    assert.equal(head.headers.get('cache-control'), route === 'catalog' ? 'no-store' : 'private, no-store', route);
+    assert.deepEqual(await head.json(), {error: 'Method is not allowed'}, route);
+  }
+});
+
+test('the v1 availability status route exports GET, OPTIONS and POST on one handler and nothing else', async () => {
+  const module = await load(join(ROOT, 'app/api/availability-alerts/status+api.ts'));
+  assert.deepEqual(Object.keys(module).sort(), ['GET', 'OPTIONS', 'POST']);
+  assert.equal(typeof module.GET, 'function');
+  assert.equal(module.OPTIONS, module.GET);
+  assert.equal(module.POST, module.GET);
 });
 
 test('both auth proxy routes hand every method to the proxy, which relays GET, HEAD and POST and answers the rest itself', async () => {
@@ -99,10 +112,8 @@ test('the middleware matcher covers GET and HEAD on every legacy pattern, with a
   assert.ok(LEGACY_REDIRECT_PATTERNS.includes('/movie/[id]') && LEGACY_REDIRECT_PATTERNS.includes('/show/[imdbId]'));
 });
 
-test('the deleted v1 subscriber and availability routes stay deleted', () => {
-  for (const path of ['app/api/subscriber-catalog', 'app/api/native-subscriber-catalog', 'app/api/availability-alerts']) {
-    assert.equal(existsSync(join(ROOT, path)), false, path);
-    assert.equal(existsSync(join(ROOT, `${path}+api.ts`)), false, path);
-  }
-  assert.deepEqual(readdirSync(join(ROOT, 'app/api')).sort(), ['catalog', 'v2']);
+test('app/api serves all four v1 routes beside v2 and nothing else', () => {
+  assert.deepEqual(readdirSync(join(ROOT, 'app/api')).sort(), ['availability-alerts', 'catalog', 'native-subscriber-catalog', 'subscriber-catalog', 'v2']);
+  for (const route of V1_CATALOG_ROUTES) assert.deepEqual(readdirSync(join(ROOT, `app/api/${route}`)), ['[operation]+api.ts'], route);
+  assert.deepEqual(readdirSync(join(ROOT, 'app/api/availability-alerts')), ['status+api.ts']);
 });

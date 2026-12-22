@@ -1,5 +1,5 @@
 import type {LegacyMovieResponse} from '@/core/domain/api';
-import {fixturesEnabled, legacyCatalogMode} from '@/server/env';
+import {fixturesEnabled} from '@/server/env';
 import {fixtureLegacyMovie} from '@/server/fixtures/mappings';
 import type {FetchBudget} from '@/server/http/upstream';
 import type {Lookup} from '@/server/lookups';
@@ -7,7 +7,6 @@ import {titlePath} from '@/server/tmdb/project';
 import {legacyMovieLookup} from './lookup';
 
 export async function legacyMovieResponse(v1Id: number, signal: AbortSignal, budget?: FetchBudget): Promise<Lookup<LegacyMovieResponse> | null> {
-  if (legacyCatalogMode() === 'gone') return null;
   if (fixturesEnabled()) {
     const fixture = fixtureLegacyMovie(v1Id);
     return fixture === null ? null : {body: fixture, source: 'fixture'};

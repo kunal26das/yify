@@ -5,6 +5,7 @@ import {createServer} from 'node:net';
 import {tmpdir} from 'node:os';
 import {dirname, join, relative, resolve, sep} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {CASES} from '../tests/contracts/v1-goldens/harness.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const {bannedMatches} = createRequire(import.meta.url)('../tests/policy/bannedStrings.cjs');
@@ -20,6 +21,9 @@ export const MANIFEST_API_ROUTES = [
   '/sitemap.xml',
   '/sitemaps/[name]',
   '/api/catalog/[operation]',
+  '/api/subscriber-catalog/[operation]',
+  '/api/native-subscriber-catalog/[operation]',
+  '/api/availability-alerts/status',
   '/api/v2/home',
   '/api/v2/discover',
   '/api/v2/search',
@@ -321,9 +325,11 @@ export function percentile(values, fraction) {
   return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(fraction * sorted.length) - 1))];
 }
 
-export function fixtureFingerprints(directory = join(ROOT, 'src/server/fixtures/v2')) {
+export const FIXTURE_DIRECTORIES = ['src/server/fixtures/v2', 'src/server/sources/fixtures'];
+
+export function fixtureFingerprints(directories = FIXTURE_DIRECTORIES.map((directory) => join(ROOT, directory))) {
   const fingerprints = [];
-  for (const file of filesUnder(directory).filter((path) => path.endsWith('.json'))) {
+  for (const file of [directories].flat().flatMap((directory) => filesUnder(directory)).filter((path) => path.endsWith('.json'))) {
     const strings = [];
     const walk = (value) => {
       if (typeof value === 'string') {
@@ -398,7 +404,7 @@ export function serverBudgetVerdict(size, {strict = false, budget = SERVER_BUDGE
   const overage = Math.max(0, withoutFixtures - budget);
   const measured = `dist/server: ${size.bytes} bytes without source maps against the ${budget} byte budget of C3.3 S1-4`;
   if (over <= 0) return {verdict: 'pass', message: measured, overage};
-  const fixtures = `${size.fixtureBytes} of them are src/server/fixtures/v2 JSON in ${size.fixtureBundles} bundles (${withoutFixtures} bytes without it)`;
+  const fixtures = `${size.fixtureBytes} of them are fixture JSON from ${FIXTURE_DIRECTORIES.join(' and ')} in ${size.fixtureBundles} bundles (${withoutFixtures} bytes without it)`;
   if (strict) {
     if (size.fixtureBytes === 0) return {verdict: 'fail', message: `${measured}: ${over} bytes over; ${SERVER_BUDGET_DECISION} does not apply to main or with --strict`, overage};
     if (overage > 0) return {verdict: 'fail', message: `${measured}: ${over} bytes over, and still over without fixture data; ${fixtures}; neither the ${BUNDLED_FIXTURE_ALLOWANCE} allowance nor ${SERVER_BUDGET_DECISION} applies to main or with --strict`, overage};
@@ -873,6 +879,51 @@ async function checkLegacyRows(context) {
     if (first !== undefined && !sameDestination(first.location ?? '', row.destination)) context.failures.push(`${row.path}: 301 to ${first.location}, expected ${row.destination}`);
     context.rows.push({check: 'legacy page', path: row.path, status: result.response.status, detail: first === undefined ? 'client resolver' : first.location});
   }
+}
+
+const TRANSPORT_HEADERS = new Set(['connection', 'content-length', 'date', 'keep-alive', 'transfer-encoding', 'vary']);
+const SERVE_HEADERS = new Set(['access-control-allow-headers', 'access-control-allow-methods']);
+const SERVE_METHODS = new Set(['HEAD', 'OPTIONS']);
+const CASE_DEPENDENCIES = ['auth', 'env', 'upstream', 'before', 'aborted', 'revenueCat', 'offsetMs'];
+
+export function exportGoldenCases(cases = CASES, goldens = readJson('tests/contracts/v1-goldens/goldens.json').cases) {
+  return cases
+    .filter((testCase) => !SERVE_METHODS.has(testCase.method) && CASE_DEPENDENCIES.every((key) => testCase[key] === undefined))
+    .map((testCase) => ({testCase, golden: goldens.find((entry) => entry.name === testCase.name)}))
+    .filter(({golden}) => golden?.response !== undefined);
+}
+
+export function goldenDifferences(golden, status, headers, body) {
+  const differences = [];
+  if (status !== golden.status) differences.push(`status ${status}, expected ${golden.status}`);
+  for (const [name, value] of golden.headers) {
+    const actual = headers.get(name);
+    if (name === 'vary' ? !(actual ?? '').split(/,\s*/).includes(value) : actual !== value) differences.push(`${name}: ${actual ?? 'absent'}, expected ${value}`);
+  }
+  if (body !== golden.body) differences.push('the body bytes differ');
+  return differences;
+}
+
+async function checkV1Goldens(context) {
+  const added = new Map();
+  const cases = exportGoldenCases();
+  let matched = 0;
+  for (const [index, {testCase, golden}] of cases.entries()) {
+    const response = await context.fetchPage(testCase.path, {
+      method: testCase.method ?? 'GET',
+      headers: {Accept: 'application/json', ...testCase.headers, 'X-Real-IP': `198.18.${Math.floor(index / 250)}.${(index % 250) + 1}`},
+    });
+    const differences = goldenDifferences(golden.response, response.status, response.headers, await response.text());
+    for (const [name, value] of response.headers) {
+      if (!TRANSPORT_HEADERS.has(name) && !SERVE_HEADERS.has(name) && !golden.response.headers.some(([key]) => key === name)) added.set(name, value);
+    }
+    if (differences.length > 0) context.failures.push(`${testCase.path}: differs from the v1 golden "${testCase.name}": ${differences.join('; ')}`);
+    else matched += 1;
+  }
+  if (cases.length === 0) context.failures.push('tests/contracts/v1-goldens/goldens.json: no golden can be replayed against the export');
+  const extra = [...added].sort().map(([name, value]) => `${name}: ${value}`).join(' | ');
+  context.rows.push({check: 'v1 goldens', path: '/api/{catalog,subscriber-catalog,native-subscriber-catalog,availability-alerts}', status: '-', detail: `${matched}/${cases.length} replayed byte for byte`});
+  context.notes.push(`v1 goldens over the export: ${matched}/${cases.length} match; headers the export adds to v1 route responses: ${extra || 'none'}`);
 }
 
 async function checkUntitledRoutes(context) {
@@ -1452,6 +1503,7 @@ export async function checkWebExport(distDirectory, {browser = null, profile = n
   try {
     checkManifest(context);
     await checkHealth(context);
+    await checkV1Goldens(context);
     await checkHtmlRoutes(context);
     await checkSsrPages(context);
     await checkDocumentErrors(context);

@@ -22,7 +22,9 @@ import {
 import {titleHref} from '@/core/navigation/hrefs';
 import policy from '../policy/bannedStrings.cjs';
 
-const FIXTURES = fileURLToPath(new URL('../../src/server/fixtures/v2/', import.meta.url));
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const FIXTURES = join(ROOT, 'src/server/fixtures/v2/');
+const CATALOG_FIXTURE_DIRS = ['src/server/sources/fixtures', 'tests/contracts/v1-goldens'];
 const KB = 1024;
 
 const EXPECTED = [
@@ -153,5 +155,15 @@ test('fixtures carry no banned strings, upstream hosts or credentials', () => {
     const body = text(name);
     assert.deepEqual(policy.bannedMatches(body), [], name);
     for (const pattern of extra) assert.doesNotMatch(body, pattern, name);
+  }
+});
+
+test('the catalog recordings and v1 goldens may name their upstreams but carry no credential, magnet link or info hash', () => {
+  const files = CATALOG_FIXTURE_DIRS.flatMap((directory) => readdirSync(join(ROOT, directory)).filter((name) => name.endsWith('.json')).map((name) => `${directory}/${name}`));
+  assert.deepEqual(files, ['src/server/sources/fixtures/recordings.json', 'tests/contracts/v1-goldens/goldens.json']);
+  const checks = [/magnet:/i, /urn:btih:/i, /\b(?!0{40}\b)[0-9a-f]{40}\b/i, /api\.themoviedb\.org/i, /api_key/i, /\b[0-9a-f]{32}\b/i, /\beyJ[A-Za-z0-9_-]{10,}/, /bearer\s+[A-Za-z0-9._~+/-]{8,}/i];
+  for (const path of files) {
+    const body = readFileSync(join(ROOT, path), 'utf8');
+    for (const pattern of checks) assert.doesNotMatch(body, pattern, `${path} ${pattern}`);
   }
 });

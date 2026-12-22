@@ -86,7 +86,6 @@ before(async () => {
   process.env.TMDB_API_KEY = TEST_CREDENTIAL;
   process.env.YIFY_LEGACY_API_BASE_URL = server.legacyBaseUrl;
   delete process.env.YIFY_API_FIXTURES;
-  delete process.env.YIFY_LEGACY_CATALOG;
   globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
     seen.push(request.url);

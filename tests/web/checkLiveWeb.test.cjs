@@ -7,6 +7,7 @@ const {HTML_CACHE} = require('../../config/webHeaders.cjs');
 const checker = import('../../scripts/check-live-web.mjs');
 
 const PAGE = '<!DOCTYPE html><html><head><title>Page</title></head><body>Privacy</body></html>';
+const CATALOG_HEADERS = {'cache-control': 'public, max-age=60, s-maxage=300', 'access-control-allow-origin': '*'};
 
 function titleHtml(robots, jsonLd = true) {
   return [
@@ -35,7 +36,9 @@ function liveSite({preview = false, ...overrides} = {}) {
     '/title/movie/999999999': () => ({status: 404, type: 'text/html', body: PAGE}),
     '/_expo/loaders/title/movie/603': () => ({type: 'application/json', body: 'null', headers: {'cache-control': 'no-store'}}),
     '/movie/8462': () => moved('/title/movie/299536-avengers-infinity-war'),
-    '/api/catalog/movies': () => ({type: 'application/json', body: JSON.stringify({status: 'ok', data: {movies: [{id: 1, title: 'A', torrents: []}]}})}),
+    '/api/catalog/movies': () => ({type: 'application/json; charset=utf-8', body: JSON.stringify({movies: [{id: 1, title: 'A'}], pageNumber: 1, movieCount: 1, hasMore: false}), headers: CATALOG_HEADERS}),
+    '/api/catalog/movie': () => ({type: 'application/json; charset=utf-8', body: JSON.stringify({id: 8462, title: 'A', torrents: [{quality: '1080p', seeds: 10, peers: 2}]}), headers: CATALOG_HEADERS}),
+    '/api/subscriber-catalog/movies': () => ({status: 401, type: 'application/json; charset=utf-8', body: JSON.stringify({error: 'Sign in to access subscriber catalog data'}), headers: {'cache-control': 'private, no-store'}}),
     '/robots.txt': () => ({type: 'text/plain', body: 'User-agent: *\nAllow: /\nDisallow: /api/\n'}),
     '/app-ads.txt': () => ({type: 'text/plain', body: 'google.com, pub-2292299294214510, DIRECT, f08c47fec0942fa0\n'}),
     '/.well-known/assetlinks.json': () => ({type: 'application/json', body: '[]'}),
@@ -82,7 +85,8 @@ test('a healthy production origin passes every C6.2 assertion', async (t) => {
   assert.deepEqual(result.failures, []);
   assert.ok(result.passed.length >= 25);
   assert.ok(site.requests.includes('/api/catalog/movies?v=2&page=1'));
-  assert.ok(site.requests.includes('/api/subscriber-catalog/movies'));
+  assert.ok(site.requests.includes('/api/catalog/movie?id=8462&v=2'));
+  assert.ok(site.requests.includes('/api/subscriber-catalog/movies?v=2'));
   assert.ok(site.requests.includes('/privacy/'));
 });
 
@@ -133,6 +137,8 @@ test('each failure names the URL, the status and the failed assertion', async (t
     '/title/movie/603': () => ({status: 301, headers: {location: 'https://yify--v2.expo.app/title/movie/603-the-matrix'}}),
     '/movie/8462': () => ({status: 200, type: 'text/html', body: PAGE}),
     '/api/catalog/movies': () => ({type: 'application/json', body: JSON.stringify({data: {movies: [{torrents: [{hash: 'x', seeds: 1}]}]}})}),
+    '/api/catalog/movie': () => ({type: 'application/json', body: JSON.stringify({id: 8462, torrents: []}), headers: CATALOG_HEADERS}),
+    '/api/subscriber-catalog/movies': () => ({status: 404, type: 'text/plain', body: 'Not Found'}),
     '/app-ads.txt': () => ({type: 'text/plain', body: 'google.com, pub-1, DIRECT\n'}),
     '/terms/': () => ({status: 301, headers: {location: '/terms/index/'}}),
   }));
@@ -142,8 +148,11 @@ test('each failure names the URL, the status and the failed assertion', async (t
     '/api/v2/health 200: is 200 with tmdbKey "env" and legacy "ok"',
     '/title/movie/603 301: answers 301 with the relative Location /title/movie/603-the-matrix',
     '/movie/8462 200: answers 301 to a /title/movie/ URL',
-    '/api/catalog/movies?v=2&page=1 200: contains none of "hash", "seeds", "peers", magnet:',
-    '/api/catalog/movies?v=2&page=1 200: has only empty torrents arrays',
+    '/api/catalog/movies?v=2&page=1 200: is 200 JSON with a movies list',
+    '/api/catalog/movies?v=2&page=1 200: carries Cache-Control public, max-age=60, s-maxage=300 and Access-Control-Allow-Origin *',
+    '/api/catalog/movies?v=2&page=1 200: contains none of "hash", "url", "magnetUrl", magnet:, urn:btih:',
+    '/api/catalog/movie?id=8462&v=2 200: is 200 with the v1 torrent metadata',
+    '/api/subscriber-catalog/movies?v=2 404: is the v1 sign-in 401 with Cache-Control private, no-store',
     '/app-ads.txt 200: contains pub-2292299294214510',
     '/terms/index/ 404: reaches a 200 page from /terms/ in at most one redirect',
     '/title/movie/603 301: Location https://yify--v2.expo.app/title/movie/603-the-matrix starts with / or https://yify.expo.app/',
@@ -164,7 +173,7 @@ test('an unreachable origin reports network errors instead of throwing', async (
 });
 
 test('origins and arguments are validated', async () => {
-  const {checkLiveWeb, parseLiveArguments, torrentArraysEmpty} = await checker;
+  const {checkLiveWeb, parseLiveArguments} = await checker;
   await assert.rejects(checkLiveWeb('http://yify.expo.app'), /--origin must use https/);
   await assert.rejects(checkLiveWeb('https://yify.expo.app/yify/'), /--origin must be a bare origin/);
   await assert.rejects(checkLiveWeb('yify.expo.app'), /--origin must be an absolute URL/);
@@ -174,8 +183,4 @@ test('origins and arguments are validated', async () => {
   assert.equal(parseLiveArguments(['--preview']), null);
   assert.equal(parseLiveArguments(['--origin']), null);
   assert.equal(parseLiveArguments(['--origin', 'https://yify.expo.app', '--prod']), null);
-  assert.equal(torrentArraysEmpty({data: {movies: [{torrents: []}, {torrents: []}]}}), true);
-  assert.equal(torrentArraysEmpty({data: {movies: [{torrents: [{}]}]}}), false);
-  assert.equal(torrentArraysEmpty({torrents: null}), false);
-  assert.equal(torrentArraysEmpty([1, 'a', null]), true);
 });

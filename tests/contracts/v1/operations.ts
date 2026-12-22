@@ -17,19 +17,23 @@ export const LEGACY_OPERATIONS: readonly LegacyOperation[] = [
   {endpoint: 'episodes', query: {imdbId: 'tt0944947'}},
 ];
 
-export const FIXTURE_OPERATIONS: readonly LegacyOperation[] = [
-  {endpoint: 'movies', query: {query: 'nothing'}},
-  {endpoint: 'movie', query: {id: '5523'}},
-  {endpoint: 'suggestions', query: {id: '404'}},
+export const RECORDED_OPERATIONS: readonly LegacyOperation[] = [
+  {endpoint: 'movies', query: {limit: '4'}},
+  {endpoint: 'movies', query: {page: '2', limit: '4', quality: '1080p', minimum_rating: '7', genre: 'action', sort_by: 'seeds', order_by: 'asc'}},
+  {endpoint: 'movies', query: {limit: '4', query: 'matrix'}},
+  {endpoint: 'movie', query: {id: '38698'}},
+  {endpoint: 'suggestions', query: {id: '38698'}},
+  {endpoint: 'parental-guides', query: {id: '38698'}},
+  {endpoint: 'shows', query: {limit: '10'}},
+  {endpoint: 'shows', query: {imdbId: '9100001'}},
+  {endpoint: 'episodes', query: {imdbId: 'tt9100001'}},
 ];
 
-export const EMPTY_BODIES: Readonly<Partial<Record<CatalogEndpoint, unknown>>> = {
-  shows: {shows: [], pageNumber: 1, hasMore: false},
-  episodes: [],
-};
+export const MISSING_MOVIE_ID = '999999';
 
 export function operationUrl(base: string, operation: LegacyOperation, version: string | null = '2'): string {
   const params = new URLSearchParams(operation.query);
   if (version !== null) params.set('v', version);
-  return `${base}/${operation.endpoint}?${params}`;
+  const search = params.toString();
+  return search ? `${base}/${operation.endpoint}?${search}` : `${base}/${operation.endpoint}`;
 }

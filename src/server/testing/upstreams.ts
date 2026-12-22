@@ -21,7 +21,6 @@ export function stubUpstreams(override?: Override): Upstreams {
   process.env.TMDB_API_KEY = TEST_CREDENTIAL;
   delete process.env.YIFY_API_FIXTURES;
   delete process.env.TMDB_API_BASE_URL;
-  delete process.env.YIFY_LEGACY_CATALOG;
   delete process.env.YIFY_LEGACY_API_BASE_URL;
   const stub = stubFetch(async (request) => {
     const url = new URL(request.url);

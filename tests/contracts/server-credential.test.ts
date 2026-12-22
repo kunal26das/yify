@@ -4,8 +4,8 @@ import {join} from 'node:path';
 import {afterEach, beforeEach, test} from 'node:test';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {SENTRY_ENVELOPE_URL} from '@/core/config/telemetry';
+import {handleCatalogRequest} from '@/server/catalog/routes/catalog';
 import {getServerState} from '@/server/http/state';
-import {handleCatalogRequest} from '@/server/legacy/catalog/handler';
 import {legacyRedirect} from '@/server/middleware/legacyRedirects';
 import {resetServerState} from '@/server/testing/fetchStub';
 import {caseRequest, ROUTE_CASES} from '@/server/testing/routeCases';
@@ -15,7 +15,7 @@ import {stubUpstreams, TEST_CREDENTIAL} from '@/server/testing/upstreams';
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const ORIGIN = 'https://yify.expo.app';
 const TOKEN = `eyJ${TEST_CREDENTIAL}`;
-const FIXTURE_DIRS = ['src/server/tmdb/fixtures', 'src/server/legacy/yts/fixtures', 'src/server/fixtures/v2'];
+const FIXTURE_DIRS = ['src/server/tmdb/fixtures', 'src/server/legacy/yts/fixtures', 'src/server/fixtures/v2', 'src/server/sources/fixtures'];
 const CONSOLE_METHODS = ['log', 'info', 'warn', 'error', 'debug'] as const;
 
 type Handler = (request: Request, params: Record<string, string>) => Response | Promise<Response>;
