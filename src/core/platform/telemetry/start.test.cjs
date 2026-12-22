@@ -23,11 +23,11 @@ test('startTelemetry registers the API observer once and applies consent to anal
   assert.deepEqual(applied, [false]);
   consent.applyTelemetryConsent(true);
   assert.deepEqual(applied, [false, true]);
-  observer({route: 'legacy-movie', status: 404, ms: 12.4});
+  observer({route: 'find', status: 404, ms: 12.4});
   observer({route: 'home', status: 503, ms: 30});
   observer({route: 'title', status: 'decode', ms: 5});
   assert.deepEqual(reports, [
-    ['api.legacy_movie', 'http_404', {attributes: {ms: 12}}],
+    ['api.find', 'http_404', {attributes: {ms: 12}}],
     ['api.home', 'http_5xx', {attributes: {ms: 30}}],
     ['api.title', 'invalid_response', {attributes: {ms: 5}}],
   ]);
@@ -47,4 +47,5 @@ test('API outcomes map to the operation catalogue', () => {
   assert.equal(outcome('network', false), 'offline');
   assert.equal(outcome('timeout'), 'timeout');
   assert.equal(start.apiOperation('img'), 'api.img');
+  assert.equal(start.apiOperation('Shows-Page'), 'api.shows_page');
 });

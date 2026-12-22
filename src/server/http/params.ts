@@ -1,4 +1,4 @@
-import type {ApiErrorCode, AvailabilityRequest, ResolveRequest, V1Candidate} from '@/core/domain/api';
+import type {ApiErrorCode, AvailabilityRequest} from '@/core/domain/api';
 import type {CatalogQuery} from '@/core/domain/catalog';
 import {DEFAULT_CATALOG_QUERY, isCatalogGenre, isCatalogOrder, isCatalogQuality, isCatalogSort} from '@/core/domain/catalog';
 import type {MediaType, TitleKey} from '@/core/domain/keys';
@@ -40,7 +40,6 @@ export const MAX_BODY_BYTES = 16_384;
 export const MAX_PAGE = 500;
 export const MAX_SEASON = 500;
 export const MAX_AVAILABILITY_KEYS = 40;
-export const MAX_RESOLVE_IDS = 20;
 export const IMAGE_SIZES = ['w92', 'w154', 'w185', 'w300', 'w342', 'w500', 'w780', 'w1280', 'h632'] as const;
 export type ImageSizeParam = (typeof IMAGE_SIZES)[number];
 
@@ -103,11 +102,6 @@ export function searchQueryParam(value: string | undefined): string {
 export function imdbIdParam(value: string | undefined): string {
   if (value === undefined || !IMDB_ID.test(value)) throw invalidRequest('imdbId must look like tt0133093.');
   return value;
-}
-
-export function v1IdParam(value: string | undefined): number {
-  if (value === undefined || !ID.test(value) || Number(value) > MAX_TITLE_ID) throw invalidRequest('v1Id is not a valid id.');
-  return Number(value);
 }
 
 export function imageSizeParam(value: string | undefined): ImageSizeParam {
@@ -194,38 +188,4 @@ export function availabilityRequest(body: unknown): AvailabilityRequest {
   }
   if (keys.length === 0) throw invalidRequest('keys must not be empty.');
   return {region, keys};
-}
-
-function v1Candidate(value: unknown): V1Candidate {
-  const data = record(value);
-  if (data === null || typeof data.id !== 'number' || !Number.isSafeInteger(data.id) || data.id < 1 || data.id > MAX_TITLE_ID) {
-    throw invalidRequest('v1 entries need a positive integer id.');
-  }
-  onlyKeys(data, ['id', 'title', 'year']);
-  const title = data.title ?? null;
-  const year = data.year ?? null;
-  if (title !== null && (typeof title !== 'string' || title.length > 300)) throw invalidRequest('v1 titles must be strings.');
-  if (year !== null && (typeof year !== 'number' || !Number.isInteger(year) || year < 1800 || year > 2200)) {
-    throw invalidRequest('v1 years must be integers.');
-  }
-  return {id: data.id, title, year};
-}
-
-export function resolveRequest(body: unknown): ResolveRequest {
-  const data = record(body);
-  if (data === null) throw invalidRequest('The body must hold imdb and v1.');
-  onlyKeys(data, ['imdb', 'v1']);
-  const imdbValues = data.imdb ?? [];
-  const v1Values = data.v1 ?? [];
-  if (!Array.isArray(imdbValues) || !Array.isArray(v1Values)) throw invalidRequest('imdb and v1 must be arrays.');
-  if (imdbValues.length + v1Values.length > MAX_RESOLVE_IDS) throw payloadTooLarge(`At most ${MAX_RESOLVE_IDS} ids are allowed.`);
-  const imdb: string[] = [];
-  for (const value of imdbValues) {
-    if (typeof value !== 'string' || !IMDB_ID.test(value) || imdb.includes(value)) throw invalidRequest('imdb must hold distinct IMDb ids.');
-    imdb.push(value);
-  }
-  const v1 = v1Values.map(v1Candidate);
-  if (new Set(v1.map((candidate) => candidate.id)).size !== v1.length) throw invalidRequest('v1 ids must be distinct.');
-  if (imdb.length + v1.length === 0) throw invalidRequest('The body must name at least one id.');
-  return {imdb, v1};
 }

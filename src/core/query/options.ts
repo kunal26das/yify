@@ -5,7 +5,6 @@ import {
   fetchFind,
   fetchGeo,
   fetchHome,
-  fetchLegacyMovie,
   fetchMovie,
   fetchProviders,
   fetchRegions,
@@ -50,7 +49,6 @@ export const QUERY_TIMES = {
   providers: {staleTime: DAY, gcTime: DAY},
   availability: {staleTime: 6 * HOUR, gcTime: 6 * HOUR},
   find: {staleTime: Infinity, gcTime: DAY},
-  legacyMovie: {staleTime: Infinity, gcTime: DAY},
   geo: {staleTime: 7 * DAY, gcTime: Infinity},
 } as const satisfies Record<string, QueryTimes>;
 
@@ -224,14 +222,6 @@ export function findQueryOptions(imdbId: string) {
     queryKey: queryKeys.find(imdbId),
     queryFn: ({signal}) => fetchFind(imdbId, signal),
     ...QUERY_TIMES.find,
-  });
-}
-
-export function legacyMovieQueryOptions(v1Id: number) {
-  return queryOptions({
-    queryKey: queryKeys.legacyMovie(v1Id),
-    queryFn: ({signal}) => fetchLegacyMovie(v1Id, signal),
-    ...QUERY_TIMES.legacyMovie,
   });
 }
 

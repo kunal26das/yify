@@ -35,7 +35,6 @@ interface Mode {
   eztv: Outcome;
   tmdb: Outcome;
   home: Outcome;
-  legacy: Outcome;
 }
 
 interface ErrorBody {
@@ -44,13 +43,12 @@ interface ErrorBody {
 
 const UNAVAILABLE: Expected = {status: 502, code: 'upstream_unavailable', retryAfter: 30};
 const TIMEOUT: Expected = {status: 504, code: 'upstream_timeout', retryAfter: 10};
-const LEGACY_OUTAGE: Expected = {status: 502, code: 'upstream_unavailable', retryAfter: 60};
 
 const YTS_ROUTES: ReadonlySet<RouteResponse> = new Set(['list', 'search', 'title', 'releases']);
 const EZTV_ROUTES: ReadonlySet<RouteResponse> = new Set(['show', 'season', 'shows']);
 const TMDB_ROUTES: ReadonlySet<RouteResponse> = new Set(['find', 'regions', 'providers']);
-const FAN_OUT: ReadonlySet<RouteResponse> = new Set(['availability', 'resolve']);
-const OTHER: ReadonlySet<RouteResponse> = new Set(['home', 'health', 'legacy-movie', 'geo']);
+const FAN_OUT: ReadonlySet<RouteResponse> = new Set(['availability']);
+const OTHER: ReadonlySet<RouteResponse> = new Set(['home', 'health', 'geo']);
 
 function json(body: unknown, status: number, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {status, headers: {'Content-Type': 'application/json', ...headers}});
@@ -61,13 +59,13 @@ const hang: Override = (request) => new Promise<Response>((resolve, reject) => r
 const MODES: readonly Mode[] = [
   {name: '429 with Retry-After 7', respond: () => json({status_code: 25}, 429, {'Retry-After': '7'}),
     yts: {status: 503, code: 'upstream_rate_limited', retryAfter: 10}, eztv: UNAVAILABLE, tmdb: {status: 503, code: 'upstream_rate_limited', retryAfter: 7},
-    home: UNAVAILABLE, legacy: LEGACY_OUTAGE},
-  {name: '500', respond: () => json({status_message: 'Internal error.'}, 500), yts: UNAVAILABLE, eztv: UNAVAILABLE, tmdb: UNAVAILABLE, home: UNAVAILABLE, legacy: LEGACY_OUTAGE},
-  {name: '401', respond: () => json({success: false, status_code: 7}, 401), yts: UNAVAILABLE, eztv: UNAVAILABLE, tmdb: UNAVAILABLE, home: UNAVAILABLE, legacy: LEGACY_OUTAGE},
+    home: UNAVAILABLE},
+  {name: '500', respond: () => json({status_message: 'Internal error.'}, 500), yts: UNAVAILABLE, eztv: UNAVAILABLE, tmdb: UNAVAILABLE, home: UNAVAILABLE},
+  {name: '401', respond: () => json({success: false, status_code: 7}, 401), yts: UNAVAILABLE, eztv: UNAVAILABLE, tmdb: UNAVAILABLE, home: UNAVAILABLE},
   {name: 'invalid JSON', respond: () => new Response('<html>busy</html>', {status: 200, headers: {'Content-Type': 'application/json'}}),
-    yts: UNAVAILABLE, eztv: UNAVAILABLE, tmdb: UNAVAILABLE, home: UNAVAILABLE, legacy: LEGACY_OUTAGE},
-  {name: 'hang', respond: hang, yts: TIMEOUT, eztv: TIMEOUT, tmdb: TIMEOUT, home: TIMEOUT, legacy: TIMEOUT},
-  {name: '404', respond: () => json({success: false, status_code: 34}, 404), yts: 'not_found', eztv: UNAVAILABLE, tmdb: 'not_found', home: UNAVAILABLE, legacy: 'not_found'},
+    yts: UNAVAILABLE, eztv: UNAVAILABLE, tmdb: UNAVAILABLE, home: UNAVAILABLE},
+  {name: 'hang', respond: hang, yts: TIMEOUT, eztv: TIMEOUT, tmdb: TIMEOUT, home: TIMEOUT},
+  {name: '404', respond: () => json({success: false, status_code: 34}, 404), yts: 'not_found', eztv: UNAVAILABLE, tmdb: 'not_found', home: UNAVAILABLE},
 ];
 
 let clock: FakeClock;
@@ -141,28 +139,20 @@ async function assertCatalogFailure(routeCase: RouteCase, mode: Mode, response: 
   if (TMDB_ROUTES.has(kind) || kind === 'geo') return assertHealthy(response, label);
   if (kind === 'home') return assertOutcome(response, mode.home, label);
   if (kind === 'health') return assertOutcome(response, UNAVAILABLE, label);
-  if (kind === 'legacy-movie') return assertOutcome(response, mode.legacy, label);
+  assert.equal(kind, 'availability', label);
   const missing = mode.yts === 'not_found';
   assert.equal(response.status, 200, label);
   const body = await response.json() as Record<string, any>;
-  if (kind === 'availability') {
-    assert.equal(response.headers.get('cache-control'), missing ? CACHE_POLICIES.availability : CACHE_POLICIES.lastGood, label);
-    assert.ok(body.items['tv:944947'], `${label}: the show needs no catalog request`);
-    assert.equal(body.items['tv:944947'].region, region(routeCase), label);
-    if (missing) {
-      assert.equal(body.items['movie:38698'], null, label);
-      assert.deepEqual(body.failed, [], label);
-    } else {
-      assert.equal('movie:38698' in body.items, false, label);
-      assert.deepEqual(body.failed, ['movie:38698'], label);
-    }
-    return;
+  assert.equal(response.headers.get('cache-control'), missing ? CACHE_POLICIES.availability : CACHE_POLICIES.lastGood, label);
+  assert.ok(body.items['tv:944947'], `${label}: the show needs no catalog request`);
+  assert.equal(body.items['tv:944947'].region, region(routeCase), label);
+  if (missing) {
+    assert.equal(body.items['movie:38698'], null, label);
+    assert.deepEqual(body.failed, [], label);
+  } else {
+    assert.equal('movie:38698' in body.items, false, label);
+    assert.deepEqual(body.failed, ['movie:38698'], label);
   }
-  assert.equal(kind, 'resolve', label);
-  assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.lastGood, label);
-  assert.deepEqual(body, missing
-    ? {v: 2, imdb: {}, v1: {38698: null, 999999: null}, failed: {imdb: ['tt10838180'], v1: []}}
-    : {v: 2, imdb: {}, v1: {}, failed: {imdb: ['tt10838180'], v1: [38698, 999999]}}, label);
 }
 
 async function assertTmdbFailure(routeCase: RouteCase, mode: Mode, response: Response, label: string): Promise<void> {

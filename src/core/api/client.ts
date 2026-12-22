@@ -53,7 +53,6 @@ function observe(result: ApiObservation): void {
 export function apiRoute(path: string): string {
   const segments = path.split(/[?#]/, 1)[0].split('/').filter(Boolean);
   if (segments[0] === 'title' && segments[3] === 'season') return 'season';
-  if (segments[0] === 'legacy') return 'legacy-movie';
   return segments[0] ?? 'unknown';
 }
 

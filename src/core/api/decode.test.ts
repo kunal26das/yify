@@ -8,13 +8,11 @@ import {
   decodeFindResponse,
   decodeGeoResponse,
   decodeHealthResponse,
-  decodeLegacyMovieResponse,
   decodeMovieReleasesResponse,
   decodeMovieSummary,
   decodeMovieTitleResponse,
   decodeProvidersResponse,
   decodeRegionAvailability,
-  decodeResolveResponse,
   decodeShowResponse,
   decodeShowSeasonResponse,
   decodeShowsResponse,
@@ -96,7 +94,6 @@ test('a wrong top-level shape throws ApiDecodeError naming the route', () => {
   assert.throws(() => decodeGeoResponse({v: 2, country: 'india'}), ApiDecodeError);
   assert.throws(() => decodeHealthResponse({v: 2, ok: true, upstream: 'down'}), ApiDecodeError);
   assert.throws(() => decodeFindResponse({v: 2, imdbId: '133093', artwork: {}}), ApiDecodeError);
-  assert.throws(() => decodeLegacyMovieResponse({v: 2, v1Id: 8462, imdbId: 'tt4154756', match: {key: 'movie:1', slug: '', title: 'x', year: null, posterPath: null, imdbId: null}, path: '/movie/8462'}), ApiDecodeError);
 });
 
 test('home keeps the hero and known rails, drops bad items one by one and ignores unknown rails', () => {
@@ -192,17 +189,11 @@ test('availability keeps valid keys and null answers and drops the rest', () => 
   assert.equal(decodeRegionAvailability({...availability(), offers: {stream: []}}), null);
 });
 
-test('reference, find, mapping, geo and health responses decode', () => {
+test('reference, find, geo and health responses decode', () => {
   assert.equal(decodeProvidersResponse({v: 2, region: 'US', providers: [{id: 8, name: 'S', logoPath: null, priority: 1, types: ['tv']}]}).providers.length, 1);
   const artwork = {type: 'tv', title: 'Game of Thrones', overview: 'Seven noble families.', posterPath: '/1XS1oqL89opfnbLl8WnZY1O1uJx.jpg', backdropPath: null, rating: 8.5};
   assert.deepEqual(decodeFindResponse({v: 2, imdbId: 'tt0944947', artwork}).artwork, artwork);
   assert.throws(() => decodeFindResponse({v: 2, imdbId: 'tt0944947', artwork: {...artwork, rating: 12}}), ApiDecodeError);
-  const match = {key: 'movie:38698', slug: 'the-matrix-resurrections', title: 'The Matrix Resurrections', year: 2021, posterPath: null, imdbId: 'tt10838180'};
-  assert.equal(decodeLegacyMovieResponse({v: 2, v1Id: 38698, imdbId: 'tt10838180', match, path: '/title/movie/38698-the-matrix-resurrections'}).v1Id, 38698);
-  const resolved = decodeResolveResponse({v: 2, imdb: {tt10838180: match, tt0000001: null, nope: match}, v1: {38698: match, x: match}, failed: {imdb: ['tt0944947', 'bad'], v1: [1, -1]}});
-  assert.deepEqual(Object.keys(resolved.imdb).sort(), ['tt0000001', 'tt10838180']);
-  assert.deepEqual(Object.keys(resolved.v1), ['38698']);
-  assert.deepEqual(resolved.failed, {imdb: ['tt0944947'], v1: [1]});
   assert.equal(decodeGeoResponse({v: 2, country: null}).country, null);
   assert.deepEqual(decodeHealthResponse({v: 2, ok: true, upstream: 'ok', tmdbKey: 'env'}), {v: 2, ok: true, upstream: 'ok'});
 });

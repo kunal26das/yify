@@ -2,14 +2,12 @@ import type {CatalogQuery} from '@/core/domain/catalog';
 import {DEFAULT_CATALOG_QUERY, genreRailQuery} from '@/core/domain/catalog';
 import type {TitleKey} from '@/core/domain/keys';
 import {utcDate} from '@/server/http/clock';
-import {legacyMovieLookup} from '@/server/legacy/lookup';
 import {loadProviders, loadRegions} from '@/server/tmdb/reference';
 import {loadAvailability} from '@/server/v2catalog/availability';
 import type {CatalogContext} from '@/server/v2catalog/context';
 import {loadFind} from '@/server/v2catalog/find';
 import {loadCatalogHome} from '@/server/v2catalog/home';
 import {listQueryKey, loadCatalogList, loadCatalogSearch, loadMovieReleases, loadMovieTitle} from '@/server/v2catalog/movies';
-import {titlePath} from '@/server/v2catalog/paths';
 import {loadShow, loadShows, loadShowSeason} from '@/server/v2catalog/shows';
 import {createTmdbHandler} from '../../../scripts/dev/tmdb-fixture-server.mjs';
 import {installFakeClock} from './fakeClock';
@@ -86,12 +84,6 @@ export async function buildFixtures(): Promise<Map<string, string>> {
       files.set(`providers.${region}.json`, serialize({v: 2, region, providers: (await loadProviders(region, signal)).value}));
     }
     files.set('regions.json', serialize({v: 2, regions: (await loadRegions(signal)).value}));
-    files.set('legacyMovie.json', serialize(await keyed(FIXTURE_MOVIE_IDS, async (id) => {
-      const found = await legacyMovieLookup(id, signal);
-      if (found === null) throw new Error(`The recordings have no movie ${id}`);
-      const match = found.match.value;
-      return {v: 2, v1Id: id, imdbId: found.imdbId, match, path: titlePath(match.key, match.slug)};
-    })));
   } finally {
     stub.restore();
     clock.restore();

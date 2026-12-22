@@ -14,10 +14,8 @@ import {
   readJsonBody,
   regionParam,
   RequestError,
-  resolveRequest,
   searchQueryParam,
   seasonParam,
-  v1IdParam,
 } from './params';
 
 function rejects(work: () => unknown, status: number): void {
@@ -50,7 +48,6 @@ test('path and query values follow the validation table', () => {
   for (const value of ['7.5', '10', '-1', 'x']) rejects(() => minimumRatingParam(value), 400);
   assert.equal(imdbIdParam('tt0133093'), 'tt0133093');
   rejects(() => imdbIdParam('tt12'), 400);
-  assert.equal(v1IdParam('8462'), 8462);
   assert.equal(imageSizeParam('w342'), 'w342');
   rejects(() => imageSizeParam('original'), 400);
   assert.equal(imageFileParam('abcdef.jpg'), 'abcdef.jpg');
@@ -180,18 +177,11 @@ test('an aborted body read rejects with the abort reason, cancels the body and n
   assert.equal(untouched.pulled(), 0);
 });
 
-test('availability and resolve bodies are validated and capped', () => {
+test('availability bodies are validated and capped', () => {
   assert.deepEqual(availabilityRequest({region: 'IN', keys: ['movie:38698', 'tv:944947']}), {region: 'IN', keys: ['movie:38698', 'tv:944947']});
   rejects(() => availabilityRequest({region: 'IN', keys: []}), 400);
   rejects(() => availabilityRequest({region: 'IN', keys: ['movie:38698', 'movie:38698']}), 400);
   rejects(() => availabilityRequest({region: 'IN', keys: ['imdb:tt0133093']}), 400);
   rejects(() => availabilityRequest({region: 'IN', keys: ['movie:1'], extra: true}), 400);
   rejects(() => availabilityRequest({region: 'IN', keys: Array.from({length: 41}, (_, index) => `movie:${index + 1}`)}), 413);
-  assert.deepEqual(resolveRequest({imdb: ['tt0133093'], v1: [{id: 8462, title: 'Avengers: Infinity War', year: 2018}]}),
-    {imdb: ['tt0133093'], v1: [{id: 8462, title: 'Avengers: Infinity War', year: 2018}]});
-  assert.deepEqual(resolveRequest({v1: [{id: 1}]}), {imdb: [], v1: [{id: 1, title: null, year: null}]});
-  rejects(() => resolveRequest({imdb: [], v1: []}), 400);
-  rejects(() => resolveRequest({imdb: ['tt0133093', 'tt0133093']}), 400);
-  rejects(() => resolveRequest({v1: [{id: 1}, {id: 1}]}), 400);
-  rejects(() => resolveRequest({imdb: Array.from({length: 21}, (_, index) => `tt${String(index).padStart(7, '0')}`)}), 413);
 });

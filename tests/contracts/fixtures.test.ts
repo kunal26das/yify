@@ -9,7 +9,6 @@ import {
   decodeCatalogListResponse,
   decodeCatalogSearchResponse,
   decodeFindResponse,
-  decodeLegacyMovieResponse,
   decodeMovieReleasesResponse,
   decodeMovieTitleResponse,
   decodeProvidersResponse,
@@ -18,7 +17,6 @@ import {
   decodeShowSeasonResponse,
   decodeShowsResponse,
 } from '@/core/api/decode';
-import {titleHref} from '@/core/navigation/hrefs';
 import {buildFixtures} from '@/server/testing/fixtureGenerator';
 import policy from '../policy/bannedStrings.cjs';
 
@@ -28,7 +26,7 @@ const CATALOG_FIXTURE_DIRS = ['src/server/sources/fixtures', 'src/server/v2catal
 const KB = 1024;
 
 const EXPECTED = [
-  'availability.IN.json', 'availability.US.json', 'find.json', 'home.json', 'legacyMovie.json', 'lists.json', 'providers.IN.json',
+  'availability.IN.json', 'availability.US.json', 'find.json', 'home.json', 'lists.json', 'providers.IN.json',
   'providers.US.json', 'regions.json', 'releases.movie.38698.json', 'search.json', 'season.tv.910001.0.json', 'season.tv.910001.1.json',
   'season.tv.910001.2.json', 'shows.json', 'title.movie.38698.json', 'title.tv.9100001.json', 'title.tv.910001.json',
 ];
@@ -55,7 +53,6 @@ const RULES: readonly Rule[] = [
   {pattern: /^providers\.[A-Z]{2}\.json$/, decode: decodeProvidersResponse, maxBytes: 80 * KB},
   {pattern: /^availability\.[A-Z]{2}\.json$/, decode: decodeAvailabilityResponse, maxBytes: 200 * KB},
   {pattern: /^find\.json$/, decode: decodeFindResponse, maxBytes: 8 * KB, keyed: true},
-  {pattern: /^legacyMovie\.json$/, decode: decodeLegacyMovieResponse, maxBytes: 4 * KB, keyed: true},
 ];
 
 function fixtureFiles(): string[] {
@@ -147,15 +144,11 @@ test('search holds the text, IMDb code and empty searches, and the text search f
   assert.deepEqual(empty.results, []);
 });
 
-test('the mapping fixtures hold TMDB artwork by IMDb id and the v1 movie redirect', () => {
+test('the mapping fixtures hold TMDB artwork by IMDb id', () => {
   const find = json('find.json');
   assert.deepEqual(Object.keys(find).sort(), ['tt0133093', 'tt0944947', 'tt2224026', 'tt4154756']);
   assert.equal(find.tt0133093.artwork.type, 'movie');
   assert.equal(find.tt0944947.artwork.type, 'tv');
-  const legacy = json('legacyMovie.json');
-  assert.deepEqual(Object.keys(legacy), ['38698']);
-  assert.equal(legacy['38698'].match.key, 'movie:38698');
-  assert.equal(legacy['38698'].path, titleHref('movie:38698', legacy['38698'].match.slug));
 });
 
 test('the availability fixtures hold the recorded show for both fixture regions', () => {

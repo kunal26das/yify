@@ -33,6 +33,5 @@ export const queryKeys = {
   providers: (region: RegionCode) => ['v2', 'providers', region] as const,
   availability: (region: RegionCode, key: TitleKey) => ['v2', 'availability', region, key] as const,
   find: (imdbId: string) => ['v2', 'find', imdbId] as const,
-  legacyMovie: (v1Id: number) => ['v2', 'legacy-movie', v1Id] as const,
   geo: () => ['v2', 'geo'] as const,
 };

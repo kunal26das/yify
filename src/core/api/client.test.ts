@@ -151,7 +151,6 @@ test('routes are derived from the path', () => {
   assert.equal(apiRoute('/home?region=IN'), 'home');
   assert.equal(apiRoute('/title/movie/603'), 'title');
   assert.equal(apiRoute('/title/tv/1399/season/1'), 'season');
-  assert.equal(apiRoute('/legacy/movie/8462'), 'legacy-movie');
   assert.equal(apiRoute('/find/tt0133093'), 'find');
   assert.equal(apiRoute(''), 'unknown');
   assert.equal(apiQueryString({b: 2, a: 'x y', c: undefined}), 'a=x%20y&b=2');

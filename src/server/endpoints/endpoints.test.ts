@@ -7,11 +7,9 @@ import {countryFromHeader, geoRoute} from './geo';
 import {healthRoute} from './health';
 import {homeRoute} from './home';
 import {imageRoute} from './image';
-import {legacyMovieRoute} from './legacyMovie';
 import {providersRoute} from './providers';
 import {regionsRoute} from './regions';
 import {releasesRoute} from './releases';
-import {resolveRoute} from './resolve';
 import {searchRoute} from './search';
 import {seasonRoute} from './season';
 import {showsRoute} from './shows';
@@ -120,19 +118,10 @@ test('availability answers known keys, null for unknown ones and validates the b
   assert.equal((await availabilityRoute(post('/availability', {region: 'IN', keys: ['person:6384']}), {})).status, 400);
 });
 
-test('find, legacy movie and resolve answer from the mapping fixtures', async () => {
+test('find answers from the mapping fixtures', async () => {
   const find = await json(await findRoute(get('/find/tt0944947'), {imdbId: 'tt0944947'}));
   assert.equal(find.artwork.type, 'tv');
   assert.equal((await findRoute(get('/find/tt0000001'), {imdbId: 'tt0000001'})).status, 404);
-  const legacy = await json(await legacyMovieRoute(get('/legacy/movie/38698'), {v1Id: '38698'}));
-  assert.equal(legacy.path, '/title/movie/38698-the-matrix-resurrections');
-  assert.equal((await legacyMovieRoute(get('/legacy/movie/1'), {v1Id: '1'})).status, 404);
-  const resolved = await json(await resolveRoute(post('/resolve', {imdb: ['tt10838180', 'tt0000001'], v1: [{id: 38698, title: 'The Matrix Resurrections', year: 2021}, {id: 5}]}), {}));
-  assert.equal(resolved.imdb.tt10838180.key, 'movie:38698');
-  assert.equal(resolved.imdb.tt0000001, null);
-  assert.equal(resolved.v1['38698'].key, 'movie:38698');
-  assert.equal(resolved.v1['5'], null);
-  assert.deepEqual(resolved.failed, {imdb: [], v1: []});
 });
 
 test('geo reads the EAS country header, health reports fixtures and fixture mode serves no images', async () => {

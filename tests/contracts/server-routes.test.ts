@@ -9,7 +9,7 @@ import {stubFetch} from '@/server/testing/fetchStub';
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const ORIGIN = 'https://yify.expo.app';
 const V2 = join(ROOT, 'app/api/v2');
-const POST_ROUTES = new Set(['availability+api.ts', 'resolve+api.ts']);
+const POST_ROUTES = new Set(['availability+api.ts']);
 const OTHER_METHODS = ['PUT', 'PATCH', 'DELETE'];
 const ALL_METHODS = ['HEAD', 'OPTIONS', 'POST', 'PUT', 'PATCH', 'DELETE'];
 const V1_CATALOG_ROUTES = ['catalog', 'subscriber-catalog', 'native-subscriber-catalog'];
@@ -29,7 +29,7 @@ async function load(path: string): Promise<Record<string, unknown>> {
 
 test('every v2 route answers OPTIONS with public CORS, aliases HEAD to GET and returns the 405 envelope for other methods', async () => {
   const routes = files(V2).filter((path) => path.endsWith('+api.ts'));
-  assert.equal(routes.length, 16);
+  assert.equal(routes.length, 14);
   for (const path of routes) {
     const name = relative(V2, path);
     const module = await load(path);

@@ -57,7 +57,7 @@ function reach(entry: string): {files: Set<string>; packages: Set<string>} {
 
 const MODULES = walk(HERE).filter((path) => path.endsWith('.ts') && !TEST_FILE.test(path));
 
-test('only the API endpoints, the legacy lookups and redirects, the movie page SEO and the fixtures import the v2 catalog loaders', () => {
+test('only the API endpoints, the legacy redirects, the movie page SEO and the fixtures import the v2 catalog loaders', () => {
   const importers = [...walk('app'), ...walk('src')]
     .filter((path) => /\.(?:ts|tsx|js|cjs|mjs)$/.test(path) && !TEST_FILE.test(path) && !path.startsWith(`${HERE}/`) && !path.includes('/testing/'))
     .filter((path) => /v2catalog/.test(readFileSync(join(ROOT, path), 'utf8')))
@@ -69,21 +69,18 @@ test('only the API endpoints, the legacy lookups and redirects, the movie page S
     'src/server/endpoints/find.ts',
     'src/server/endpoints/home.ts',
     'src/server/endpoints/releases.ts',
-    'src/server/endpoints/resolve.ts',
     'src/server/endpoints/search.ts',
     'src/server/endpoints/season.ts',
     'src/server/endpoints/shows.ts',
     'src/server/endpoints/title.ts',
     'src/server/fixtures/catalog.ts',
-    'src/server/legacy/lookup.ts',
-    'src/server/legacy/movieResponse.ts',
     'src/server/middleware/legacyRedirects.ts',
     'src/server/seo/titlePage.ts',
   ]);
 });
 
 test('only the anime loader reaches the Nyaa parser, and no loader reaches jose or the v1 route handler', () => {
-  assert.deepEqual(MODULES.map((path) => posix.basename(path)).sort(), ['anime.ts', 'availability.ts', 'context.ts', 'find.ts', 'home.ts', 'keys.ts', 'movies.ts', 'paths.ts', 'project.ts', 'shows.ts']);
+  assert.deepEqual(MODULES.map((path) => posix.basename(path)).sort(), ['anime.ts', 'availability.ts', 'context.ts', 'find.ts', 'home.ts', 'keys.ts', 'movies.ts', 'project.ts', 'shows.ts']);
   for (const module of MODULES) {
     const {files, packages} = reach(module);
     assert.deepEqual([...files].filter((file) => !existsSync(join(ROOT, file))), [], module);

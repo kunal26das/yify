@@ -24,6 +24,5 @@ test('query keys are versioned and normalise search text', () => {
   assert.deepEqual(queryKeys.shows(), ['v2', 'shows']);
   assert.deepEqual(queryKeys.availability('IN', 'tv:944947'), ['v2', 'availability', 'IN', 'tv:944947']);
   assert.deepEqual(queryKeys.find('tt0944947'), ['v2', 'find', 'tt0944947']);
-  assert.deepEqual(queryKeys.legacyMovie(38698), ['v2', 'legacy-movie', 38698]);
   assert.deepEqual([queryKeys.regions(), queryKeys.providers('US'), queryKeys.geo()], [['v2', 'regions'], ['v2', 'providers', 'US'], ['v2', 'geo']]);
 });

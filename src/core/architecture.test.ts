@@ -10,7 +10,7 @@ const SHARED = 'app/(tabs)/(home,search,library,you)';
 
 const API_FILES = [
   'home', 'discover', 'search', 'title/[type]/[id]', 'title/[type]/[id]/releases', 'title/[type]/[id]/season/[season]', 'shows', 'regions',
-  'providers', 'availability', 'find/[imdbId]', 'legacy/movie/[v1Id]', 'resolve', 'geo', 'health', 'img/[size]/[file]',
+  'providers', 'availability', 'find/[imdbId]', 'geo', 'health', 'img/[size]/[file]',
 ].map((route) => `app/api/v2/${route}+api.ts`);
 
 const WEB_TWINS = [
