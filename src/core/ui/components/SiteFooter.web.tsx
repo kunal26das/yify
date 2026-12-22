@@ -1,5 +1,5 @@
 import {APP_NAME, PLAY_STORE_URL} from '@/core/config/app';
-import {PRIVACY_URL, TERMS_URL} from '@/core/config/legal';
+import {GUIDE_URL, PRIVACY_URL, TERMS_URL} from '@/core/config/legal';
 import {StyleSheet, View} from 'react-native';
 import {useTheme} from '../theme/useTheme';
 import {Text} from './Text';
@@ -9,6 +9,7 @@ export const FOOTER_ATTRIBUTION = `This product uses the TMDB API but is not end
 
 export const FOOTER_LINKS: readonly {label: string; href: string}[] = [
   {label: 'About', href: '/settings/about'},
+  {label: `How ${APP_NAME} works`, href: GUIDE_URL},
   {label: 'Privacy', href: PRIVACY_URL},
   {label: 'Terms', href: TERMS_URL},
   {label: 'Get the Android app', href: PLAY_STORE_URL},

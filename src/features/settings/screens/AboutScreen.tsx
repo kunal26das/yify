@@ -2,7 +2,7 @@ import {Image} from 'expo-image';
 import {useState} from 'react';
 import {ScrollView, StyleSheet, View} from 'react-native';
 import {APP_NAME, SITE_ORIGIN} from '@/core/config/app';
-import {PRIVACY_URL, SUPPORT_EMAIL, TERMS_URL} from '@/core/config/legal';
+import {GUIDE_URL, PRIVACY_URL, SUPPORT_EMAIL, TERMS_URL} from '@/core/config/legal';
 import {STATIC_PAGE_NAMES, staticPageTitle} from '@/core/config/seo';
 import {mailtoUrl} from '@/core/platform/openUrl';
 import type {DiagnosticKind} from '@/core/platform/telemetry/diagnostics';
@@ -32,6 +32,7 @@ export const ABOUT_COPY = {
   youtubeTerms: 'YouTube Terms of Service',
   googlePrivacy: 'Google Privacy Policy',
   disclaimer: `${APP_NAME} does not host, stream or sell movies or TV shows. To watch a title, use one of the services listed under Where to watch.`,
+  guide: `How ${APP_NAME} works`,
   privacy: 'Privacy policy',
   terms: 'Terms of use',
   licenses: 'Open-source licenses',
@@ -120,6 +121,7 @@ export function AboutScreen() {
           <Text variant="bodyMedium">{ABOUT_COPY.disclaimer}</Text>
         </View>
         <View>
+          <ListItem headline={ABOUT_COPY.guide} leading={{kind: 'icon', icon: 'open_in_new'}} {...externalLink(GUIDE_URL)}/>
           <ListItem headline={ABOUT_COPY.privacy} leading={{kind: 'icon', icon: 'open_in_new'}} {...externalLink(PRIVACY_URL)}/>
           <ListItem headline={ABOUT_COPY.terms} leading={{kind: 'icon', icon: 'open_in_new'}} {...externalLink(TERMS_URL)}/>
           <ListItem headline={ABOUT_COPY.licenses} leading={{kind: 'icon', icon: 'open_in_new'}} {...externalLink(ABOUT_LINKS.licenses)}/>

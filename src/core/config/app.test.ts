@@ -4,7 +4,7 @@ import {test} from 'node:test';
 import brandData from '../../../config/brand.json';
 import {APP_NAME, PACKAGE_ID, PLAY_STORE_URL, PLUS_NAME, SITE_ORIGIN} from './app';
 import {brand} from './brand';
-import {DELETE_ACCOUNT_URL, PRIVACY_URL, SUPPORT_EMAIL, SUPPORT_URL, TERMS_URL} from './legal';
+import {DELETE_ACCOUNT_URL, GUIDE_URL, PRIVACY_URL, SUPPORT_EMAIL, SUPPORT_URL, TERMS_URL} from './legal';
 
 test('the display name comes from config/brand.json', () => {
   assert.equal(brand.appName, brandData.appName);
@@ -19,6 +19,7 @@ test('store and legal links use the canonical host and the .html pages', () => {
   assert.equal(TERMS_URL, 'https://yify.expo.app/terms.html');
   assert.equal(DELETE_ACCOUNT_URL, 'https://yify.expo.app/delete-account.html');
   assert.equal(SUPPORT_URL, 'https://yify.expo.app/support.html');
+  assert.equal(GUIDE_URL, 'https://yify.expo.app/guide.html');
 });
 
 test('the support address is the contact in the privacy policy', () => {
