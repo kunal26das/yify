@@ -52,6 +52,15 @@ test('a movie carries the C3.2 fields, at most five actors and a YouTube trailer
   });
 });
 
+test('an actor without a person link is named without a URL', () => {
+  const unlinked: CastCredit = {personKey: null, personId: null, slug: '', name: 'Carrie-Anne Moss', character: 'Trinity', profilePath: null, episodeCount: null};
+  const data = JSON.parse(titleJsonLd(movie({cast: [credit(1), unlinked]})));
+  assert.deepEqual(data.actor, [
+    {'@type': 'Person', 'name': 'Actor 1', 'url': 'https://yify.expo.app/person/1-actor-1'},
+    {'@type': 'Person', 'name': 'Carrie-Anne Moss'},
+  ]);
+});
+
 test('the trailer is left out without a valid YouTube key or a publish date', () => {
   const trailer = movie().trailer;
   assert.ok(trailer);

@@ -24,7 +24,7 @@ import {Text} from './Text';
 import {Touchable} from './Touchable';
 import {VisuallyHidden} from './VisuallyHidden';
 
-export type RailPersonItem = {kind: 'person'; personId: number; slug: string; name: string; role: string; profilePath: string | null};
+export type RailPersonItem = {kind: 'person'; personId: number | null; slug: string; name: string; role: string; profilePath: string | null};
 export type RailStillItem = {kind: 'still'; path: string; index: number};
 export type RailItem =
   | {kind: 'media'; media: MediaCardItem; watched?: boolean; provider?: Provider | null}
@@ -61,24 +61,31 @@ export function railGutter(gutter: number, endInset = 0): ViewStyle {
 
 export function railItemKey(item: RailItem): string {
   if (item.kind === 'media') return itemKey(item.media);
-  if (item.kind === 'person') return `person:${item.personId}:${item.role}`;
+  if (item.kind === 'person') return item.personId === null ? `cast:${item.name}:${item.role}` : `person:${item.personId}:${item.role}`;
   return `still:${item.index}`;
 }
 
 function PersonCard({item, onOpen}: {item: RailPersonItem; onOpen?: (item: RailPersonItem) => void}) {
   const theme = useTheme();
   const mode = useImageHostMode();
+  const style = [styles.person, {width: PERSON.width, gap: theme.space.xs, paddingVertical: theme.space.xs}];
+  const content = (
+    <>
+      <Avatar name={item.name} photoUrl={imageUrl(item.profilePath, 'w185', mode)} size={PERSON.avatar} decorative/>
+      <Text variant="titleSmall" align="center" numberOfLines={2}>{item.name}</Text>
+      {item.role ? <Text variant="bodySmall" color="onSurfaceVariant" align="center" numberOfLines={2}>{item.role}</Text> : null}
+    </>
+  );
+  if (item.personId === null) return <View style={style}>{content}</View>;
   return (
     <Touchable
       href={personHref(personKey(item.personId), item.slug)}
       onPress={onOpen ? () => onOpen(item) : undefined}
       aria-label={item.role ? `${item.name}, ${item.role}` : item.name}
       shape="medium"
-      style={[styles.person, {width: PERSON.width, gap: theme.space.xs, paddingVertical: theme.space.xs}]}
+      style={style}
     >
-      <Avatar name={item.name} photoUrl={imageUrl(item.profilePath, 'w185', mode)} size={PERSON.avatar} decorative/>
-      <Text variant="titleSmall" align="center" numberOfLines={2}>{item.name}</Text>
-      {item.role ? <Text variant="bodySmall" color="onSurfaceVariant" align="center" numberOfLines={2}>{item.role}</Text> : null}
+      {content}
     </Touchable>
   );
 }

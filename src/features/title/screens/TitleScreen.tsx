@@ -93,7 +93,9 @@ function Cast({details, windowClass, onOpenPerson}: {details: TitleDetails | nul
   const credits = details === null ? null : creditLine(details);
   const items = details === null ? [] : castItems(details);
   if (details !== null && items.length === 0 && credits === null) return null;
-  const openRailPerson = (item: RailPersonItem) => onOpenPerson({key: personKey(item.personId), id: item.personId, slug: item.slug, name: item.name});
+  const openRailPerson = (item: RailPersonItem) => {
+    if (item.personId !== null) onOpenPerson({key: personKey(item.personId), id: item.personId, slug: item.slug, name: item.name});
+  };
   return (
     <View style={[styles.section, {gap: theme.space.xs}]}>
       {credits === null ? null : <CreditLinks label={credits.label} people={credits.people} windowClass={windowClass} onOpenPerson={onOpenPerson}/>}

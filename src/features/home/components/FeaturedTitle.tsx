@@ -38,7 +38,7 @@ export function featuredName(hero: HeroItem): string {
   return `${HOME_COPY.featuredEyebrow}: ${mediaCardName(mediaCardFacts({kind: 'title', title: hero}))}`;
 }
 
-function MetaLine({parts, rating, votes}: {parts: readonly string[]; rating: number | null; votes: number}) {
+function MetaLine({parts, rating, votes}: {parts: readonly string[]; rating: number | null; votes: number | null}) {
   const theme = useTheme();
   const shown = isRatingShown(rating, votes) ? rating : null;
   if (parts.length === 0 && shown === null) return null;

@@ -6,7 +6,7 @@ import {Text} from './Text';
 
 export interface RatingBadgeProps {
   value: number | null;
-  votes?: number;
+  votes?: number | null;
   size?: 'small' | 'medium';
 }
 
@@ -16,8 +16,8 @@ export function ratingLabel(value: number): string {
   return `Rated ${formatRating(value)} out of 10 on TMDB`;
 }
 
-export function isRatingShown(value: number | null, votes?: number): value is number {
-  return value !== null && Number.isFinite(value) && value > 0 && (votes === undefined || votes >= MIN_RATING_VOTES);
+export function isRatingShown(value: number | null, votes?: number | null): value is number {
+  return value !== null && Number.isFinite(value) && value > 0 && (votes ?? MIN_RATING_VOTES) >= MIN_RATING_VOTES;
 }
 
 export function RatingBadge({value, votes, size = 'medium'}: RatingBadgeProps) {

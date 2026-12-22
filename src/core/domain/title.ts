@@ -20,8 +20,9 @@ export interface TitleSummary {
   posterPath: string | null;
   backdropPath: string | null;
   rating: number | null;
-  voteCount: number;
+  voteCount: number | null;
   genreIds: number[];
+  genres?: Genre[];
   originalLanguage: string;
 }
 
@@ -37,8 +38,8 @@ export interface Video {
 }
 
 export interface CastCredit {
-  personKey: PersonKey;
-  personId: number;
+  personKey: PersonKey | null;
+  personId: number | null;
   slug: string;
   name: string;
   character: string;
