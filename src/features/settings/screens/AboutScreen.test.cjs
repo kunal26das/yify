@@ -4,18 +4,20 @@ const {React, act, createKit, hosts, render, spy, texts} = require('../../../cor
 const {loadTs} = require('../../../../tests/helpers/loadTs.cjs');
 
 const {APP_NAME, SITE_ORIGIN} = loadTs('src/core/config/app.ts');
-const {PRIVACY_URL, SUPPORT_EMAIL, TERMS_URL} = loadTs('src/core/config/legal.ts');
+const {GUIDE_URL, PRIVACY_URL, SUPPORT_EMAIL, TERMS_URL} = loadTs('src/core/config/legal.ts');
 
 function pressable(root, label) {
   return root.findAll((node) => node.type === 'Pressable' && texts(node).includes(label)).at(-1);
 }
 
-function loadAbout({diagnostics = false} = {}) {
-  const kit = createKit();
+function loadAbout({diagnostics = false, web = false} = {}) {
+  const kit = createKit({web});
   const openUrl = spy(async () => true);
   const triggerDiagnostic = spy();
+  const platform = {'@/core/platform/openUrl': {...loadTs('src/core/platform/externalUrl.ts'), openUrl}};
   const {AboutScreen} = kit.load('src/features/settings/screens/AboutScreen.tsx', {
-    '@/core/platform/openUrl': {...loadTs('src/core/platform/externalUrl.ts'), openUrl},
+    ...platform,
+    ...(web ? {'../platform/links': loadTs('src/features/settings/platform/links.web.ts', platform)} : {}),
     '@/core/platform/telemetry/diagnostics': {DIAGNOSTICS_ENABLED: diagnostics, triggerDiagnostic},
     'expo-constants': {__esModule: true, default: {expoConfig: {android: {versionCode: 116}}}},
   });
@@ -52,7 +54,7 @@ test('every About link opens its destination', () => {
   const view = render(React.createElement(AboutScreen));
   const logoLink = view.byLabel('TMDB').find((node) => node.type === 'Pressable');
   act(() => logoLink.props.onPress({}));
-  for (const label of ['JustWatch', 'YouTube Terms of Service', 'Google Privacy Policy', 'Privacy policy', 'Terms of use', 'Open-source licenses', 'Report a problem', 'Copyright concerns']) {
+  for (const label of ['JustWatch', 'YouTube Terms of Service', 'Google Privacy Policy', `How ${APP_NAME} works`, 'Privacy policy', 'Terms of use', 'Open-source licenses', 'Report a problem', 'Copyright concerns']) {
     act(() => pressable(view.root, label).props.onPress({}));
   }
   assert.deepEqual(openUrl.calls.map(([url]) => url), [
@@ -60,12 +62,24 @@ test('every About link opens its destination', () => {
     'https://www.justwatch.com',
     'https://www.youtube.com/t/terms',
     'https://policies.google.com/privacy',
+    GUIDE_URL,
     PRIVACY_URL,
     TERMS_URL,
     `${SITE_ORIGIN}/licenses.html`,
     mail(`${APP_NAME} problem report`),
     mail(`${APP_NAME} copyright concern`),
   ]);
+  view.unmount();
+});
+
+test('on the web the guide, policy and terms rows are links to their static pages', () => {
+  const {AboutScreen} = loadAbout({web: true});
+  const view = render(React.createElement(AboutScreen));
+  const href = (label) => pressable(view.root, label).props.href;
+  assert.equal(href(`How ${APP_NAME} works`), GUIDE_URL);
+  assert.equal(href('Privacy policy'), PRIVACY_URL);
+  assert.equal(href('Terms of use'), TERMS_URL);
+  assert.equal(pressable(view.root, `How ${APP_NAME} works`).props.hrefAttrs.target, '_blank');
   view.unmount();
 });
 
