@@ -13,23 +13,24 @@ const HEAD = 'b'.repeat(40);
 const MAIN = 'c'.repeat(40);
 const NEXT = 'd'.repeat(40);
 const TREE = 'e'.repeat(40);
-const RELEASE_TREE = 'f'.repeat(40);
+const TOOLS_TREE = 'f'.repeat(40);
+const EAS_CLI_TREE = '9'.repeat(40);
 const LOCK = Buffer.from('# yarn lockfile v1\ntest:\n  version "1.0.1"\n');
 const DATE = '2026-09-25T00:00:00Z';
-const names = ['Typecheck and tests', 'Web exports render and isolate catalog data', 'Typecheck and test release console'];
+const names = ['Typecheck and tests', 'Web exports render and isolate catalog data', 'Test locked EAS CLI'];
 
 function rootLock(version) {
   return Buffer.from(`# yarn lockfile v1\neslint@${version}:\n  version "${version}"\n  resolved "https://registry.yarnpkg.com/eslint/-/eslint-${version}.tgz#${'a'.repeat(40)}"\n  integrity sha512-${Buffer.alloc(64, 1).toString('base64')}\n`);
 }
 
-async function fixture({ scope = 'release' } = {}) {
+async function fixture({ scope = 'eas-cli' } = {}) {
   const { digest, commitMessage } = await lockfile;
   const repo = { id: REPOSITORY_ID, full_name: REPOSITORY };
-  const lockPath = scope === 'release' ? 'release/yarn.lock' : 'yarn.lock';
-  const manifestPath = scope === 'release' ? 'release/package.json' : 'package.json';
-  const refreshedLock = scope === 'release' ? LOCK : rootLock('10.12.0');
+  const lockPath = scope === 'eas-cli' ? 'tools/eas-cli/yarn.lock' : 'yarn.lock';
+  const manifestPath = scope === 'eas-cli' ? 'tools/eas-cli/package.json' : 'package.json';
+  const refreshedLock = scope === 'eas-cli' ? LOCK : rootLock('10.12.0');
   const pr = { number: 892, state: 'open', merged: false, draft: false, user: { login: 'dependabot[bot]' }, commits: 2,
-    head: { sha: HEAD, ref: scope === 'release' ? 'dependabot/npm_and_yarn/release/types/node-26.6.2' : 'dependabot/npm_and_yarn/tooling-eslint-10.12.0', repo: { ...repo } },
+    head: { sha: HEAD, ref: scope === 'eas-cli' ? 'dependabot/npm_and_yarn/tools/eas-cli/eas-cli-27.12.0' : 'dependabot/npm_and_yarn/tooling-eslint-10.12.0', repo: { ...repo } },
     base: { ref: 'main', repo: { ...repo } }, mergeable_state: 'behind' };
   const metadata = { version: 2, repository: REPOSITORY, scope, lockfile: lockPath,
     pr: 892, source: SOURCE, run_id: '123', run_attempt: '1', lockfile_sha256: digest(refreshedLock) };
@@ -69,8 +70,9 @@ async function fixture({ scope = 'release' } = {}) {
     if (path === `repos/${REPOSITORY}/commits/${SOURCE}?per_page=100`) return structuredClone(original);
     if (path === `repos/${REPOSITORY}/commits/${HEAD}?per_page=100`) return structuredClone(refresh);
     if (path === `repos/${REPOSITORY}/commits/${NEXT}?per_page=100`) return structuredClone(next);
-    if (path === `repos/${REPOSITORY}/git/trees/${TREE}`) return { truncated: false, tree: scope === 'release' ? [{ path: 'release', type: 'tree', mode: '040000', sha: RELEASE_TREE }] : [{ path: 'yarn.lock', type: 'blob', mode: '100644' }] };
-    if (path === `repos/${REPOSITORY}/git/trees/${RELEASE_TREE}`) return { truncated: false, tree: [{ path: 'yarn.lock', type: 'blob', mode: '100644' }] };
+    if (path === `repos/${REPOSITORY}/git/trees/${TREE}`) return { truncated: false, tree: scope === 'eas-cli' ? [{ path: 'tools', type: 'tree', mode: '040000', sha: TOOLS_TREE }] : [{ path: 'yarn.lock', type: 'blob', mode: '100644' }] };
+    if (path === `repos/${REPOSITORY}/git/trees/${TOOLS_TREE}`) return { truncated: false, tree: [{ path: 'eas-cli', type: 'tree', mode: '040000', sha: EAS_CLI_TREE }] };
+    if (path === `repos/${REPOSITORY}/git/trees/${EAS_CLI_TREE}`) return { truncated: false, tree: [{ path: 'yarn.lock', type: 'blob', mode: '100644' }] };
     if (path.startsWith(`repos/${REPOSITORY}/contents/`)) {
       const url = new URL(`https://api.github.com/${path}`);
       const filename = url.pathname.slice(`/repos/${REPOSITORY}/contents/`.length);
@@ -418,7 +420,7 @@ function unrefreshedRecovery(state) {
   state.body = `@dependabot rebase\n\n<!-- dependabot-rebase:v2:${SOURCE}:${MAIN} -->`;
 }
 
-test('current successful main CI recovers a signed release head with failed PR checks', async () => {
+test('current successful main CI recovers a signed EAS CLI head with failed PR checks', async () => {
   const state = await recoveryFixture();
   state.reactions.push({ content: '+1', user: { login: 'dependabot[bot]' } });
   const result = await state.recover();
@@ -467,7 +469,7 @@ for (const [label, mutate] of [
   ['successful', (s) => { s.jobs[3].conclusion = 'success'; }],
   ['missing', (s) => { s.jobs.pop(); }],
   ['duplicate', (s) => { s.jobs.push({ ...s.jobs[3] }); }],
-  ['wrong scope', (s) => { s.jobs[3].name = 'Dependabot clean reinstall (release)'; }],
+  ['wrong scope', (s) => { s.jobs[3].name = 'Dependabot clean reinstall (eas-cli)'; }],
   ['incomplete required check', (s) => { s.jobs[0].status = 'in_progress'; }],
   ['skipped required check', (s) => { s.jobs[0].conclusion = 'skipped'; }],
 ]) test(`main recovery ignores ${label} clean-reinstall evidence`, async () => {
@@ -679,7 +681,7 @@ test('main recovery selects the newest exact-head CI run instead of an older fai
   assert.equal(state.writes.length, 0);
 });
 
-test('one rejected release proposal cannot prevent inspecting another eligible update', async () => {
+test('one rejected EAS CLI proposal cannot prevent inspecting another eligible update', async () => {
   const state = await recoveryFixture();
   state.prs.unshift({ ...structuredClone(state.pr), number: 891 });
   const api = state.api;

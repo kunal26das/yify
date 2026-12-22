@@ -10,11 +10,11 @@ const DIGEST = /^[a-f0-9]{64}$/;
 const INTEGER = /^[1-9][0-9]*$/;
 const TITLE = 'chore(deps): commit regenerated yarn.lock [dependabot skip]';
 const HEAD_PROPAGATION_DELAYS = [1000, 2000, 4000, 8000, 15000];
-const REQUIRED_CHECKS = ['Typecheck and tests', 'Web exports render and isolate catalog data', 'Typecheck and test release console'];
+const REQUIRED_CHECKS = ['Typecheck and tests', 'Web exports render and isolate catalog data', 'Test locked EAS CLI'];
 const BLOCKED_CONCLUSIONS = new Set(['failure', 'cancelled', 'timed_out', 'action_required', 'startup_failure', 'skipped', 'neutral']);
 const SCOPES = {
   root: { lockfile: 'yarn.lock', manifests: ['package.json', 'crashreporting/package.json', 'tooling/package.json'] },
-  release: { lockfile: 'release/yarn.lock', manifests: ['release/package.json'] },
+  'eas-cli': { lockfile: 'tools/eas-cli/yarn.lock', manifests: ['tools/eas-cli/package.json'] },
 };
 
 function assert(condition, message) {
@@ -31,7 +31,7 @@ export function commitMessage(metadata) {
 }
 
 function readMessage(message, repository) {
-  const match = message.match(/^chore\(deps\): commit regenerated yarn\.lock \[dependabot skip\]\n\n(?:Dependency-Scope: (root|release)\nLockfile-Path: (yarn\.lock|release\/yarn\.lock)\n)?Dependabot-Source: ([a-f0-9]{40})\nDependabot-PR: ([1-9][0-9]*)\nActions-Run: ([1-9][0-9]*)\nActions-Attempt: ([1-9][0-9]*)\nLockfile-SHA256: ([a-f0-9]{64})$/);
+  const match = message.match(/^chore\(deps\): commit regenerated yarn\.lock \[dependabot skip\]\n\n(?:Dependency-Scope: (root|eas-cli)\nLockfile-Path: (yarn\.lock|tools\/eas-cli\/yarn\.lock)\n)?Dependabot-Source: ([a-f0-9]{40})\nDependabot-PR: ([1-9][0-9]*)\nActions-Run: ([1-9][0-9]*)\nActions-Attempt: ([1-9][0-9]*)\nLockfile-SHA256: ([a-f0-9]{64})$/);
   assert(match, 'The additional commit is not a recognized lockfile refresh.');
   return { version: match[1] ? 2 : 1, repository, scope: match[1] || 'root', lockfile: match[2] || 'yarn.lock',
     source: match[3], pr: Number(match[4]), run_id: match[5], run_attempt: match[6], lockfile_sha256: match[7] };
@@ -208,7 +208,7 @@ export async function inspect({ api, env, allowPublishedHead = false, allowManua
     assert(env.GITHUB_SHA === ctx.expected, 'The dispatched workflow is not running on the expected pull request head.');
   }
   const policy = scope === 'root' ? await rootMergePolicy(api, ctx.repository, original.parents[0].sha, pr.head.sha) :
-    { allowed: true, reason: 'Release-console updates qualify after all required checks pass.' };
+    { allowed: true, reason: 'EAS CLI updates qualify after all required checks pass.' };
   return { eligible: true, automerge: policy.allowed, automerge_reason: policy.reason, scope, lockfile: scopeConfig(scope).lockfile,
     pr: ctx.pr, head: pr.head.sha, source: source.sha, branch: pr.head.ref, refreshed: commits.length === 2, pull_request: pr, provenance };
 }

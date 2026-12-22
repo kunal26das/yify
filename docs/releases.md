@@ -2,143 +2,16 @@
 
 [Back to README](../README.md)
 
-## Setup
-
-Install the release console dependencies, then launch it from the repository root:
-
-```bash
-yarn --cwd release install --frozen-lockfile
-yarn release
-```
-
-Sign in through the console. The [EAS wrapper](../scripts/eas.sh) reuses its saved Expo token,
-or an `EXPO_TOKEN` supplied through the environment.
-
-Android production builds use the existing upload keystore stored in Expo. Play submissions use
-the service account assigned to the Android application in Expo. Configure these once with
-`yarn eas credentials --platform android`, selecting the existing Play upload key as the default
-build credential and the existing service account for submission. Do not generate a replacement
-upload key for an already published app. Cloud release runners need an authorized `EXPO_TOKEN`;
-they do not need local copies of these signing and submission files.
-
-The console checks credential assignment through an authenticated, metadata-only Expo request
-before changing native release fields or starting a build. It requires the default keystore for
-the native Android application ID and the assigned Play submission service account. This confirms
-their presence, not Google Play permissions or whether the uploaded key matches Play's registered
-upload certificate; verify those during the one-time setup.
-
-Explicit local credentials remain supported. Set `build.production.android.credentialsSource`
-to `local` in [eas.json](../eas.json) to use `~/.config/yify/signing.env` (override with
-`YIFY_SIGNING_ENV`). [setup-eas-credentials.sh](../scripts/setup-eas-credentials.sh) validates
-that upload key and generates the gitignored `credentials.json`; the console runs it only for
-local signing. To submit with a local Play key, explicitly set `serviceAccountKeyPath` in the
-submit profile, for example `${YIFY_RELEASE_PLAY_SERVICE_ACCOUNT}`. The console validates that
-file before starting a build. Omitting this property uses the key stored in Expo; the environment
-variable alone does not override the stored key. Local signing and local submission can be chosen
-independently. Keep local credentials outside source control.
-
-## Android store releases
-
-In the console, select **Android → Production**, leave the APK field empty, validate, and release.
-It uploads the current repository with the `production` EAS profile and schedules automatic
-Google Play production submission with `play-production`. The console finishes once Expo accepts
-both jobs. Expo continues the build and Play upload remotely; the console can then be closed.
-Follow the build and upload links in the output for their final status. Check those jobs before
-retrying to avoid creating a duplicate build.
-
-Before an Android production handoff, the EAS wrapper checks that both live privacy URLs return
-the policy. If the check fails, fix the hosted page before retrying the release.
-
-Update `package.json`'s `versionCode` for each new Play binary. The console synchronizes the
-checked-in Android version, runtime and channel before building. Review those changes afterward.
-A queued job is not recorded as a shipped release or used to unlock OTA updates. After confirming
-the actual release, record it in `release/releases.json`. A successful Play upload can still await
-Google review or managed publishing; check Play Console. Record a confirmed release with:
-
-```bash
-yarn --cwd release tsx scripts/recordRelease.ts android Production <VERSION> <RUNTIME_VERSION>
-```
-
-| Command | Result |
-| --- | --- |
-| `yarn build:preview:android` | Internal APK on the `Staging` update channel |
-| `yarn build:production:android` | Store AAB on the `Production` update channel |
-| `yarn submit:android --id <EAS_BUILD_ID>` | Google Play **internal** track, **draft** status |
-| `yarn submit:android:play --id <EAS_BUILD_ID>` | Google Play **production** track, **completed** rollout |
-
-For manual production builds, verify the existing default signing and submission credentials in
-Expo and synchronize native version/runtime fields first. For explicit local signing, prepare
-`credentials.json` first. The build command alone does not perform the console's credential
-preflight, native preparation or ledger update; missing remote signing can cause EAS to generate
-a new key, and missing submission credentials can fail after the build has already started.
-Always submit a specific verified build ID. To upload a local AAB to internal/draft instead, use
-`yarn submit:android --path <AAB_PATH>`.
-
-Console **Staging** releases build locally and distribute an APK through Firebase App Distribution.
-An existing APK is accepted only when Staging alone is selected. Selecting both channels requires
-an empty APK field and builds each channel separately. The iOS console flow records a supplied IPA;
-upload it to App Store Connect separately.
-
-## Android native crash symbols
-
-React Native Firebase includes Crashlytics NDK capture by default. The
-`withCrashlyticsNdk` Expo plugin enables Firebase symbol generation and makes both
-`assembleRelease` and `bundleRelease` depend on `uploadCrashlyticsSymbolFileRelease`.
-This covers local, preview and production builds; an upload failure fails the build.
-Debug builds do not trigger this upload, and requesting both release tasks uploads once.
-
-Crashlytics reads Gradle's merged native-library artifact, including app and dependency
-libraries, before packaging strips it. Sentry's native symbol upload remains separate.
-Function and source-line coverage depends on the symbols each library provides; already
-stripped third-party libraries may need matching unstripped symbols from their publisher.
-
-After a failed Firebase upload, retry `./gradlew :app:uploadCrashlyticsSymbolFileRelease`
-from `android/` with the same build inputs. For a shipped build, recover its original
-symbols and verify their GNU build IDs against that exact APK/AAB before uploading;
-matching version names alone are insufficient. OTA updates do not replace native libraries
-or supply their symbols. See [Firebase's NDK guidance](https://firebase.google.com/docs/crashlytics/ndk-reports).
-
-## Over-the-air updates
-
-OTA updates can change JavaScript and assets supported by an installed binary. Native dependency,
-plugin or native code changes require a new binary and a new runtime version. The runtime defaults
-to `package.json`'s `version`; **bump that version whenever native compatibility changes**.
-
-The Android consent SDK crash guard requires **1.8.9 (91)**. Earlier native dependencies
-shipped in **1.8.8 (90)**, but OTA updates cannot add the guard to that binary.
-Do not publish current code under an older runtime label. Backport JavaScript fixes onto
-each older binary's compatible source before publishing an update.
-
-`EXPO_UPDATE_CHANNEL` sets the binary's channel (`Production` or `Staging`). The release console uses
-[releases.json](../release/releases.json) to check that a matching binary has shipped before publishing
-an update. Record actual binary releases there, not OTA releases.
-
-For a manual Android production update, choose a shipped runtime whose native modules support the
-bundle, and publish from the tested source revision:
-
-```bash
-EXPO_RUNTIME_VERSION="<SHIPPED_RUNTIME>" EXPO_UPDATE_CHANNEL=Production \
-  yarn eas update --channel Production --platform android \
-  --environment production --message "Describe the update" --clear-cache
-```
-
-For Staging, use its shipped runtime, set both channel values to `Staging`, and use the `preview`
-environment. Overriding the runtime does not make an incompatible bundle safe. Verify the published
-update's platform, channel and runtime; the app checks on launch/foreground and prompts for restart.
-
-## Dependabot updates
-
-[Dependency automation](dependency-automation.md) covers monthly app, release-console and GitHub Actions updates, including major releases. The Expo SDK, other native SDKs and tooling each update as one group, and security updates still arrive when alerts are raised; exact version pins and Expo compatibility checks remain required.
-
-Root and release-console PRs receive separate clean reinstalls. A trusted job commits only the corresponding regenerated lockfile after validating its source commit and successful checks, then reruns CI on the committed result. Verified release-console updates and the narrowly reviewed same-major ESLint/RevenueCat web updates can merge automatically after their required checks pass. Other app and Actions updates require review; see the exact eligibility and lockfile restrictions in the dependency automation guide. Release-console merges do not trigger app deployments.
-
-Native dependency updates require a compatible new binary and runtime version. The weekly dependency report tracks exact resolution pins and the metadata verifier that Dependabot cannot reliably update.
+Google Play publishing has ended, so there is no store publishing. The web ships by pushing to
+`main`. Installed Android apps keep reading catalog data from EAS Hosting, and an over-the-air
+update reaches them only when it is built from source on their runtime.
 
 ## Web
 
-A push to `main` deploys the canonical site at [yify.expo.app](https://yify.expo.app/) and the
-[GitHub Pages mirror](https://kunal26das.github.io/yify/). Their workflows check the exported pages
-with `scripts/check-web-export.mjs` before deployment.
+A push to `main` deploys the canonical site at [yify.expo.app](https://yify.expo.app/) on EAS
+Hosting and the [GitHub Pages mirror](https://kunal26das.github.io/yify/) once CI passes on that
+commit. Their workflows check the exported pages with `scripts/check-web-export.mjs` before
+deployment. To deploy the Hosting site manually, run `yarn deploy:hosting:prod`.
 
 | Command | Result |
 | --- | --- |
@@ -146,6 +19,11 @@ with `scripts/check-web-export.mjs` before deployment.
 | `yarn deploy:hosting` | Export and create an EAS Hosting deployment |
 | `yarn deploy:hosting:prod` | Export and deploy to the production alias |
 | `yarn export:web` | Export the `/yify` mirror to `dist/` |
+
+EAS commands run through the [EAS wrapper](../scripts/eas.sh), which uses the EAS CLI locked in
+`tools/eas-cli`. Install it once with `yarn --cwd tools/eas-cli install --frozen-lockfile`. The
+wrapper takes `EXPO_TOKEN` from the environment, or the `token` saved in `~/.yify-release.json`.
+The Hosting workflow installs EAS CLI from the same lockfile.
 
 For manual deployments, check the export with `node scripts/check-web-export.mjs dist-hosting --server`.
 New web origins also need Firebase Auth and Google OAuth configuration for sign-in.
@@ -202,3 +80,82 @@ share one fallback bucket. The bounded, transient client table is not persisted 
 These counters protect each warm worker independently. They reset on worker replacement and are
 not a distributed quota across regions or deployments. A strict service-wide quota requires a
 shared rate-limit store or an edge gateway; never expose such a store's credential in the web bundle.
+
+## Installed Android apps
+
+Installed Android apps run runtime 1.8.33 or older. They keep reading catalog data from EAS
+Hosting, so every Hosting deployment must keep answering the catalog requests those versions make.
+
+## Over-the-air updates
+
+OTA updates can change JavaScript and assets supported by an installed binary. Native dependency,
+plugin or native code changes require a new binary and a new runtime version. The runtime defaults
+to `package.json`'s `version`; **bump that version whenever native compatibility changes**.
+
+Main is runtime 1.8.34, which no installed app runs, so an OTA built from main reaches no
+installed app. An OTA for installed apps needs source on their runtime, limited to changes their
+native modules support, and the owner's explicit approval before it is published. Do not publish
+current code under an older runtime label; backport the change onto that runtime's source instead.
+
+The Android consent SDK crash guard requires **1.8.9 (91)**. Earlier native dependencies
+shipped in **1.8.8 (90)**, but OTA updates cannot add the guard to that binary.
+
+`EXPO_UPDATE_CHANNEL` sets the binary's channel (`Production` or `Staging`). With the owner's
+approval, publish an Android production update from the tested source revision for that runtime:
+
+```bash
+EXPO_RUNTIME_VERSION="<INSTALLED_RUNTIME>" EXPO_UPDATE_CHANNEL=Production \
+  yarn eas update --channel Production --platform android \
+  --environment production --message "Describe the update" --clear-cache
+```
+
+For a Staging binary, use its runtime, set both channel values to `Staging`, and use the `preview`
+environment. Overriding the runtime does not make an incompatible bundle safe. Verify the published
+update's platform, channel and runtime; the app checks on launch/foreground and prompts for restart.
+
+## Native builds
+
+Native builds remain available for development and testing; nothing submits them to a store.
+
+| Command | Result |
+| --- | --- |
+| `yarn android:debug` / `yarn android:release` | Local scripted Android builds |
+| `yarn build:preview:android` | Internal APK on the `Staging` update channel |
+| `yarn build:production:android` | Production AAB on the `Production` update channel |
+
+EAS Android production builds use the existing upload keystore stored in Expo. Check it with
+`yarn eas credentials --platform android`, and do not generate a replacement upload key. Before a
+production Android build, the EAS wrapper checks that both live privacy URLs return the policy.
+
+Explicit local signing remains supported. Set `build.production.android.credentialsSource`
+to `local` in [eas.json](../eas.json) to use `~/.config/yify/signing.env` (override with
+`YIFY_SIGNING_ENV`). [setup-eas-credentials.sh](../scripts/setup-eas-credentials.sh) validates
+that upload key and generates the gitignored `credentials.json`. Keep local credentials outside
+source control.
+
+## Android native crash symbols
+
+React Native Firebase includes Crashlytics NDK capture by default. The
+`withCrashlyticsNdk` Expo plugin enables Firebase symbol generation and makes both
+`assembleRelease` and `bundleRelease` depend on `uploadCrashlyticsSymbolFileRelease`.
+This covers local, preview and production builds; an upload failure fails the build.
+Debug builds do not trigger this upload, and requesting both release tasks uploads once.
+
+Crashlytics reads Gradle's merged native-library artifact, including app and dependency
+libraries, before packaging strips it. Sentry's native symbol upload remains separate.
+Function and source-line coverage depends on the symbols each library provides; already
+stripped third-party libraries may need matching unstripped symbols from their publisher.
+
+After a failed Firebase upload, retry `./gradlew :app:uploadCrashlyticsSymbolFileRelease`
+from `android/` with the same build inputs. For a shipped build, recover its original
+symbols and verify their GNU build IDs against that exact APK/AAB before uploading;
+matching version names alone are insufficient. OTA updates do not replace native libraries
+or supply their symbols. See [Firebase's NDK guidance](https://firebase.google.com/docs/crashlytics/ndk-reports).
+
+## Dependabot updates
+
+[Dependency automation](dependency-automation.md) covers monthly app, EAS CLI and GitHub Actions updates, including major releases. The Expo SDK, other native SDKs and tooling each update as one group, and security updates still arrive when alerts are raised; exact version pins and Expo compatibility checks remain required.
+
+Root and EAS CLI PRs receive separate clean reinstalls. A trusted job commits only the corresponding regenerated lockfile after validating its source commit and successful checks, then reruns CI on the committed result. Verified EAS CLI updates and the narrowly reviewed same-major ESLint/RevenueCat web updates can merge automatically after their required checks pass. Other app and Actions updates require review; see the exact eligibility and lockfile restrictions in the dependency automation guide. Like any other push to `main`, a merged EAS CLI update deploys the site again once CI passes, using the updated tool.
+
+Native dependency updates require a compatible new binary and runtime version. The weekly dependency report tracks exact resolution pins and the metadata verifier that Dependabot cannot reliably update.

@@ -263,7 +263,7 @@ test('a reviewed React Native candidate ahead of its SDK bundle remains valid wh
     assert.throws(() => reviewDeviations([{...current, actualVersion: '0.88.0-rc.3', expectedVersionOrRange: '0.88.0-rc.4'}], policy, '58.0.0', installedSdk), /Unreviewed/);
 });
 
-test('unrelated release and type updates still run full network doctor when remote SDK recommendations advance', async (t) => {
+test('unrelated EAS CLI and type updates still run full network doctor when remote SDK recommendations advance', async (t) => {
     const {main} = await helpers;
     const root = await mkdtemp(join(tmpdir(), 'expo-doctor-recommendation-drift-'));
     t.after(() => rm(root, {recursive: true, force: true}));
@@ -288,7 +288,7 @@ test('unrelated release and type updates still run full network doctor when remo
             exports: {'.': './build/index.js', './package.json': './package.json'},
         }),
         save('node_modules/expo-doctor/bin/expo-doctor.js', {}),
-        save('release/package.json', {dependencies: {vite: '8.0.0'}}),
+        save('tools/eas-cli/package.json', {dependencies: {'eas-cli': '27.11.0'}}),
     ]);
     assert.throws(() => createRequire(join(root, 'package.json')).resolve('expo-doctor/bin/expo-doctor.js'),
         {code: 'ERR_PACKAGE_PATH_NOT_EXPORTED'});
@@ -307,7 +307,7 @@ test('unrelated release and type updates still run full network doctor when remo
             await Promise.all([
                 save('package.json', pkg),
                 save('node_modules/@types/node/package.json', {version: '26.0.1'}),
-                save('release/package.json', {dependencies: {vite: '8.0.1'}}),
+                save('tools/eas-cli/package.json', {dependencies: {'eas-cli': '27.12.0'}}),
             ]);
         }
         if (patch === 9) {
@@ -360,7 +360,7 @@ test('dependency and security override versions remain exact', async () => {
     checkPins({dependencies: {a: '1.2.3'}, devDependencies: {b: '2.0.0-beta.1'}, resolutions: {c: '3.4.5'}}, 'package.json');
     for (const version of ['^1.2.3', '~1.2.3', '*', 'latest', '>=1.2.3', '1.2', 'workspace:*']) {
         for (const section of ['dependencies', 'devDependencies', 'resolutions']) {
-            assert.throws(() => checkPins({[section]: {a: version}}, 'release/package.json'), /exact version/);
+            assert.throws(() => checkPins({[section]: {a: version}}, 'tools/eas-cli/package.json'), /exact version/);
         }
     }
 });

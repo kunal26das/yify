@@ -18,7 +18,7 @@ Yify is an Expo / React Native app (iOS, Android, web, Electron desktop) over th
 | Web | `yarn web` |
 | Desktop | `yarn desktop` |
 | Regenerate native projects | `yarn prebuild` |
-| Release console | `yarn release` |
+| Deploy web manually | `yarn deploy:hosting:prod` |
 
 `yarn` is the package manager (`yarn.lock` is committed; CI uses `--frozen-lockfile`).
 `crashreporting/` is the `@yify/crashreporting` Yarn workspace. Install once at the root;
@@ -27,7 +27,7 @@ and use the package name when importing it from the app.
 
 ### Validation and dependency compatibility
 
-The app and release console use TypeScript 7, and the app uses ESLint 10. The private `tooling/` workspace retains explicit, pinned Babel 7 and TypeScript 6 compatibility aliases for Expo, Worklets and ESLint packages that still require their APIs; Babel 8 compiles mocked test fixtures. Install from the root to apply the version-checked compatibility patches and verify the Expo 58 / React Native 0.88 source guards in `patches/expo-native/`. `yarn lint` runs, but the app has existing lint findings; compare against the base revision when assessing a change. Run `yarn typecheck` and `yarn test` as required gates and preserve the architecture rules below.
+The app uses TypeScript 7 and ESLint 10. The private `tooling/` workspace retains explicit, pinned Babel 7 and TypeScript 6 compatibility aliases for Expo, Worklets and ESLint packages that still require their APIs; Babel 8 compiles mocked test fixtures. Install from the root to apply the version-checked compatibility patches and verify the Expo 58 / React Native 0.88 source guards in `patches/expo-native/`. `yarn lint` runs, but the app has existing lint findings; compare against the base revision when assessing a change. Run `yarn typecheck` and `yarn test` as required gates and preserve the architecture rules below.
 
 Run `node scripts/check-expo-doctor.mjs` for Expo compatibility and `node scripts/check-dependency-pins.mjs` for exact versions. The doctor runs dependency checks with exclusions disabled. Deliberate deviations live in `scripts/expo-dependency-policy.json`; each pins the accepted version, Expo's recommendation and a compatibility reason. Update that policy only after validating an upgrade. Do not disable dependency checking globally.
 
@@ -60,15 +60,15 @@ Metro resolves `Foo.web.ts(x)` over `Foo.ts(x)` on web. This is how the app keep
 
 ### Never use `^` or `~` in a dependency version
 
-Every dependency is pinned to an exact version. `"react-native": "0.86.2"`, never `"^0.86.2"` or `"~0.86.2"`. This applies to `dependencies`, `devDependencies`, and `resolutions`, in the root `package.json` and in `release/package.json`.
+Every dependency is pinned to an exact version. `"react-native": "0.86.2"`, never `"^0.86.2"` or `"~0.86.2"`. This applies to `dependencies`, `devDependencies`, and `resolutions`, in the root `package.json`, the `crashreporting/` and `tooling/` workspaces, and `tools/eas-cli/package.json`.
 
 Compatibility aliases must also pin their npm target exactly, such as `"babel7": "npm:@babel/core@7.29.7"`; ranges and tags are rejected.
 
 `expo install`, `yarn add`, and `npm install` all write a caret range by default, and Dependabot PRs may carry one in. **Strip the range immediately after any command that touches `package.json`**, then re-run the install so the lockfile matches. Never leave a range in a commit.
 
-The `resolutions` in `release/package.json` are security overrides that force a transitive dep above a vulnerable version. They are exact pins like everything else, so **a new CVE floor there is a manual bump** — `yarn install` will no longer drift upward on its own.
+The `resolutions` in `tools/eas-cli/package.json` are security overrides that force a transitive dep above a vulnerable version. They are exact pins like everything else, so **a new CVE floor there is a manual bump** — `yarn install` will no longer drift upward on its own. `yarn --cwd tools/eas-cli test` checks every consumer each override forces, and `docs/dependency-pin-review.md` maps each override to its tests; a new or changed override needs tests for the consumers it forces.
 
-Expect `yarn install` in `release/` to print `warning Resolution field "x@N" is incompatible with requested version "x@M"` for several of them. That is yarn noting a forced resolution does not satisfy some dependent's declared range — which is the entire point of the override, and is exactly what these pins are for. Yarn only emits this check for exact resolution values, so the warnings appeared when the carets were converted; they are cosmetic and the resolved tree is unchanged. **Do not silence them by reintroducing `^`.**
+Expect `yarn install` in `tools/eas-cli/` to print `warning Resolution field "x@N" is incompatible with requested version "x@M"` for several of them. That is yarn noting a forced resolution does not satisfy some dependent's declared range — which is the entire point of the override, and is exactly what these pins are for. Yarn only emits this check for exact resolution values, so the warnings appeared when the carets were converted; they are cosmetic and the resolved tree is unchanged. **Do not silence them by reintroducing `^`.**
 
 ### Never sign a commit or a PR with agent attribution
 
@@ -90,13 +90,15 @@ Commits carry no `Co-Authored-By:` trailer for Claude or any other agent, and pu
 
 `app.config.js` derives version metadata from `package.json`: `version` → `expo.version` **and** `runtimeVersion`; `versionCode` → Android `versionCode` and iOS `buildNumber`. Because `runtimeVersion` is the declared package version rather than a fingerprint, **bump `version` whenever native code changes**, or shipped binaries will accept an OTA update they cannot run. `EXPO_UPDATE_CHANNEL` (`Production` / `Staging`) is baked in at prebuild time.
 
-EAS commands route through `scripts/eas.sh`, which reuses the release console's `EXPO_TOKEN` from `~/.yify-release.json` — do not invoke `eas` directly. `release/` is a separate workspace (its own `package.json`, `node_modules`, and TypeScript version) holding the clean-architecture release console; `release/releases.json` is the ledger of what actually shipped, and the update flow refuses to publish for a runtime version with no store release.
+EAS commands route through `scripts/eas.sh`, which runs the EAS CLI locked in `tools/eas-cli` and takes `EXPO_TOKEN` from the environment or from the `token` saved in `~/.yify-release.json` — do not invoke `eas` directly. `tools/eas-cli` is a standalone manifest with its own `yarn.lock`, outside the Yarn workspaces; install it with `yarn --cwd tools/eas-cli install --frozen-lockfile`. The Hosting deployment installs the same lockfile, and Dependabot updates it.
 
-Web has two distinct exports: `yarn export:web` builds with `baseUrl=/yify` into `dist/` for GitHub Pages (auto-deployed on push to `main`), and `yarn export:hosting` builds with a root `baseUrl` into `dist-hosting/` for EAS Hosting. `EXPO_PUBLIC_*` values are baked in at export time and supplied by GitHub Actions secrets in CI — a change to `.env` needs `--clear` or the export silently reuses the old values. An `expo export` that succeeds does not prove the page renders; load the build before calling a web deploy done.
+Google Play publishing has ended, so there is no store publishing. Installed Android apps run runtime 1.8.33 or older and keep reading catalog data from EAS Hosting. Main is runtime 1.8.34, so an OTA built from main reaches no installed app; an OTA for installed apps needs source on their runtime and the owner's explicit approval. See `docs/releases.md`.
+
+Web has two distinct exports: `yarn export:web` builds with `baseUrl=/yify` into `dist/` for GitHub Pages, and `yarn export:hosting` builds with a root `baseUrl` into `dist-hosting/` for EAS Hosting. A push to `main` deploys both once CI passes; `yarn deploy:hosting:prod` deploys Hosting manually. `EXPO_PUBLIC_*` values are baked in at export time and supplied by GitHub Actions secrets in CI — a change to `.env` needs `--clear` or the export silently reuses the old values. An `expo export` that succeeds does not prove the page renders; load the build before calling a web deploy done.
 
 Before browser QA, run `node scripts/check-web-preview.mjs <preview-base-url>` and block outbound telemetry before navigation. Hosting exports need Expo's server preview; static Pages previews need explicit same-origin catalog fixtures or a proxy. A plain static server cannot run API routes.
 
-Android release verification includes bundletool-generated APKs, not only the AAB: run `node scripts/check-android-native-libs.mjs --abis <comma-separated-abis> --aapt2 <sdk-aapt2-path> <base.apk> [abi-split.apk ...]`. The native startup fix requires compressed libraries and `extractNativeLibs=true`; retain all four ABIs in the store bundle and verify an actual installation.
+Android release verification includes bundletool-generated APKs, not only the AAB: run `node scripts/check-android-native-libs.mjs --abis <comma-separated-abis> --aapt2 <sdk-aapt2-path> <base.apk> [abi-split.apk ...]`. The native startup fix requires compressed libraries and `extractNativeLibs=true`; retain all four ABIs in the release bundle and verify an actual installation.
 
 `.env` is optional — with no keys the app falls back to the default API URL and hides the account section. See `.env.example`.
 

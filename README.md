@@ -3,7 +3,7 @@
 A movie and TV catalog browser with trailers, watchlists, and history. Built with
 Expo, React Native, and TypeScript for Android, iOS, and web, with an Electron desktop app.
 
-[Open Yify](https://yify.expo.app/) · [Get it on Google Play](https://play.google.com/store/apps/details?id=io.github.kunal26das.yify)
+[Open Yify](https://yify.expo.app/) in your browser. Google Play publishing has ended, so the web app is the way to use Yify.
 
 ## Run locally
 
@@ -27,5 +27,5 @@ yarn test
 ## Documentation
 
 - [Development](docs/development.md) — setup, commands, and code structure.
-- [Releases](docs/releases.md) — Android builds, Expo OTA updates, and web deployment.
+- [Releases](docs/releases.md) — web deployment, Expo OTA updates, and native builds.
 - [RevenueCat operations](docs/revenuecat-operations.md) — subscriptions, ad tracking, and integrations.

@@ -195,7 +195,7 @@ The public DSN lives in [`instrumentation/sentry.ts`](../instrumentation/sentry.
 The private `SENTRY_AUTH_TOKEN` authorizes source-map and native debug-symbol uploads.
 Supply it through:
 
-- Expo's environment for native EAS builds, including `production` for store releases.
+- Expo's environment for native EAS builds, including `production`.
 - The GitHub Actions secret `SENTRY_AUTH_TOKEN` for both web deployment workflows.
 - A local environment variable or gitignored `.env.sentry-build-plugin` for manual uploads.
 
@@ -206,14 +206,14 @@ Normal local Debug builds do not require upload credentials.
 
 The Sentry native module first ships in runtime **1.7.6** (Android code **78**).
 This integration needs a new binary; do not send its bundle to earlier runtimes.
-See [releases](releases.md) for signing, store submission and OTA compatibility.
+See [releases](releases.md) for signing and OTA compatibility.
 
 ## Publishing and verification
 
 | Path | Source-map behavior |
 | --- | --- |
 | EAS native build | SDK build hooks upload bundle maps and native debug symbols. |
-| `yarn eas update …` or release-console OTA | Requires upload credentials before publishing; uploads maps afterward from the actual export directory. |
+| `yarn eas update …` | Requires upload credentials before publishing; uploads maps afterward from the actual export directory. |
 | `yarn deploy:hosting[:prod]` | Exports maps, uploads them, removes public `.map` files, then deploys. |
 | GitHub Pages workflow | Uploads and removes maps before creating the Pages artifact. |
 
@@ -248,7 +248,7 @@ The web workflows finalize the exact exported release after deployment succeeds,
 source commit, and record the deployment environment and immutable identity. Pages records its
 workflow run; Hosting records Expo's deployment identifier. Hosting preview exports set
 `EXPO_PUBLIC_SENTRY_ENVIRONMENT=preview`; manual preview exports must set this too before bundling.
-Native builds alone are not marked deployed: store submission must finish successfully first.
+Native builds are not marked deployed.
 
 For a manual OTA, prepare a JSON plan using the shipped binary's exact Sentry release, the source
 commit being published, and its runtime. Do not infer an older binary's version code from the current
@@ -275,20 +275,6 @@ maps and records Sentry metadata. A manual Hosting plan instead uses `kind: "hos
 `releases: {"web": "Yify@<exported version>"}`; production plans require confirmed Expo promotion. The wrapper also reads the exported entry
 bundle’s Sentry release prelude and rejects stale or unidentifiable web exports before uploading maps.
 Without a plan, manual publication still uploads source maps but does not guess release metadata.
-
-A successful store submission can be recorded with the same receipt format:
-
-```json
-{
-  "status": "succeeded",
-  "releases": ["io.github.kunal26das.yify@1.7.7+79"],
-  "commit": "<verified build source commit>",
-  "environment": "production",
-  "name": "expo-submission:<confirmed submission ID>",
-  "url": "https://expo.dev/accounts/kunal26das/projects/yify/submissions/<submission ID>",
-  "dateFinished": "<confirmed submission completion timestamp>"
-}
-```
 
 If metadata recording fails after publishing, retry only the saved successful receipt:
 

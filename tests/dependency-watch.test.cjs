@@ -6,7 +6,7 @@ const {tmpdir} = require('node:os');
 const api = import('../scripts/dependency-watch.mjs');
 const sha = '1'.repeat(40), newer = '2'.repeat(40);
 const workflow = `jobs:\n  merge:\n    steps:\n      - name: Verifier\n        uses: actions/checkout@${sha}\n        with:\n          repository: dependabot/fetch-metadata\n          ref: ${sha}\n          path: .github-tools/fetch-metadata\n`;
-const manifests = {'package.json': {resolutions: {'**/xcode/uuid': '11.1.1'}}, 'crashreporting/package.json': {}, 'tooling/package.json': {}, 'release/package.json': {resolutions: {'parent/@scope/pkg': '1.0.0'}}};
+const manifests = {'package.json': {resolutions: {'**/xcode/uuid': '11.1.1'}}, 'crashreporting/package.json': {}, 'tooling/package.json': {}, 'tools/eas-cli/package.json': {resolutions: {'parent/@scope/pkg': '1.0.0'}}};
 const document = (name, versions, latest = versions.at(-1)) => ({name, versions: Object.fromEntries(versions.map(version => [version, {version}])), 'dist-tags': {latest}});
 const metadata = url => {
     if (url.startsWith('https://api.github.com/')) return [{name: 'v3', commit: {sha}}, {name: 'v3.1.0', commit: {sha}}, {name: 'v4.0.0-beta.1', commit: {sha: newer}}];
@@ -19,7 +19,7 @@ const reviewedInventory = {
     'package.json': {dependencies: {expo: '58.0.26', 'react-native-worklets': '0.14.0'}},
     'crashreporting/package.json': {},
     'tooling/package.json': {devDependencies: {'@babel/core': '8.1.3', babel7: 'npm:@babel/core@7.29.13'}},
-    'release/package.json': {dependencies: {'eas-cli': '27.11.0'}, resolutions: {'eas-cli/minimatch': '5.1.9'}},
+    'tools/eas-cli/package.json': {dependencies: {'eas-cli': '27.11.0'}, resolutions: {'eas-cli/minimatch': '5.1.9'}},
 };
 const reviewedMetadata = url => {
     const name = decodeURIComponent(new URL(url).pathname.slice(1));
@@ -112,7 +112,7 @@ test('malformed alias coverage is visible while resolution and verifier reports 
     const report = await scan({manifests: {...manifests, 'tooling/package.json': {
         devDependencies: {compiler: 'npm:@babel/core@latest'},
     }}, workflow, request: metadata});
-    assert.deepEqual(report.errors, ['Cannot inspect exact workspace/release npm alias pins.']);
+    assert.deepEqual(report.errors, ['Cannot inspect exact workspace and EAS CLI npm alias pins.']);
     assert.equal(report.rows.length, 3);
     assert.equal(report.rows.some(row => row.name === 'uuid'), true);
 });
@@ -334,10 +334,10 @@ for (const [label, change, name] of [
     ['Expo consumer update', inventory => { inventory['package.json'].dependencies.expo = '58.0.4'; }, '@babel/core'],
     ['Worklets consumer update', inventory => { inventory['package.json'].dependencies['react-native-worklets'] = '0.14.1'; }, '@babel/core'],
     ['Babel 8 consumer update', inventory => { inventory['tooling/package.json'].devDependencies['@babel/core'] = '8.1.4'; }, '@babel/core'],
-    ['EAS consumer update', inventory => { inventory['release/package.json'].dependencies['eas-cli'] = '27.10.0'; }, 'minimatch'],
-    ['removed consumer', inventory => { delete inventory['release/package.json'].dependencies['eas-cli']; }, 'minimatch'],
-    ['changed pin', inventory => { inventory['release/package.json'].resolutions['eas-cli/minimatch'] = '5.1.8'; }, 'minimatch'],
-    ['changed resolution selector', inventory => { inventory['release/package.json'].resolutions = {'**/minimatch': '5.1.9'}; }, 'minimatch'],
+    ['EAS consumer update', inventory => { inventory['tools/eas-cli/package.json'].dependencies['eas-cli'] = '27.10.0'; }, 'minimatch'],
+    ['removed consumer', inventory => { delete inventory['tools/eas-cli/package.json'].dependencies['eas-cli']; }, 'minimatch'],
+    ['changed pin', inventory => { inventory['tools/eas-cli/package.json'].resolutions['eas-cli/minimatch'] = '5.1.8'; }, 'minimatch'],
+    ['changed resolution selector', inventory => { inventory['tools/eas-cli/package.json'].resolutions = {'**/minimatch': '5.1.9'}; }, 'minimatch'],
     ['changed alias selector', inventory => {
         inventory['tooling/package.json'].devDependencies.babellegacy = inventory['tooling/package.json'].devDependencies.babel7;
         delete inventory['tooling/package.json'].devDependencies.babel7;
@@ -347,8 +347,8 @@ for (const [label, change, name] of [
         delete inventory['tooling/package.json'].devDependencies.babel7;
     }, '@babel/core'],
     ['changed manifest location', inventory => {
-        inventory['package.json'].resolutions = inventory['release/package.json'].resolutions;
-        delete inventory['release/package.json'].resolutions;
+        inventory['package.json'].resolutions = inventory['tools/eas-cli/package.json'].resolutions;
+        delete inventory['tools/eas-cli/package.json'].resolutions;
     }, 'minimatch'],
     ['changed underlying alias package', inventory => {
         inventory['tooling/package.json'].devDependencies.babel7 = 'npm:@babel/other@7.29.7';
@@ -372,7 +372,7 @@ test('lookup failure is never waived by a compatibility record', async () => {
         if (url.includes('minimatch')) throw new Error('private response');
         return reviewedMetadata(url);
     }});
-    assert.deepEqual(report.errors, ['Cannot verify release/package.json: eas-cli/minimatch.']);
+    assert.deepEqual(report.errors, ['Cannot verify tools/eas-cli/package.json: eas-cli/minimatch.']);
     assert.equal(report.rows.some(row => row.name === 'minimatch'), false);
     assert.equal(report.rows.filter(row => row.status === 'compatible-reviewed').length, 1);
     let state;
@@ -465,7 +465,6 @@ test('failed report persistence stops before any issue lookup or mutation', asyn
     const {main} = await api;
     const directory = await mkdtemp(join(tmpdir(), 'dependency-watch-main-'));
     t.after(() => rm(directory, {recursive: true, force: true}));
-    await mkdir(join(directory, 'release'));
     await mkdir(join(directory, '.github/workflows'), {recursive: true});
     for (const [name, pkg] of Object.entries(manifests)) {
         await mkdir(join(directory, dirname(name)), {recursive: true});

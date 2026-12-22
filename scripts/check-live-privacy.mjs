@@ -21,7 +21,7 @@ export function requiresLivePrivacyCheck(args, cwd = projectRoot) {
     if (option(args, ['--platform', '-p']) === 'ios') return false;
     const name = option(args, ['--profile', '-e'], 'production');
     const autoSubmit = option(args, ['--auto-submit-with-profile'], args.some((arg) => ['--auto-submit', '--submit', '-s'].includes(arg)) ? name : undefined);
-    if (['production', 'play-production'].includes(name) || autoSubmit === 'play-production') return true;
+    if (name === 'production') return true;
     const config = JSON.parse(fs.readFileSync(path.join(cwd, 'eas.json'), 'utf8'));
     function profile(section, key, seen = new Set()) {
         if (seen.has(key) || !Object.hasOwn(config[section] ?? {}, key)) throw new Error(`Invalid EAS ${section} profile: ${key}`);

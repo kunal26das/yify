@@ -7,7 +7,7 @@ import { verifyMainCI } from './main-ci.mjs';
 
 const SHA = /^[a-f0-9]{40}$/;
 const OWNER = 'kunal26das';
-const REQUIRED_CHECKS = ['Typecheck and tests', 'Web exports render and isolate catalog data', 'Typecheck and test release console'];
+const REQUIRED_CHECKS = ['Typecheck and tests', 'Web exports render and isolate catalog data', 'Test locked EAS CLI'];
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);

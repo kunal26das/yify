@@ -27,6 +27,6 @@
     { "id": "release_engineer", "title": "Release, CI and Developer Experience Engineer", "preferredModel": "gpt-6-sol", "defaultEffort": "high", "instructions": "docs/agents/roles/release_engineer.md" },
     { "id": "growth", "title": "Growth and Customer Acquisition Strategist", "preferredModel": "gpt-6-sol", "defaultEffort": "high", "instructions": "docs/agents/roles/growth.md" },
     { "id": "analyst", "title": "Product and Revenue Analyst", "preferredModel": "gpt-6-sol", "defaultEffort": "high", "instructions": "docs/agents/roles/analyst.md" },
-    { "id": "monetization", "title": "Subscriptions, Advertising and Store Operations Specialist", "preferredModel": "gpt-6-sol", "defaultEffort": "high", "instructions": "docs/agents/roles/monetization.md" }
+    { "id": "monetization", "title": "Subscriptions and Advertising Specialist", "preferredModel": "gpt-6-sol", "defaultEffort": "high", "instructions": "docs/agents/roles/monetization.md" }
   ]
 }

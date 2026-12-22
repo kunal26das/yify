@@ -7,7 +7,7 @@ const { load } = require('js-yaml');
 const root = join(__dirname, '..');
 const config = load(readFileSync(join(root, '.github/dependabot.yml'), 'utf8'));
 const app = config.updates.find((entry) => entry['package-ecosystem'] === 'npm' && entry.directory === '/');
-const release = config.updates.find((entry) => entry['package-ecosystem'] === 'npm' && entry.directory === '/release');
+const easCli = config.updates.find((entry) => entry['package-ecosystem'] === 'npm' && entry.directory === '/tools/eas-cli');
 const matches = (pattern, name) => new RegExp(`^${pattern.split('*').map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`).test(name);
 
 function groupFor(entry, name, update, kind = 'version-updates') {
@@ -20,10 +20,11 @@ function groupFor(entry, name, update, kind = 'version-updates') {
 
 test('Dependabot checks every installed workspace and Actions monthly without suppressing updates', () => {
   assert.deepEqual(config.updates.map((entry) => `${entry['package-ecosystem']}:${entry.directory}`).sort(),
-    ['github-actions:/', 'npm:/', 'npm:/release']);
+    ['github-actions:/', 'npm:/', 'npm:/tools/eas-cli']);
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   assert.ok(pkg.workspaces.includes('crashreporting'));
   assert.ok(pkg.workspaces.includes('tooling'));
+  assert.ok(!pkg.workspaces.some((workspace) => workspace.startsWith('tools')), 'EAS CLI keeps its own lockfile outside the workspaces');
   for (const entry of config.updates) {
     assert.equal(entry.schedule.interval, 'monthly');
     assert.equal(entry.schedule.timezone, 'Asia/Kolkata');
@@ -93,14 +94,10 @@ test('reviewed compatibility exceptions stay out of the catch-all group', () => 
   assert.equal(groupFor(app, 'jose', 'patch'), 'everything-else');
   assert.equal(groupFor(app, 'jose', 'minor'), 'everything-else');
   assert.equal(groupFor(app, 'jose', 'major'), undefined);
-  for (const level of ['patch', 'minor', 'major']) {
-    assert.ok(groupFor(release, 'react', level), `release react ${level} needs a group`);
-    for (const name of ['ink', 'ink-select-input', 'ink-text-input', '@types/react']) {
-      assert.equal(groupFor(release, name, level), groupFor(release, 'react', level), `${name} ${level}`);
-    }
-  }
-  assert.equal(groupFor(release, 'eas-cli', 'minor'), 'release-updates');
-  assert.equal(groupFor(release, 'eas-cli', 'major'), undefined);
+  assert.deepEqual(Object.keys(easCli.groups), ['eas-cli-updates', 'security-updates']);
+  assert.equal(groupFor(easCli, 'eas-cli', 'patch'), 'eas-cli-updates');
+  assert.equal(groupFor(easCli, 'eas-cli', 'minor'), 'eas-cli-updates');
+  assert.equal(groupFor(easCli, 'eas-cli', 'major'), undefined);
 });
 
 test('every application dependency takes its intended group for every update level', () => {
@@ -150,12 +147,13 @@ test('security groups cover every ecosystem independently of normal update level
   }
 });
 
-test('Hosting takes its EAS CLI from the Dependabot-managed release lockfile', () => {
+test('Hosting takes its EAS CLI from the Dependabot-managed EAS CLI lockfile', () => {
   const workflow = load(readFileSync(join(root, '.github/workflows/deploy-hosting.yml'), 'utf8'));
   const steps = workflow.jobs.deploy.steps;
-  assert.ok(steps.some((step) => step['working-directory'] === 'release' && /yarn install.*--frozen-lockfile/.test(step.run)));
-  assert.ok(!steps.some((step) => /npm install.*eas-cli@/.test(step.run ?? '')));
+  assert.ok(steps.some((step) => step['working-directory'] === 'tools/eas-cli' && /yarn install.*--frozen-lockfile/.test(step.run)));
+  assert.ok(!steps.some((step) => /npm install.*eas-cli|npx .*eas-cli/.test(step.run ?? '')));
   assert.ok(steps.some((step) => /bash scripts\/eas\.sh deploy/.test(step.run ?? '')));
+  assert.match(readFileSync(join(root, 'scripts/eas.sh'), 'utf8'), /^EAS_BIN="\$PROJECT_ROOT\/tools\/eas-cli\/node_modules\/\.bin\/eas"$/m);
 });
 
 test('root clean reinstall removes installed files from every app workspace before resolving', async t => {
@@ -164,7 +162,7 @@ test('root clean reinstall removes installed files from every app workspace befo
   const {spawnSync} = require('node:child_process');
   const directory = await mkdtemp(join(tmpdir(), 'yify-dependency-cleanup-'));
   t.after(() => rm(directory, {recursive: true, force: true}));
-  for (const name of ['node_modules', 'crashreporting/node_modules', 'tooling/node_modules', 'release/node_modules', 'bin']) {
+  for (const name of ['node_modules', 'crashreporting/node_modules', 'tooling/node_modules', 'tools/eas-cli/node_modules', 'bin']) {
     await mkdir(join(directory, name), {recursive: true});
     await writeFile(join(directory, name, 'stale'), 'previous installation');
   }
@@ -181,5 +179,33 @@ test('root clean reinstall removes installed files from every app workspace befo
   assert.equal(result.status, 0, result.stderr);
   assert.equal(await readFile(join(directory, 'yarn.lock'), 'utf8'), 'fresh');
   assert.equal(await readFile(join(directory, 'runner/dependabot-clean-install/original-yarn.lock'), 'utf8'), 'original lockfile');
-  assert.equal(await readFile(join(directory, 'release/node_modules/stale'), 'utf8'), 'previous installation');
+  assert.equal(await readFile(join(directory, 'tools/eas-cli/node_modules/stale'), 'utf8'), 'previous installation');
+});
+
+test('EAS CLI clean reinstall removes only its own installation before resolving', async t => {
+  const {mkdir, mkdtemp, readFile, rm, writeFile} = require('node:fs/promises');
+  const {tmpdir} = require('node:os');
+  const {spawnSync} = require('node:child_process');
+  const directory = await mkdtemp(join(tmpdir(), 'yify-eas-cli-cleanup-'));
+  t.after(() => rm(directory, {recursive: true, force: true}));
+  for (const name of ['node_modules', 'tools/eas-cli/node_modules', 'bin']) {
+    await mkdir(join(directory, name), {recursive: true});
+    await writeFile(join(directory, name, 'stale'), 'previous installation');
+  }
+  await writeFile(join(directory, 'yarn.lock'), 'root lockfile');
+  await writeFile(join(directory, 'tools/eas-cli/yarn.lock'), 'original lockfile');
+  await writeFile(join(directory, 'bin/node'), '#!/bin/sh\nexit 0\n', {mode: 0o755});
+  await writeFile(join(directory, 'bin/yarn'), '#!/bin/sh\nset -eu\ntest "$1" = --cwd\ntest "$2" = tools/eas-cli\ntest "$3" = install\ncd "$2"\ntest ! -e node_modules\ntest ! -e yarn.lock\nprintf fresh > yarn.lock\n', {mode: 0o755});
+  const workflow = load(readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8'));
+  const reinstall = Object.values(workflow.jobs).flatMap(job => job.steps ?? []).find(step => step.name === 'Reinstall dependencies from scratch');
+  const result = spawnSync('/bin/bash', ['-e', '-c', reinstall.run], {
+    cwd: directory,
+    env: {...process.env, DEPENDENCY_SCOPE: 'eas-cli', RUNNER_TEMP: join(directory, 'runner'), PATH: `${join(directory, 'bin')}:/usr/bin:/bin`},
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(await readFile(join(directory, 'tools/eas-cli/yarn.lock'), 'utf8'), 'fresh');
+  assert.equal(await readFile(join(directory, 'runner/dependabot-clean-install/original-yarn.lock'), 'utf8'), 'original lockfile');
+  assert.equal(await readFile(join(directory, 'yarn.lock'), 'utf8'), 'root lockfile');
+  assert.equal(await readFile(join(directory, 'node_modules/stale'), 'utf8'), 'previous installation');
 });

@@ -34,9 +34,9 @@ Use the role's preferred model and effort if supported. Routine read-only collec
 - Release engineer: reproducible builds, CI, dependency automation, signing integration, runtime compatibility, source maps, manifests, rollback preparation, and deployment receipts.
 - Growth: acquisition and retention hypotheses, channels, SEO, and lifecycle-message drafts.
 - Analyst: metric definitions, factual financial claims, funnels, cohorts, experiment measurement, churn, renewals, and reconciliation.
-- Monetization: purchase and restore journeys, RevenueCat and ad operations, offers, store listings, and purchase disclosures.
+- Monetization: purchase and restore journeys, RevenueCat and ad operations, offers, and purchase disclosures.
 
-For content, the designer owns in-app language, growth owns acquisition and lifecycle drafts, monetization owns store listings and commercial disclosures, the analyst validates metrics and financial claims, and the lead decides final scope. Make handoffs explicit so no work falls between roles.
+For content, the designer owns in-app language, growth owns acquisition and lifecycle drafts, monetization owns offer descriptions and commercial disclosures, the analyst validates metrics and financial claims, and the lead decides final scope. Make handoffs explicit so no work falls between roles.
 
 ## Delivery paths
 
