@@ -12,6 +12,8 @@ import {
   sitemapNames,
 } from '@/server/seo/sitemaps';
 
+process.env.YIFY_API_FIXTURES = '1';
+
 function get(path: string): Request {
   return new Request(`https://yify-v2-abc123.expo.app${path}`);
 }

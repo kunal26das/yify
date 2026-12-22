@@ -4,6 +4,8 @@ const {test} = require('node:test');
 const {React, createKit, hosts, render, spy} = require('../../src/core/ui/testing/kit.cjs');
 const {loadTs} = require('../helpers/loadTs.cjs');
 
+process.env.YIFY_API_FIXTURES = '1';
+
 const SHARED = 'app/(tabs)/(home,search,library,you)';
 const {tokens} = loadTs('src/core/ui/theme/tokens.ts');
 const {themeBootScript} = loadTs('src/core/ui/document/bootScript.ts');

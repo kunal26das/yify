@@ -16,6 +16,8 @@ import {publicHost} from '@/server/seo/page';
 import {personMetadata} from '@/server/seo/personPage';
 import {titleMetadata} from '@/server/seo/titlePage';
 
+process.env.YIFY_API_FIXTURES = '1';
+
 const HOST = 'yify.expo.app';
 
 function movie(overrides: Partial<MovieDetails> = {}): MovieDetails {

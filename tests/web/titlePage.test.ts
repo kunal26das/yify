@@ -7,6 +7,8 @@ import {personLoader, personMetadata} from '@/server/seo/personPage';
 import {ENFORCED_CSP} from '@/server/seo/securityHeaders';
 import {titleLoader, titleMetadata} from '@/server/seo/titlePage';
 
+process.env.YIFY_API_FIXTURES = '1';
+
 const DEPLOYMENT = 'https://yify-v2-abc123.expo.app';
 const BROWSER_ACCEPT = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
 const API_CLIENT_ACCEPT = 'application/json, text/plain, */*';
