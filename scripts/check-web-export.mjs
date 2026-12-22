@@ -419,6 +419,32 @@ export function themeFrameFailures(frames, theme, surface, settleMs = THEME_SETT
   return failures;
 }
 
+export function titleDetailPath(path, region = 'US') {
+  const match = /^\/title\/(movie|tv)\/(\d{1,10})(?:-[a-z0-9-]*)?$/.exec(path ?? '');
+  return match === null ? null : `/api/v2/title/${match[1]}/${match[2]}?region=${region}`;
+}
+
+export function clientNavigationVerdict(frames, name, detailAvailable) {
+  const failures = [];
+  const notes = [];
+  const initial = frames[0]?.screens ?? 1;
+  const first = frames.findIndex((frame) => frame.screens > initial);
+  if (first < 0) return {first, failures: ['client navigation: the title screen never mounted'], notes};
+  if (!frames[first].header.includes(name)) {
+    failures.push(`client navigation: the first title frame shows "${frames[first].header}" without "${name}"`);
+    return {first, failures, notes};
+  }
+  const lost = frames.findIndex((frame, index) => index > first && !frame.header.includes(name));
+  if (lost < 0) return {first, failures, notes};
+  const replaced = frames.slice(lost);
+  const blank = replaced.findIndex((frame) => frame.header === '');
+  if (detailAvailable) failures.push(`client navigation: title frame ${lost} lost the header text`);
+  else if (blank >= 0) failures.push(`client navigation: title frame ${lost + blank} has no header text`);
+  else if (replaced.some((frame) => frame.header.includes(name))) failures.push(`client navigation: the header text came back after the not-found page replaced it at frame ${lost}`);
+  else notes.push(`client navigation: the export has no detail for "${name}", so its not-found page ("${replaced[0].header}") replaced the header at frame ${lost}`);
+  return {first, failures, notes};
+}
+
 function adsPublisherId() {
   const plugin = readJson('app.json').expo.plugins.find((entry) => Array.isArray(entry) && entry[0] === 'react-native-google-mobile-ads');
   const match = /^ca-app-pub-(\d+)~/.exec(plugin?.[1]?.androidAppId ?? '');
@@ -973,7 +999,7 @@ const FRAME_PROBE = `(() => {
   const sample = () => {
     const screens = document.querySelectorAll('main[data-screen]');
     const top = screens[screens.length - 1];
-    const header = top ? [...top.querySelectorAll('[data-page-title], [data-top-app-bar]')].map((node) => node.textContent).join(' | ') : '';
+    const header = top ? [...top.querySelectorAll('[data-page-title], [data-top-app-bar], h1, [role="heading"][aria-level="1"]')].map((node) => node.textContent.trim()).filter(Boolean).join(' | ') : '';
     window.__webCheckFrames.push({path: location.pathname, screens: screens.length, mains: document.querySelectorAll('#main').length, header});
     if (window.__webCheckFrames.length < 900) requestAnimationFrame(sample);
   };
@@ -1097,24 +1123,27 @@ async function browserClientNavigation(context, devTools, shots) {
     await tab.waitUntil(`location.pathname.startsWith('/title/')`, 10_000, 'navigation to the title');
     await delay(1500);
     const frames = await tab.evaluate('window.__webCheckFrames');
-    const initial = frames[0]?.screens ?? 1;
-    const first = frames.findIndex((frame) => frame.screens > initial);
     const pathFrame = frames.findIndex((frame) => frame.path.startsWith('/title/'));
-    const firstFrame = frames[first];
-    const later = first < 0 ? [] : frames.slice(first);
     const state = await tab.evaluate(PAGE_STATE);
     const loaders = tab.log.requests.slice(before).filter((url) => new URL(url).pathname.startsWith('/_expo/loaders/'));
     const chunks = tab.log.requests.slice(before).filter((url) => new URL(url).pathname.endsWith('.js')).map((url) => new URL(url).pathname.split('/').pop());
-    if (first < 0) context.failures.push('client navigation: the title screen never mounted');
-    else if (!firstFrame.header.includes(target.name)) context.failures.push(`client navigation: the first title frame shows "${firstFrame.header}" without "${target.name}"`);
-    if (later.some((frame) => !frame.header.includes(target.name))) context.failures.push('client navigation: a later title frame lost the header text');
+    const detailPath = titleDetailPath(new URL(state.path, context.origin).pathname);
+    const detail = detailPath === null ? null : await request(context.origin, detailPath);
+    await detail?.arrayBuffer();
+    const detailAvailable = detail?.status === 200;
+    const verdict = clientNavigationVerdict(frames, target.name, detailAvailable);
+    const {first} = verdict;
+    const later = first < 0 ? [] : frames.slice(first);
+    context.failures.push(...verdict.failures);
+    context.notes.push(...verdict.notes);
     if (loaders.length > 0) context.failures.push(`client navigation: requested loader data (${loaders.join(', ')})`);
     if (state.mains !== 1) context.failures.push(`client navigation: ${state.mains} elements carry id="main" after navigating`);
     const duplicateFrames = later.filter((frame) => frame.mains !== 1).length;
     if (duplicateFrames > 0) context.notes.push(`client navigation: ${duplicateFrames} transition frames had ${later.find((frame) => frame.mains !== 1).mains} id="main" elements`);
     reportConsole(context, 'client navigation', tab);
     await tab.screenshot(shotPath(shots, 'client-navigation'));
-    context.rows.push({check: 'client navigation', path: state.path, status: first < 0 ? 'missing' : `frame ${first}`, detail: `"${target.name}" in the first title frame (URL changed at frame ${pathFrame}), ${loaders.length} loader requests, chunks loaded on tap: ${chunks.join(' ') || 'none'}`});
+    const painted = first >= 0 && frames[first].header.includes(target.name);
+    context.rows.push({check: 'client navigation', path: state.path, status: first < 0 ? 'missing' : `frame ${first}`, detail: `"${target.name}" ${painted ? 'in' : 'missing from'} the first title frame (URL changed at frame ${pathFrame}), ${loaders.length} loader requests, chunks loaded on tap: ${chunks.join(' ') || 'none'}`});
   } finally {
     await tab.close();
   }

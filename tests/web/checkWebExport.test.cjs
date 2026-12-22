@@ -230,6 +230,29 @@ test('the light theme passes only when every sampled frame paints the light surf
   ]);
 });
 
+test('client navigation needs the title in the first frame of the new screen and keeps it while the detail exists', async () => {
+  const {clientNavigationVerdict, titleDetailPath} = await checker;
+  const NAME = 'Blade Runner 2099';
+  const home = {screens: 1, header: 'Home'};
+  const title = {screens: 2, header: NAME};
+  const missing = {screens: 2, header: 'Title not found | Title not found'};
+  assert.equal(titleDetailPath('/title/tv/171802-blade-runner-2099'), '/api/v2/title/tv/171802?region=US');
+  assert.equal(titleDetailPath('/title/movie/603', 'IN'), '/api/v2/title/movie/603?region=IN');
+  assert.equal(titleDetailPath('/title/tv/1399-game-of-thrones/season/1'), null);
+  assert.equal(titleDetailPath('/person/6384-keanu-reeves'), null);
+  assert.deepEqual(clientNavigationVerdict([home, home, title, title], NAME, true), {first: 2, failures: [], notes: []});
+  assert.deepEqual(clientNavigationVerdict([home, {screens: 2, header: ''}, title], NAME, true).failures, [`client navigation: the first title frame shows "" without "${NAME}"`]);
+  assert.deepEqual(clientNavigationVerdict([home, home], NAME, true), {first: -1, failures: ['client navigation: the title screen never mounted'], notes: []});
+  assert.deepEqual(clientNavigationVerdict([home, title, missing], NAME, true).failures, ['client navigation: title frame 2 lost the header text']);
+  assert.deepEqual(clientNavigationVerdict([home, title, missing, missing], NAME, false), {
+    first: 1,
+    failures: [],
+    notes: [`client navigation: the export has no detail for "${NAME}", so its not-found page ("Title not found | Title not found") replaced the header at frame 2`],
+  });
+  assert.deepEqual(clientNavigationVerdict([home, title, {screens: 2, header: ''}, missing], NAME, false).failures, ['client navigation: title frame 2 has no header text']);
+  assert.deepEqual(clientNavigationVerdict([home, title, missing, title], NAME, false).failures, ['client navigation: the header text came back after the not-found page replaced it at frame 2']);
+});
+
 test('the client scan bans the ads SDK and the server-only markers', async () => {
   const {CLIENT_MARKERS, LEGAL_PAGES, NAV_WIDTHS} = await checker;
   assert.deepEqual(CLIENT_MARKERS, ['api.themoviedb.org', 'TMDB_API_KEY', 'YIFY_API_FIXTURES', 'RNGoogleMobileAds']);
