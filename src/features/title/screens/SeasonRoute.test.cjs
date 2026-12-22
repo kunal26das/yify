@@ -51,8 +51,12 @@ test('the season page titles itself by season, links back to the show and lists 
   const view = render(element());
   assert.deepEqual(requested.slice(0, 2), [['show', 'tv:910001'], ['season', 'tv:910001', 2]]);
   assert.ok(requested.some(([kind, id]) => kind === 'find' && id === 'tt0910001'));
-  assert.deepEqual(headings(view.root), ['Season 2']);
-  assert.deepEqual(hosts(view.root, 'Text').filter((node) => node.props.role === 'heading').map((node) => node.props['aria-level']), [1]);
+  assert.deepEqual(new Set(headings(view.root)), new Set(['Season 2']));
+  assert.deepEqual(hosts(view.root, 'Text').filter((node) => node.props.role === 'heading').map((node) => node.props['aria-level']), [1, 1]);
+  const pageTitle = hosts(view.root, 'View').find((node) => node.props.dataSet && node.props.dataSet.pageTitle === '');
+  assert.ok(pageTitle, 'the wide-window page title renders on the web');
+  assert.deepEqual(headings(pageTitle), ['Season 2']);
+  assert.equal(hosts(pageTitle, 'Text')[0].props['aria-level'], 1);
   const show = findByProp(view.root, 'href', '/title/tv/910001');
   assert.equal(show.length, 1);
   assert.ok(texts(show[0]).includes('Lantern Street'));
@@ -136,7 +140,7 @@ test('before the show loads there is no show link and the picker has no seasons'
   const pending = {key: 'tv:910001', details: null, summary: null, status: 'loading', refreshFailed: false, retry: spy()};
   const {element, pickers} = setup({web: true, show: pending, params: {id: '910001', season: '1'}});
   const view = render(element());
-  assert.deepEqual(headings(view.root), ['Season 1']);
+  assert.deepEqual(new Set(headings(view.root)), new Set(['Season 1']));
   assert.equal(findByProp(view.root, 'href', '/title/tv/910001').length, 0);
   assert.equal(texts(view.root).includes('Lantern Street'), false);
   assert.equal(pickers.at(-1).seasons.length, 0);

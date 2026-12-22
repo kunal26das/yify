@@ -83,7 +83,6 @@ function SeasonScreen({titleKey, seasonNumber}: SeasonScreenProps) {
       documentTitle={pageTitle(name === null ? label : `${label} — ${name}`)}
       width="reading"
       topBar={<TopAppBar variant="small" title={label} back/>}
-      heading="screen"
     >
       <ScrollView contentContainerStyle={{paddingBottom: theme.space.huge}}>
         <View style={[gutter, {gap: theme.space.md, paddingTop: theme.space.xs}]}>
