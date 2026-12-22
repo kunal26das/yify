@@ -20,13 +20,17 @@
 
 - [x] 3.1 On 16 December, pass local gates: frozen installs, exact pins, typecheck, app and workspace tests, update channel, reviewed Expo doctor, both web exports and a blocked-network browser check, the release console and strict specs.
 - [x] 3.2 Build a debug-signed Android release APK and AAB locally, pass the R8 and native-library checks and launch it on API 37 and API 25 emulators.
-- [ ] 3.3 Pass the required checks and compile-only Android QA on the final PR head.
-- [ ] 3.4 Merge, confirm each proposal's pin on main and close #1121–#1128 as superseded.
+- [x] 3.3 Pass the required checks and compile-only Android QA on the final PR head: on `ed165ac`, CI run 50934848749 passed every required check, and compile-only Android QA 50934848763 and the HSDP dependency check 50934848748 passed.
+- [x] 3.4 Merge, confirm each proposal's pin on main and close #1121–#1128 as superseded: #1143 merged as `51bb9f1`, and main CI 50941628707, Pages deployment 50942407061 and Hosting deployment 50942407084 passed. Each proposal's pin is on main as proposed, or at the newer or held version this change records, and #1121–#1128 were closed as superseded at 01:08 UTC. On 22 December, after the next deployment from `1ab29b3`, both sites rendered at 1280 and 390 px in a headless browser with outside hosts blocked.
 - [x] 3.5 On 22 December, pass frozen installs that leave both lockfiles unchanged, exact pins, typecheck, app and workspace tests, the update channel, the online Expo doctor, both web export checks, the release console and strict specs.
 - [x] 3.6 Align with Expo 58.1.4's SDK 58 recommendations: `@expo/ui` 58.2.0 with its reviewed Gradle guard, and Worklets 0.14.2 as a reviewed deviation from 0.13.3 because Reanimated 4.8 requires the 0.14 line, with the Worklets guards, the Babel adapter and the lifecycle fixture checked again; the patch releases stay for the next coordinated update.
 - [x] 3.7 Rebuild the debug-signed arm64-v8a APK and AAB, pass the R8 and native-library checks on the APK and the bundletool split APKs, and cold-launch the APK on API 37 and API 25 emulators that are offline from first boot.
 
 ## 4. Remaining gates
 
-- [ ] 4.1 Regenerate the iOS Podfile.lock on macOS and pass iOS simulator builds before any iOS build or update for runtime 1.8.34.
-- [ ] 4.2 Move React Native Purchases to 12.x after migrating iOS to Swift Package Manager.
+- Open follow-up: 4.1 Regenerate the iOS Podfile.lock on macOS and pass iOS simulator builds before any iOS build or update for runtime 1.8.34.
+- Open follow-up: 4.2 Move React Native Purchases to 12.x after migrating iOS to Swift Package Manager.
+
+## Closure
+
+Tasks 3.3 and 3.4 were reconciled on 22 December from the pull request and deployment receipts. Tasks 4.1 and 4.2 do not block this integration: 4.1 applies before any iOS build or update for runtime 1.8.34, and 4.2 waits for an iOS Swift Package Manager migration. Both are recorded as open follow-ups in `docs/agents/state.md`. The change was archived on 22 December 2026 without spec changes.
