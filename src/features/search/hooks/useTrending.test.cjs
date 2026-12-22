@@ -142,7 +142,7 @@ test('web: a repeat visit to Search in the server region hydrates every trending
   });
 });
 
-test('web: a repeat visit to Search with a stored region hydrates every trending reader, then shows that region\'s saved top 10 until the refetch lands', async () => {
+test('web: a repeat visit to Search with a stored region hydrates every trending reader and requests only that region, then shows its saved top 10 until the refetch lands', async () => {
   const savedAt = Date.now() - 20 * MINUTE;
   const saved = trendingTitles(HOME_IN);
   const fetched = reversedTrending(HOME_IN);
@@ -155,9 +155,8 @@ test('web: a repeat visit to Search with a stored region hydrates every trending
     assert.equal(count(view.html(), `ready · 10 · ${saved[0]}`), 3);
     const seeded = live.client.getQueryState(live.options.homeQueryOptions('IN').queryKey);
     assert.deepEqual([seeded.dataUpdateCount, seeded.dataUpdatedAt], [0, savedAt]);
-    const home = requests.filter((request) => request.path === '/api/v2/home?region=IN');
-    assert.equal(home.length, 1);
-    await settleFetch(view, home[0], fetched);
+    assert.deepEqual(requests.map((request) => request.path), ['/api/v2/home?region=IN']);
+    await settleFetch(view, requests[0], fetched);
     assert.equal(count(view.html(), `ready · 10 · ${trendingTitles(fetched)[0]}`), 3);
     assert.deepEqual(view.errors, []);
     assert.deepEqual(view.warnings, []);

@@ -2,6 +2,7 @@ import type {Rail} from '@/core/domain/api';
 import type {TitleSummary} from '@/core/domain/title';
 import {homeQueryOptions} from '@/core/query/options';
 import {useSnapshotQuery} from '@/core/query/useSnapshotQuery';
+import {useHydrated} from '@/core/ui/layout/useWindowClass';
 import {useEffectiveRegion} from '@/features/settings/public/region';
 
 export const TRENDING_LIMIT = 10;
@@ -20,7 +21,8 @@ export function trendingItems(rails: readonly Rail[] | undefined): readonly Titl
 
 export function useTrending(): Trending {
   const region = useEffectiveRegion();
-  const query = useSnapshotQuery(homeQueryOptions(region));
+  const hydrated = useHydrated();
+  const query = useSnapshotQuery({...homeQueryOptions(region), enabled: hydrated});
   let status: Trending['status'] = 'loading';
   if (query.data !== undefined) status = 'ready';
   else if (query.isError) status = 'error';
