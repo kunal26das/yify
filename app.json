@@ -89,6 +89,8 @@
       "expo-updates",
       "expo-localization",
       ["expo-navigation-bar", {"enforceContrast": false}],
+      "expo-background-task",
+      ["expo-notifications", {"icon": "./assets/images/notification-icon.png"}],
       ["expo-build-properties", {
         "ios": {"useFrameworks": "dynamic", "enableSceneSupport": true, "usePrecompiledModules": false, "forceStaticLinking": ["RNGoogleMobileAds"]},
         "android": {

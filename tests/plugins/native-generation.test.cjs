@@ -4,6 +4,7 @@ const {test} = require('node:test');
 const {projectRoot, templateFile} = require('./expoTemplate.cjs');
 
 const app = require('../../app.json');
+const brand = require('../../config/brand.json');
 const pkg = require('../../package.json');
 const KEPT_PERMISSIONS = ['android.permission.INTERNET', 'android.permission.VIBRATE'];
 
@@ -37,6 +38,18 @@ test('the generated manifest removes every blocked permission and requests only 
     const requested = permissions.filter((entry) => entry['tools:node'] !== 'remove').map((entry) => entry['android:name']);
     assert.deepEqual([...removed].sort(), [...app.expo.android.blockedPermissions].sort());
     assert.deepEqual([...requested].sort(), KEPT_PERMISSIONS);
+});
+
+test('notifications default to the brand icon and colour and leave channels to the app', () => {
+    const metaData = Object.fromEntries(application['meta-data'].map((entry) => [entry.$['android:name'], entry.$['android:resource'] ?? entry.$['android:value']]));
+    for (const prefix of ['expo.modules.notifications', 'com.google.firebase.messaging']) {
+        assert.equal(metaData[`${prefix}.default_notification_icon`], '@drawable/notification_icon');
+        assert.equal(metaData[`${prefix}.default_notification_color`], '@color/notification_icon_color');
+    }
+    assert.equal(Object.hasOwn(metaData, 'com.google.firebase.messaging.default_notification_channel_id'), false);
+    assert.equal(Object.hasOwn(metaData, 'expo.modules.notifications.large_notification_icon'), false);
+    const colors = generated.colors.resources.color.filter((entry) => entry.$.name === 'notification_icon_color');
+    assert.deepEqual(colors.map((entry) => entry._), [brand.androidIconBackground]);
 });
 
 test('the application opts into predictive back and keeps GWP-ASan', () => {

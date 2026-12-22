@@ -22,6 +22,9 @@ function withBrand(plugin) {
     if (name === 'expo-font') {
         return [name, {...options, fonts: [...textFonts, ...options.fonts]}];
     }
+    if (name === 'expo-notifications') {
+        return [name, {...options, color: brand.androidIconBackground}];
+    }
     return plugin;
 }
 
