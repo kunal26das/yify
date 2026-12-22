@@ -199,6 +199,8 @@ These notes amend `docs/v2/SPEC.md`. Where they disagree with the spec, these no
 
 - **Pins:** expo 58.1.4, expo-router 58.1.1 and expo-updates 58.0.24.
 - **Resolutions:** expo-modules-core 58.2.3, `@expo/cli` 58.1.26, `@expo/metro-config` 58.0.28, babel-preset-expo 58.0.31 and `@expo/router-server` 58.0.28.
+  - expo 58.1.4 raises its floors to `@expo/cli` ^58.1.26, `@expo/metro-config` ~58.0.28, babel-preset-expo ~58.0.31 and expo-modules-core ~58.2.3.
+  - `@expo/cli` 58.1.26 pins `@expo/metro-config` 58.0.28 exactly and needs `@expo/router-server` ^58.0.28 and expo-server ^58.1.2.
   - A resolver over the registry metadata walked every package reachable from the root. Each Expo and React Native resolution is the highest published version that satisfies all of its declared ranges.
   - Nothing newer in SDK 58 had been published by 2026-12-22; expo 58.1.4 and expo-router 58.1.1 are the `latest` tags. SDK 59 is on the `next` tag (expo 59.0.5) and stays out.
 - **Lockfile side effects:**
