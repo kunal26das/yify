@@ -8,7 +8,7 @@ Eight Dependabot PRs are open, all based on `3c6d6c1`: the Expo, Firebase, nativ
 
 Integrate all eight proposals in one branch and fix every alert:
 
-- #1121: Expo moves to SDK 58's current recommendations, Expo 58.1.3 with React Native 0.88.2, instead of the proposed 58.1.0 cohort; the Expo package pins, coordinated resolutions, native-source guards and reviewed doctor entries move with it.
+- #1121: Expo moves to SDK 58's current recommendations, Expo 58.1.3 with React Native 0.88.2, instead of the proposed 58.1.0 cohort; the Expo package pins, coordinated resolutions, native-source guards and reviewed doctor entries move with it. Following Expo 58.1.4's recommendations, `@expo/ui` moves to 58.2.0 and Worklets to 0.14.2, the 0.14 line that Reanimated 4.8 requires.
 - #1122: React Native Firebase 27.2.0 with Firebase JavaScript 13.3.0, the exact version it requires, instead of the proposed 13.4.0.
 - #1123: Sentry React Native 8.37.0 and RevenueCat web 1.79.0 as proposed; React Native Purchases 11.1.1 instead of 12.0.0, with entitlement verification kept disabled as in 1.8.33.
 - #1124–#1128 as proposed: Babel 8.1.4, Electron 45.5.0, ESLint 10.16.0, expo-doctor 1.21.9, release-console `@types/react` 19.3.3 and `@types/node` 26.6.11, and cross-spawn 7.1.2.

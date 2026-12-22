@@ -22,8 +22,9 @@
 - [x] 3.2 Build a debug-signed Android release APK and AAB locally, pass the R8 and native-library checks and launch it on API 37 and API 25 emulators.
 - [ ] 3.3 Pass the required checks and compile-only Android QA on the final PR head.
 - [ ] 3.4 Merge, confirm each proposal's pin on main and close #1121–#1128 as superseded.
-- [x] 3.5 On 22 December, pass frozen installs that leave both lockfiles unchanged, exact pins, typecheck, app and workspace tests, the update channel, both web export checks, the release console and strict specs.
-- [ ] 3.6 Align with or review Expo 58.1.4's SDK 58 recommendations, which the reviewed doctor rejects for `@expo/ui` (`~58.2.0`) and Worklets (`0.13.3`), and pass the online doctor.
+- [x] 3.5 On 22 December, pass frozen installs that leave both lockfiles unchanged, exact pins, typecheck, app and workspace tests, the update channel, the online Expo doctor, both web export checks, the release console and strict specs.
+- [x] 3.6 Align with Expo 58.1.4's SDK 58 recommendations: `@expo/ui` 58.2.0 with its reviewed Gradle guard, and Worklets 0.14.2 as a reviewed deviation from 0.13.3 because Reanimated 4.8 requires the 0.14 line, with the Worklets guards, the Babel adapter and the lifecycle fixture checked again; the patch releases stay for the next coordinated update.
+- [x] 3.7 Rebuild the debug-signed arm64-v8a APK and AAB, pass the R8 and native-library checks on the APK and the bundletool split APKs, and cold-launch the APK on API 37 and API 25 emulators that are offline from first boot.
 
 ## 4. Remaining gates
 
