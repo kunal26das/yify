@@ -30,3 +30,7 @@ Dependabot rebased PR #987 to fc312463; all six checks passed, including a true 
 Manually reviewed and merged updates: GitHub Actions #990, Babel #985, Electron #986, and Firebase #988. PRs #982, #983, and #984 subsequently merged on 12 October after coordinated native compatibility validation. Native updates remain outside automatic merge policy.
 
 On 14 October, maintenance [38566031983](https://github.com/kunal26das/yify/actions/runs/38566031983) automatically merged eligible release-console PR #996 as `afd00133df1e57241d649a0fb32eb042ebee486b`. The existing `yify-dependabot-ci[bot]` App dispatched main CI [38566837457](https://github.com/kunal26das/yify/actions/runs/38566837457) on that exact commit. CI succeeded and automatically generated both downstream `workflow_run` deployments: Hosting [38567360620](https://github.com/kunal26das/yify/actions/runs/38567360620) and Pages [38567360537](https://github.com/kunal26das/yify/actions/runs/38567360537), both successful. Hosting promoted deployment `6ua48xczqw` to `https://yify.expo.app`; Pages delivered `https://kunal26das.github.io/yify/`. This completes the previously pending live bot-triggered delivery proof.
+
+## Closure
+
+Every task is complete, and the recovery controller and main CI dispatch still behave as specified on `main`. The change was archived on 22 December 2026, and its two requirements form the new `dependency-recovery` spec.
