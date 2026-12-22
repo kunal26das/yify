@@ -94,7 +94,7 @@ module.exports = defineConfig([
   expoConfig,
   {
     ignores: [
-      'android/**', 'ios/**', 'dist/**', 'dist-hosting/**', 'public/**', 'assets/**', '**/node_modules/**',
+      'android/**', 'ios/**', 'dist/**', 'dist-hosting/**', 'dist-desktop/**', 'public/**', 'assets/**', '**/node_modules/**',
       'desktop-dist/**', 'store-artifacts/**', 'docs/**', '.claude/**', '.expo/**', 'expo-env.d.ts',
     ],
   },
@@ -104,7 +104,7 @@ module.exports = defineConfig([
     rules: {'yify/no-comments': 'error'},
   },
   {
-    files: ['**/*.cjs', 'plugins/**/*.js', 'tooling/**/*.js', '*.config.js'],
+    files: ['**/*.cjs', 'plugins/**/*.js', 'tooling/**/*.js', 'desktop/**/*.js', '*.config.js'],
     languageOptions: {sourceType: 'commonjs', globals: NODE_GLOBALS},
     rules: {'@typescript-eslint/no-require-imports': 'off'},
   },

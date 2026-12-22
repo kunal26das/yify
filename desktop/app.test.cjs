@@ -1,0 +1,356 @@
+const assert = require('node:assert/strict');
+const {EventEmitter} = require('node:events');
+const fs = require('node:fs');
+const path = require('node:path');
+const {test} = require('node:test');
+const {distDirectory, startDesktop, windowOptions} = require('./app');
+const {DESKTOP_PORT} = require('./static-server');
+
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+const APP = `http://127.0.0.1:${DESKTOP_PORT}`;
+
+function launchDesktop({ownsLock = true, startServer, env = {}, platform = 'linux', packaged = false} = {}) {
+    const app = new EventEmitter();
+    const windows = [];
+    const serverCalls = [];
+    const errors = [];
+    const warnings = [];
+    const written = [];
+    const checks = [];
+    const opened = [];
+    const menus = {};
+    const permissionHandlers = {};
+    let quits = 0;
+    let trays = 0;
+    let stops = 0;
+    let closes = 0;
+    let finishReady;
+    const ready = new Promise((resolve) => {
+        finishReady = resolve;
+    });
+    app.isPackaged = packaged;
+    app.name = 'Yify';
+    app.requestSingleInstanceLock = () => ownsLock;
+    app.whenReady = () => ready;
+    app.quit = () => {
+        quits += 1;
+    };
+    app.getPath = (name) => `/user/${name}`;
+
+    class BrowserWindow extends EventEmitter {
+        constructor(options) {
+            super();
+            this.options = options;
+            this.urls = [];
+            this.shows = 0;
+            this.hides = 0;
+            this.focuses = 0;
+            this.webContents = new EventEmitter();
+            windows.push(this);
+        }
+        async loadURL(url) {
+            this.urls.push(url);
+        }
+        show() {
+            this.shows += 1;
+        }
+        hide() {
+            this.hides += 1;
+        }
+        focus() {
+            this.focuses += 1;
+        }
+        isMinimized() {
+            return false;
+        }
+    }
+
+    class Tray extends EventEmitter {
+        constructor() {
+            super();
+            trays += 1;
+        }
+        setToolTip(value) {
+            this.tooltip = value;
+        }
+        setContextMenu(menu) {
+            menus.tray = menu;
+        }
+    }
+
+    const ipcMain = new EventEmitter();
+    const electron = {
+        app,
+        BrowserWindow,
+        ipcMain,
+        shell: {openExternal: async (url) => opened.push(url)},
+        Menu: {
+            setApplicationMenu: (menu) => {
+                menus.app = menu;
+            },
+            buildFromTemplate: (items) => items,
+        },
+        Tray,
+        nativeImage: {createFromPath: () => ({resize: () => ({})})},
+        nativeTheme: {shouldUseDarkColors: true},
+        dialog: {showErrorBox: (...args) => errors.push(args)},
+        Notification: class {},
+        session: {
+            defaultSession: {
+                setPermissionRequestHandler: (handler) => {
+                    permissionHandlers.request = handler;
+                },
+                setPermissionCheckHandler: (handler) => {
+                    permissionHandlers.check = handler;
+                },
+            },
+        },
+    };
+
+    let clickHandler = null;
+    const desktop = startDesktop({
+        electron,
+        processInfo: {platform, env, resourcesPath: '/Applications/Yify.app/Contents/Resources'},
+        dirname: '/repo/desktop',
+        log: {warn: (...args) => warnings.push(args.join(' '))},
+        server: {
+            DESKTOP_PORT,
+            startStaticServer: async (...args) => {
+                serverCalls.push(args);
+                if (startServer) return startServer();
+                return {server: {close: () => {
+                    closes += 1;
+                }}, port: DESKTOP_PORT};
+            },
+        },
+        createNotifier: () => ({
+            writeSettings: (value) => written.push(value),
+            checkForNewMovies: async (onClick, force) => {
+                checks.push(force);
+                clickHandler = onClick;
+                return 0;
+            },
+            startNewMoviesNotifier: (onClick) => {
+                clickHandler = onClick;
+                return () => {
+                    stops += 1;
+                };
+            },
+        }),
+    });
+
+    return {
+        app, desktop, windows, serverCalls, errors, warnings, written, checks, opened, menus, permissionHandlers, ipcMain, finishReady,
+        click: (id) => clickHandler(id),
+        get quits() {
+            return quits;
+        },
+        get trays() {
+            return trays;
+        },
+        get stops() {
+            return stops;
+        },
+        get closes() {
+            return closes;
+        },
+    };
+}
+
+test('a second desktop process quits before starting a server or opening a window', async () => {
+    const desktop = launchDesktop({ownsLock: false});
+    desktop.finishReady();
+    await flush();
+    assert.equal(desktop.quits, 1);
+    assert.equal(desktop.serverCalls.length, 0);
+    assert.equal(desktop.windows.length, 0);
+    assert.equal(desktop.trays, 0);
+});
+
+test('second-instance requests share startup and reopening reuses the same server', async () => {
+    let finishServer;
+    const serverStarted = new Promise((resolve) => {
+        finishServer = resolve;
+    });
+    const desktop = launchDesktop({startServer: () => serverStarted});
+    desktop.finishReady();
+    await flush();
+    desktop.app.emit('second-instance');
+    await flush();
+    assert.equal(desktop.serverCalls.length, 1);
+    assert.deepEqual(desktop.serverCalls[0], ['/repo/dist-desktop'], 'production uses the stable default port');
+
+    finishServer({server: {close() {}}, port: DESKTOP_PORT});
+    await flush();
+    assert.equal(desktop.windows.length, 1);
+    desktop.app.emit('second-instance');
+    await flush();
+    assert.equal(desktop.windows[0].focuses, 1);
+
+    desktop.windows[0].emit('closed');
+    desktop.app.emit('activate');
+    await flush();
+    assert.equal(desktop.windows.length, 2);
+    assert.equal(desktop.serverCalls.length, 1);
+    assert.equal(desktop.windows[1].urls[0], desktop.windows[0].urls[0]);
+});
+
+test('an occupied desktop port shows one actionable error and quits without a fallback origin', async () => {
+    const desktop = launchDesktop({
+        startServer: async () => {
+            throw Object.assign(new Error('Address in use'), {code: 'EADDRINUSE'});
+        },
+    });
+    desktop.finishReady();
+    desktop.app.emit('second-instance');
+    await flush();
+    await flush();
+    assert.equal(desktop.serverCalls.length, 1);
+    assert.equal(desktop.windows.length, 0);
+    assert.equal(desktop.trays, 0);
+    assert.equal(desktop.quits, 1);
+    assert.equal(desktop.errors.length, 1);
+    assert.equal(desktop.errors[0][0], 'Unable to start Yify');
+    assert.match(desktop.errors[0][1], /already in use/);
+    assert.match(desktop.errors[0][1], new RegExp(String(DESKTOP_PORT)));
+});
+
+test('the window loads the local app hidden until ready, hardened and on the brand surface', async () => {
+    const desktop = launchDesktop();
+    desktop.finishReady();
+    await flush();
+    const [window] = desktop.windows;
+    assert.deepEqual(window.urls, [APP]);
+    assert.equal(window.options.show, false);
+    assert.equal(window.options.title, 'Yify');
+    assert.equal(window.options.backgroundColor, '#0B0D13');
+    assert.equal(window.options.width, 1280);
+    assert.equal(window.options.height, 832);
+    assert.equal(window.options.minWidth, 720);
+    assert.equal(window.options.minHeight, 480);
+    assert.equal(window.options.webPreferences.contextIsolation, true);
+    assert.equal(window.options.webPreferences.sandbox, true);
+    assert.equal(window.options.webPreferences.nodeIntegration, false);
+    assert.equal(window.options.webPreferences.preload, path.join(__dirname, 'preload.js'));
+    assert.deepEqual(window.options.webPreferences.additionalArguments, ['--yify-api-origin=https://yify.expo.app', `--yify-app-origin=${APP}`]);
+    assert.equal(window.shows, 0);
+    window.emit('ready-to-show');
+    assert.equal(window.shows, 1);
+    assert.equal(typeof desktop.permissionHandlers.request, 'function');
+    assert.equal(typeof desktop.permissionHandlers.check, 'function');
+});
+
+test('closing hides the window to the tray until the app quits', async () => {
+    const desktop = launchDesktop({platform: 'darwin'});
+    let dockHides = 0;
+    desktop.app.dock = {hide: () => {
+        dockHides += 1;
+    }, show: async () => undefined, setIcon: () => undefined};
+    desktop.finishReady();
+    await flush();
+    const [window] = desktop.windows;
+    let prevented = false;
+    window.emit('close', {preventDefault: () => {
+        prevented = true;
+    }});
+    assert.equal(prevented, true);
+    assert.equal(window.hides, 1);
+    assert.equal(dockHides, 1);
+    desktop.app.emit('before-quit');
+    let preventedOnQuit = false;
+    window.emit('close', {preventDefault: () => {
+        preventedOnQuit = true;
+    }});
+    assert.equal(preventedOnQuit, false);
+    desktop.app.emit('quit');
+    assert.equal(desktop.stops, 1);
+    assert.equal(desktop.closes, 1);
+});
+
+test('the tray and the application menu keep v1 entries', async () => {
+    const desktop = launchDesktop({platform: 'darwin'});
+    desktop.finishReady();
+    await flush();
+    assert.deepEqual(desktop.menus.tray.map((item) => item.label ?? item.type), ['Open Yify', 'Check for new movies now', 'separator', 'Quit']);
+    desktop.menus.tray[1].click();
+    assert.deepEqual(desktop.checks, [true]);
+    assert.deepEqual(desktop.menus.app.map((item) => item.label ?? item.role), ['Yify', 'editMenu', 'View', 'windowMenu']);
+    assert.deepEqual(desktop.menus.app[2].submenu.map((item) => item.role ?? item.type),
+        ['reload', 'forceReload', 'toggleDevTools', 'separator', 'resetZoom', 'zoomIn', 'zoomOut', 'separator', 'togglefullscreen']);
+    desktop.menus.tray[3].click();
+    assert.equal(desktop.quits, 1);
+});
+
+test('a notification click opens the v1 movie link in the window', async () => {
+    const desktop = launchDesktop();
+    desktop.finishReady();
+    await flush();
+    desktop.click(80691);
+    await flush();
+    assert.deepEqual(desktop.windows[0].urls, [APP, `${APP}/movie/80691`]);
+    desktop.click(undefined);
+    await flush();
+    assert.equal(desktop.windows[0].urls.length, 2);
+});
+
+test('every web contents gets the navigation allowlist', async () => {
+    const desktop = launchDesktop();
+    desktop.finishReady();
+    await flush();
+    const contents = new EventEmitter();
+    contents.setWindowOpenHandler = (handler) => {
+        contents.openHandler = handler;
+    };
+    desktop.app.emit('web-contents-created', {}, contents);
+    const outside = {url: 'https://www.themoviedb.org/', isMainFrame: true, preventDefault() {
+        this.prevented = true;
+    }};
+    contents.emit('will-navigate', outside);
+    assert.equal(outside.prevented, true);
+    assert.deepEqual(contents.openHandler({url: 'https://www.youtube.com/watch?v=abc'}), {action: 'deny'});
+    await flush();
+    assert.deepEqual(desktop.opened, ['https://www.themoviedb.org/', 'https://www.youtube.com/watch?v=abc']);
+    assert.equal(contents.openHandler({url: `${APP}/library`}).action, 'allow');
+});
+
+test('notification settings are accepted only from the app origin', async () => {
+    const desktop = launchDesktop();
+    desktop.finishReady();
+    await flush();
+    desktop.ipcMain.emit('yify:notification-settings', {senderFrame: {url: `${APP}/settings`}}, '{"enabled":false}');
+    desktop.ipcMain.emit('yify:notification-settings', {senderFrame: {url: 'https://www.youtube-nocookie.com/embed/x'}}, '{"enabled":true}');
+    desktop.ipcMain.emit('yify:notification-settings', {senderFrame: null}, '{"enabled":true}');
+    assert.deepEqual(desktop.written, ['{"enabled":false}']);
+});
+
+test('the API origin can point at a test server, and unsafe overrides fall back to the canonical site', async () => {
+    const local = launchDesktop({env: {YIFY_DESKTOP_API_ORIGIN: 'http://127.0.0.1:18790'}});
+    assert.equal(local.desktop.apiOrigin, 'http://127.0.0.1:18790');
+    const unsafe = launchDesktop({env: {YIFY_DESKTOP_API_ORIGIN: 'http://evil.example'}});
+    assert.equal(unsafe.desktop.apiOrigin, 'https://yify.expo.app');
+    assert.match(unsafe.warnings[0], /ignoring YIFY_DESKTOP_API_ORIGIN/);
+});
+
+test('packaged builds serve the export from resources and development serves dist-desktop', () => {
+    const processInfo = {resourcesPath: '/Applications/Yify.app/Contents/Resources'};
+    assert.equal(distDirectory({isPackaged: true}, processInfo, '/repo/desktop'), '/Applications/Yify.app/Contents/Resources/dist');
+    assert.equal(distDirectory({isPackaged: false}, processInfo, '/repo/desktop'), '/repo/dist-desktop');
+    const light = windowOptions({platform: 'win32', dark: false, apiOrigin: 'https://yify.expo.app', appOrigin: APP, offscreen: true});
+    assert.equal(light.backgroundColor, '#F5F6F9');
+    assert.equal(light.icon, path.join(__dirname, 'assets', 'icon.png'));
+    assert.equal(light.webPreferences.offscreen, true);
+});
+
+test('the desktop icon is the approved app icon', () => {
+    assert.deepEqual(fs.readFileSync(path.join(__dirname, 'assets', 'icon.png')), fs.readFileSync(path.join(__dirname, '..', 'public', 'icons', 'icon-512.png')));
+});
+
+test('the desktop package ships the main process, brand and headers, but no node_modules, tests or screenshot tool', async () => {
+    const config = require('../electron-builder.cjs');
+    assert.equal(config.productName, 'Yify');
+    assert.equal(config.extraMetadata.main, 'desktop/main.js');
+    assert.deepEqual(config.files, ['desktop/**/*', '!desktop/**/*.test.cjs', '!desktop/screenshot.js', 'config/brand.json', 'config/webHeaders.cjs', 'package.json']);
+    assert.deepEqual(config.extraResources, [{from: 'dist-desktop', to: 'dist'}]);
+    assert.equal(config.directories.output, 'desktop-dist');
+    assert.equal(await config.beforeBuild(), false);
+});
