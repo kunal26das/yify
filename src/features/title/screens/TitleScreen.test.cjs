@@ -1,20 +1,40 @@
 const assert = require('node:assert/strict');
-const {test} = require('node:test');
+const {afterEach, test} = require('node:test');
+const {QueryClient, QueryClientProvider} = require('@tanstack/react-query');
 const {React, act, createKit, findByProp, hosts, press, render, spy, texts} = require('../../../core/ui/testing/kit.cjs');
 
 const MOVIE = require('../../../server/fixtures/v2/title.movie.603.json').title;
 const SHOW = require('../../../server/fixtures/v2/title.tv.1399.json').title;
 const IN_603 = require('../../../server/fixtures/v2/availability.IN.json').items['movie:603'];
 const {appName: APP_NAME} = require('../../../../config/brand.json');
+const IN_AVAILABILITY = {...IN_603, region: 'IN'};
+const originalFetch = globalThis.fetch;
+const cleanups = [];
+
+afterEach(async () => {
+  for (const cleanup of cleanups.splice(0)) await cleanup();
+  globalThis.fetch = originalFetch;
+});
 
 function viewOf(details, overrides = {}) {
-  return {key: details === null ? 'movie:603' : details.key, details, header: details, status: 'ready', availabilityStatus: 'ready', refreshFailed: false, retry: spy(), ...overrides};
+  return {key: details === null ? 'movie:603' : details.key, details, header: details, status: 'ready', refreshFailed: false, retry: spy(), ...overrides};
+}
+
+function availabilityOf(availability, status = 'ready') {
+  return {availability, status, updatedAt: availability === null ? null : 1, retry: spy()};
 }
 
 function setup(options = {}) {
   const kit = createKit({web: options.web === true});
   if (options.size) kit.rn.setWindowDimensions(options.size);
-  const state = {view: options.view, inWatchlist: options.inWatchlist === true, watched: options.watched ?? {watched: false, latest: null, count: 0}, toggle: options.toggle ?? 'added', session: {account: options.account ?? null}};
+  const state = {
+    view: options.view,
+    availability: options.availability ?? availabilityOf(null, 'loading'),
+    inWatchlist: options.inWatchlist === true,
+    watched: options.watched ?? {watched: false, latest: null, count: 0},
+    toggle: options.toggle ?? 'added',
+    session: {account: options.account ?? null},
+  };
   const removed = {key: 'movie:603', snapshot: {title: 'The Matrix', year: 1999, posterPath: null, slug: 'the-matrix'}, addedAt: 1, updatedAt: 1};
   const entry = {id: 'diary-1', key: 'movie:603'};
   const calls = {
@@ -39,9 +59,13 @@ function setup(options = {}) {
     return Stub;
   };
   const reanimated = kit.mocks['react-native-reanimated'];
+  const screenHooks = options.realQueries ? {} : {
+    '../hooks/useTitle': {useTitle: () => state.view},
+    '../public/useAvailability': {useAvailability: () => state.availability},
+  };
   const mod = kit.load('src/features/title/screens/TitleScreen.tsx', {
     'react-native-reanimated': {...reanimated, default: reanimated.default, useAnimatedScrollHandler: () => undefined},
-    '../hooks/useTitle': {useTitle: () => state.view},
+    ...screenHooks,
     '../hooks/useRecordView': {useRecordView: calls.recordView},
     '../public/useOpenMedia': {useOpenMedia: () => calls.openMedia},
     '@/core/platform/telemetry/events': {track: calls.track, contentId: (type, id) => `${type}:${id}`},
@@ -64,7 +88,7 @@ function setup(options = {}) {
     '@/features/settings/public/CountryPickerSheet': {CountryPickerSheet: stub('CountryPickerSheet', sheets.countries)},
     '@/features/settings/public/ServicesPickerSheet': {ServicesPickerSheet: stub('ServicesPickerSheet', sheets.services)},
   });
-  const element = () => React.createElement(mod.TitleScreen, {titleKey: state.view.key, initialData: null});
+  const element = () => React.createElement(mod.TitleScreen, {titleKey: options.titleKey ?? state.view.key, initialData: null});
   return {kit, mod, state, calls, sheets, removed, entry, element};
 }
 
@@ -92,7 +116,7 @@ function snackbars(calls) {
 }
 
 test('the page shows the title as the single H1, the meta line, actions, Where to watch, Cast, More like this and Details', () => {
-  const {element} = setup({web: true, view: viewOf({...MOVIE, availability: {...IN_603, region: 'IN'}})});
+  const {element} = setup({web: true, availability: availabilityOf(IN_AVAILABILITY), view: viewOf(MOVIE)});
   const view = render(element());
   assert.deepEqual(headings(view.root, 1), ['The Matrix']);
   const shown = texts(view.root);
@@ -107,7 +131,7 @@ test('the page shows the title as the single H1, the meta line, actions, Where t
 });
 
 test('Where to watch lists Your services first, then Stream, Rent and Buy, without repeating a provider from Your services', () => {
-  const {element} = setup({services: [119, 2], view: viewOf({...MOVIE, availability: {...IN_603, region: 'IN'}})});
+  const {element} = setup({services: [119, 2], availability: availabilityOf(IN_AVAILABILITY), view: viewOf(MOVIE)});
   const view = render(element());
   const [region] = findByProp(view.root, 'role', 'region').filter((node) => texts(node).includes('Where to watch'));
   assert.deepEqual(headings(region), ['Where to watch', 'Your services', 'Stream', 'Rent', 'Buy']);
@@ -127,7 +151,7 @@ test('Where to watch lists Your services first, then Stream, Rent and Buy, witho
 
 test('a title with no offers explains it and offers to change the country', () => {
   const empty = {region: 'IN', offers: {stream: [], free: [], ads: [], rent: [], buy: []}, link: null, attribution: 'JustWatch'};
-  const {element, sheets} = setup({view: viewOf({...MOVIE, availability: empty})});
+  const {element, sheets} = setup({availability: availabilityOf(empty), view: viewOf(MOVIE)});
   const view = render(element());
   assert.ok(texts(view.root).includes('Not available to stream, rent or buy in India right now.'));
   const change = hosts(view.root, 'Pressable').find((node) => texts(node).includes('Change country'));
@@ -136,7 +160,7 @@ test('a title with no offers explains it and offers to change the country', () =
 });
 
 test('the first signed-out watchlist add shows the sign-in hint once; the next add says Added to Watchlist', () => {
-  const {element, calls, kit} = setup({view: viewOf({...MOVIE, availability: {...IN_603, region: 'IN'}})});
+  const {element, calls, kit} = setup({availability: availabilityOf(IN_AVAILABILITY), view: viewOf(MOVIE)});
   const view = render(element());
   press(byLabel(view.root, 'Watchlist'));
   press(byLabel(view.root, 'Watchlist'));
@@ -263,7 +287,7 @@ test('a show adds the Created by line and a season rail with Specials last', () 
 });
 
 test('loading keeps the bar and shows busy skeletons; not found, error and offline get their own pages', () => {
-  const loading = setup({view: viewOf(null, {status: 'loading', availabilityStatus: 'loading'})});
+  const loading = setup({view: viewOf(null, {status: 'loading'})});
   const busy = render(loading.element());
   assert.ok(findByProp(busy.root, 'aria-busy', true).length >= 3);
   assert.ok(texts(busy.root).includes('Loading title'));
@@ -287,7 +311,7 @@ test('loading keeps the bar and shows busy skeletons; not found, error and offli
 
 test('while details load, a cached summary already renders the H1, the year and the poster (A10 item 12)', () => {
   const summary = {key: MOVIE.key, type: 'movie', id: 603, slug: MOVIE.slug, title: MOVIE.title, originalTitle: MOVIE.originalTitle, year: MOVIE.year, releaseDate: MOVIE.releaseDate, overview: MOVIE.overview, posterPath: MOVIE.posterPath, backdropPath: MOVIE.backdropPath, rating: MOVIE.rating, voteCount: MOVIE.voteCount, genreIds: [], originalLanguage: MOVIE.originalLanguage};
-  const {element} = setup({web: true, view: viewOf(null, {status: 'loading', availabilityStatus: 'loading', header: summary})});
+  const {element} = setup({web: true, view: viewOf(null, {status: 'loading', header: summary})});
   const view = render(element());
   assert.deepEqual(headings(view.root, 1), ['The Matrix']);
   assert.ok(texts(view.root).some((text) => text.includes('1999')));
@@ -297,7 +321,7 @@ test('while details load, a cached summary already renders the H1, the year and 
 
 test('the page hands its key and current header to useRecordView, from the cached summary to the details', () => {
   const summary = {key: MOVIE.key, type: 'movie', id: 603, slug: MOVIE.slug, title: MOVIE.title, originalTitle: MOVIE.originalTitle, year: MOVIE.year, releaseDate: MOVIE.releaseDate, overview: MOVIE.overview, posterPath: MOVIE.posterPath, backdropPath: MOVIE.backdropPath, rating: MOVIE.rating, voteCount: MOVIE.voteCount, genreIds: [], originalLanguage: MOVIE.originalLanguage};
-  const {element, calls, state} = setup({view: viewOf(null, {status: 'loading', availabilityStatus: 'loading', header: summary})});
+  const {element, calls, state} = setup({view: viewOf(null, {status: 'loading', header: summary})});
   const view = render(element());
   assert.ok(calls.recordView.calls.length > 0);
   assert.ok(calls.recordView.calls.every(([key, header]) => key === 'movie:603' && header === summary));
@@ -324,13 +348,66 @@ test('a failed background refresh keeps the page and shows a short snackbar', ()
   assert.deepEqual(snackbars(calls), [{message: "Couldn't refresh. Showing saved results.", duration: 'short', key: 'title-refresh'}]);
 });
 
-test('a failed availability load shows the inline streaming error with Retry', () => {
-  const {element, state} = setup({view: viewOf({...MOVIE, availability: null}, {availabilityStatus: 'error'})});
+test('a failed availability load shows the inline streaming error, and Retry asks the availability batch again', () => {
+  const {element, state} = setup({availability: availabilityOf(null, 'error'), view: viewOf(MOVIE)});
   const view = render(element());
   assert.ok(texts(view.root).includes("Couldn't load streaming options."));
   const retry = hosts(view.root, 'Pressable').find((node) => texts(node).includes('Try again'));
   press(retry);
-  assert.equal(state.view.retry.calls.length, 1);
+  assert.equal(state.availability.retry.calls.length, 1);
+  assert.equal(state.view.retry.calls.length, 0);
+});
+
+test('Where to watch ignores availability inside the title details and waits for the availability batch', () => {
+  const {element} = setup({view: viewOf({...MOVIE, availability: IN_AVAILABILITY})});
+  const view = render(element());
+  assert.ok(texts(view.root).includes('Loading streaming options'));
+  assert.equal(headings(view.root, 3).length, 0);
+});
+
+test('a title the availability batch has no entry for says it is not available instead of loading forever', () => {
+  const {element} = setup({availability: availabilityOf(null), view: viewOf(MOVIE)});
+  const view = render(element());
+  assert.ok(texts(view.root).includes('Not available to stream, rent or buy in India right now.'));
+});
+
+function json(body, status = 200) {
+  return Promise.resolve(new Response(JSON.stringify(body), {status, headers: {'content-type': 'application/json'}}));
+}
+
+async function settle() {
+  await act(async () => {
+    for (let round = 0; round < 8; round += 1) await new Promise((resolve) => setTimeout(resolve, 10));
+  });
+}
+
+test('the page asks for the title without a region and gets Where to watch from one batched availability request', async () => {
+  const requests = [];
+  globalThis.fetch = (input, init) => {
+    const url = new URL(String(input));
+    requests.push({method: init?.method ?? 'GET', path: url.pathname, search: url.search, body: init?.body ?? null});
+    if (url.pathname === '/api/v2/title/movie/603') return json({v: 2, title: MOVIE});
+    if (url.pathname === '/api/v2/availability') return json({v: 2, region: 'IN', items: {'movie:603': IN_AVAILABILITY}, failed: []});
+    return json({error: {code: 'not_found', message: 'Not found.'}}, 404);
+  };
+  const {element} = setup({realQueries: true, titleKey: 'movie:603'});
+  const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
+  const view = render(React.createElement(QueryClientProvider, {client}, element()));
+  cleanups.push(async () => {
+    view.unmount();
+    await client.cancelQueries();
+    client.clear();
+  });
+  await settle();
+  const sorted = [...requests].sort((a, b) => a.path.localeCompare(b.path));
+  assert.deepEqual(sorted.map((request) => [request.method, request.path, request.search]), [
+    ['POST', '/api/v2/availability', ''],
+    ['GET', '/api/v2/title/movie/603', ''],
+  ]);
+  assert.equal(sorted[0].body, '{"keys":["movie:603"],"region":"IN"}');
+  assert.ok(texts(view.root).includes('1999 · 2h 16m · R'));
+  const [region] = findByProp(view.root, 'role', 'region').filter((node) => texts(node).includes('Where to watch'));
+  assert.deepEqual(headings(region), ['Where to watch', 'Stream', 'Rent', 'Buy']);
 });
 
 test('expanded windows place Details and More like this in a side column', () => {

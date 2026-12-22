@@ -60,7 +60,7 @@ const PROVIDER_RING = 1;
 export function mediaCardFacts(item: MediaCardItem): MediaCardFacts {
   if (item.kind === 'title') {
     const {title, year, type, rating, voteCount, posterPath} = item.title;
-    return {title, year, type, rating: rating !== null && voteCount >= MIN_RATING_VOTES ? rating : null, posterPath, legacy: false};
+    return {title, year, type, rating: rating !== null && (voteCount ?? MIN_RATING_VOTES) >= MIN_RATING_VOTES ? rating : null, posterPath, legacy: false};
   }
   const parsed = parseTitleKey(item.key);
   return {

@@ -4,7 +4,6 @@ import {ApiError} from '@/core/api/errors';
 import {getSummary} from '@/core/api/summaryCache';
 import type {TitleKey} from '@/core/domain/keys';
 import type {TitleDetails, TitleSummary} from '@/core/domain/title';
-import {useEffectiveRegion} from '@/features/settings/public/region';
 import {titleQueryOptions} from '../public/titleQuery';
 
 export type LoadStatus = 'loading' | 'ready' | 'not_found' | 'error' | 'offline';
@@ -15,7 +14,6 @@ export interface TitleView {
   details: TitleDetails | null;
   header: TitleSummary | null;
   status: LoadStatus;
-  availabilityStatus: SectionStatus;
   refreshFailed: boolean;
   retry(): void;
 }
@@ -38,11 +36,10 @@ export function loadStatus(query: QueryShape): LoadStatus {
 }
 
 export function useTitle(key: TitleKey, initialData: TitleDetails | null = null): TitleView {
-  const region = useEffectiveRegion();
   const seed = initialData !== null && initialData.key === key ? initialData : null;
   const query = useQuery({
-    ...titleQueryOptions(key, region),
-    initialData: seed !== null && seed.availability.region === region ? seed : undefined,
+    ...titleQueryOptions(key),
+    initialData: seed ?? undefined,
     placeholderData: (previous: TitleDetails | undefined) => (previous !== undefined && previous.key === key ? previous : seed ?? undefined),
   });
   const fresh = query.data !== undefined && !query.isPlaceholderData ? query.data : null;
@@ -51,13 +48,11 @@ export function useTitle(key: TitleKey, initialData: TitleDetails | null = null)
   const fallback = kept !== null && kept.key === key ? kept : seed;
   const details = query.data ?? fallback;
   const status = details !== null ? 'ready' : loadStatus(query);
-  const availabilityStatus: SectionStatus = fresh !== null ? 'ready' : query.isError ? 'error' : 'loading';
   return {
     key,
     details,
     header: details ?? getSummary(key),
     status,
-    availabilityStatus,
     refreshFailed: query.isRefetchError,
     retry: () => {
       void query.refetch();

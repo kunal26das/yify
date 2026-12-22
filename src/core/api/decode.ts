@@ -19,6 +19,7 @@ import type {
   SeasonResponse,
   TitleResponse,
 } from '@/core/domain/api';
+import {isImageRef} from '@/core/domain/artwork';
 import type {MediaType, PersonKey, TitleKey} from '@/core/domain/keys';
 import {MAX_TMDB_ID, parseTitleKey} from '@/core/domain/keys';
 import type {PersonCredit, PersonDetails, PersonSummary} from '@/core/domain/person';
@@ -98,6 +99,12 @@ function isId(value: unknown): value is number {
   return isCount(value) && value >= 1 && value <= MAX_TMDB_ID;
 }
 
+function imageRef(value: unknown): string | null | undefined {
+  if (value === null) return null;
+  if (typeof value !== 'string') return undefined;
+  return isImageRef(value) ? value : null;
+}
+
 function isNullableRating(value: unknown): value is number | null {
   return value === null || (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 10);
 }
@@ -148,13 +155,27 @@ function personKeyOf(id: unknown, key: unknown): PersonKey | null {
   return isId(id) && key === `person:${id}` ? `person:${id}` : null;
 }
 
+function personLink(id: unknown, key: unknown): {personKey: PersonKey | null; personId: number | null} | null {
+  if (id === null && key === null) return {personKey: null, personId: null};
+  const personKey = personKeyOf(id, key);
+  return personKey !== null && isId(id) ? {personKey, personId: id} : null;
+}
+
+function namedGenres(value: unknown): {genres?: Genre[]} | null {
+  if (value === undefined) return {};
+  return Array.isArray(value) ? {genres: list(value, decodeGenre)} : null;
+}
+
 function summaryFields(data: Json): TitleSummary | null {
   const parsed = titleKeyOf(data.type, data.id, data.key);
-  const {slug, title, originalTitle, year, releaseDate, overview, posterPath, backdropPath, rating, voteCount, genreIds, originalLanguage} = data;
+  const {slug, title, originalTitle, year, releaseDate, overview, rating, voteCount, genreIds, originalLanguage} = data;
+  const posterPath = imageRef(data.posterPath);
+  const backdropPath = imageRef(data.backdropPath);
+  const genres = namedGenres(data.genres);
   if (parsed === null || typeof slug !== 'string' || typeof title !== 'string' || title.length === 0) return null;
   if (typeof originalTitle !== 'string' || !isNullableYear(year) || !isNullableString(releaseDate) || typeof overview !== 'string') return null;
-  if (!isNullableString(posterPath) || !isNullableString(backdropPath) || !isNullableRating(rating) || !isCount(voteCount)) return null;
-  if (!Array.isArray(genreIds) || typeof originalLanguage !== 'string') return null;
+  if (posterPath === undefined || backdropPath === undefined || !isNullableRating(rating) || !isNullableCount(voteCount)) return null;
+  if (!Array.isArray(genreIds) || genres === null || typeof originalLanguage !== 'string') return null;
   return {
     key: parsed.key,
     type: parsed.type,
@@ -170,6 +191,7 @@ function summaryFields(data: Json): TitleSummary | null {
     rating,
     voteCount,
     genreIds: genreIds.filter(isId),
+    ...genres,
     originalLanguage,
   };
 }
@@ -208,8 +230,9 @@ export function decodeRegion(value: unknown): Region | null {
 }
 
 function providerFields(data: Json): Provider | null {
-  const {id, name, logoPath, priority} = data;
-  if (!isId(id) || typeof name !== 'string' || !isNullableString(logoPath)) return null;
+  const {id, name, priority} = data;
+  const logoPath = imageRef(data.logoPath);
+  if (!isId(id) || typeof name !== 'string' || logoPath === undefined) return null;
   if (typeof priority !== 'number' || !Number.isFinite(priority)) return null;
   return {id, name, logoPath, priority};
 }
@@ -247,20 +270,22 @@ export function decodeRegionAvailability(value: unknown): RegionAvailability | n
 function decodeCast(value: unknown): CastCredit | null {
   const data = record(value);
   if (data === null) return null;
-  const personKey = personKeyOf(data.personId, data.personKey);
-  const {personId, slug, name, character, profilePath, episodeCount} = data;
-  if (personKey === null || !isId(personId) || typeof slug !== 'string' || typeof name !== 'string' || name.length === 0) return null;
-  if (typeof character !== 'string' || !isNullableString(profilePath) || !isNullableCount(episodeCount)) return null;
-  return {personKey, personId, slug, name, character, profilePath, episodeCount};
+  const link = personLink(data.personId, data.personKey);
+  const {slug, name, character, episodeCount} = data;
+  const profilePath = imageRef(data.profilePath);
+  if (link === null || typeof slug !== 'string' || typeof name !== 'string' || name.length === 0) return null;
+  if (typeof character !== 'string' || profilePath === undefined || !isNullableCount(episodeCount)) return null;
+  return {...link, slug, name, character, profilePath, episodeCount};
 }
 
 function decodeCrew(value: unknown): CrewCredit | null {
   const data = record(value);
   if (data === null) return null;
   const personKey = personKeyOf(data.personId, data.personKey);
-  const {personId, slug, name, job, department, profilePath} = data;
+  const {personId, slug, name, job, department} = data;
+  const profilePath = imageRef(data.profilePath);
   if (personKey === null || !isId(personId) || typeof slug !== 'string' || typeof name !== 'string' || name.length === 0) return null;
-  if (typeof job !== 'string' || typeof department !== 'string' || !isNullableString(profilePath)) return null;
+  if (typeof job !== 'string' || typeof department !== 'string' || profilePath === undefined) return null;
   return {personKey, personId, slug, name, job, department, profilePath};
 }
 
@@ -276,9 +301,10 @@ function decodeEpisodeSummary(value: unknown): EpisodeSummary | null | undefined
 function decodeSeasonSummary(value: unknown): SeasonSummary | null {
   const data = record(value);
   if (data === null) return null;
-  const {seasonNumber, name, episodeCount, airDate, posterPath} = data;
+  const {seasonNumber, name, episodeCount, airDate} = data;
+  const posterPath = imageRef(data.posterPath);
   if (!isCount(seasonNumber) || typeof name !== 'string' || !isCount(episodeCount)) return null;
-  if (!isNullableString(airDate) || !isNullableString(posterPath)) return null;
+  if (!isNullableString(airDate) || posterPath === undefined) return null;
   return {seasonNumber, name, episodeCount, airDate, posterPath};
 }
 
@@ -291,8 +317,9 @@ function decodeCollection(value: unknown): MovieDetails['collection'] | undefine
 
 function decodeNetwork(value: unknown): TvDetails['networks'][number] | null {
   const data = record(value);
-  if (data === null || !isId(data.id) || typeof data.name !== 'string' || !isNullableString(data.logoPath)) return null;
-  return {id: data.id, name: data.name, logoPath: data.logoPath};
+  const logoPath = imageRef(data?.logoPath);
+  if (data === null || !isId(data.id) || typeof data.name !== 'string' || logoPath === undefined) return null;
+  return {id: data.id, name: data.name, logoPath};
 }
 
 function decodeCreator(value: unknown): TvDetails['createdBy'][number] | null {
@@ -312,8 +339,8 @@ export function decodeTitleDetails(value: unknown): TitleDetails | null {
   if (!isNullableString(imdbId) || typeof status !== 'string' || !isNullableString(homepage)) return null;
   if (!Array.isArray(cast) || !Array.isArray(crew) || !Array.isArray(videos) || !Array.isArray(recommendations)) return null;
   const trailer = decodeNullableVideo(data.trailer);
-  const availability = decodeRegionAvailability(data.availability);
-  if (trailer === undefined || availability === null) return null;
+  const availability = data.availability === undefined ? null : decodeRegionAvailability(data.availability);
+  if (trailer === undefined) return null;
   rememberSummary(summary);
   const base = {
     ...summary,
@@ -329,7 +356,7 @@ export function decodeTitleDetails(value: unknown): TitleDetails | null {
     videos: list(videos, decodeVideo),
     trailer,
     recommendations: list(recommendations, decodeTitleSummary),
-    availability,
+    ...(availability === null ? {} : {availability}),
   };
   if (summary.type === 'movie') {
     const collection = decodeCollection(data.collection);
@@ -362,9 +389,10 @@ export function decodeTitleDetails(value: unknown): TitleDetails | null {
 function decodeEpisode(value: unknown): Episode | null {
   const data = record(value);
   if (data === null) return null;
-  const {id, seasonNumber, episodeNumber, name, overview, airDate, runtimeMinutes, stillPath, rating} = data;
+  const {id, seasonNumber, episodeNumber, name, overview, airDate, runtimeMinutes, rating} = data;
+  const stillPath = imageRef(data.stillPath);
   if (!isId(id) || !isCount(seasonNumber) || !isCount(episodeNumber) || typeof name !== 'string' || typeof overview !== 'string') return null;
-  if (!isNullableString(airDate) || !isNullableCount(runtimeMinutes) || !isNullableString(stillPath) || !isNullableRating(rating)) return null;
+  if (!isNullableString(airDate) || !isNullableCount(runtimeMinutes) || stillPath === undefined || !isNullableRating(rating)) return null;
   return {id, seasonNumber, episodeNumber, name, overview, airDate, runtimeMinutes, stillPath, rating};
 }
 
@@ -372,9 +400,10 @@ export function decodeSeasonDetails(value: unknown): SeasonDetails | null {
   const data = record(value);
   if (data === null || typeof data.key !== 'string') return null;
   const parsed = parseTitleKey(data.key);
-  const {seasonNumber, name, overview, airDate, posterPath, episodes} = data;
+  const {seasonNumber, name, overview, airDate, episodes} = data;
+  const posterPath = imageRef(data.posterPath);
   if (parsed === null || parsed.type !== 'tv' || !isCount(seasonNumber) || typeof name !== 'string' || typeof overview !== 'string') return null;
-  if (!isNullableString(airDate) || !isNullableString(posterPath) || !Array.isArray(episodes)) return null;
+  if (!isNullableString(airDate) || posterPath === undefined || !Array.isArray(episodes)) return null;
   return {key: parsed.key, seasonNumber, name, overview, airDate, posterPath, episodes: list(episodes, decodeEpisode)};
 }
 
@@ -382,9 +411,10 @@ export function decodePersonSummary(value: unknown): PersonSummary | null {
   const data = record(value);
   if (data === null) return null;
   const key = personKeyOf(data.id, data.key);
-  const {id, slug, name, profilePath, knownForDepartment, knownFor} = data;
+  const {id, slug, name, knownForDepartment, knownFor} = data;
+  const profilePath = imageRef(data.profilePath);
   if (key === null || !isId(id) || typeof slug !== 'string' || typeof name !== 'string' || name.length === 0) return null;
-  if (!isNullableString(profilePath) || !isNullableString(knownForDepartment) || !Array.isArray(knownFor)) return null;
+  if (profilePath === undefined || !isNullableString(knownForDepartment) || !Array.isArray(knownFor)) return null;
   return {key, id, slug, name, profilePath, knownForDepartment, knownFor: list(knownFor, decodeTitleSummary)};
 }
 
@@ -399,10 +429,11 @@ export function decodePersonDetails(value: unknown): PersonDetails | null {
   const data = record(value);
   if (data === null) return null;
   const key = personKeyOf(data.id, data.key);
-  const {id, slug, name, biography, birthday, deathday, placeOfBirth, profilePath, knownForDepartment, imdbId, alsoKnownAs, knownFor, credits} = data;
+  const {id, slug, name, biography, birthday, deathday, placeOfBirth, knownForDepartment, imdbId, alsoKnownAs, knownFor, credits} = data;
+  const profilePath = imageRef(data.profilePath);
   if (key === null || !isId(id) || typeof slug !== 'string' || typeof name !== 'string' || name.length === 0) return null;
   if (typeof biography !== 'string' || !isNullableString(birthday) || !isNullableString(deathday) || !isNullableString(placeOfBirth)) return null;
-  if (!isNullableString(profilePath) || !isNullableString(knownForDepartment) || !isNullableString(imdbId)) return null;
+  if (profilePath === undefined || !isNullableString(knownForDepartment) || !isNullableString(imdbId)) return null;
   if (!Array.isArray(alsoKnownAs) || !Array.isArray(knownFor) || !Array.isArray(credits)) return null;
   return {
     key,
@@ -452,9 +483,10 @@ export function decodeResolvedTitle(value: unknown): ResolvedTitle | null {
   const data = record(value);
   if (data === null || typeof data.key !== 'string') return null;
   const parsed = parseTitleKey(data.key);
-  const {slug, title, year, posterPath, imdbId} = data;
+  const {slug, title, year, imdbId} = data;
+  const posterPath = imageRef(data.posterPath);
   if (parsed === null || typeof slug !== 'string' || typeof title !== 'string' || title.length === 0) return null;
-  if (!isNullableYear(year) || !isNullableString(posterPath) || !isNullableString(imdbId)) return null;
+  if (!isNullableYear(year) || posterPath === undefined || !isNullableString(imdbId)) return null;
   return {key: parsed.key, slug, title, year, posterPath, imdbId};
 }
 

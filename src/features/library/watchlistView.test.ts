@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import type {EntryKey} from '@/core/domain/keys';
 import type {LibraryEntry} from '@/core/domain/library';
 import type {WatchlistSelection} from './watchlistView';
-import {hasFilters, NO_FILTERS, selectWatchlist, titleCount} from './watchlistView';
+import {hasFilters, NO_FILTERS, selectWatchlist, SORT_LABELS, SORT_ORDER, titleCount} from './watchlistView';
 
 function entry(key: string, title: string, addedAt: number, year: number | null = 2020): LibraryEntry {
   return {key: key as EntryKey, addedAt, snapshot: {title, year, posterPath: null, slug: ''}};
@@ -57,4 +57,8 @@ test('filter state and counts read naturally', () => {
   assert.equal(titleCount(1), '1 title');
   assert.equal(titleCount(23), '23 titles');
   assert.equal(titleCount(2000), '2,000 titles');
+});
+
+test('the sort options name the rating without a source', () => {
+  assert.deepEqual(SORT_ORDER.map((sort) => SORT_LABELS[sort]), ['Recently added', 'Title A–Z', 'Release year', 'Rating']);
 });

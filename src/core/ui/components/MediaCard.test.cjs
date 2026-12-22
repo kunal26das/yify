@@ -24,6 +24,8 @@ test('TV shows read "TV show", low-vote ratings are hidden and legacy entries sa
   const {MediaCard, mediaCardFacts, mediaCardName, LEGACY_META} = kit.load('src/core/ui/components/MediaCard.tsx');
   const show = title(1399, 'Game of Thrones', 2011, {type: 'tv', voteCount: 3});
   assert.equal(mediaCardName(mediaCardFacts(show)), 'Game of Thrones, 2011, TV show');
+  const unknownVotes = title(8462, 'Avengers: Infinity War', 2018, {voteCount: null});
+  assert.equal(mediaCardName(mediaCardFacts(unknownVotes)), 'Avengers: Infinity War, 2018, Movie, rated 7.8 out of 10');
   const legacy = entry('v1:8462', 'A title saved by the old app', 2019);
   assert.equal(mediaCardName(mediaCardFacts(legacy)), `A title saved by the old app, ${LEGACY_META}`);
   assert.match(LEGACY_META, /^Saved in an older version of /);

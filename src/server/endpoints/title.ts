@@ -1,12 +1,12 @@
 import {fixturesEnabled} from '@/server/env';
-import {idParam, mediaTypeParam, notFound, queryParams, regionParam} from '@/server/http/params';
+import {idParam, mediaTypeParam, notFound, optionalRegionParam, queryParams} from '@/server/http/params';
 import {KB, withApi} from '@/server/http/respond';
 import {getMovie, getTv, loadTitle} from '@/server/tmdb/titles';
 
 export const titleRoute = withApi('title', {deadlineMs: 12_000, maxBytes: 80 * KB}, async ({url, params, signal, budget}) => {
   const type = mediaTypeParam(params.type);
   const id = idParam(params.id);
-  const region = regionParam(queryParams(url, ['region']).region);
+  const region = optionalRegionParam(queryParams(url, ['region']).region);
   if (fixturesEnabled()) {
     const title = type === 'movie' ? await getMovie(id, region, signal) : await getTv(id, region, signal);
     if (title === null) throw notFound('The title was not found.');

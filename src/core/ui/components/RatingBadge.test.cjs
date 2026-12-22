@@ -22,3 +22,12 @@ test('ratings are hidden without a value or with fewer than ten votes', () => {
   assert.equal(render(React.createElement(RatingBadge, {value: 8, votes: 9})).root.children.length, 0);
   assert.equal(render(React.createElement(RatingBadge, {value: 8, votes: 10})).root.children.length, 1);
 });
+
+test('a rating with no vote count, as catalog ratings come, shows without the vote threshold', () => {
+  const kit = createKit();
+  const {RatingBadge, isRatingShown} = kit.load('src/core/ui/components/RatingBadge.tsx');
+  assert.deepEqual(texts(render(React.createElement(RatingBadge, {value: 8.4, votes: null})).root), ['8.4']);
+  assert.equal(isRatingShown(8.4, null), true);
+  assert.equal(isRatingShown(0, null), false);
+  assert.equal(isRatingShown(null, null), false);
+});

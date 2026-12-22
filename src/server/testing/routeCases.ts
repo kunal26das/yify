@@ -25,6 +25,7 @@ export const ROUTE_CASES: readonly RouteCase[] = [
   {name: 'search tv', adapter: 'search+api.ts', method: 'GET', path: '/api/v2/search?q=dune&type=tv', params: {}, response: 'search'},
   {name: 'search person', adapter: 'search+api.ts', method: 'GET', path: '/api/v2/search?q=keanu&type=person', params: {}, response: 'search'},
   {name: 'title movie 603', adapter: 'title/[type]/[id]+api.ts', method: 'GET', path: '/api/v2/title/movie/603?region=US', params: {type: 'movie', id: '603'}, response: 'title'},
+  {name: 'title movie 603 without region', adapter: 'title/[type]/[id]+api.ts', method: 'GET', path: '/api/v2/title/movie/603', params: {type: 'movie', id: '603'}, response: 'title'},
   {name: 'title movie 299536', adapter: 'title/[type]/[id]+api.ts', method: 'GET', path: '/api/v2/title/movie/299536?region=IN', params: {type: 'movie', id: '299536'}, response: 'title'},
   {name: 'title tv 1399', adapter: 'title/[type]/[id]+api.ts', method: 'GET', path: '/api/v2/title/tv/1399?region=US', params: {type: 'tv', id: '1399'}, response: 'title'},
   {name: 'season', adapter: 'title/[type]/[id]/season/[season]+api.ts', method: 'GET', path: '/api/v2/title/tv/1399/season/1', params: {type: 'tv', id: '1399', season: '1'}, response: 'season'},

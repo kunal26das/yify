@@ -18,7 +18,7 @@ export const SORT_LABELS: Readonly<Record<WatchlistSort, string>> = {
   added: 'Recently added',
   title: 'Title A–Z',
   year: 'Release year',
-  rating: 'TMDB rating',
+  rating: 'Rating',
 };
 
 export const SORT_ORDER: readonly WatchlistSort[] = ['added', 'title', 'year', 'rating'];

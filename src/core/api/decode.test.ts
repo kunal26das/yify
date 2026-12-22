@@ -29,6 +29,20 @@ function summary(id: number, type: 'movie' | 'tv' = 'movie') {
   };
 }
 
+const COVER = 'https://images.filmhost.net/assets/images/movies/the_matrix_1999/medium-cover.jpg';
+const BACKGROUND = 'https://images.filmhost.net/assets/images/movies/the_matrix_1999/background.jpg';
+const HEADSHOT = 'https://images.filmhost.net/assets/images/actors/thumb/nm0005251.jpg';
+const UNSAFE_IMAGES = [
+  'http://images.filmhost.net/assets/medium-cover.jpg',
+  'javascript:alert(1)//x.jpg',
+  'https://user:secret@images.filmhost.net/x.jpg',
+  'https://user@images.filmhost.net/x.jpg',
+  'https://images.filmhost.net:8443/x.jpg',
+  `${COVER}?w=300`,
+  'https://localhost/x.jpg',
+  '/short.jpg',
+];
+
 function offers() {
   return {stream: [{id: 8, name: 'Service', logoPath: '/logo1234.png', priority: 1}], free: [], ads: [], rent: [], buy: []};
 }
@@ -69,7 +83,6 @@ test('a wrong top-level shape throws ApiDecodeError naming the route', () => {
   assert.throws(() => decodeHomeResponse({v: 2, region: 'IN', generatedAt: 'now', hero: {}, rails: []}), ApiDecodeError);
   assert.throws(() => decodeDiscoverResponse({v: 2, page: 0, totalPages: 1, totalResults: 1, results: []}), ApiDecodeError);
   assert.throws(() => decodeSearchResponse({v: 2, q: 'x', type: 'anime', page: 1, totalPages: 1, totalResults: 0, results: []}), ApiDecodeError);
-  assert.throws(() => decodeTitleResponse({v: 2, title: {...movie(), availability: null}}), ApiDecodeError);
   assert.throws(() => decodeTitleResponse({v: 2, title: {...movie(), collection: {id: 'x'}}}), ApiDecodeError);
   assert.throws(() => decodeProvidersResponse({v: 2, region: 'india', providers: []}), ApiDecodeError);
   assert.throws(() => decodeGeoResponse({v: 2, country: 'india'}), ApiDecodeError);
@@ -101,7 +114,8 @@ test('every summary a decoder sees lands in the summary cache', () => {
   assert.equal(getSummary('movie:10')?.title, 'Title 10');
   assert.equal(getSummary('tv:11')?.type, 'tv');
   decodeTitleResponse({v: 2, title: movie()});
-  assert.deepEqual(Object.keys(getSummary('movie:603') ?? {}).sort(), Object.keys(summary(603)).sort());
+  assert.deepEqual(Object.keys(getSummary('movie:603') ?? {}).sort(), [...Object.keys(summary(603)), 'genres'].sort());
+  assert.deepEqual(getSummary('movie:603')?.genres, [{id: 28, name: 'Action', types: ['movie']}]);
   assert.equal(getSummary('movie:604')?.id, 604);
 });
 
@@ -111,6 +125,52 @@ test('summaries reject inconsistent keys, bad years and ratings but keep valid g
   assert.equal(decodeTitleSummary({...summary(1), rating: 11}), null);
   assert.equal(decodeTitleSummary({...summary(1), voteCount: -1}), null);
   assert.deepEqual(decodeTitleSummary({...summary(1), genreIds: [28, 'x', 0, 12]})?.genreIds, [28, 12]);
+});
+
+test('summaries accept absolute https artwork, a null vote count and genres that carry their names', () => {
+  const decoded = decodeTitleSummary({...summary(1), posterPath: COVER, backdropPath: BACKGROUND, voteCount: null,
+    genres: [{id: 28, name: 'Action', types: ['movie']}, {id: 'x', name: 'Bad', types: []}]});
+  assert.equal(decoded?.posterPath, COVER);
+  assert.equal(decoded?.backdropPath, BACKGROUND);
+  assert.equal(decoded?.voteCount, null);
+  assert.deepEqual(decoded?.genres, [{id: 28, name: 'Action', types: ['movie']}]);
+  assert.equal(Object.hasOwn(decodeTitleSummary(summary(2)) ?? {}, 'genres'), false);
+  assert.equal(decodeTitleSummary({...summary(3), genres: 'Action'}), null);
+  assert.equal(decodeTitleSummary({...summary(4), voteCount: 1.5}), null);
+});
+
+test('image fields drop http, javascript:, credential-bearing and other unsafe URLs and keep the rest of the item', () => {
+  for (const url of UNSAFE_IMAGES) {
+    const decoded = decodeTitleSummary({...summary(1), posterPath: url, backdropPath: url});
+    assert.equal(decoded?.title, 'Title 1', url);
+    assert.equal(decoded?.posterPath, null, url);
+    assert.equal(decoded?.backdropPath, null, url);
+  }
+  assert.equal(decodeTitleSummary({...summary(1), posterPath: 42}), null);
+  const credit = movie().cast[0];
+  const title = decodeTitleResponse({v: 2, title: {...movie(), cast: [{...credit, profilePath: UNSAFE_IMAGES[0]}, {...credit, personKey: 'person:5', personId: 5, profilePath: HEADSHOT}]}}).title;
+  assert.deepEqual(title.cast.map((item) => item.profilePath), [null, HEADSHOT]);
+  const unsafeLogo = {...availability(), offers: {...offers(), stream: [{id: 8, name: 'Service', logoPath: UNSAFE_IMAGES[1], priority: 1}]}};
+  assert.equal(decodeRegionAvailability(unsafeLogo)?.offers.stream[0].logoPath, null);
+  const season = decodeSeasonResponse({v: 2, season: {key: 'tv:1399', seasonNumber: 1, name: 'Season 1', overview: '', airDate: null, posterPath: UNSAFE_IMAGES[2],
+    episodes: [{id: 1, seasonNumber: 1, episodeNumber: 1, name: 'One', overview: '', airDate: null, runtimeMinutes: 60, stillPath: COVER, rating: null}]}}).season;
+  assert.equal(season.posterPath, null);
+  assert.equal(season.episodes[0].stillPath, COVER);
+});
+
+test('cast credits may come without a person link, and a half or inconsistent link still drops the credit', () => {
+  const unlinked = {personKey: null, personId: null, slug: '', name: 'Carrie-Anne Moss', character: 'Trinity', profilePath: HEADSHOT, episodeCount: null};
+  const decoded = decodeTitleResponse({v: 2, title: {...movie(), cast: [...movie().cast, unlinked, {...unlinked, personId: 5}, {...unlinked, personKey: 'person:5'}]}}).title;
+  assert.deepEqual(decoded.cast.map((credit) => [credit.name, credit.personKey, credit.personId]), [['Keanu Reeves', 'person:6384', 6384], ['Carrie-Anne Moss', null, null]]);
+  assert.deepEqual(decoded.cast[1], unlinked);
+});
+
+test('title details decode without availability and keep a valid one as sent', () => {
+  const bare: Record<string, unknown> = movie();
+  delete bare.availability;
+  assert.equal(Object.hasOwn(decodeTitleResponse({v: 2, title: bare}).title, 'availability'), false);
+  assert.equal(Object.hasOwn(decodeTitleResponse({v: 2, title: {...movie(), availability: null}}).title, 'availability'), false);
+  assert.deepEqual(decodeTitleResponse({v: 2, title: movie()}).title.availability, availability());
 });
 
 test('movie and TV details decode their own fields and drop bad credits', () => {

@@ -1,3 +1,4 @@
+import {isTmdbImagePath} from '@/core/domain/artwork';
 import {Image} from 'expo-image';
 import {useState} from 'react';
 import type {DimensionValue} from 'react-native';
@@ -40,6 +41,7 @@ export function Artwork({kind, path, size, width, alt, decorative = false, fallb
   const reduceMotion = useReducedMotion();
   const mode = useImageHostMode();
   const uri = imageUrl(path, size, mode);
+  const fromTmdb = path !== null && isTmdbImagePath(path);
   const [failedUri, setFailedUri] = useState<string | null>(null);
   const showImage = uri !== null && failedUri !== uri;
   const radius = theme.shape[rounded];
@@ -62,9 +64,9 @@ export function Artwork({kind, path, size, width, alt, decorative = false, fallb
           accessible={false}
           alt=""
           style={StyleSheet.absoluteFill}
-          onLoad={reportImageLoad}
+          onLoad={fromTmdb ? reportImageLoad : undefined}
           onError={() => {
-            reportImageError();
+            if (fromTmdb) reportImageError();
             setFailedUri(uri);
           }}
         />

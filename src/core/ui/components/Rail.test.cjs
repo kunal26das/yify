@@ -59,6 +59,23 @@ test('person cards link to the person page and name the role', () => {
   assert.equal(card.props.href, '/person/6384-keanu-reeves');
 });
 
+test('a cast credit without a person link shows the same card with no link or button', () => {
+  const kit = createKit({web: true});
+  const {Rail, railItemKey} = kit.load('src/core/ui/components/Rail.tsx');
+  const photo = 'https://images.filmhost.net/assets/images/actors/thumb/nm0005251.jpg';
+  const unlinked = {kind: 'person', personId: null, slug: '', name: 'Carrie-Anne Moss', role: 'Trinity', profilePath: photo};
+  const linked = {kind: 'person', personId: 6384, slug: 'keanu-reeves', name: 'Keanu Reeves', role: 'Neo', profilePath: null};
+  const onOpenPerson = spy();
+  const view = render(React.createElement(Rail, {title: 'Cast', variant: 'person', surface: 'other', status: 'ready', onOpenPerson, items: [linked, unlinked]}));
+  const shown = texts(view.root);
+  assert.ok(shown.includes('Carrie-Anne Moss') && shown.includes('Trinity'));
+  assert.equal(findByProp(view.root, 'aria-label', 'Carrie-Anne Moss, Trinity').length, 0);
+  assert.deepEqual(view.root.findAll((node) => typeof node.type === 'string' && typeof node.props.href === 'string').map((node) => node.props.href), ['/person/6384-keanu-reeves']);
+  assert.deepEqual(hosts(view.root, 'ExpoImage').map((node) => node.props.source.uri), [photo]);
+  assert.equal(railItemKey(unlinked), 'cast:Carrie-Anne Moss:Trinity');
+  assert.equal(railItemKey(linked), 'person:6384:Neo');
+});
+
 function flat(style) {
   return Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
 }

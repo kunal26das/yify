@@ -167,10 +167,10 @@ export function searchQueryOptions(q: string, type: SearchType) {
   });
 }
 
-export function titleQueryOptions(key: TitleKey, region: RegionCode) {
+export function titleQueryOptions(key: TitleKey) {
   return queryOptions({
-    queryKey: queryKeys.title(key, region),
-    queryFn: ({signal}) => fetchTitle(key, region, signal),
+    queryKey: queryKeys.title(key),
+    queryFn: ({signal}) => fetchTitle(key, signal),
     ...QUERY_TIMES.title,
   });
 }

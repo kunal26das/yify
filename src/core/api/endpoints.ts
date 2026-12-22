@@ -96,9 +96,9 @@ export function fetchSearch(q: string, type: SearchType, page: number, signal?: 
   return apiGet('/search', {page, q: normalizeSearchQuery(q), type}, decodeSearchResponse, {signal});
 }
 
-export async function fetchTitle(key: TitleKey, region: RegionCode, signal?: AbortSignal): Promise<TitleDetails> {
+export async function fetchTitle(key: TitleKey, signal?: AbortSignal): Promise<TitleDetails> {
   const {type, id} = titleParts(key);
-  return (await apiGet(`/title/${type}/${id}`, {region}, decodeTitleResponse, {signal})).title;
+  return (await apiGet(`/title/${type}/${id}`, {}, decodeTitleResponse, {signal})).title;
 }
 
 export async function fetchSeason(key: TitleKey, season: number, signal?: AbortSignal): Promise<SeasonDetails> {

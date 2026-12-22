@@ -104,6 +104,13 @@ test('cast rail items are the top 20 billed people with their characters', () =>
   assert.deepEqual(items[0], {kind: 'person', personId: 6384, slug: 'keanu-reeves', name: 'Keanu Reeves', role: 'Neo', profilePath: '/8RZLOyYGsoRe9p44q3xin9QkMHv.jpg'});
 });
 
+test('a cast credit without a person link becomes an unlinked rail item', () => {
+  const photo = 'https://images.filmhost.net/assets/images/actors/thumb/nm0005251.jpg';
+  const unlinked = {personKey: null, personId: null, slug: '', name: 'Carrie-Anne Moss', character: 'Trinity', profilePath: photo, episodeCount: null};
+  const [item] = castItems({...movie, cast: [unlinked]});
+  assert.deepEqual(item, {kind: 'person', personId: null, slug: '', name: 'Carrie-Anne Moss', role: 'Trinity', profilePath: photo});
+});
+
 test('season cards run in order with Specials last', () => {
   const cards = seasonCards(show.seasons);
   assert.deepEqual(cards.map((card) => card.label), ['Season 1', 'Season 2', 'Season 3', 'Season 4', 'Season 5', 'Season 6', 'Season 7', 'Season 8', 'Specials']);
