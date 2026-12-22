@@ -10,12 +10,10 @@ import {
   decodeFindResponse,
   decodeGeoResponse,
   decodeHealthResponse,
-  decodeLegacyMovieResponse,
   decodeMovieReleasesResponse,
   decodeMovieTitleResponse,
   decodeProvidersResponse,
   decodeRegionsResponse,
-  decodeResolveResponse,
   decodeShowResponse,
   decodeShowSeasonResponse,
   decodeShowsResponse,
@@ -58,8 +56,6 @@ const DECODERS: Readonly<Record<RouteResponse, (body: unknown) => unknown>> = {
   'providers': decodeProvidersResponse,
   'availability': decodeAvailabilityResponse,
   'find': decodeFindResponse,
-  'legacy-movie': decodeLegacyMovieResponse,
-  'resolve': decodeResolveResponse,
   'geo': decodeGeoResponse,
   'health': decodeHealthResponse,
 };
@@ -77,8 +73,6 @@ const POLICIES: Readonly<Record<RouteResponse, string>> = {
   'providers': CACHE_POLICIES.reference,
   'availability': CACHE_POLICIES.availability,
   'find': CACHE_POLICIES.mapping,
-  'legacy-movie': CACHE_POLICIES.mapping,
-  'resolve': CACHE_POLICIES.resolve,
   'geo': CACHE_POLICIES.private,
   'health': CACHE_POLICIES.private,
 };
@@ -159,13 +153,6 @@ test('the decoded responses carry the recorded data the client screens need', as
   assert.ok(bodies.get('shows').results.some((item: {key: string}) => item.key === 'tv:910001'));
   assert.equal(bodies.get('find movie').artwork.type, 'movie');
   assert.equal(bodies.get('find tv').artwork.type, 'tv');
-  assert.equal(bodies.get('legacy movie').match.key, 'movie:38698');
-  assert.equal(bodies.get('legacy movie').path, '/title/movie/38698-the-matrix-resurrections');
-  const resolve = bodies.get('resolve');
-  assert.equal(resolve.imdb.tt10838180.key, 'movie:38698');
-  assert.equal(resolve.v1['38698'].key, 'movie:38698');
-  assert.equal(resolve.v1['999999'], null);
-  assert.deepEqual(resolve.failed, {imdb: [], v1: []});
   for (const region of ['US', 'IN']) {
     const availability = bodies.get(`availability ${region}`);
     assert.deepEqual(availability.failed, []);

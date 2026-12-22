@@ -1,12 +1,4 @@
-import type {
-  AvailabilityResponse,
-  FindResponse,
-  GeoResponse,
-  HealthResponse,
-  LegacyMovieResponse,
-  ResolveRequest,
-  ResolveResponse,
-} from '@/core/domain/api';
+import type {AvailabilityResponse, FindResponse, GeoResponse, HealthResponse} from '@/core/domain/api';
 import type {
   CatalogFilters,
   CatalogHomeResponse,
@@ -32,12 +24,10 @@ import {
   decodeFindResponse,
   decodeGeoResponse,
   decodeHealthResponse,
-  decodeLegacyMovieResponse,
   decodeMovieReleasesResponse,
   decodeMovieTitleResponse,
   decodeProvidersResponse,
   decodeRegionsResponse,
-  decodeResolveResponse,
   decodeShowResponse,
   decodeShowSeasonResponse,
   decodeShowsResponse,
@@ -123,18 +113,6 @@ export function fetchAvailability(region: RegionCode, keys: readonly TitleKey[],
 
 export function fetchFind(imdbId: string, signal?: AbortSignal): Promise<FindResponse> {
   return apiGet(`/find/${encodeURIComponent(imdbId)}`, {}, decodeFindResponse, {signal});
-}
-
-export function fetchLegacyMovie(v1Id: number, signal?: AbortSignal): Promise<LegacyMovieResponse> {
-  return apiGet(`/legacy/movie/${v1Id}`, {}, decodeLegacyMovieResponse, {signal});
-}
-
-export function postResolve(request: ResolveRequest, signal?: AbortSignal): Promise<ResolveResponse> {
-  const body: ResolveRequest = {
-    imdb: [...new Set(request.imdb)].sort(),
-    v1: [...request.v1].sort((a, b) => a.id - b.id),
-  };
-  return apiPost('/resolve', body, decodeResolveResponse, {signal});
 }
 
 export function fetchGeo(signal?: AbortSignal): Promise<GeoResponse> {

@@ -1,6 +1,6 @@
 export type RouteResponse =
   | 'home' | 'list' | 'search' | 'title' | 'releases' | 'show' | 'season' | 'shows' | 'regions' | 'providers'
-  | 'availability' | 'find' | 'legacy-movie' | 'resolve' | 'geo' | 'health';
+  | 'availability' | 'find' | 'geo' | 'health';
 
 export interface RouteCase {
   name: string;
@@ -43,11 +43,6 @@ export const ROUTE_CASES: readonly RouteCase[] = [
   {name: 'availability IN', adapter: 'availability+api.ts', method: 'POST', path: '/api/v2/availability', params: {}, body: {region: 'IN', keys: AVAILABILITY_KEYS}, response: 'availability'},
   {name: 'find movie', adapter: 'find/[imdbId]+api.ts', method: 'GET', path: '/api/v2/find/tt0133093', params: {imdbId: 'tt0133093'}, response: 'find'},
   {name: 'find tv', adapter: 'find/[imdbId]+api.ts', method: 'GET', path: '/api/v2/find/tt0944947', params: {imdbId: 'tt0944947'}, response: 'find'},
-  {name: 'legacy movie', adapter: 'legacy/movie/[v1Id]+api.ts', method: 'GET', path: '/api/v2/legacy/movie/38698', params: {v1Id: '38698'}, response: 'legacy-movie'},
-  {
-    name: 'resolve', adapter: 'resolve+api.ts', method: 'POST', path: '/api/v2/resolve', params: {}, response: 'resolve',
-    body: {imdb: ['tt10838180'], v1: [{id: 38698, title: 'The Matrix Resurrections', year: 2021}, {id: 999999, title: 'Zzyzx Qwertyuiop', year: 2001}]},
-  },
   {name: 'geo', adapter: 'geo+api.ts', method: 'GET', path: '/api/v2/geo', params: {}, headers: {'eas-ip-country': 'IN'}, response: 'geo'},
   {name: 'health', adapter: 'health+api.ts', method: 'GET', path: '/api/v2/health', params: {}, response: 'health'},
 ];

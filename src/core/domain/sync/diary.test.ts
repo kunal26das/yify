@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import type {ResolvedTitle} from '../api';
 import type {EntryKey} from '../keys';
 import type {DiaryEntry, DiaryState} from '../library';
 import {canonicalJson, utf8Bytes} from './canonical';
@@ -50,6 +49,17 @@ test('decode keeps valid entries, drops impossible ones and refuses a newer sche
   assert.deepEqual(decode('{broken'), empty());
 });
 
+test('decode rejects entries and tombstones keyed by a v1 id or an IMDb code', () => {
+  const payload = JSON.stringify({v: 2, clearedAt: 0, entries: {
+    kept: entry('kept', 10),
+    v1Entry: entry('v1Entry', 10, {key: 'v1:8462' as EntryKey}),
+    imdbEntry: entry('imdbEntry', 10, {key: 'imdb:tt0133093' as EntryKey}),
+    v1Gone: entry('v1Gone', 10, {key: 'v1:12' as EntryKey, deletedAt: 12}),
+    imdbGone: entry('imdbGone', 10, {key: 'imdb:tt0111161' as EntryKey, deletedAt: 12}),
+  }});
+  assert.deepEqual(Object.keys(decode(payload)?.entries ?? {}), ['kept']);
+});
+
 test('decode trims notes to the limit and stores deleted entries only as minimal tombstones', () => {
   const payload = JSON.stringify({v: 2, clearedAt: 0, entries: {
     long: entry('long', 10, {note: 'x'.repeat(1500)}),
@@ -80,14 +90,11 @@ test('merge keeps concurrent entries and the newest revision independent of merg
   assert.deepEqual(Object.keys(merge(first, second).entries), ['one', 'three', 'two']);
 });
 
-test('a deletion wins a revision tie, then a resolved key beats a legacy key, then the canonical JSON', () => {
+test('a deletion wins a revision tie, then the canonical JSON', () => {
   const live = entry('one', 10);
   const removed = tombstone(entry('one', 10), 10);
   assert.equal(merge(diary(live), diary(removed)).entries.one.deletedAt, 10);
   assert.equal(merge(diary(removed), diary(live)).entries.one.deletedAt, 10);
-  const legacy = entry('one', 10, {key: 'v1:8462'});
-  assert.equal(merge(diary(legacy), diary(live)).entries.one.key, 'movie:603');
-  assert.equal(merge(diary(live), diary(legacy)).entries.one.key, 'movie:603');
   const a = entry('one', 10, {note: 'a'});
   const b = entry('one', 10, {note: 'b'});
   assert.equal(encode(merge(diary(a), diary(b))), encode(merge(diary(b), diary(a))));
@@ -113,14 +120,12 @@ test('a diary at its full byte budget with quote-heavy notes still encodes withi
 });
 
 test('normalize drops a bare migrated watched mark duplicated by a journal entry for the same title', () => {
-  const resolved: ResolvedTitle = {key: 'movie:603', slug: 'the-matrix', title: 'The Matrix', year: 1999, posterPath: null, imdbId: 'tt0133093'};
-  const mark = entry('w1_8462', 30, {key: 'v1:8462', watchedOn: null, rating: null, note: ''});
-  const journal = entry('j_abc', 50, {key: 'imdb:tt0133093'});
-  const resolutions = new Map([['v1:8462', resolved], ['imdb:tt0133093', resolved]] as const);
-  const deviceA = normalize(diary(mark), resolutions);
-  const deviceB = normalize(diary(journal), resolutions);
-  const onA = normalize(merge(deviceA, deviceB), resolutions);
-  const onB = normalize(merge(deviceB, deviceA), resolutions);
+  const mark = entry('w1_8462', 30, {key: 'movie:8462', watchedOn: null, rating: null, note: ''});
+  const journal = entry('j_abc', 50, {key: 'movie:8462'});
+  const deviceA = normalize(diary(mark));
+  const deviceB = normalize(diary(journal));
+  const onA = normalize(merge(deviceA, deviceB));
+  const onB = normalize(merge(deviceB, deviceA));
   assert.equal(encode(onA), encode(onB));
   assert.deepEqual(liveEntries(onA).map((value) => value.id), ['j_abc']);
   assert.equal(onA.entries.w1_8462.deletedAt, 50);
@@ -130,12 +135,12 @@ test('normalize drops a bare migrated watched mark duplicated by a journal entry
 test('of two bare marks for one title only the smaller id survives, and a mark with details is kept', () => {
   const first = entry('w1_100', 5, {watchedOn: null, rating: null, note: ''});
   const second = entry('w1_200', 9, {watchedOn: null, rating: null, note: ''});
-  const kept = normalize(diary(first, second), new Map());
+  const kept = normalize(diary(first, second));
   assert.deepEqual(liveEntries(kept).map((value) => value.id), ['w1_100']);
   assert.equal(kept.entries.w1_200.deletedAt, 9);
   const detailed = entry('w1_300', 5, {watchedOn: '2026-01-02', rating: null, note: ''});
   assert.equal(isBareWatchedMark(detailed), false);
-  assert.equal(liveEntries(normalize(diary(detailed, entry('j_1', 6)), new Map())).length, 2);
+  assert.equal(liveEntries(normalize(diary(detailed, entry('j_1', 6)))).length, 2);
 });
 
 test('clamping lowers revisions written by a clock that runs ahead', () => {

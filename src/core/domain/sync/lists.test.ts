@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import type {ResolvedTitle} from '../api';
 import type {EntryKey} from '../keys';
 import type {ListItem, ListsState, UserList} from '../library';
 import {LIMITS} from '../library';
@@ -114,13 +113,16 @@ test('pruning drops removed lists and removed titles older than the tombstone ho
   assert.deepEqual(Object.keys(pruned.lists.live.items), ['movie:2']);
 });
 
-test('normalize merges legacy and resolved items last-writer-wins and drops the legacy key', () => {
-  const resolved: ResolvedTitle = {key: 'movie:603', slug: 'the-matrix', title: 'The Matrix', year: 1999, posterPath: null, imdbId: 'tt0133093'};
-  const state = lists(list('fav', {items: {'v1:8462': item(30), 'movie:603': item(20, false)}}));
-  const after = normalize(state, new Map([['v1:8462', resolved]]));
-  assert.deepEqual(Object.keys(after.lists.fav.items), ['movie:603']);
-  assert.equal(after.lists.fav.items['movie:603']?.value, true);
-  assert.equal(after.lists.fav.items['movie:603']?.snapshot.title, 'The Matrix');
+test('decoding rejects list items keyed by a v1 id or an IMDb code, live or removed', () => {
+  const items = {'v1:8462': item(30), 'imdb:tt0133093': item(30), 'v1:12': item(31, false), 'imdb:tt0111161': item(31, false), 'movie:603': item(20)};
+  const parsed = decode(JSON.stringify({v: 2, clearedAt: 0, lists: {fav: {...list('fav'), items}}}));
+  assert.ok(parsed);
+  assert.deepEqual(Object.keys(parsed.lists.fav.items), ['movie:603']);
+});
+
+test('normalize leaves the state as it is, since every item already carries a title key', () => {
+  const state = lists(list('fav', {items: {'movie:603': item(30), 'tv:1399': item(20, false)}}));
+  assert.equal(normalize(state), state);
 });
 
 test('list names are 1 to 60 characters without control characters', () => {

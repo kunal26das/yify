@@ -1,4 +1,4 @@
-import type {AvailabilityResponse, FindResponse, LegacyMovieResponse} from '@/core/domain/api';
+import type {AvailabilityResponse, FindResponse} from '@/core/domain/api';
 import type {
   CatalogHomeResponse,
   CatalogListResponse,
@@ -18,7 +18,6 @@ import availabilityIN from './v2/availability.IN.json';
 import availabilityUS from './v2/availability.US.json';
 import find from './v2/find.json';
 import home from './v2/home.json';
-import legacyMovie from './v2/legacyMovie.json';
 import lists from './v2/lists.json';
 import matrixReleases from './v2/releases.movie.38698.json';
 import search from './v2/search.json';
@@ -34,7 +33,6 @@ const LISTS = lists as unknown as Readonly<Record<string, CatalogListResponse>>;
 const SEARCH = search as unknown as Readonly<Record<string, CatalogSearchResponse>>;
 const SHOWS = shows as unknown as Readonly<Record<string, ShowsResponse>>;
 const FIND = find as unknown as Readonly<Record<string, FindResponse>>;
-const LEGACY = legacyMovie as unknown as Readonly<Record<string, LegacyMovieResponse>>;
 const AVAILABILITY: Readonly<Record<string, AvailabilityResponse>> = {
   IN: availabilityIN as unknown as AvailabilityResponse,
   US: availabilityUS as unknown as AvailabilityResponse,
@@ -109,11 +107,6 @@ export function fixtureSeason(id: number, season: number): ShowSeasonResponse | 
 
 export function fixtureFind(imdbId: string): FindResponse | null {
   return Object.hasOwn(FIND, imdbId) ? FIND[imdbId] : null;
-}
-
-export function fixtureLegacyMovie(v1Id: number): LegacyMovieResponse | null {
-  const key = String(v1Id);
-  return Object.hasOwn(LEGACY, key) ? LEGACY[key] : null;
 }
 
 function emptyAvailability(region: RegionCode): RegionAvailability {

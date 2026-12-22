@@ -150,16 +150,7 @@ test('valid values round-trip through every codec unchanged', () => {
       v1CheckedAt: null,
     }],
     ['stash', CODECS.stash as Codec<never>, {savedAt: 1, prefs, watchlist: {entries: {}, removed: {}}, recent: {entries: {}, removed: {}, clearedAt: 0}}],
-    ['migration', CODECS.migration as Codec<never>, {
-      localV1: 'done',
-      completedAt: 100,
-      resolutions: {
-        'imdb:tt0133093': {key: 'movie:603', slug: 'the-matrix', title: 'The Matrix', year: 1999, posterPath: '/matrix.jpg', imdbId: 'tt0133093'},
-        'v1:8462': {unresolved: true, attempts: 2, nextAttemptAt: 200, final: false},
-      },
-      v1CleanupAt: 300,
-      noticeShown: false,
-    }],
+    ['migration', CODECS.migration as Codec<never>, {localV1: 'done', completedAt: 100, v1CleanupAt: 300}],
     ['homeCache', CODECS.homeCache as Codec<never>, {savedAt: 5, data: {v: 2, generatedAt: '2026-11-26T10:00:00Z', hero: [], rails: []}}],
     ['referenceCache', CODECS.referenceCache as Codec<never>, {savedAt: 5, regions: [{code: 'IN', name: 'India'}]}],
     ['catalogEpoch', CODECS.catalogEpoch as Codec<never>, CATALOG_EPOCH],
@@ -269,6 +260,27 @@ test('library sections drop invalid records and keep the valid ones', () => {
   });
 });
 
+test('stored library sections reject entries, items and tombstones keyed by a v1 id or an IMDb code', () => {
+  const old = ['v1:8462', 'imdb:tt0133093'];
+  const keyed = <T>(value: T): Record<string, T> => Object.fromEntries([...old, 'movie:603'].map((key) => [key, value]));
+  assert.deepEqual(decodeData(CODECS.watchlist, {rev: 1, state: {entries: keyed({addedAt: 5, snapshot: matrix}), removed: keyed(4)}}), {
+    rev: 1, state: {entries: {'movie:603': {addedAt: 5, snapshot: matrix}}, removed: {'movie:603': 4}},
+  });
+  const entry = {snapshot: matrix, watchedOn: null, rating: null, note: '', rewatch: false, createdAt: 1, updatedAt: 1, deletedAt: 0};
+  const diary = decodeData(CODECS.diary, {rev: 1, state: {clearedAt: 0, entries: {
+    d_1: {...entry, id: 'd_1', key: 'v1:8462'},
+    d_2: {...entry, id: 'd_2', key: 'imdb:tt0133093', deletedAt: 2},
+    d_3: {...entry, id: 'd_3', key: 'movie:603'},
+  }}});
+  assert.deepEqual(Object.keys(diary?.state.entries ?? {}), ['d_3']);
+  const lists = decodeData(CODECS.lists, {rev: 1, state: {clearedAt: 0, lists: {
+    l_1: {id: 'l_1', name: 'Keep', createdAt: 1, updatedAt: 1, removedAt: 0, items: keyed({at: 1, value: true, snapshot: matrix})},
+  }}});
+  assert.deepEqual(Object.keys(lists?.state.lists.l_1.items ?? {}), ['movie:603']);
+  const recent = decodeData(CODECS.recent, {rev: 1, state: {entries: keyed({viewedAt: 3, snapshot: matrix}), removed: keyed(2), clearedAt: 0}});
+  assert.deepEqual(recent, {rev: 1, state: {entries: {'movie:603': {viewedAt: 3, snapshot: matrix}}, removed: {'movie:603': 2}, clearedAt: 0}});
+});
+
 test('a __proto__ record id is dropped instead of replacing the prototype', () => {
   const entry = {id: '__proto__', key: 'movie:603', snapshot: matrix, watchedOn: null, rating: null, note: '', rewatch: false, createdAt: 1, updatedAt: 1, deletedAt: 0};
   const list = {id: '__proto__', name: 'Sneaky', createdAt: 1, updatedAt: 1, removedAt: 0, items: {}};
@@ -315,28 +327,15 @@ test('stashes keep their valid sections and need a save time', () => {
   assert.equal(decodeData(CODECS.stash, {diary: {clearedAt: 0, entries: {}}}), null);
 });
 
-test('migration records validate the phase and every resolution', () => {
+test('migration records validate the phase and drop fields they no longer carry', () => {
   const decoded = decodeData(CODECS.migration, {
     localV1: 'pending',
     completedAt: 'soon',
-    resolutions: {
-      'imdb:tt0133093': {key: 'movie:603', slug: 'the-matrix', title: 'The Matrix', year: 1999, posterPath: null, imdbId: null},
-      'v1:1': {key: 'person:1', slug: '', title: 'Nobody', year: null, posterPath: null, imdbId: null},
-      'v1:2': {unresolved: true, attempts: 1, nextAttemptAt: 2},
-      'movie:603': {unresolved: true, attempts: 1, nextAttemptAt: 2, final: true},
-      'v1:3': {unresolved: true, attempts: 1, nextAttemptAt: 2, final: true},
-    },
+    resolutions: {'v1:3': {unresolved: true, attempts: 1, nextAttemptAt: 2, final: true}},
+    v1CleanupAt: 300,
+    noticeShown: true,
   });
-  assert.deepEqual(decoded, {
-    localV1: 'pending',
-    completedAt: null,
-    resolutions: {
-      'imdb:tt0133093': {key: 'movie:603', slug: 'the-matrix', title: 'The Matrix', year: 1999, posterPath: null, imdbId: null},
-      'v1:3': {unresolved: true, attempts: 1, nextAttemptAt: 2, final: true},
-    },
-    v1CleanupAt: null,
-    noticeShown: false,
-  });
+  assert.deepEqual(decoded, {localV1: 'pending', completedAt: null, v1CleanupAt: 300});
   assert.equal(decodeData(CODECS.migration, {localV1: 'running'}), null);
 });
 

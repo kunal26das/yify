@@ -19,7 +19,7 @@ import type {AddToListSheet} from '@/features/library/public/AddToListSheet';
 import type {DiarySheet, LibraryTarget} from '@/features/library/public/DiarySheet';
 import type {DiaryPatch, logWatch, LogWatchInput, removeEntry, restoreEntry, updateEntry, useDiary, useWatched} from '@/features/library/public/diary';
 import type {createList, ListResult, removeList, renameList, restoreList, setListItem, useCustomListCount, useList, useLists} from '@/features/library/public/lists';
-import type {migrateLocalV1, retryLegacyResolution, startLegacyResolution, useLegacyMigrationStatus} from '@/features/library/public/migration';
+import type {migrateLocalV1} from '@/features/library/public/migration';
 import type {clearRecent, recordView, removeRecent, restoreRecent, restoreRecentState, useRecent} from '@/features/library/public/recent';
 import type {removeFromWatchlist, restoreWatchlistEntry, toggleWatchlist, ToggleResult, useInWatchlist, useWatchlist} from '@/features/library/public/watchlist';
 import type {AdTransitionHost} from '@/features/monetization/public/AdTransitionHost';
@@ -135,9 +135,6 @@ export type LibraryContracts = [
   Expect<Equal<typeof clearRecent, () => RecentState>>,
   Expect<Equal<typeof restoreRecentState, (state: RecentState) => void>>,
   Expect<Equal<typeof migrateLocalV1, () => void>>,
-  Expect<Equal<typeof startLegacyResolution, () => void>>,
-  Expect<Equal<typeof retryLegacyResolution, () => void>>,
-  Expect<Equal<typeof useLegacyMigrationStatus, () => {unresolved: number; noticeVisible: boolean; dismissNotice(): void}>>,
   Expect<Equal<LibraryTarget, {key: EntryKey; snapshot: TitleSnapshot}>>,
   Expect<Equal<typeof DiarySheet, (props: {open: boolean; onClose: () => void; target: LibraryTarget; entryId?: string | null; startNew?: boolean}) => JSX.Element | null>>,
   Expect<Equal<typeof AddToListSheet, (props: {open: boolean; onClose: () => void; target: LibraryTarget}) => JSX.Element | null>>,

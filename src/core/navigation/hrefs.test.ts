@@ -63,19 +63,11 @@ test('share links put an app path on the public origin', () => {
   for (const href of ['https://example.com/x', '//example.com/x', 'title/movie/603', '']) assert.throws(() => shareUrl(href), RangeError, href);
 });
 
-test('catalog cards and resolved library entries open their title page', () => {
+test('catalog cards and library entries open their title page', () => {
   const card: MediaCardItem = {kind: 'title', title: resurrections};
-  assert.deepEqual(mediaTarget(card), {kind: 'title', key: 'movie:38698', type: 'movie', id: 38698, slug: 'the-matrix-resurrections', title: 'The Matrix Resurrections', posterPath: resurrections.posterPath});
+  assert.deepEqual(mediaTarget(card), {key: 'movie:38698', type: 'movie', id: 38698, slug: 'the-matrix-resurrections', title: 'The Matrix Resurrections', posterPath: resurrections.posterPath});
   assert.equal(mediaHref(card), '/title/movie/38698-the-matrix-resurrections');
   const entry: MediaCardItem = {kind: 'entry', key: 'tv:944947', snapshot: {title: 'Game of Thrones', year: 2011, posterPath: null, slug: 'game-of-thrones'}};
-  assert.deepEqual(mediaTarget(entry), {kind: 'title', key: 'tv:944947', type: 'tv', id: 944947, slug: 'game-of-thrones', title: 'Game of Thrones', posterPath: null});
+  assert.deepEqual(mediaTarget(entry), {key: 'tv:944947', type: 'tv', id: 944947, slug: 'game-of-thrones', title: 'Game of Thrones', posterPath: null});
   assert.equal(mediaHref(entry), '/title/tv/944947');
-});
-
-test('unmatched v1 entries open a search for their stored title', () => {
-  for (const key of ['v1:8462', 'imdb:tt0133093'] as const) {
-    const item: MediaCardItem = {kind: 'entry', key, snapshot: {title: 'Old & Gold', year: null, posterPath: null, slug: ''}};
-    assert.deepEqual(mediaTarget(item), {kind: 'legacy', title: 'Old & Gold'});
-    assert.equal(mediaHref(item), '/search?q=Old%20%26%20Gold');
-  }
 });

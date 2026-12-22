@@ -8,7 +8,6 @@ import {
   convertWatchlist,
   mergeTerms,
 } from '@/core/domain/legacy/convert';
-import type {Resolutions} from '@/core/domain/legacy/rekey';
 import type {V1History, V1Journal, V1Library} from '@/core/domain/legacy/v1Formats';
 import {
   parseHistory,
@@ -46,7 +45,7 @@ interface SectionCodec<S> {
   empty(): S;
   encode(state: S): string;
   merge(local: S, remote: S): S;
-  normalize(state: S, resolutions: Resolutions): S;
+  normalize(state: S): S;
 }
 
 export interface ConvertedLibrary {
@@ -73,17 +72,17 @@ function createWriter(store: KeyValueStore): Writer {
   return writer;
 }
 
-function mergeSection<S>(writer: Writer, key: string, codec: Codec<Revisioned<S>>, section: SectionCodec<S>, converted: S, resolutions: Resolutions): void {
+function mergeSection<S>(writer: Writer, key: string, codec: Codec<Revisioned<S>>, section: SectionCodec<S>, converted: S): void {
   const existing = readValue(writer.store, key, codec);
   const current = existing?.state ?? section.empty();
-  const merged = section.normalize(section.merge(current, converted), resolutions);
+  const merged = section.normalize(section.merge(current, converted));
   if (existing !== null && section.encode(merged) === section.encode(current)) return;
   writer.write(key, codec, {rev: (existing?.rev ?? 0) + 1, state: merged});
 }
 
-function mergeOptional<S>(section: SectionCodec<S>, current: S | undefined, converted: S | null, resolutions: Resolutions): S | undefined {
+function mergeOptional<S>(section: SectionCodec<S>, current: S | undefined, converted: S | null): S | undefined {
   if (converted === null) return current;
-  return section.normalize(section.merge(current ?? section.empty(), converted), resolutions);
+  return section.normalize(section.merge(current ?? section.empty(), converted));
 }
 
 function sameOptional<S>(section: SectionCodec<S>, a: S | undefined, b: S | undefined): boolean {
@@ -159,11 +158,11 @@ function migrateSearches(writer: Writer, snapshot: V1Snapshot): void {
   writer.write(KEYS.recentSearches, CODECS.recentSearches, {terms: merged});
 }
 
-function migrateStash(writer: Writer, uid: string, converted: ConvertedAccount, resolutions: Resolutions, now: number): void {
+function migrateStash(writer: Writer, uid: string, converted: ConvertedAccount, now: number): void {
   const key = KEYS.stash(uid);
   const existing = readValue(writer.store, key, CODECS.stash);
-  const nextDiary = mergeOptional(diary, existing?.diary, converted.diary, resolutions);
-  const nextLists = mergeOptional(lists, existing?.lists, converted.lists, resolutions);
+  const nextDiary = mergeOptional(diary, existing?.diary, converted.diary);
+  const nextLists = mergeOptional(lists, existing?.lists, converted.lists);
   if (existing !== null && sameOptional(diary, existing.diary, nextDiary) && sameOptional(lists, existing.lists, nextLists)) return;
   if (existing === null && nextDiary === undefined && nextLists === undefined) return;
   const stash: AccountStash = {...(existing ?? {}), savedAt: existing?.savedAt ?? now};
@@ -180,7 +179,7 @@ function markDeleted(writer: Writer, uid: string): void {
   writer.write(key, CODECS.syncState, record);
 }
 
-export function runPhaseA(store: KeyValueStore, current: MigrationState, resolutions: Resolutions, now: number): MigrationState {
+export function runPhaseA(store: KeyValueStore, current: MigrationState, now: number): MigrationState {
   if (current.localV1 !== 'pending') return current;
   if (!hasV1Data(store)) return {...current, localV1: 'none'};
   removeRetiredV1Keys(store);
@@ -195,13 +194,13 @@ export function runPhaseA(store: KeyValueStore, current: MigrationState, resolut
   const others = new Set([...snapshot.journals.map((record) => record.uid), ...snapshot.libraryAccounts.map((record) => record.uid)]);
   for (const uid of [...others].sort()) {
     if (uid === owner.uid || deleted.has(uid)) continue;
-    migrateStash(writer, uid, convertAccountLibrary(journalFor(snapshot, uid), libraryAccountFor(snapshot, uid), index), resolutions, now);
+    migrateStash(writer, uid, convertAccountLibrary(journalFor(snapshot, uid), libraryAccountFor(snapshot, uid), index), now);
   }
   const converted = convertOwner(snapshot, owner.uid, owner.library, history, index);
-  if (converted.watchlist !== null) mergeSection(writer, KEYS.watchlist, CODECS.watchlist, watchlist, converted.watchlist, resolutions);
-  if (converted.diary !== null) mergeSection(writer, KEYS.diary, CODECS.diary, diary, converted.diary, resolutions);
-  if (converted.lists !== null) mergeSection(writer, KEYS.lists, CODECS.lists, lists, converted.lists, resolutions);
-  if (converted.recent !== null) mergeSection(writer, KEYS.recent, CODECS.recent, recent, converted.recent, resolutions);
+  if (converted.watchlist !== null) mergeSection(writer, KEYS.watchlist, CODECS.watchlist, watchlist, converted.watchlist);
+  if (converted.diary !== null) mergeSection(writer, KEYS.diary, CODECS.diary, diary, converted.diary);
+  if (converted.lists !== null) mergeSection(writer, KEYS.lists, CODECS.lists, lists, converted.lists);
+  if (converted.recent !== null) mergeSection(writer, KEYS.recent, CODECS.recent, recent, converted.recent);
   migratePreferences(writer, snapshot);
   migrateConsent(writer, snapshot);
   migrateSearches(writer, snapshot);

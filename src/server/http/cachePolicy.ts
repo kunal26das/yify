@@ -5,7 +5,6 @@ export const CACHE_POLICIES = {
   reference: 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=604800, stale-if-error=2592000',
   mapping: 'public, max-age=86400, s-maxage=2592000, stale-while-revalidate=2592000, stale-if-error=2592000',
   availability: 'public, max-age=0, s-maxage=21600, stale-while-revalidate=86400, stale-if-error=604800',
-  resolve: 'public, max-age=0, s-maxage=86400, stale-if-error=604800',
   image: 'public, max-age=31536000, s-maxage=31536000, immutable',
   lastGood: 'public, max-age=60, s-maxage=60',
   private: 'private, no-store',

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import type {ResolvedTitle} from '../api';
-import type {EntryKey, LegacyKey} from '../keys';
+import type {EntryKey} from '../keys';
 import type {TitleSnapshot, WatchlistState} from '../library';
 import {LIMITS} from '../library';
 import {utf8Bytes} from './canonical';
@@ -37,14 +36,24 @@ test('a version 1 payload from before the catalog switch reads as empty', () => 
   assert.deepEqual(decode('{"entries":{},"removed":{}}'), empty());
 });
 
+test('decode rejects v1 and IMDb keys in entries and tombstones', () => {
+  const snapshot = {title: 'The Matrix', year: 1999, posterPath: null, slug: ''};
+  const decoded = decode(JSON.stringify({
+    v: 2,
+    entries: {'v1:8462': {addedAt: 4, snapshot}, 'imdb:tt0133093': {addedAt: 4, snapshot}, 'movie:603': {addedAt: 4, snapshot}},
+    removed: {'v1:12': 9, 'imdb:tt0111161': 9, 'movie:7': 9},
+  }));
+  assert.deepEqual(decoded, {entries: {'movie:603': {addedAt: 4, snapshot}}, removed: {'movie:7': 9}});
+});
+
 test('decode drops invalid keys, stamps and snapshots and keeps only safe image URLs', () => {
   const payload = JSON.stringify({
     v: 2,
     entries: {
       'movie:603': {addedAt: 5, snapshot: {title: 'The Matrix', year: 1999, posterPath: '/f89U3ADr1oiB1s9GkdPOEpXUk5H.jpg', slug: 'the-matrix'}},
       'movie:0': {addedAt: 5, snapshot: {title: 'Zero'}},
-      'v1:12': {addedAt: 'soon', snapshot: {title: 'Bad stamp'}},
-      'imdb:tt0133093': {addedAt: 4, snapshot: {title: 'Proxy art', posterPath: 'https://img.example.invalid/poster.jpg'}},
+      'movie:12': {addedAt: 'soon', snapshot: {title: 'Bad stamp'}},
+      'movie:550': {addedAt: 4, snapshot: {title: 'Proxy art', posterPath: 'https://img.example.invalid/poster.jpg'}},
       'movie:38698': {addedAt: 4, snapshot: {title: 'Resurrections', posterPath: 'https://images.filmhost.net/assets/images/movies/x/medium-cover.jpg'}},
       'tv:1399': {addedAt: 3},
     },
@@ -52,8 +61,8 @@ test('decode drops invalid keys, stamps and snapshots and keeps only safe image 
   }).replace('"entries":{', '"entries":{"__proto__":{"addedAt":1,"snapshot":{"title":"Hostile"}},');
   const decoded = decode(payload);
   assert.ok(decoded);
-  assert.deepEqual(Object.keys(decoded.entries).sort(), ['imdb:tt0133093', 'movie:38698', 'movie:603']);
-  assert.equal(decoded.entries['imdb:tt0133093']?.snapshot.posterPath, null);
+  assert.deepEqual(Object.keys(decoded.entries).sort(), ['movie:38698', 'movie:550', 'movie:603']);
+  assert.equal(decoded.entries['movie:550']?.snapshot.posterPath, null);
   assert.equal(decoded.entries['movie:38698']?.snapshot.posterPath, 'https://images.filmhost.net/assets/images/movies/x/medium-cover.jpg');
   assert.deepEqual(decoded.removed, {'movie:7': 9});
   assert.equal(({} as Record<string, unknown>).addedAt, undefined);
@@ -145,19 +154,9 @@ test('a device whose clock runs a day ahead cannot beat a later edit once its st
   assert.deepEqual(keys(clamped), []);
 });
 
-test('normalize rekeys a legacy entry to its resolved title and keeps the earlier addition', () => {
-  const legacy: LegacyKey = 'imdb:tt0133093';
-  const resolved: ResolvedTitle = {key: 'movie:603', slug: 'the-matrix', title: 'The Matrix', year: 1999, posterPath: '/f89U3ADr1oiB1s9GkdPOEpXUk5H.jpg', imdbId: 'tt0133093'};
-  const before: WatchlistState = {
-    entries: {[legacy]: {addedAt: 50, snapshot: {title: 'Matrix', year: 1999, posterPath: null, slug: ''}}, 'movie:603': {addedAt: 80, snapshot: snap('x')}},
-    removed: {},
-  };
-  const after = normalize(before, new Map([[legacy, resolved]]));
-  assert.deepEqual(after, {
-    entries: {'movie:603': {addedAt: 50, snapshot: {title: 'The Matrix', year: 1999, posterPath: '/f89U3ADr1oiB1s9GkdPOEpXUk5H.jpg', slug: 'the-matrix'}}},
-    removed: {},
-  });
-  assert.deepEqual(normalize(after, new Map([[legacy, resolved]])), after);
+test('normalize leaves the state as it is, since every entry already carries a title key', () => {
+  const before = state({'movie:603': 50, 'tv:1399': 40}, {'movie:7': 9});
+  assert.equal(normalize(before), before);
 });
 
 function liveShaped(count: number, firstId = 30_000): WatchlistState {

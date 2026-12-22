@@ -21,7 +21,7 @@ function loadStart() {
     '@/core/ui/connectivity': {setConnectivity},
     '@/core/ui/imageHost': {settleImageHost: record('settleImageHost')},
     '@/features/account/public/session': {startSession: record('startSession')},
-    '@/features/library/public/migration': {migrateLocalV1: record('migrateLocalV1'), startLegacyResolution: record('startLegacyResolution')},
+    '@/features/library/public/migration': {migrateLocalV1: record('migrateLocalV1')},
     '@/features/monetization/public/ads': {startAds: record('startAds')},
     '@/features/monetization/public/plus': {startPlus: record('startPlus')},
     '@/features/settings/public/consent': {startConsent: record('startConsent')},
@@ -37,7 +37,7 @@ test('prepareLocalState applies the catalog epoch, then migrates v1 data, then s
   assert.deepEqual(calls, ['applyCatalogEpoch(kv)', 'migrateLocalV1', 'settleImageHost']);
 });
 
-test('startApp runs every starter once, in the F0.5 order, and never starts legacy title resolution', () => {
+test('startApp runs every starter once, in the F0.5 order', () => {
   const {calls, start} = loadStart();
   start.startApp();
   start.startApp();

@@ -8,7 +8,6 @@ import {
   fetchCatalogList,
   fetchFind,
   fetchHome,
-  fetchLegacyMovie,
   fetchMovie,
   fetchReleases,
   fetchSearch,
@@ -17,7 +16,6 @@ import {
   fetchShows,
   loadAvailability,
   normalizeSearchQuery,
-  postResolve,
 } from './endpoints';
 import {ApiError} from './errors';
 
@@ -83,8 +81,6 @@ test('detail endpoints build the documented paths and unwrap the payload', async
       updatedAt: null, latestEpisode: null, releaseCount: 0, seasons: []}}),
     '/title/tv/910001/season/2': () => ({v: 2, key: 'tv:910001', season: 2, episodes: []}),
     '/find/tt0944947': () => ({v: 2, imdbId: 'tt0944947', artwork: {type: 'tv', title: 'T', overview: '', posterPath: null, backdropPath: null, rating: null}}),
-    '/legacy/movie/38698': () => ({v: 2, v1Id: 38698, imdbId: 'tt10838180', path: '/title/movie/38698',
-      match: {key: 'movie:38698', slug: '', title: 'T', year: null, posterPath: null, imdbId: 'tt10838180'}}),
   });
   assert.equal((await fetchMovie('movie:38698')).id, 38698);
   assert.ok(requests[0].url.endsWith('/api/v2/title/movie/38698'));
@@ -93,7 +89,6 @@ test('detail endpoints build the documented paths and unwrap the payload', async
   assert.equal((await fetchShow('tv:910001')).imdbId, 'tt0910001');
   assert.equal((await fetchSeason('tv:910001', 2)).season, 2);
   assert.equal((await fetchFind('tt0944947')).artwork.type, 'tv');
-  assert.equal((await fetchLegacyMovie(38698)).path, '/title/movie/38698');
   await assert.rejects(fetchSeason('movie:38698', 1), RangeError);
   await assert.rejects(fetchShow('movie:38698'), RangeError);
   await assert.rejects(fetchReleases('tv:910001'), RangeError);
@@ -102,14 +97,9 @@ test('detail endpoints build the documented paths and unwrap the payload', async
 });
 
 test('POST bodies are sorted so equal requests share one edge cache entry', async () => {
-  serve({
-    '/availability': () => ({v: 2, region: 'IN', items: {}, failed: []}),
-    '/resolve': () => ({v: 2, imdb: {}, v1: {}, failed: {imdb: [], v1: []}}),
-  });
+  serve({'/availability': () => ({v: 2, region: 'IN', items: {}, failed: []})});
   await fetchAvailability('IN', ['tv:944947', 'movie:38698', 'tv:944947']);
   assert.equal(requests[0].body, '{"keys":["movie:38698","tv:944947"],"region":"IN"}');
-  await postResolve({imdb: ['tt2', 'tt1'], v1: [{id: 9, title: null, year: null}, {id: 3, title: 'A', year: 2000}]});
-  assert.equal(requests[1].body, '{"imdb":["tt1","tt2"],"v1":[{"id":3,"title":"A","year":2000},{"id":9,"title":null,"year":null}]}');
 });
 
 test('availability loads batch per region and reject keys the server could not finish', async () => {

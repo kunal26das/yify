@@ -205,7 +205,7 @@ test('the diary groups entries by month and the teaser card opens the insights p
   seed(kv, KEYS.diary, diaryState([
     diaryEntry('d_1', 'movie:603', 'The Matrix', `${year}-03-12`, {rating: 7, rewatch: true, note: 'Whoa\nsecond line'}),
     diaryEntry('d_2', 'movie:550', 'Fight Club', `${year}-02-01`),
-    diaryEntry('d_3', 'v1:42', 'Old Title', null),
+    diaryEntry('d_3', 'movie:42', 'Undated Title', null),
   ]));
   const env = libraryUi({kv, pathname: '/library/watched'});
   const view = env.mount(React.createElement(env.lib.DiaryScreen));

@@ -17,24 +17,6 @@ export interface TitleArtwork {
 
 export interface FindResponse { v: 2; imdbId: string; artwork: TitleArtwork }
 
-export interface ResolvedTitle {
-  key: TitleKey;
-  slug: string;
-  title: string;
-  year: number | null;
-  posterPath: string | null;
-  imdbId: string | null;
-}
-
-export interface LegacyMovieResponse { v: 2; v1Id: number; imdbId: string; match: ResolvedTitle; path: string }
-export interface V1Candidate { id: number; title: string | null; year: number | null }
-export interface ResolveRequest { imdb: string[]; v1: V1Candidate[] }
-export interface ResolveResponse {
-  v: 2;
-  imdb: Record<string, ResolvedTitle | null>;
-  v1: Record<string, ResolvedTitle | null>;
-  failed: {imdb: string[]; v1: number[]};
-}
 export interface GeoResponse { v: 2; country: RegionCode | null }
 export interface HealthResponse { v: 2; ok: true; upstream: 'ok' }
 

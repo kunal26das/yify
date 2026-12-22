@@ -20,7 +20,6 @@ export function stubUpstreams(override?: Override): Upstreams {
   resetServerState();
   delete process.env.YIFY_API_FIXTURES;
   delete process.env.TMDB_API_BASE_URL;
-  delete process.env.YIFY_LEGACY_API_BASE_URL;
   const catalog = createLoaderFetch();
   const stub = stubFetch(async (request) => {
     const url = new URL(request.url);

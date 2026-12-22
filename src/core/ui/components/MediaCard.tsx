@@ -1,4 +1,3 @@
-import {APP_NAME} from '@/core/config/app';
 import {parseTitleKey} from '@/core/domain/keys';
 import type {MediaType} from '@/core/domain/keys';
 import type {Provider} from '@/core/domain/providers';
@@ -43,10 +42,7 @@ export interface MediaCardFacts {
   type: MediaType | null;
   rating: number | null;
   posterPath: string | null;
-  legacy: boolean;
 }
-
-export const LEGACY_META = `Saved in an older version of ${APP_NAME}`;
 
 const TYPE_LABEL: Readonly<Record<MediaType, {short: string; long: string}>> = {
   movie: {short: 'Movie', long: 'Movie'},
@@ -60,21 +56,18 @@ const PROVIDER_RING = 1;
 export function mediaCardFacts(item: MediaCardItem): MediaCardFacts {
   if (item.kind === 'title') {
     const {title, year, type, rating, voteCount, posterPath} = item.title;
-    return {title, year, type, rating: rating !== null && (voteCount ?? MIN_RATING_VOTES) >= MIN_RATING_VOTES ? rating : null, posterPath, legacy: false};
+    return {title, year, type, rating: rating !== null && (voteCount ?? MIN_RATING_VOTES) >= MIN_RATING_VOTES ? rating : null, posterPath};
   }
-  const parsed = parseTitleKey(item.key);
   return {
     title: item.snapshot.title,
     year: item.snapshot.year,
-    type: parsed?.type ?? null,
+    type: parseTitleKey(item.key)?.type ?? null,
     rating: null,
-    posterPath: parsed === null ? null : item.snapshot.posterPath,
-    legacy: parsed === null,
+    posterPath: item.snapshot.posterPath,
   };
 }
 
 export function mediaCardName(facts: MediaCardFacts, extras: {watched?: boolean; provider?: Provider | null} = {}): string {
-  if (facts.legacy) return `${facts.title}, ${LEGACY_META}`;
   const parts = [facts.title];
   if (facts.year !== null) parts.push(String(facts.year));
   if (facts.type !== null) parts.push(TYPE_LABEL[facts.type].long);
@@ -86,7 +79,6 @@ export function mediaCardName(facts: MediaCardFacts, extras: {watched?: boolean;
 
 function MetaLine({facts, showType, variant}: {facts: MediaCardFacts; showType: boolean; variant: 'bodySmall' | 'bodyMedium'}) {
   const theme = useTheme();
-  if (facts.legacy) return <Text variant={variant} color="onSurfaceVariant" numberOfLines={2}>{LEGACY_META}</Text>;
   const year = facts.year === null ? null : String(facts.year);
   const type = showType && facts.type !== null ? TYPE_LABEL[facts.type].short : null;
   return (
@@ -135,7 +127,7 @@ export function MediaCard({
     if (event.nativeEvent.actionName === 'moreActions') onQuickActions?.();
   };
 
-  const badges = facts.legacy ? null : (
+  const badges = (
     <>
       {watched ? (
         <View style={[styles.watched, {width: WATCHED_BADGE, height: WATCHED_BADGE, borderRadius: theme.shape.full, backgroundColor: theme.colors.secondaryContainer, top: theme.space.xs, right: theme.space.xs}]}>

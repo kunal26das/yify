@@ -10,7 +10,7 @@ const SHARED = 'app/(tabs)/(home,search,library,you)';
 
 const API_FILES = [
   'home', 'discover', 'search', 'title/[type]/[id]', 'title/[type]/[id]/releases', 'title/[type]/[id]/season/[season]', 'shows', 'regions',
-  'providers', 'availability', 'find/[imdbId]', 'legacy/movie/[v1Id]', 'resolve', 'geo', 'health', 'img/[size]/[file]',
+  'providers', 'availability', 'find/[imdbId]', 'geo', 'health', 'img/[size]/[file]',
 ].map((route) => `app/api/v2/${route}+api.ts`);
 
 const WEB_TWINS = [
@@ -71,7 +71,7 @@ const FEATURE_PLATFORM = /^src\/features\/[^/]+\/platform\//;
 const SOURCE_FILE = /\.(?:ts|tsx|js|cjs|mjs)$/;
 const TEXT_FILE = /\.(?:ts|tsx|js|cjs|mjs|json|css|html|md|txt|svg|xml)$/;
 const TEST_FILE = /\.test\.[cm]?[jt]sx?$|\/testing\//;
-const BANNED_STRING_EXEMPT = ['src/server/legacy/', 'src/server/sources/', 'src/server/catalog/', 'src/server/v2catalog/', 'src/server/fixtures/'];
+const BANNED_STRING_EXEMPT = ['src/server/sources/', 'src/server/catalog/', 'src/server/v2catalog/', 'src/server/fixtures/'];
 const V1_ENV_NAMES = ['YIFY_CATALOG_EZTV_BASE_URL'];
 const MAX_ROUTE_LINES = 30;
 const SERVER_ENTRY = /^app\/(?:.*\+api\.ts|\+middleware\.ts)$/;

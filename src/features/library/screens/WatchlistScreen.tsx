@@ -20,7 +20,7 @@ import {Text} from '@/core/ui/components/Text';
 import {useWindowClass} from '@/core/ui/layout/useWindowClass';
 import {useTheme} from '@/core/ui/theme/useTheme';
 import {useOpenMedia} from '@/features/title/public/useOpenMedia';
-import {canShare, shareTarget, trackWatchlistRemove} from '../actions';
+import {shareTarget, trackWatchlistRemove} from '../actions';
 import {LibraryNotices} from '../components/LibraryNotices';
 import {useLibraryQuery} from '../hooks/useLibraryQuery';
 import {useLibrarySheets} from '../hooks/useLibrarySheets';
@@ -107,7 +107,7 @@ export function WatchlistScreen() {
       : {icon: 'check_circle', label: 'Mark watched', onPress: () => library.markWatched(target)},
     {icon: 'playlist_add', label: 'Add to list…', onPress: () => library.openLists(target)},
     {icon: 'delete', label: 'Remove from Watchlist', onPress: () => remove(target), destructive: true},
-    ...(canShare(target) ? [{icon: 'share' as const, label: 'Share', onPress: () => void shareTarget(target)}] : []),
+    {icon: 'share', label: 'Share', onPress: () => void shareTarget(target)},
   ];
 
   const header = (

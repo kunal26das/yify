@@ -3,11 +3,8 @@ import type {
   FindResponse,
   GeoResponse,
   HealthResponse,
-  LegacyMovieResponse,
   ProvidersResponse,
   RegionsResponse,
-  ResolvedTitle,
-  ResolveResponse,
   TitleArtwork,
 } from '@/core/domain/api';
 import {isImageRef} from '@/core/domain/artwork';
@@ -370,33 +367,6 @@ export function decodeArtwork(value: unknown): TitleArtwork | null {
   return {type: data.type, title: data.title, overview: data.overview, posterPath, backdropPath, rating: data.rating};
 }
 
-export function decodeResolvedTitle(value: unknown): ResolvedTitle | null {
-  const data = record(value);
-  if (data === null || typeof data.key !== 'string') return null;
-  const parsed = parseTitleKey(data.key);
-  const {slug, title, year, imdbId} = data;
-  const posterPath = imageRef(data.posterPath);
-  if (parsed === null || typeof slug !== 'string' || typeof title !== 'string' || title.length === 0) return null;
-  if (!isNullableYear(year) || posterPath === undefined || !isNullableString(imdbId)) return null;
-  return {key: parsed.key, slug, title, year, posterPath, imdbId};
-}
-
-function decodeResolutions(value: unknown, isKey: (key: string) => boolean): Record<string, ResolvedTitle | null> | null {
-  const data = record(value);
-  if (data === null) return null;
-  const result: Record<string, ResolvedTitle | null> = {};
-  for (const [key, item] of Object.entries(data)) {
-    if (!isKey(key)) continue;
-    if (item === null) {
-      result[key] = null;
-      continue;
-    }
-    const resolved = decodeResolvedTitle(item);
-    if (resolved !== null) result[key] = resolved;
-  }
-  return result;
-}
-
 export function decodePaged<T>(body: unknown, route: string, decodeItem: (item: unknown) => T | null): Paged<T> {
   const data = record(body);
   if (data === null || !isCount(data.page) || data.page < 1 || !isCount(data.totalPages) || !isCount(data.totalResults)) {
@@ -497,31 +467,6 @@ export function decodeFindResponse(body: unknown): FindResponse {
   const data = expectObject(body, 'find');
   if (typeof data.imdbId !== 'string' || !IMDB_ID.test(data.imdbId)) throw new ApiDecodeError('find');
   return {v: 2, imdbId: data.imdbId, artwork: expect(decodeArtwork(data.artwork), 'find')};
-}
-
-export function decodeLegacyMovieResponse(body: unknown): LegacyMovieResponse {
-  const data = expectObject(body, 'legacy-movie');
-  const {v1Id, imdbId, path} = data;
-  if (!isId(v1Id) || typeof imdbId !== 'string' || !IMDB_ID.test(imdbId) || typeof path !== 'string' || !path.startsWith('/title/')) {
-    throw new ApiDecodeError('legacy-movie');
-  }
-  return {v: 2, v1Id, imdbId, match: expect(decodeResolvedTitle(data.match), 'legacy-movie'), path};
-}
-
-export function decodeResolveResponse(body: unknown): ResolveResponse {
-  const data = expectObject(body, 'resolve');
-  const imdb = decodeResolutions(data.imdb, (key) => IMDB_ID.test(key));
-  const v1 = decodeResolutions(data.v1, (key) => /^[1-9]\d{0,9}$/.test(key) && Number(key) <= MAX_TITLE_ID);
-  const failed = record(data.failed);
-  if (imdb === null || v1 === null || failed === null || !Array.isArray(failed.imdb) || !Array.isArray(failed.v1)) {
-    throw new ApiDecodeError('resolve');
-  }
-  return {
-    v: 2,
-    imdb,
-    v1,
-    failed: {imdb: strings(failed.imdb).filter((id) => IMDB_ID.test(id)), v1: failed.v1.filter(isId)},
-  };
 }
 
 export function decodeGeoResponse(body: unknown): GeoResponse {

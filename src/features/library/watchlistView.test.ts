@@ -13,7 +13,7 @@ const entries = [
   entry('movie:1', 'Zulu', 40, 2010),
   entry('movie:2', 'Amélie', 30, 2001),
   entry('tv:3', 'Bright Lights', 20, 2026),
-  entry('v1:4', 'Unknown year', 10, null),
+  entry('movie:4', 'Unknown year', 10, null),
 ];
 
 const watched = new Set<EntryKey>(['movie:2']);
@@ -34,20 +34,20 @@ function select(overrides: Partial<WatchlistSelection> = {}): string[] {
 
 test('search, type, watched and services filters compose', () => {
   assert.deepEqual(select({query: '  AMELIE '}), ['movie:2']);
-  assert.deepEqual(select({filters: {...NO_FILTERS, movies: true}}), ['movie:1', 'movie:2', 'v1:4']);
+  assert.deepEqual(select({filters: {...NO_FILTERS, movies: true}}), ['movie:1', 'movie:2', 'movie:4']);
   assert.deepEqual(select({filters: {...NO_FILTERS, tv: true}}), ['tv:3']);
-  assert.deepEqual(select({filters: {...NO_FILTERS, movies: true, tv: true}}), ['movie:1', 'movie:2', 'tv:3', 'v1:4']);
-  assert.deepEqual(select({filters: {...NO_FILTERS, notWatched: true}}), ['movie:1', 'tv:3', 'v1:4']);
+  assert.deepEqual(select({filters: {...NO_FILTERS, movies: true, tv: true}}), ['movie:1', 'movie:2', 'tv:3', 'movie:4']);
+  assert.deepEqual(select({filters: {...NO_FILTERS, notWatched: true}}), ['movie:1', 'tv:3', 'movie:4']);
   assert.deepEqual(select({filters: {...NO_FILTERS, onServices: true, movies: true}}), ['movie:1']);
   assert.deepEqual(select({query: 'no such title'}), []);
 });
 
 test('saved order is newest first, sorting is stable and never mutates saved data', () => {
   const original = [...entries];
-  assert.deepEqual(select(), ['movie:1', 'movie:2', 'tv:3', 'v1:4']);
-  assert.deepEqual(select({sort: 'title'}), ['movie:2', 'tv:3', 'v1:4', 'movie:1']);
-  assert.deepEqual(select({sort: 'year'}), ['tv:3', 'movie:1', 'movie:2', 'v1:4']);
-  assert.deepEqual(select({sort: 'rating'}), ['movie:2', 'tv:3', 'movie:1', 'v1:4']);
+  assert.deepEqual(select(), ['movie:1', 'movie:2', 'tv:3', 'movie:4']);
+  assert.deepEqual(select({sort: 'title'}), ['movie:2', 'tv:3', 'movie:4', 'movie:1']);
+  assert.deepEqual(select({sort: 'year'}), ['tv:3', 'movie:1', 'movie:2', 'movie:4']);
+  assert.deepEqual(select({sort: 'rating'}), ['movie:2', 'tv:3', 'movie:1', 'movie:4']);
   assert.deepEqual(entries, original);
 });
 

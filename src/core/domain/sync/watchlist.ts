@@ -2,8 +2,6 @@ import type {EntryKey} from '../keys';
 import {isEntryKey} from '../keys';
 import type {LibraryEntry, WatchlistEntry, WatchlistState} from '../library';
 import {LIMITS} from '../library';
-import type {Resolutions} from '../legacy/rekey';
-import {applyResolutions, rekeyWatchlist, watchlistLegacyKeys} from '../legacy/rekey';
 import {asRecord, canonicalJson, compareText, postersToDrop, readSectionPayload, utf8Bytes} from './canonical';
 import {clampStamp, clampStamps} from './clamp';
 import {decodeSnapshot} from './snapshot';
@@ -104,8 +102,8 @@ export function clamp(state: WatchlistState, ceiling: number): WatchlistState {
   return merge({entries, removed: clampStamps(state.removed, ceiling)}, empty());
 }
 
-export function normalize(state: WatchlistState, resolutions: Resolutions): WatchlistState {
-  return applyResolutions(state, resolutions, watchlistLegacyKeys, rekeyWatchlist);
+export function normalize(state: WatchlistState): WatchlistState {
+  return state;
 }
 
 export function prune(state: WatchlistState, now: number): WatchlistState {

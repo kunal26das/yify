@@ -31,7 +31,7 @@ const BEFORE_SWITCH = {
   [KEYS.libraryOwner]: '{"v":1,"d":{"uid":"uid123","settled":true}}',
   [KEYS.syncState('uid123')]: '{"v":1,"d":{}}',
   [KEYS.stash('uid123')]: '{"v":1,"d":{"savedAt":1}}',
-  [KEYS.migration]: '{"v":1,"d":{"localV1":"done","completedAt":1,"resolutions":{},"v1CleanupAt":null,"noticeShown":true}}',
+  [KEYS.migration]: '{"v":1,"d":{"localV1":"done","completedAt":1,"v1CleanupAt":null}}',
   [KEYS.homeCache]: '{"v":1,"d":{"savedAt":1,"data":{}}}',
   'v2.cache.home.IN': '{"v":1,"d":{"savedAt":1,"data":{}}}',
   [KEYS.referenceCache]: '{"v":1,"d":{"savedAt":1,"regions":[]}}',
