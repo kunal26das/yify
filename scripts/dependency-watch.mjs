@@ -6,7 +6,7 @@ export const REPOSITORY = 'kunal26das/yify';
 export const MARKER = '<!-- yify-dependency-watch:v1 -->';
 export const TITLE = 'Dependency pins needing review';
 const VERIFIER = 'dependabot/fetch-metadata';
-const MANIFESTS = ['package.json', 'crashreporting/package.json', 'tooling/package.json', 'release/package.json'];
+const MANIFESTS = ['package.json', 'crashreporting/package.json', 'tooling/package.json', 'tools/eas-cli/package.json'];
 const REVIEW_POLICY = 'scripts/dependency-pin-reviews.json';
 const DEPENDENCY_SECTIONS = ['dependencies', 'devDependencies', 'optionalDependencies'];
 const SHA = /^[a-f0-9]{40}$/;
@@ -244,9 +244,9 @@ export async function scan({manifests, workflow, request, reviewPolicy = {versio
     catch { errors.push('Cannot validate the dependency compatibility review policy. No compatibility reviews were applied.'); }
     let pins = [];
     try { pins = resolutionPins(manifests); }
-    catch { errors.push('Cannot inspect exact workspace/release resolution pins.'); }
+    catch { errors.push('Cannot inspect exact workspace and EAS CLI resolution pins.'); }
     try { pins.push(...aliasPins(manifests)); }
-    catch { errors.push('Cannot inspect exact workspace/release npm alias pins.'); }
+    catch { errors.push('Cannot inspect exact workspace and EAS CLI npm alias pins.'); }
     const cache = new Map();
     for (const pin of pins) {
         try {

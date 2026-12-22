@@ -17,8 +17,8 @@ const names = ['Typecheck and tests', 'Web exports render and isolate catalog da
 async function fixture(options = {}) {
   const { digest, commitMessage } = await helpers;
   const scope = options.scope || 'root';
-  const lockfile = scope === 'root' ? 'yarn.lock' : 'release/yarn.lock';
-  const manifest = scope === 'root' ? 'package.json' : 'release/package.json';
+  const lockfile = scope === 'root' ? 'yarn.lock' : 'tools/eas-cli/yarn.lock';
+  const manifest = scope === 'root' ? 'package.json' : 'tools/eas-cli/package.json';
   const env = { GITHUB_REPOSITORY: REPOSITORY, PR_NUMBER: '123', PR_HEAD_SHA: SOURCE, GITHUB_SHA: SOURCE,
     GITHUB_EVENT_NAME: 'pull_request', GITHUB_RUN_ID: '456', GITHUB_RUN_ATTEMPT: '1', DEPENDENCY_SCOPE: scope };
   const metadata = { version: 2, scope, lockfile, repository: REPOSITORY, pr: 123, source: SOURCE, run_id: '456', run_attempt: '1', lockfile_sha256: digest(REGENERATED) };
@@ -63,7 +63,9 @@ async function fixture(options = {}) {
     if (path === `repos/${REPOSITORY}/commits/${REFRESHED}?per_page=100`) return structuredClone(refreshedCommit);
     if (path.startsWith(`repos/${REPOSITORY}/git/trees/`)) return { truncated: false, tree: [
       { path: 'yarn.lock', type: 'blob', mode: state.lockMode },
-      ...(path.endsWith('9'.repeat(40)) ? [] : [{ path: 'release', type: 'tree', mode: state.directoryMode, sha: '9'.repeat(40) }]),
+      ...(path.endsWith('8'.repeat(40)) ? [] : path.endsWith('9'.repeat(40))
+        ? [{ path: 'eas-cli', type: 'tree', mode: state.directoryMode, sha: '8'.repeat(40) }]
+        : [{ path: 'tools', type: 'tree', mode: state.directoryMode, sha: '9'.repeat(40) }]),
     ] };
     if (path.startsWith(`repos/${REPOSITORY}/contents/${lockfile}?ref=`)) {
       const bytes = path.endsWith('c'.repeat(40)) ? state.baseline : path.endsWith(SOURCE) ? state.original : state.regenerate;
@@ -224,7 +226,7 @@ test('publish retries a failed approval without creating another commit, includi
   assert.equal(state.writes.filter((write) => write.path.endsWith('/approve')).length, 2);
 });
 
-for (const scope of ['root', 'release']) test(`${scope} publication waits for the exact new head after GitHub returns the old head`, async (t) => {
+for (const scope of ['root', 'eas-cli']) test(`${scope} publication waits for the exact new head after GitHub returns the old head`, async (t) => {
   const { publish } = await helpers;
   const state = await fixture({ scope });
   const directory = await artifact(t, state);
@@ -644,10 +646,10 @@ test('GitHub Actions updates receive CI without write or merge eligibility', asy
   assert.equal(state.writes.length, 0);
 });
 
-test('a release update cannot publish root lockfile artifacts', async (t) => {
+test('an EAS CLI update cannot publish root lockfile artifacts', async (t) => {
   const { publish } = await helpers;
   const state = await fixture();
-  state.originalCommit.files = [{ filename: 'release/package.json', status: 'modified' }];
+  state.originalCommit.files = [{ filename: 'tools/eas-cli/package.json', status: 'modified' }];
   const directory = await artifact(t, state);
   await assert.rejects(() => publish({ ...state, directory }), /another dependency scope/);
   assert.equal(state.writes.length, 0);
@@ -655,11 +657,12 @@ test('a release update cannot publish root lockfile artifacts', async (t) => {
 
 test('dependency scopes cannot be mixed or used to bypass exact head checks', async () => {
   for (const mutate of [
-    (state) => state.originalCommit.files.push({ filename: 'release/package.json', status: 'modified' }),
-    (state) => { state.originalCommit.files = ['tooling/package.json', 'release/package.json'].map(filename => ({filename, status: 'modified'})); },
+    (state) => state.originalCommit.files.push({ filename: 'tools/eas-cli/package.json', status: 'modified' }),
+    (state) => { state.originalCommit.files = ['tooling/package.json', 'tools/eas-cli/package.json'].map(filename => ({filename, status: 'modified'})); },
+    (state) => { state.originalCommit.files = [{ filename: 'release/package.json', status: 'modified' }]; },
     (state) => { state.originalCommit.files = [{ filename: 'tooling/babel-core.cjs', status: 'modified' }]; },
     (state) => { state.originalCommit.files = [{ filename: '.github/workflows/../script.js', status: 'modified' }]; },
-    (state) => { state.originalCommit.files = [{ filename: 'release/package.json', status: 'modified' }]; state.env.PR_HEAD_SHA = 'd'.repeat(40); },
+    (state) => { state.originalCommit.files = [{ filename: 'tools/eas-cli/package.json', status: 'modified' }]; state.env.PR_HEAD_SHA = 'd'.repeat(40); },
   ]) {
     const state = await fixture();
     mutate(state);
@@ -667,14 +670,14 @@ test('dependency scopes cannot be mixed or used to bypass exact head checks', as
   }
 });
 
-test('manual follow-up fixes in root, release and Actions PRs receive CI without write or merge eligibility', async () => {
+test('manual follow-up fixes in root, EAS CLI and Actions PRs receive CI without write or merge eligibility', async () => {
   const { inspect } = await helpers;
-  for (const filename of ['package.json', 'tooling/package.json', 'release/package.json', '.github/workflows/ci.yml']) {
+  for (const filename of ['package.json', 'tooling/package.json', 'tools/eas-cli/package.json', '.github/workflows/ci.yml']) {
     const state = await fixture({ refreshed: true });
     state.originalCommit.files = [{ filename, status: 'modified' }];
     state.refreshedCommit.author.login = 'maintainer';
     state.refreshedCommit.commit.verification.verified = false;
-    state.refreshedCommit.files = [{ filename: 'release/data/compatibility.ts', status: 'added' }];
+    state.refreshedCommit.files = [{ filename: 'tools/eas-cli/compatibility.test.mjs', status: 'added' }];
     const result = await inspect({ ...state, allowManual: true });
     assert.equal(result.eligible, false);
     assert.equal(result.automerge, false);
@@ -683,27 +686,27 @@ test('manual follow-up fixes in root, release and Actions PRs receive CI without
   }
 });
 
-for (const refreshed of [false, true]) test(`release updates have scope-bound lockfile and merge eligibility (refreshed: ${refreshed})`, async () => {
+for (const refreshed of [false, true]) test(`EAS CLI updates have scope-bound lockfile and merge eligibility (refreshed: ${refreshed})`, async () => {
   const { inspect } = await helpers;
-  const state = await fixture({ scope: 'release', refreshed });
+  const state = await fixture({ scope: 'eas-cli', refreshed });
   const result = await inspect(state);
   assert.equal(result.eligible, true);
   assert.equal(result.automerge, true);
-  assert.equal(result.scope, 'release');
-  assert.equal(result.lockfile, 'release/yarn.lock');
+  assert.equal(result.scope, 'eas-cli');
+  assert.equal(result.lockfile, 'tools/eas-cli/yarn.lock');
   assert.equal(result.refreshed, refreshed);
   assert.equal(state.writes.length, 0);
 });
 
-test('release publication changes only release/yarn.lock and approves final pull-request CI', async (t) => {
+test('EAS CLI publication changes only tools/eas-cli/yarn.lock and approves final pull-request CI', async (t) => {
   const { publish, inspect } = await helpers;
-  const state = await fixture({ scope: 'release' });
+  const state = await fixture({ scope: 'eas-cli' });
   const directory = await artifact(t, state);
   assert.deepEqual(await publish({ ...state, directory }), { changed: true, new_sha: REFRESHED, ci_run_id: FOLLOWUP_ID });
   const input = state.writes[0].body.variables.input;
   assert.equal(input.expectedHeadOid, SOURCE);
-  assert.deepEqual(input.fileChanges, { additions: [{ path: 'release/yarn.lock', contents: REGENERATED.toString('base64') }] });
-  assert.match(input.message.body, /^Dependency-Scope: release\nLockfile-Path: release\/yarn.lock\n/);
+  assert.deepEqual(input.fileChanges, { additions: [{ path: 'tools/eas-cli/yarn.lock', contents: REGENERATED.toString('base64') }] });
+  assert.match(input.message.body, /^Dependency-Scope: eas-cli\nLockfile-Path: tools\/eas-cli\/yarn.lock\n/);
   assert.equal(state.writes[1].path, `repos/${REPOSITORY}/actions/runs/${FOLLOWUP_ID}/approve`);
   assert.equal(state.writes[1].credential, 'approval-app');
   const result = await inspect({ ...state, env: { ...state.env, PR_HEAD_SHA: REFRESHED } });
@@ -711,9 +714,9 @@ test('release publication changes only release/yarn.lock and approves final pull
   assert.equal(result.refreshed, true);
 });
 
-test('release approval can retry without creating another commit', async (t) => {
+test('EAS CLI approval can retry without creating another commit', async (t) => {
   const { publish } = await helpers;
-  const state = await fixture({ scope: 'release' });
+  const state = await fixture({ scope: 'eas-cli' });
   const directory = await artifact(t, state);
   state.approvalFailure = true;
   await assert.rejects(() => publish({ ...state, directory }), /Approval temporarily unavailable/);
@@ -723,12 +726,12 @@ test('release approval can retry without creating another commit', async (t) => 
   assert.equal(state.writes.filter((write) => write.path === 'graphql').length, 1);
 });
 
-test('release capture records its fixed path and rejects unsupported scopes', async (t) => {
+test('EAS CLI capture records its fixed path and rejects unsupported scopes', async (t) => {
   const { capture } = await helpers;
-  const state = await fixture({ scope: 'release' });
+  const state = await fixture({ scope: 'eas-cli' });
   const directory = await artifact(t, state);
   assert.deepEqual(await capture({ env: state.env, directory }), state.metadata);
-  for (const scope of ['../release', 'github-actions', 'constructor', undefined]) {
+  for (const scope of ['../eas-cli', 'release', 'github-actions', 'constructor', undefined]) {
     await assert.rejects(() => capture({ env: { ...state.env, DEPENDENCY_SCOPE: scope }, directory }), /Unsupported dependency scope/);
   }
 });
@@ -740,9 +743,9 @@ for (const [label, mutate] of [
   ['root lockfile in the refresh', (s) => { s.refreshedCommit.files[0].filename = 'yarn.lock'; }],
   ['symlink directory', (s) => { s.directoryMode = '120000'; }],
   ['symlink lockfile', (s) => { s.lockMode = '120000'; }],
-]) test(`release refresh rejects ${label}`, async () => {
+]) test(`EAS CLI refresh rejects ${label}`, async () => {
   const { commitMessage } = await helpers;
-  const state = await fixture({ scope: 'release', refreshed: true });
+  const state = await fixture({ scope: 'eas-cli', refreshed: true });
   mutate(state, commitMessage);
   await rejectsInspection(state);
 });
@@ -764,13 +767,14 @@ test('legacy root refreshes still validate but cannot automatically merge', asyn
 for (const [label, overrides] of [
   ['root scope', { scope: 'root', lockfile: 'yarn.lock' }],
   ['unbound root lockfile', { lockfile: 'yarn.lock' }],
-  ['path traversal', { lockfile: 'release/../yarn.lock' }],
+  ['path traversal', { lockfile: 'tools/eas-cli/../../yarn.lock' }],
+  ['removed release console scope', { scope: 'release', lockfile: 'release/yarn.lock' }],
   ['unsupported scope', { scope: 'constructor' }],
-  ['legacy release scope', { version: 1 }],
+  ['legacy unscoped format', { version: 1 }],
   ['missing scope', { scope: undefined }],
-]) test(`release publication refuses metadata with ${label}`, async (t) => {
+]) test(`EAS CLI publication refuses metadata with ${label}`, async (t) => {
   const { publish } = await helpers;
-  const state = await fixture({ scope: 'release' });
+  const state = await fixture({ scope: 'eas-cli' });
   const directory = await artifact(t, state, { metadata: { ...state.metadata, ...overrides } });
   await assert.rejects(() => publish({ ...state, directory }));
   assert.equal(state.writes.length, 0);
@@ -778,7 +782,7 @@ for (const [label, overrides] of [
 
 test('manual fixes never gain publication privileges and still require the current dispatched head', async (t) => {
   const { inspect, publish } = await helpers;
-  const state = await fixture({ scope: 'release', refreshed: true });
+  const state = await fixture({ scope: 'eas-cli', refreshed: true });
   state.refreshedCommit.author.login = 'maintainer';
   const directory = await artifact(t, state);
   const result = await inspect({ ...state, allowManual: true });
@@ -797,7 +801,7 @@ test('manual fixes never gain publication privileges and still require the curre
 
 test('three-commit manual fixes receive ordinary CI but fail strict automation inspection', async () => {
   const { inspect } = await helpers;
-  const state = await fixture({ scope: 'release', refreshed: true });
+  const state = await fixture({ scope: 'eas-cli', refreshed: true });
   const head = 'd'.repeat(40);
   state.extraCommits.push({ sha: head });
   state.pr.commits = 3;
@@ -819,16 +823,16 @@ async function maintenanceFixture(options = {}) {
 
 test('trusted maintenance binds source checks and exact-attempt artifact before publication', async () => {
   const { prepareMaintenance } = await helpers;
-  const state = await maintenanceFixture({ scope: 'release' });
+  const state = await maintenanceFixture({ scope: 'eas-cli' });
   assert.deepEqual(await prepareMaintenance(state), { ready: true, operation: 'publish', pr: 123, head: SOURCE, source: SOURCE,
-    branch: state.pr.head.ref, scope: 'release', automerge: true, automerge_reason: 'Release-console updates qualify after all required checks pass.', checks_passed: true, source_run_id: '456',
-    source_run_attempt: '1', artifact_name: 'dependabot-clean-install-release-456-1', checks: state.jobs });
+    branch: state.pr.head.ref, scope: 'eas-cli', automerge: true, automerge_reason: 'EAS CLI updates qualify after all required checks pass.', checks_passed: true, source_run_id: '456',
+    source_run_attempt: '1', artifact_name: 'dependabot-clean-install-eas-cli-456-1', checks: state.jobs });
   assert.equal(state.writes.length, 0);
 });
 
 for (const association of [SOURCE, REFRESHED]) test(`recovery accepts proven historical PR association ${association[0]}`, async () => {
   const { prepareMaintenance } = await helpers;
-  const state = await maintenanceFixture({ scope: 'release', refreshed: true });
+  const state = await maintenanceFixture({ scope: 'eas-cli', refreshed: true });
   state.run.pull_requests[0].head.sha = association;
   const prepared = await prepareMaintenance(state);
   assert.equal(prepared.source, SOURCE);
@@ -933,9 +937,9 @@ test('prepare step writes a blocked summary and safe outputs without approval cr
   assert.equal(state.writes.length, 0);
 });
 
-test('ready release maintenance summarizes eligible checks and lockfile repair requirements', async (t) => {
+test('ready EAS CLI maintenance summarizes eligible checks and lockfile repair requirements', async (t) => {
   const { prepareMaintenance, writeMaintenanceSummary } = await helpers;
-  const state = await maintenanceFixture({ scope: 'release' });
+  const state = await maintenanceFixture({ scope: 'eas-cli' });
   state.jobs[0].conclusion = 'failure';
   const directory = await mkdtemp(join(tmpdir(), 'dependabot-summary-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
@@ -1000,7 +1004,7 @@ test('manual maintenance on main normalizes only after source validation and pub
 
 test('a refreshed head requires three passing actual pull-request checks and no new artifact', async () => {
   const { prepareMaintenance, maintenanceContext } = await helpers;
-  const state = await maintenanceFixture({ scope: 'release', refreshed: true });
+  const state = await maintenanceFixture({ scope: 'eas-cli', refreshed: true });
   state.followupRun.run_attempt = 1;
   state.followupRun.conclusion = 'success';
   state.env.SOURCE_RUN_ID = String(FOLLOWUP_ID); state.env.SOURCE_HEAD_SHA = REFRESHED;
@@ -1019,7 +1023,7 @@ test('a refreshed head requires three passing actual pull-request checks and no 
 
 test('failed frozen checks permit a tested fresh lockfile but never immediate merge', async () => {
   const { prepareMaintenance, maintenanceContext } = await helpers;
-  const state = await maintenanceFixture({ scope: 'release' });
+  const state = await maintenanceFixture({ scope: 'eas-cli' });
   state.jobs[0].conclusion = 'failure';
   assert.equal((await prepareMaintenance(state)).checks_passed, false);
   await assert.rejects(() => maintenanceContext({ ...state, operation: 'merge' }), /has not passed/);
@@ -1027,7 +1031,7 @@ test('failed frozen checks permit a tested fresh lockfile but never immediate me
 
 test('cancelled refreshed checks block automatic maintenance and retain strict manual recovery', async () => {
   const { prepareMaintenance } = await helpers;
-  const state = await maintenanceFixture({ scope: 'release', refreshed: true });
+  const state = await maintenanceFixture({ scope: 'eas-cli', refreshed: true });
   state.followupRun.run_attempt = 1;
   state.followupRun.conclusion = 'cancelled';
   state.env.SOURCE_RUN_ID = String(FOLLOWUP_ID);
@@ -1044,7 +1048,7 @@ test('cancelled refreshed checks block automatic maintenance and retain strict m
 
 test('maintenance rejects stale preparation and source checks on a different current head', async () => {
   const { maintenanceContext } = await helpers;
-  const state = await maintenanceFixture({ scope: 'release' });
+  const state = await maintenanceFixture({ scope: 'eas-cli' });
   state.env.SOURCE_HEAD_SHA = REFRESHED;
   await assert.rejects(() => maintenanceContext({ ...state, operation: 'publish' }), /changed after maintenance preparation/);
   state.env.SOURCE_HEAD_SHA = SOURCE; state.refresh(); state.env.PR_HEAD_SHA = REFRESHED;
@@ -1062,7 +1066,7 @@ test('closed pull requests and GitHub Actions updates are skipped without privil
 
 
 async function waitingFixture() {
-  const state = await maintenanceFixture({ scope: 'release', refreshed: true });
+  const state = await maintenanceFixture({ scope: 'eas-cli', refreshed: true });
   state.env.FOLLOWUP_RUN_ID = String(FOLLOWUP_ID);
   state.followupRun.run_attempt = 2;
   state.followupRun.status = 'in_progress';

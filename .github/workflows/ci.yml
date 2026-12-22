@@ -259,10 +259,10 @@ jobs:
               rm -rf -- node_modules crashreporting/node_modules tooling/node_modules yarn.lock
               yarn install --non-interactive
               ;;
-            release)
-              cp release/yarn.lock "$LOCKFILE_REPORT_DIR/original-yarn.lock"
-              rm -rf -- release/node_modules release/yarn.lock
-              yarn --cwd release install --non-interactive
+            eas-cli)
+              cp tools/eas-cli/yarn.lock "$LOCKFILE_REPORT_DIR/original-yarn.lock"
+              rm -rf -- tools/eas-cli/node_modules tools/eas-cli/yarn.lock
+              yarn --cwd tools/eas-cli install --non-interactive
               ;;
             *) exit 1 ;;
           esac
@@ -291,17 +291,15 @@ jobs:
           yarn export:web
           node scripts/check-web-export.mjs dist --static
 
-      - name: Typecheck freshly resolved release console
-        if: env.DEPENDENCY_SCOPE == 'release'
-        run: yarn --cwd release typecheck
+      - name: Test freshly resolved EAS CLI project archives
+        if: env.DEPENDENCY_SCOPE == 'eas-cli'
+        run: yarn --cwd tools/eas-cli test
 
-      - name: Test freshly resolved release console
-        if: env.DEPENDENCY_SCOPE == 'release'
-        run: yarn --cwd release test
-
-      - name: Build freshly resolved release console
-        if: env.DEPENDENCY_SCOPE == 'release'
-        run: yarn --cwd release build
+      - name: Run freshly resolved EAS CLI through the EAS wrapper
+        if: env.DEPENDENCY_SCOPE == 'eas-cli'
+        env:
+          EXPO_TOKEN: dummy
+        run: bash scripts/eas.sh --version | grep -F "eas-cli/$(node -p "require('./tools/eas-cli/package.json').dependencies['eas-cli']") "
 
       - name: Report regenerated lockfile
         id: report
@@ -313,7 +311,7 @@ jobs:
           mkdir -p "$LOCKFILE_REPORT_DIR"
           case "$DEPENDENCY_SCOPE" in
             root) lockfile_path=yarn.lock ;;
-            release) lockfile_path=release/yarn.lock ;;
+            eas-cli) lockfile_path=tools/eas-cli/yarn.lock ;;
             *) exit 1 ;;
           esac
           echo "artifact_name=dependabot-clean-install-$DEPENDENCY_SCOPE-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"

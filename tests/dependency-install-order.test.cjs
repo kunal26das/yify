@@ -12,8 +12,8 @@ test('a clean checkout validates manifests before install and requires the insta
     for (const filename of [
         'scripts/check-dependency-pins.mjs', 'scripts/check-firebase-compat.mjs',
         'scripts/expo-native-compat.mjs', 'scripts/firebase-compatibility.json',
-        'package.json', 'crashreporting/package.json', 'release/package.json',
-        'tooling/package.json', 'app.json', 'firebase.json',
+        'package.json', 'crashreporting/package.json', 'tooling/package.json',
+        'tools/eas-cli/package.json', 'app.json', 'firebase.json',
     ]) {
         const target = path.join(directory, filename);
         await mkdir(path.dirname(target), {recursive: true});

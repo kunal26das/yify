@@ -83,7 +83,7 @@ updates:
         applies-to: security-updates
         patterns: ["*"]
   - package-ecosystem: "npm"
-    directory: "/release"
+    directory: "/tools/eas-cli"
     schedule:
       interval: "monthly"
       time: "06:15"
@@ -93,9 +93,7 @@ updates:
     cooldown:
       default-days: 3
     groups:
-      release-react:
-        patterns: ["react", "@types/react", "ink", "ink-*"]
-      release-updates:
+      eas-cli-updates:
         patterns: ["*"]
         update-types: ["minor", "patch"]
       security-updates:

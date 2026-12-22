@@ -26,7 +26,7 @@ function fixture() {
     branch: { ref: 'refs/heads/main', object: { type: 'commit', sha: MAIN } },
     pr: { number: 950, state: 'closed', merged: true, draft: false, user: { login: 'dependabot[bot]' },
       merged_by: { login: 'github-actions[bot]' }, merge_commit_sha: MAIN,
-      head: { sha: HEAD, ref: 'dependabot/npm_and_yarn/release/react', repo: { ...repo } },
+      head: { sha: HEAD, ref: 'dependabot/npm_and_yarn/tools/eas-cli/eas-cli-27.12.0', repo: { ...repo } },
       base: { ref: 'main', repo: { ...repo } } }, calls: [], writes: [] };
   state.api = async (method, path, body) => {
     state.calls.push({ method, path, body });
