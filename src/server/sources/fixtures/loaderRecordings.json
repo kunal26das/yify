@@ -1,0 +1,299 @@
+{
+  "origin": "composed 2026-12-22 for the v2 catalog loader tests: each movie list reuses the movie objects recorded in recordings.json under an envelope chosen to drive the loader rules, because live YTS is not fetched; the show pages extend the synthetic EZTV pages in recordings.json, because eztvx.to does not resolve from the recording network",
+  "movieLists": [
+    {
+      "query": "page=1&limit=10&minimum_rating=6&sort_by=date_added&order_by=desc",
+      "movieCount": 4,
+      "movies": [
+        80691,
+        59406,
+        40617,
+        39166
+      ]
+    },
+    {
+      "query": "page=1&limit=50&sort_by=date_added&order_by=desc",
+      "movieCount": 6,
+      "movies": [
+        80691,
+        80689,
+        80688,
+        80687,
+        59406,
+        38130
+      ]
+    },
+    {
+      "query": "page=1&limit=50&sort_by=download_count&order_by=desc",
+      "movieCount": 51,
+      "movies": [
+        40617,
+        24,
+        28
+      ]
+    },
+    {
+      "query": "page=2&limit=50&sort_by=download_count&order_by=desc",
+      "movieCount": 51,
+      "movies": [
+        39166
+      ]
+    },
+    {
+      "query": "page=1&limit=50&quality=2160p&sort_by=download_count&order_by=desc",
+      "movieCount": 7,
+      "movies": [
+        40617,
+        24,
+        38698,
+        29,
+        38746,
+        38982,
+        39166
+      ]
+    },
+    {
+      "query": "page=1&limit=50&minimum_rating=7&sort_by=rating&order_by=desc",
+      "movieCount": 8,
+      "movies": [
+        24,
+        80691,
+        40617,
+        28,
+        23,
+        29,
+        38746,
+        38982
+      ]
+    },
+    {
+      "query": "page=1&limit=50&sort_by=like_count&order_by=desc",
+      "movieCount": 16,
+      "movies": [
+        40617,
+        38698,
+        24,
+        39166,
+        38982,
+        38746,
+        29,
+        28,
+        59406,
+        23,
+        38130,
+        26977,
+        80691,
+        80689,
+        80688,
+        80687
+      ]
+    },
+    {
+      "query": "page=1&limit=50&genre=sci-fi&sort_by=download_count&order_by=desc",
+      "movieCount": 6,
+      "movies": [
+        40617,
+        24,
+        38698,
+        38746,
+        38982,
+        39166
+      ]
+    },
+    {
+      "query": "page=2&limit=50&quality=1080p&minimum_rating=7&genre=action&sort_by=seeds&order_by=asc",
+      "movieCount": 51,
+      "movies": [
+        29
+      ]
+    },
+    {
+      "query": "page=1&limit=50&query_term=matrix&sort_by=date_added&order_by=desc",
+      "movieCount": 4,
+      "movies": [
+        59406,
+        38698,
+        38130,
+        26977
+      ]
+    },
+    {
+      "query": "page=1&limit=50&query_term=tt10838180&sort_by=date_added&order_by=desc",
+      "movieCount": 1,
+      "movies": [
+        38698
+      ]
+    },
+    {
+      "query": "page=1&limit=50&query_term=zxqvbnmlkjhg&sort_by=date_added&order_by=desc",
+      "movieCount": 0,
+      "movies": []
+    }
+  ],
+  "showPages": [
+    {
+      "query": "page=1&limit=50",
+      "torrentsCount": 24,
+      "torrents": [
+        2600110,
+        2600109,
+        2600108,
+        2600107,
+        2600106,
+        2600105,
+        2600104,
+        2600103,
+        2600102,
+        2600101,
+        2600100,
+        2600099,
+        2600098,
+        2600097,
+        2600096,
+        2600095,
+        2600094,
+        2600093,
+        2600092,
+        2600091,
+        2600090,
+        2600089,
+        2600088,
+        2600087
+      ]
+    },
+    {
+      "query": "page=2&limit=50",
+      "torrentsCount": 24,
+      "torrents": []
+    },
+    {
+      "query": "page=1&limit=50&imdb_id=0910001",
+      "imdbId": "0910001",
+      "torrentsCount": 6,
+      "torrents": [
+        2600090,
+        2600089,
+        2600088,
+        2600087,
+        2600086,
+        2600085
+      ]
+    },
+    {
+      "query": "page=2&limit=50&imdb_id=0910001",
+      "imdbId": "0910001",
+      "torrentsCount": 6,
+      "torrents": []
+    }
+  ],
+  "torrents": [
+    {
+      "id": 2600090,
+      "hash": "0000000000000000000000000000000000000000",
+      "filename": "Lantern.Street.S02E02.1080p.WEB.h264-EXAMPLE[EZTVx.to].mkv",
+      "episode_url": "https://eztvx.to/ep/2600090/lantern-street-s02e02-1080p/",
+      "torrent_url": "https://example.invalid/t.torrent",
+      "magnet_url": "https://example.invalid/m",
+      "title": "Lantern Street S02E02 1080p WEB h264-EXAMPLE EZTV",
+      "imdb_id": "0910001",
+      "season": "2",
+      "episode": "2",
+      "small_screenshot": "//artwork.example.org/eztv/lantern-street-s02e02-1080p.jpg",
+      "large_screenshot": "//artwork.example.org/eztv/lantern-street-s02e02-1080p-large.jpg",
+      "seeds": 210,
+      "peers": 34,
+      "date_released_unix": 1766378400,
+      "size_bytes": "1879048192"
+    },
+    {
+      "id": 2600089,
+      "hash": "0000000000000000000000000000000000000000",
+      "filename": "Lantern.Street.S02E01.1080p.WEB.h264-EXAMPLE[EZTVx.to].mkv",
+      "episode_url": "https://eztvx.to/ep/2600089/lantern-street-s02e01-1080p/",
+      "torrent_url": "https://example.invalid/t.torrent",
+      "magnet_url": "https://example.invalid/m",
+      "title": "Lantern Street S02E01 1080p WEB h264-EXAMPLE EZTV",
+      "imdb_id": "0910001",
+      "season": "2",
+      "episode": "1",
+      "small_screenshot": "//artwork.example.org/eztv/lantern-street-s02e01-1080p.jpg",
+      "large_screenshot": "//artwork.example.org/eztv/lantern-street-s02e01-1080p-large.jpg",
+      "seeds": 180,
+      "peers": 22,
+      "date_released_unix": 1765773600,
+      "size_bytes": "1825361100"
+    },
+    {
+      "id": 2600088,
+      "hash": "0000000000000000000000000000000000000000",
+      "filename": "Lantern.Street.S02E01.720p.WEB.h264-EXAMPLE[EZTVx.to].mkv",
+      "episode_url": "https://eztvx.to/ep/2600088/lantern-street-s02e01-720p/",
+      "torrent_url": "https://example.invalid/t.torrent",
+      "magnet_url": "https://example.invalid/m",
+      "title": "Lantern Street S02E01 720p WEB h264-EXAMPLE EZTV",
+      "imdb_id": "0910001",
+      "season": "2",
+      "episode": "1",
+      "small_screenshot": "//artwork.example.org/eztv/lantern-street-s02e01-720p.jpg",
+      "large_screenshot": "//artwork.example.org/eztv/lantern-street-s02e01-720p-large.jpg",
+      "seeds": 95,
+      "peers": 12,
+      "date_released_unix": 1765773000,
+      "size_bytes": "943718400"
+    },
+    {
+      "id": 2600087,
+      "hash": "0000000000000000000000000000000000000000",
+      "filename": "Lantern.Street.S01E02.720p.WEB.h264-EXAMPLE[EZTVx.to].mkv",
+      "episode_url": "https://eztvx.to/ep/2600087/lantern-street-s01e02-720p/",
+      "torrent_url": "https://example.invalid/t.torrent",
+      "magnet_url": "https://example.invalid/m",
+      "title": "Lantern Street S01E02 720p WEB h264-EXAMPLE EZTV",
+      "imdb_id": "0910001",
+      "season": "1",
+      "episode": "2",
+      "small_screenshot": "//artwork.example.org/eztv/lantern-street-s01e02-720p.jpg",
+      "large_screenshot": "//artwork.example.org/eztv/lantern-street-s01e02-720p-large.jpg",
+      "seeds": 40,
+      "peers": 6,
+      "date_released_unix": 1734318000,
+      "size_bytes": "891289600"
+    },
+    {
+      "id": 2600086,
+      "hash": "0000000000000000000000000000000000000000",
+      "filename": "Lantern.Street.S01E01.1080p.WEB.h264-EXAMPLE[EZTVx.to].mkv",
+      "episode_url": "https://eztvx.to/ep/2600086/lantern-street-s01e01-1080p/",
+      "torrent_url": "https://example.invalid/t.torrent",
+      "magnet_url": "https://example.invalid/m",
+      "title": "Lantern Street S01E01 1080p WEB h264-EXAMPLE EZTV",
+      "imdb_id": "0910001",
+      "season": "1",
+      "episode": "1",
+      "small_screenshot": "//artwork.example.org/eztv/lantern-street-s01e01-1080p.jpg",
+      "large_screenshot": "//artwork.example.org/eztv/lantern-street-s01e01-1080p-large.jpg",
+      "seeds": 66,
+      "peers": 9,
+      "date_released_unix": 1733713200,
+      "size_bytes": "1717986918"
+    },
+    {
+      "id": 2600085,
+      "hash": "0000000000000000000000000000000000000000",
+      "filename": "Lantern.Street.S00E00.1080p.WEB.h264-EXAMPLE[EZTVx.to].mkv",
+      "episode_url": "https://eztvx.to/ep/2600085/lantern-street-s00e00-1080p/",
+      "torrent_url": "https://example.invalid/t.torrent",
+      "magnet_url": "https://example.invalid/m",
+      "title": "Lantern Street S00E00 1080p WEB h264-EXAMPLE EZTV",
+      "imdb_id": "0910001",
+      "season": "0",
+      "episode": "0",
+      "small_screenshot": "//artwork.example.org/eztv/lantern-street-s00e00-1080p.jpg",
+      "large_screenshot": "//artwork.example.org/eztv/lantern-street-s00e00-1080p-large.jpg",
+      "seeds": 14,
+      "peers": 3,
+      "date_released_unix": 1733700000,
+      "size_bytes": "524288000"
+    }
+  ]
+}

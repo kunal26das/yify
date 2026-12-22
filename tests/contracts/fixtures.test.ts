@@ -159,8 +159,12 @@ test('fixtures carry no banned strings, upstream hosts or credentials', () => {
 });
 
 test('the catalog recordings and v1 goldens may name their upstreams but carry no credential, magnet link or info hash', () => {
-  const files = CATALOG_FIXTURE_DIRS.flatMap((directory) => readdirSync(join(ROOT, directory)).filter((name) => name.endsWith('.json')).map((name) => `${directory}/${name}`));
-  assert.deepEqual(files, ['src/server/sources/fixtures/recordings.json', 'tests/contracts/v1-goldens/goldens.json']);
+  const files = CATALOG_FIXTURE_DIRS.flatMap((directory) => readdirSync(join(ROOT, directory)).filter((name) => name.endsWith('.json')).map((name) => `${directory}/${name}`)).sort();
+  assert.deepEqual(files, [
+    'src/server/sources/fixtures/loaderRecordings.json',
+    'src/server/sources/fixtures/recordings.json',
+    'tests/contracts/v1-goldens/goldens.json',
+  ]);
   const checks = [/magnet:/i, /urn:btih:/i, /\b(?!0{40}\b)[0-9a-f]{40}\b/i, /api\.themoviedb\.org/i, /api_key/i, /\b[0-9a-f]{32}\b/i, /\beyJ[A-Za-z0-9_-]{10,}/, /bearer\s+[A-Za-z0-9._~+/-]{8,}/i];
   for (const path of files) {
     const body = readFileSync(join(ROOT, path), 'utf8');
