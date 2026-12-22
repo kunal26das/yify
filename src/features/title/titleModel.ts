@@ -1,14 +1,14 @@
 import {APP_NAME} from '@/core/config/app';
-import type {MediaType, PersonKey, TitleKey} from '@/core/domain/keys';
+import type {EpisodeRelease, MovieTitle, ShowDetails, ShowSeasonSummary} from '@/core/domain/catalog';
+import type {MediaType, TitleKey} from '@/core/domain/keys';
 import {parseTitleKey} from '@/core/domain/keys';
 import type {TitleSnapshot} from '@/core/domain/library';
 import type {OfferType, Provider, RegionAvailability} from '@/core/domain/providers';
 import {OFFER_TYPES} from '@/core/domain/providers';
-import {slugify} from '@/core/domain/slug';
-import type {Episode, SeasonDetails, SeasonSummary, TitleDetails, TitleSummary} from '@/core/domain/title';
+import type {TitleSummary} from '@/core/domain/title';
 import type {ProviderMonetization} from '@/core/platform/telemetry/events';
-import type {RailItem, RailPersonItem, RailStillItem} from '@/core/ui/components/Rail';
-import {formatRating, formatRuntime, yearSpan} from '@/core/ui/format';
+import type {RailPersonItem, RailStillItem} from '@/core/ui/components/Rail';
+import {formatRuntime} from '@/core/ui/format';
 
 export interface ProviderOffer {
   provider: Provider;
@@ -26,18 +26,10 @@ export interface DetailRow {
   value: string;
 }
 
-export interface PersonLink {
-  key: PersonKey;
-  id: number;
-  slug: string;
-  name: string;
-}
-
 export interface SeasonCard {
   seasonNumber: number;
   label: string;
   meta: string;
-  posterPath: string | null;
 }
 
 export interface TitleImage {
@@ -64,18 +56,16 @@ export const TITLE_COPY = {
   loadingStreaming: 'Loading streaming options',
   overview: 'Overview',
   cast: 'Cast',
-  director: 'Director',
-  directors: 'Directors',
-  createdBy: 'Created by',
   seasons: 'Seasons',
-  specials: 'Specials',
+  otherReleases: 'Other releases',
   moreLikeThis: 'More like this',
   images: 'Images',
   details: 'Details',
-  openOnTmdb: 'Open on TMDB',
   copyLink: 'Copy link',
-  notFoundTitle: 'Title not found',
-  notFoundBody: 'It may have been removed from TMDB.',
+  movieNotFoundTitle: "We couldn't find this movie",
+  movieNotFoundBody: 'This movie is no longer available in the catalog.',
+  showNotFoundTitle: "We couldn't find this show",
+  showNotFoundBody: 'This show is no longer available in the catalog.',
   goHome: 'Go to Home',
   pageError: "Couldn't load this title",
   loadingTitle: 'Loading title',
@@ -96,10 +86,10 @@ export const TITLE_COPY = {
 } as const;
 
 export const SEASON_COPY = {
-  notFound: 'Season not found',
+  notFound: "We couldn't find this season",
+  notFoundBody: 'This season is no longer listed in the catalog.',
   error: "Couldn't load this season",
   empty: 'No episodes listed yet.',
-  notAired: 'Not yet aired.',
   picker: 'Seasons',
   loading: 'Loading episodes',
 } as const;
@@ -121,7 +111,6 @@ export const PROVIDER_MONETIZATION: Readonly<Record<OfferType, ProviderMonetizat
 };
 
 export const JUSTWATCH_URL = 'https://www.justwatch.com';
-export const TMDB_ORIGIN = 'https://www.themoviedb.org';
 export const CAST_LIMIT = 20;
 export const IMAGE_LIMIT = 20;
 export const ASIDE_SIMILAR_LIMIT = 6;
@@ -170,11 +159,6 @@ export function yearOf(value: string | null): number | null {
 export function formatDate(value: string | null): string | null {
   const date = parseIsoDate(value);
   return date === null ? null : `${date.day} ${MONTHS[date.month - 1]} ${date.year}`;
-}
-
-export function formatDayMonth(value: string | null): string | null {
-  const date = parseIsoDate(value);
-  return date === null ? null : `${date.day} ${MONTHS[date.month - 1]}`;
 }
 
 export function countLabel(count: number, one: string, many: string): string {
@@ -231,97 +215,60 @@ export function emptyAvailabilityCopy(country: string): string {
   return `Not available to stream, rent or buy in ${country} right now.`;
 }
 
-export function titleMeta(header: TitleSummary, details: TitleDetails | null): string {
-  if (details === null) return header.year === null ? '' : String(header.year);
-  if (details.type === 'movie') {
-    return [details.year === null ? null : String(details.year), formatRuntime(details.runtimeMinutes), details.certification].filter(present).join(' · ');
-  }
-  const parts = [
-    yearSpan(details.year, yearOf(details.lastAirDate)),
-    details.numberOfSeasons > 0 ? countLabel(details.numberOfSeasons, 'season', 'seasons') : null,
-    details.certification,
-  ].filter(present);
-  const next = details.nextEpisode;
-  if (next !== null) {
-    const day = formatDayMonth(next.airDate);
-    parts.push(`Next: S${next.seasonNumber} E${next.episodeNumber}${day === null ? '' : ` · ${day}`}`);
-  }
-  return parts.join(' · ');
+export function movieMeta(header: TitleSummary, movie: MovieTitle | null): string {
+  if (movie === null) return header.year === null ? '' : String(header.year);
+  return [movie.year === null ? null : String(movie.year), formatRuntime(movie.runtimeMinutes), movie.certification].filter(present).join(' · ');
 }
 
-export function detailRows(details: TitleDetails): DetailRow[] {
+export function showMeta(show: ShowDetails): string {
+  const seasons = show.seasons.filter((season) => season.season > 0).length;
+  const latest = show.latestEpisode;
+  return [
+    seasons > 0 ? countLabel(seasons, 'season', 'seasons') : null,
+    latest === null ? null : `Latest: ${episodeCode(latest)}`,
+  ].filter(present).join(' · ');
+}
+
+export function movieDetailRows(movie: MovieTitle): DetailRow[] {
   const rows: DetailRow[] = [];
-  if (details.originalTitle !== '' && details.originalTitle !== details.title) rows.push({label: 'Original title', value: details.originalTitle});
-  const language = languageName(details.originalLanguage);
-  if (language !== '') rows.push({label: 'Original language', value: language});
-  const date = formatDate(details.releaseDate);
-  if (date !== null) rows.push({label: details.type === 'movie' ? 'Release date' : 'First aired', value: date});
-  if (details.type === 'movie') {
-    const runtime = formatRuntime(details.runtimeMinutes);
-    if (runtime !== null) rows.push({label: 'Runtime', value: runtime});
-  } else if (details.numberOfEpisodes > 0) {
-    rows.push({label: 'Episodes', value: String(details.numberOfEpisodes)});
-  }
-  if (details.status !== '') rows.push({label: 'Status', value: details.status});
+  if (movie.year !== null) rows.push({label: 'Year', value: String(movie.year)});
+  const runtime = formatRuntime(movie.runtimeMinutes);
+  if (runtime !== null) rows.push({label: 'Runtime', value: runtime});
+  const language = languageName(movie.originalLanguage);
+  if (language !== '') rows.push({label: 'Language', value: language});
+  if (movie.certification !== null && movie.certification !== '') rows.push({label: 'Rated', value: movie.certification});
   return rows;
 }
 
-function personIdOf(key: PersonKey): number {
-  return Number(key.slice('person:'.length));
-}
-
-export function creditLine(details: TitleDetails): {label: string; people: PersonLink[]} | null {
-  if (details.type === 'tv') {
-    const people = details.createdBy.map((creator) => ({key: creator.personKey, id: personIdOf(creator.personKey), slug: slugify(creator.name), name: creator.name}));
-    return people.length > 0 ? {label: TITLE_COPY.createdBy, people} : null;
-  }
-  const seen = new Set<string>();
-  const people: PersonLink[] = [];
-  for (const credit of details.crew) {
-    if (credit.job !== 'Director' || seen.has(credit.personKey)) continue;
-    seen.add(credit.personKey);
-    people.push({key: credit.personKey, id: credit.personId, slug: credit.slug, name: credit.name});
-  }
-  if (people.length === 0) return null;
-  return {label: people.length === 1 ? TITLE_COPY.director : TITLE_COPY.directors, people};
-}
-
-export function castItems(details: TitleDetails): RailPersonItem[] {
-  return details.cast.slice(0, CAST_LIMIT).map((credit) => ({
+export function castItems(movie: MovieTitle): RailPersonItem[] {
+  return movie.cast.slice(0, CAST_LIMIT).map((member) => ({
     kind: 'person',
-    personId: credit.personId,
-    slug: credit.slug,
-    name: credit.name,
-    role: credit.character,
-    profilePath: credit.profilePath,
+    name: member.name,
+    role: member.character,
+    profilePath: member.profilePath,
   }));
 }
 
-export function similarItems(details: TitleDetails): RailItem[] {
-  return details.recommendations.map((title) => ({kind: 'media', media: {kind: 'title', title}}));
-}
-
 export function seasonLabel(seasonNumber: number): string {
-  return seasonNumber === 0 ? TITLE_COPY.specials : `Season ${seasonNumber}`;
+  return seasonNumber === 0 ? TITLE_COPY.otherReleases : `Season ${seasonNumber}`;
 }
 
-export function orderedSeasons(seasons: readonly SeasonSummary[]): SeasonSummary[] {
-  return [
-    ...seasons.filter((season) => season.seasonNumber > 0).sort((a, b) => a.seasonNumber - b.seasonNumber),
-    ...seasons.filter((season) => season.seasonNumber === 0),
-  ];
+export function orderedSeasons(seasons: readonly ShowSeasonSummary[]): ShowSeasonSummary[] {
+  return [...seasons].sort((a, b) => b.season - a.season);
 }
 
-export function seasonCards(seasons: readonly SeasonSummary[]): SeasonCard[] {
-  return orderedSeasons(seasons).map((season) => {
-    const year = yearOf(season.airDate);
-    const meta = [season.episodeCount > 0 ? countLabel(season.episodeCount, 'episode', 'episodes') : null, year === null ? null : String(year)].filter(present);
-    return {seasonNumber: season.seasonNumber, label: seasonLabel(season.seasonNumber), meta: meta.join(' · '), posterPath: season.posterPath};
-  });
+export function seasonCards(seasons: readonly ShowSeasonSummary[]): SeasonCard[] {
+  return orderedSeasons(seasons).map((season) => ({
+    seasonNumber: season.season,
+    label: seasonLabel(season.season),
+    meta: season.releaseCount > 0 ? countLabel(season.releaseCount, 'release', 'releases') : '',
+  }));
 }
 
-export function titleImages(title: TitleSummary): TitleImage[] {
-  return title.backdropPath === null ? [] : [{path: title.backdropPath, kind: 'backdrop'}];
+export function titleImages(movie: MovieTitle): TitleImage[] {
+  const images: TitleImage[] = movie.screenshots.slice(0, IMAGE_LIMIT).map((path) => ({path, kind: 'still'}));
+  if (images.length === 0 && movie.backdropPath !== null) images.push({path: movie.backdropPath, kind: 'backdrop'});
+  return images;
 }
 
 export function stillItems(images: readonly TitleImage[]): RailStillItem[] {
@@ -332,49 +279,46 @@ export function shareMessage(title: string, year: number | null): string {
   return year === null ? `${title} on ${APP_NAME}` : `${title} (${year}) on ${APP_NAME}`;
 }
 
-export function tmdbUrl(type: MediaType, id: number): string {
-  return `${TMDB_ORIGIN}/${type}/${id}`;
-}
-
 export function overviewLimit(windowClass: 'compact' | 'medium' | 'expanded' | null, lines: number): number {
   const perLine = windowClass === 'expanded' ? 90 : windowClass === 'medium' ? 70 : 40;
   return perLine * lines;
 }
 
-export function isAired(airDate: string | null, today: string): boolean {
-  return airDate !== null && parseIsoDate(airDate) !== null && airDate.slice(0, 10) <= today;
+function pad(value: number): string {
+  return String(value).padStart(2, '0');
 }
 
-function episodeRating(episode: Episode): number | null {
-  return episode.rating !== null && episode.rating > 0 ? episode.rating : null;
+export function episodeCode(episode: Pick<EpisodeRelease, 'season' | 'episode'>): string {
+  if (episode.season === 0 && episode.episode === 0) return 'Release';
+  return `S${pad(episode.season)}E${pad(episode.episode)}`;
 }
 
-export function episodeTitle(episode: Episode): string {
-  return `${episode.episodeNumber}. ${episode.name}`;
+export function formatSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '';
+  const gigabytes = bytes / 1_000_000_000;
+  if (gigabytes >= 1) return `${gigabytes.toFixed(2)} GB`;
+  return `${Math.max(1, Math.round(bytes / 1_000_000))} MB`;
 }
 
-export function episodeMeta(episode: Episode, today: string): string {
-  if (!isAired(episode.airDate, today)) {
-    const date = formatDate(episode.airDate);
-    return date === null ? '' : `Airs ${date}`;
-  }
-  const rating = episodeRating(episode);
-  return [formatDate(episode.airDate), formatRuntime(episode.runtimeMinutes), rating === null ? null : `★ ${formatRating(rating)}`].filter(present).join(' · ');
+export function releasedOn(value: string): string | null {
+  return formatDate(value);
 }
 
-export function episodeOverview(episode: Episode, today: string): string {
-  return isAired(episode.airDate, today) ? episode.overview : SEASON_COPY.notAired;
+export function episodeMeta(episode: EpisodeRelease): string {
+  return [
+    formatSize(episode.sizeBytes),
+    countLabel(episode.seeds, 'seed', 'seeds'),
+    countLabel(episode.peers, 'peer', 'peers'),
+    releasedOn(episode.releasedAt),
+  ].filter(present).join(' · ');
 }
 
-export function episodeLabel(episode: Episode, today: string): string {
-  const rating = isAired(episode.airDate, today) ? episodeRating(episode) : null;
-  const meta = rating === null ? episodeMeta(episode, today) : [formatDate(episode.airDate), formatRuntime(episode.runtimeMinutes), `rated ${formatRating(rating)} out of 10`].filter(present).join(', ');
-  return [episodeTitle(episode), meta, episodeOverview(episode, today)].filter(present).join('. ');
+export function episodeLabel(episode: EpisodeRelease): string {
+  return [episodeCode(episode), episode.name, episodeMeta(episode)].filter(present).join('. ');
 }
 
-export function seasonSummaryLine(season: SeasonDetails): string {
-  const year = yearOf(season.airDate);
-  return [year === null ? null : String(year), countLabel(season.episodes.length, 'episode', 'episodes')].filter(present).join(' · ');
+export function seasonSummaryLine(episodes: readonly EpisodeRelease[]): string {
+  return countLabel(episodes.length, 'release', 'releases');
 }
 
 const ROUTE_ID = /^(\d{1,10})(?:-[a-z0-9-]*)?$/;

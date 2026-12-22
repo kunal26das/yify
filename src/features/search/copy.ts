@@ -3,12 +3,9 @@ export const SEARCH_COPY = {
   recent: 'Recent searches',
   clearAll: 'Clear all',
   historyCleared: 'Search history cleared',
-  trending: 'Trending this week',
-  trendingError: "Couldn't load Trending this week.",
-  peopleCleared: 'Filters cleared for people search',
   clearFilters: 'Clear filters',
   searchEmptyBody: 'Check the spelling or try fewer words.',
-  browseEmpty: 'No titles match these filters',
+  browseEmpty: 'No movies match these filters',
   loadError: "Couldn't load results",
   loadMoreError: "Couldn't load more results.",
   refreshError: "Couldn't refresh. Showing saved results.",
@@ -17,24 +14,19 @@ export const SEARCH_COPY = {
   openLibrary: 'Open Library',
   loadMore: 'Load more',
   loading: 'Loading results',
-  typeChip: 'Type',
   genreChip: 'Genre',
-  yearChip: 'Year',
+  qualityChip: 'Quality',
   ratingChip: 'Rating',
-  servicesChip: 'On my services',
   sortChip: 'Sort',
-  typeSheet: 'Type',
+  orderChip: 'Order',
   genreSheet: 'Genre',
-  yearSheet: 'Year',
-  ratingSheet: 'Rating',
+  qualitySheet: 'Quality',
+  ratingSheet: 'Minimum rating',
   sortSheet: 'Sort by',
-  anyGenre: 'Any genre',
-  anyYear: 'Any year',
-  anyRating: 'Any rating',
-  customRange: 'Custom range…',
-  from: 'From',
-  to: 'To',
-  apply: 'Apply',
+  orderSheet: 'Order',
+  anyGenre: 'All',
+  anyQuality: 'All',
+  anyRating: 'Any',
 } as const;
 
 const GROUPED = /\B(?=(\d{3})+(?!\d))/g;
@@ -49,12 +41,4 @@ export function resultCountText(count: number): string {
 
 export function searchEmptyTitle(q: string): string {
   return `No results for “${q.trim()}”`;
-}
-
-export function peopleEmptyTitle(q: string): string {
-  return `No people found for “${q.trim()}”`;
-}
-
-export function sortAccessibleName(option: string): string {
-  return `Sort results, currently ${option}`;
 }

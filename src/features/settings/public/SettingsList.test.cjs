@@ -12,7 +12,9 @@ function pressable(root, label) {
   return root.findAll((node) => node.type === 'Pressable' && texts(node).includes(label)).at(-1);
 }
 
-function loadList({session = SIGNED_OUT, status = 'free', ads = true, services = [8, 119], versionCode = 116} = {}) {
+const DEFAULT_BROWSE = {genre: null, quality: null, minimumRating: 0, sort: 'date_added', order: 'desc'};
+
+function loadList({session = SIGNED_OUT, status = 'free', ads = true, services = [8, 119], versionCode = 116, browseDefaults = DEFAULT_BROWSE} = {}) {
   const kit = createKit();
   const openPaywall = spy();
   const {SettingsList} = kit.load('src/features/settings/public/SettingsList.tsx', {
@@ -20,6 +22,7 @@ function loadList({session = SIGNED_OUT, status = 'free', ads = true, services =
     '@/features/monetization/public/plus': {usePlus: () => ({status, entitlement: {billingIssue: false}, ensureKnown: async () => status, openPaywall})},
     '../platform/capabilities': {SHOWS_IN_APP_ADS: ads},
     './region': {useEffectiveRegion: () => 'IN'},
+    './preferences': {usePreferences: (select) => select({browseDefaults})},
     './streaming': {useRegions: () => ({regions: REGIONS, status: 'success', retry: () => undefined}), useMyServices: () => services},
     'expo-constants': {__esModule: true, default: {expoConfig: {android: {versionCode}}}},
   });
@@ -30,11 +33,11 @@ test('the signed-out Android list has the B4.11 groups and rows', () => {
   const {kit, SettingsList, openPaywall} = loadList();
   const view = render(React.createElement(SettingsList));
   const lines = texts(view.root);
-  for (const line of ['Settings', 'Appearance', 'Region and services', 'India · 2 services', 'Privacy', 'Ads', 'Ad-free with Plus', 'About', `About ${APP_NAME}`, 'Version 2.0.0 (116)']) {
+  for (const line of ['Settings', 'Appearance', 'Browse defaults', 'Default', 'Region and services', 'India · 2 services', 'Privacy', 'Ads', 'Ad-free with Plus', 'About', `About ${APP_NAME}`, 'Version 2.0.0 (116)']) {
     assert.ok(lines.includes(line), line);
   }
   assert.equal(lines.includes('Account'), false);
-  for (const [label, href] of [['Appearance', '/settings/appearance'], ['Region and services', '/settings/streaming'], ['Privacy', '/settings/privacy'], [`About ${APP_NAME}`, '/settings/about']]) {
+  for (const [label, href] of [['Appearance', '/settings/appearance'], ['Browse defaults', '/settings/browse'], ['Region and services', '/settings/streaming'], ['Privacy', '/settings/privacy'], [`About ${APP_NAME}`, '/settings/about']]) {
     act(() => pressable(view.root, label).props.onPress({}));
     assert.deepEqual(kit.router.push.calls.at(-1), [href]);
   }
@@ -68,4 +71,17 @@ test('the version row drops the build when there is none', () => {
   const view = render(React.createElement(SettingsList));
   assert.ok(texts(view.root).includes('Version 2.0.0'));
   view.unmount();
+});
+
+test('the Browse defaults row summarises the saved defaults the way v1 did', () => {
+  for (const [browseDefaults, summary] of [
+    [{...DEFAULT_BROWSE, sort: 'seeds'}, 'Seeds'],
+    [{...DEFAULT_BROWSE, genre: 'sci-fi'}, 'Sci-Fi'],
+    [{...DEFAULT_BROWSE, quality: '2160p', minimumRating: 7}, '2 changed'],
+  ]) {
+    const {SettingsList} = loadList({browseDefaults});
+    const view = render(React.createElement(SettingsList));
+    assert.ok(texts(view.root).includes(summary), summary);
+    view.unmount();
+  }
 });

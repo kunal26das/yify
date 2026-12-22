@@ -13,7 +13,6 @@ export function screenNameForSegments(segments: readonly string[]): ScreenName |
     if (second === 'tv') return 'title_tv';
     return null;
   }
-  if (first === 'person') return 'person';
   if (first === 'library' || first === 'list') return 'library';
   if (first === 'search' || first === 'you' || first === 'plus' || first === 'settings') return first;
   return null;

@@ -7,8 +7,8 @@ test('a rating renders a star glyph and one decimal, named for screen readers', 
   const {RatingBadge} = kit.load('src/core/ui/components/RatingBadge.tsx');
   const view = render(React.createElement(RatingBadge, {value: 7.84, votes: 1200}));
   const [badge] = hosts(view.root, 'View').filter((node) => node.props.role === 'img');
-  assert.equal(badge.props['aria-label'], 'Rated 7.8 out of 10 on TMDB');
-  assert.deepEqual(texts(view.root), ['7.8']);
+  assert.equal(badge.props['aria-label'], 'Rated 7.8 out of 10');
+  assert.deepEqual(texts(view.root), ['7.8/10']);
   const [star] = hosts(view.root, 'Glyph');
   assert.equal(star.props.name, 'star');
   assert.equal(star.props.fontName, 'YifyIconsFilled');
@@ -26,7 +26,8 @@ test('ratings are hidden without a value or with fewer than ten votes', () => {
 test('a rating with no vote count, as catalog ratings come, shows without the vote threshold', () => {
   const kit = createKit();
   const {RatingBadge, isRatingShown} = kit.load('src/core/ui/components/RatingBadge.tsx');
-  assert.deepEqual(texts(render(React.createElement(RatingBadge, {value: 8.4, votes: null})).root), ['8.4']);
+  assert.deepEqual(texts(render(React.createElement(RatingBadge, {value: 8.4, votes: null})).root), ['8.4/10']);
+  assert.deepEqual(texts(render(React.createElement(RatingBadge, {value: 8.4})).root), ['8.4/10']);
   assert.equal(isRatingShown(8.4, null), true);
   assert.equal(isRatingShown(0, null), false);
   assert.equal(isRatingShown(null, null), false);

@@ -1,47 +1,34 @@
 import {normalizeSearchQuery} from '@/core/api/endpoints';
-import type {MediaType, PersonKey, TitleKey} from '@/core/domain/keys';
-import type {OfferType, RegionCode} from '@/core/domain/providers';
-import type {DiscoverParams, DiscoverSort, SearchType} from '@/core/domain/search';
+import type {CatalogFilters} from '@/core/domain/catalog';
+import type {TitleKey} from '@/core/domain/keys';
+import type {RegionCode} from '@/core/domain/providers';
 
-export interface CanonicalDiscover {
-  type: MediaType;
-  genres?: number[];
-  providers?: number[];
-  monetization?: OfferType[];
-  region?: RegionCode;
-  sort?: DiscoverSort;
-  yearFrom?: number;
-  yearTo?: number;
-  ratingMin?: number;
-  language?: string;
+export interface CanonicalFilters {
+  genre?: string;
+  quality?: string;
+  rating?: number;
+  sort?: string;
+  order?: string;
 }
 
-function sortedNumbers(values: readonly number[]): number[] {
-  return [...new Set(values)].sort((a, b) => a - b);
-}
-
-export function canonicalDiscover(params: DiscoverParams): CanonicalDiscover {
-  const canonical: CanonicalDiscover = {type: params.type};
-  if (params.genres.length) canonical.genres = sortedNumbers(params.genres);
-  if (params.providers.length) canonical.providers = sortedNumbers(params.providers);
-  if (params.monetization.length) canonical.monetization = [...new Set(params.monetization)].sort();
-  if ((params.providers.length || params.monetization.length) && params.region !== null) canonical.region = params.region;
-  if (params.sort !== 'popular') canonical.sort = params.sort;
-  if (params.yearFrom !== null) canonical.yearFrom = params.yearFrom;
-  if (params.yearTo !== null) canonical.yearTo = params.yearTo;
-  if (params.ratingMin !== null) canonical.ratingMin = params.ratingMin;
-  if (params.language !== null) canonical.language = params.language;
+export function canonicalFilters(filters: CatalogFilters): CanonicalFilters {
+  const canonical: CanonicalFilters = {};
+  if (filters.genre !== null) canonical.genre = filters.genre;
+  if (filters.quality !== null) canonical.quality = filters.quality;
+  if (filters.minimumRating > 0) canonical.rating = filters.minimumRating;
+  if (filters.sort !== 'date_added') canonical.sort = filters.sort;
+  if (filters.order !== 'desc') canonical.order = filters.order;
   return canonical;
 }
 
 export const queryKeys = {
-  home: (region: RegionCode) => ['v2', 'home', region] as const,
-  discover: (params: DiscoverParams) => ['v2', 'discover', canonicalDiscover(params)] as const,
-  search: (q: string, type: SearchType) => ['v2', 'search', type, normalizeSearchQuery(q)] as const,
+  home: () => ['v2', 'home'] as const,
+  discover: (filters: CatalogFilters) => ['v2', 'discover', canonicalFilters(filters)] as const,
+  search: (q: string, filters: CatalogFilters) => ['v2', 'search', normalizeSearchQuery(q), canonicalFilters(filters)] as const,
   title: (key: TitleKey) => ['v2', 'title', key] as const,
+  releases: (key: TitleKey) => ['v2', 'releases', key] as const,
   season: (key: TitleKey, season: number) => ['v2', 'season', key, season] as const,
-  person: (key: PersonKey) => ['v2', 'person', key] as const,
-  genres: () => ['v2', 'genres'] as const,
+  shows: () => ['v2', 'shows'] as const,
   regions: () => ['v2', 'regions'] as const,
   providers: (region: RegionCode) => ['v2', 'providers', region] as const,
   availability: (region: RegionCode, key: TitleKey) => ['v2', 'availability', region, key] as const,

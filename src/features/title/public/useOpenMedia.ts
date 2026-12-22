@@ -5,7 +5,7 @@ import type {MediaCardItem} from '@/core/navigation/hrefs';
 import {mediaTarget, searchHref, titleHref} from '@/core/navigation/hrefs';
 import type {CardSurface} from '@/core/ui/components/MediaCard';
 import {openTitle} from '@/features/monetization/public/openTitle';
-import {titleQueryOptions} from './titleQuery';
+import {movieQueryOptions, showQueryOptions} from './titleQuery';
 
 export function useOpenMedia(surface: CardSurface): (item: MediaCardItem) => void {
   const router = useRouter();
@@ -16,7 +16,7 @@ export function useOpenMedia(surface: CardSurface): (item: MediaCardItem) => voi
       router.push(searchHref({q: target.title}));
       return;
     }
-    void queryClient.prefetchQuery(titleQueryOptions(target.key));
+    void (target.type === 'movie' ? queryClient.prefetchQuery(movieQueryOptions(target.key)) : queryClient.prefetchQuery(showQueryOptions(target.key)));
     openTitle(() => router.push(titleHref(target.key, target.slug)), {
       source: 'tap',
       surface,

@@ -17,7 +17,8 @@ test('routes collapse to their patterns and unknown paths are dropped', () => {
   assert.equal(sanitizeRoute('/title/movie/603-the-matrix?ref=share'), '/title/movie/[id]');
   assert.equal(sanitizeRoute('(tabs)/(home,search,library,you)/title/tv/[id]/index'), '/title/tv/[id]');
   assert.equal(sanitizeRoute('/title/tv/1399-game-of-thrones/season/1'), '/title/tv/[id]/season/[season]');
-  assert.equal(sanitizeRoute('/person/6384-keanu-reeves'), '/person/[id]');
+  assert.equal(sanitizeRoute('/person/6384-keanu-reeves'), undefined);
+  assert.equal(sanitizeRoute('/settings/browse'), '/settings/browse');
   assert.equal(sanitizeRoute('/settings/privacy'), '/settings/privacy');
   assert.equal(sanitizeRoute('/library/watched?view=insights'), '/library/watched');
   assert.equal(sanitizeRoute('/list/l_abc'), '/list/[id]');
@@ -34,7 +35,7 @@ test('error events lose users, request details, extras and free text secrets', (
     server_name: 'host',
     request: {url: 'https://yify.expo.app/search?q=dune', method: 'GET', headers: {cookie: 'x'}},
     message: 'failed for kunal@example.com with Bearer abc.def token=xyz at https://yify.expo.app/search?q=dune',
-    tags: {operation: 'api.search', email: 'a@b.co', 'route.name': '/person/6384-keanu-reeves'},
+    tags: {operation: 'api.search', email: 'a@b.co', 'route.name': '/title/tv/944947/season/2'},
     exception: {values: [{type: 'Error', value: 'uid=abc', mechanism: {type: 'onerror', handled: false, data: {x: 1}}, stacktrace: {frames: [{filename: 'app.js', vars: {secret: 1}}]}}]},
     contexts: {device: {model: 'Pixel', name: 'Kunal phone', battery_level: 50}, geo: {city: 'x'}},
   });
@@ -43,7 +44,7 @@ test('error events lose users, request details, extras and free text secrets', (
   assert.equal(event.server_name, undefined);
   assert.deepEqual(event.request, {url: 'https://yify.expo.app', method: 'GET'});
   assert.equal(event.message, 'failed for [email] with [credential] [private] at https://yify.expo.app');
-  assert.deepEqual(event.tags, {operation: 'api.search', 'route.name': '/person/[id]'});
+  assert.deepEqual(event.tags, {operation: 'api.search', 'route.name': '/title/tv/[id]/season/[season]'});
   assert.equal(event.exception?.values?.[0].value, '[private]');
   assert.equal(event.exception?.values?.[0].mechanism?.data, undefined);
   assert.equal(event.exception?.values?.[0].stacktrace?.frames?.[0].vars, undefined);

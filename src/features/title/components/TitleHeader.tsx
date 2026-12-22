@@ -1,7 +1,8 @@
 import type {JSX, ReactNode} from 'react';
 import type {LayoutChangeEvent} from 'react-native';
 import {ScrollView, StyleSheet, View} from 'react-native';
-import type {TitleDetails, TitleSummary} from '@/core/domain/title';
+import type {MovieGenre} from '@/core/domain/catalog';
+import type {TitleSummary} from '@/core/domain/title';
 import {searchHref} from '@/core/navigation/hrefs';
 import {Artwork} from '@/core/ui/components/Artwork';
 import {Chip} from '@/core/ui/components/Chip';
@@ -12,11 +13,12 @@ import {Heading, Text} from '@/core/ui/components/Text';
 import {VisuallyHidden} from '@/core/ui/components/VisuallyHidden';
 import type {WindowClass} from '@/core/ui/layout/windowClass';
 import {useTheme} from '@/core/ui/theme/useTheme';
-import {TITLE_COPY, titleMeta} from '../titleModel';
+import {TITLE_COPY} from '../titleModel';
 
 export interface TitleHeaderProps {
   header: TitleSummary | null;
-  details: TitleDetails | null;
+  meta: string;
+  genres: readonly MovieGenre[] | null | undefined;
   windowClass: WindowClass;
   contentWidth?: number;
   onBackdropLayout?: (height: number) => void;
@@ -45,8 +47,9 @@ function GenreRow({windowClass, children}: {windowClass: WindowClass; children: 
   return <View style={[styles.genres, styles.wrap, {gap: theme.space.sm}, padding]}>{children}</View>;
 }
 
-function Genres({details, windowClass}: {details: TitleDetails | null; windowClass: WindowClass}) {
-  if (details === null) {
+function Genres({genres, windowClass}: {genres: readonly MovieGenre[] | null | undefined; windowClass: WindowClass}) {
+  if (genres === undefined) return null;
+  if (genres === null) {
     return (
       <View aria-hidden>
         <GenreRow windowClass={windowClass}>
@@ -57,11 +60,13 @@ function Genres({details, windowClass}: {details: TitleDetails | null; windowCla
       </View>
     );
   }
-  if (details.genres.length === 0) return null;
+  if (genres.length === 0) return null;
   return (
     <GenreRow windowClass={windowClass}>
-      {details.genres.map((genre) => (
-        <Chip key={genre.id} kind="assist" label={genre.name} href={searchHref({type: details.type, genres: [genre.id]})}/>
+      {genres.map((genre) => (
+        genre.slug === null
+          ? <Chip key={genre.name} kind="assist" label={genre.name}/>
+          : <Chip key={genre.name} kind="assist" label={genre.name} href={searchHref({genre: genre.slug})}/>
       ))}
     </GenreRow>
   );
@@ -71,11 +76,10 @@ export function backdropHeight(windowClass: WindowClass, width: number): number 
   return Math.min(BACKDROP_MAX_HEIGHT, width / BACKDROP_ASPECT[windowClass]);
 }
 
-export function TitleHeader({header, details, windowClass, contentWidth, onBackdropLayout}: TitleHeaderProps): JSX.Element {
+export function TitleHeader({header, meta, genres, windowClass, contentWidth, onBackdropLayout}: TitleHeaderProps): JSX.Element {
   const theme = useTheme();
   const expanded = windowClass === 'expanded';
   const posterWidth = POSTER_WIDTH[windowClass];
-  const meta = header === null ? '' : titleMeta(header, details);
   const onLayout = (event: LayoutChangeEvent) => onBackdropLayout?.(event.nativeEvent.layout.height);
 
   return (
@@ -109,14 +113,14 @@ export function TitleHeader({header, details, windowClass, contentWidth, onBackd
                 <Heading level={1} variant={expanded ? 'headlineLarge' : 'headlineMedium'}>{header.title}</Heading>
                 <View style={[styles.meta, {columnGap: theme.space.md}]}>
                   {meta === '' ? null : <Text variant="bodyMedium" color="onSurfaceVariant">{meta}</Text>}
-                  <RatingBadge value={header.rating} votes={header.voteCount} size="medium"/>
+                  <RatingBadge value={header.rating} size="medium"/>
                 </View>
               </>
             )}
           </View>
         </View>
         <View style={{paddingTop: theme.space.xs}}>
-          <Genres details={details} windowClass={windowClass}/>
+          <Genres genres={genres} windowClass={windowClass}/>
         </View>
       </View>
     </View>

@@ -1,3 +1,5 @@
+import type {CatalogFilters} from './catalog';
+import {DEFAULT_CATALOG_FILTERS} from './catalog';
 import type {MyServices, RegionCode} from './providers';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
@@ -10,6 +12,7 @@ export interface Preferences {
   services: MyServices;
   recentPaused: boolean;
   trailerCaptions: boolean;
+  browseDefaults: CatalogFilters;
 }
 
 export type PreferenceStamps = Record<keyof Preferences, number>;
@@ -26,6 +29,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   services: {},
   recentPaused: false,
   trailerCaptions: false,
+  browseDefaults: DEFAULT_CATALOG_FILTERS,
 };
 
 export interface Consent {

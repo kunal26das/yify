@@ -1,20 +1,19 @@
 import {useInfiniteQuery} from '@tanstack/react-query';
 import {useMemo} from 'react';
-import type {DiscoverParams} from '@/core/domain/search';
-import type {TitleSummary} from '@/core/domain/title';
-import {canonicalDiscover} from '@/core/query/keys';
+import type {CatalogFilters, MovieSummary} from '@/core/domain/catalog';
+import {canonicalFilters} from '@/core/query/keys';
 import {discoverQueryOptions} from '@/core/query/options';
 import {useHydrated} from '@/core/ui/layout/useWindowClass';
 import type {ResultsState} from '../results';
 import {pageItems, resultsState} from '../results';
 
-function titleKeyOf(title: TitleSummary): string {
-  return title.key;
+function movieKeyOf(movie: MovieSummary): string {
+  return movie.key;
 }
 
-export function useDiscoverResults(params: DiscoverParams): ResultsState<TitleSummary> {
+export function useDiscoverResults(filters: CatalogFilters): ResultsState<MovieSummary> {
   const hydrated = useHydrated();
-  const query = useInfiniteQuery({...discoverQueryOptions(params), enabled: hydrated});
-  const items = useMemo(() => pageItems(query.data?.pages, titleKeyOf), [query.data]);
-  return resultsState(query, {key: `discover:${JSON.stringify(canonicalDiscover(params))}`, enabled: true, items});
+  const query = useInfiniteQuery({...discoverQueryOptions(filters), enabled: hydrated});
+  const items = useMemo(() => pageItems(query.data?.pages, movieKeyOf), [query.data]);
+  return resultsState(query, {key: `discover:${JSON.stringify(canonicalFilters(filters))}`, enabled: true, items});
 }

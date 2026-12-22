@@ -2,15 +2,16 @@ const assert = require('node:assert/strict');
 const {test} = require('node:test');
 const {React, act, createKit, findByProp, hosts, press, render, spy, texts} = require('../../../core/ui/testing/kit.cjs');
 
-const SHOW = require('../../../server/fixtures/v2/title.tv.1399.json').title;
-const SEASON = require('../../../server/fixtures/v2/season.tv.1399.1.json').season;
+const SHOW = require('../../../server/fixtures/v2/title.tv.910001.json').show;
+const SEASON_TWO = require('../../../server/fixtures/v2/season.tv.910001.2.json').episodes;
+const OTHER = require('../../../server/fixtures/v2/season.tv.910001.0.json').episodes;
 
 function setup(options = {}) {
   const kit = createKit({web: options.web === true});
-  const params = options.params ?? {id: '1399-game-of-thrones', season: '1'};
+  const params = options.params ?? {id: '910001', season: '2'};
   const state = {
-    show: options.show ?? {key: 'tv:1399', details: SHOW, header: SHOW, status: 'ready', availabilityStatus: 'ready', refreshFailed: false, retry: spy()},
-    season: options.season ?? {season: SEASON, status: 'ready', retry: spy()},
+    show: options.show ?? {key: 'tv:910001', details: SHOW, summary: null, status: 'ready', refreshFailed: false, retry: spy()},
+    season: options.season ?? {episodes: SEASON_TWO, status: 'ready', retry: spy()},
   };
   const requested = [];
   const pickers = [];
@@ -18,10 +19,17 @@ function setup(options = {}) {
     pickers.push(props);
     return React.createElement('SeasonPickerSheet', props);
   }
+  const artwork = kit.load('src/features/title/public/showArtwork.ts', {
+    '@tanstack/react-query': {useQueries: ({queries, combine}) => {
+      for (const query of queries) requested.push(['find', query.queryKey.at(-1)]);
+      return combine(queries.map(() => ({data: options.artwork === undefined ? undefined : {v: 2, artwork: options.artwork}})));
+    }},
+    '@/core/query/options': {findQueryOptions: (imdbId) => ({queryKey: ['v2', 'find', imdbId]})},
+  });
   const mod = kit.load('src/features/title/screens/SeasonRoute.tsx', {
     'expo-router': {...kit.mocks['expo-router'], useLocalSearchParams: () => params},
-    '../hooks/useTitle': {useTitle: (key) => {
-      requested.push(['title', key]);
+    '../hooks/useTitle': {useShow: (key) => {
+      requested.push(['show', key]);
       return state.show;
     }},
     '../hooks/useSeason': {useSeason: (key, number) => {
@@ -29,6 +37,7 @@ function setup(options = {}) {
       return state.season;
     }},
     '../components/SeasonPickerSheet': {SeasonPickerSheet: Picker},
+    '../public/showArtwork': artwork,
   });
   return {kit, mod, state, requested, pickers, element: () => React.createElement(mod.SeasonRoute)};
 }
@@ -37,93 +46,98 @@ function headings(root) {
   return hosts(root, 'Text').filter((node) => node.props.role === 'heading').map((node) => [].concat(node.props.children).join(''));
 }
 
-test('the season page titles itself by season, links back to the show and lists every episode', () => {
+test('the season page titles itself by season, links back to the show and lists every release', () => {
   const {element, requested} = setup({web: true});
   const view = render(element());
-  assert.deepEqual(requested.slice(0, 2), [['title', 'tv:1399'], ['season', 'tv:1399', 1]]);
-  assert.deepEqual(new Set(headings(view.root)), new Set(['Season 1']));
-  const pageTitle = hosts(view.root, 'View').find((node) => node.props.dataSet && node.props.dataSet.pageTitle === '');
-  assert.equal(hosts(pageTitle, 'Text')[0].props['aria-level'], 1);
-  const show = findByProp(view.root, 'href', '/title/tv/1399-game-of-thrones');
+  assert.deepEqual(requested.slice(0, 2), [['show', 'tv:910001'], ['season', 'tv:910001', 2]]);
+  assert.ok(requested.some(([kind, id]) => kind === 'find' && id === 'tt0910001'));
+  assert.deepEqual(headings(view.root), ['Season 2']);
+  assert.deepEqual(hosts(view.root, 'Text').filter((node) => node.props.role === 'heading').map((node) => node.props['aria-level']), [1]);
+  const show = findByProp(view.root, 'href', '/title/tv/910001');
   assert.equal(show.length, 1);
-  assert.ok(texts(show[0]).includes('Game of Thrones'));
+  assert.ok(texts(show[0]).includes('Lantern Street'));
   const shown = texts(view.root);
-  assert.ok(shown.includes('2011 · 10 episodes'));
-  assert.equal(findByProp(view.root, 'role', 'listitem').length, 10);
-  assert.ok(shown.includes('1. Winter Is Coming'));
-  assert.ok(shown.includes('17 Apr 2011 · 1h 2m · ★ 8.2'));
+  assert.ok(shown.includes('2 releases'));
+  assert.equal(findByProp(view.root, 'role', 'listitem').length, 2);
+  assert.ok(shown.includes('S02E02'));
+  assert.ok(shown.includes('Lantern Street S02E02 1080p WEB h264-EXAMPLE EZTV'));
+  assert.ok(shown.includes('1.88 GB · 210 seeds · 34 peers · 22 Dec 2025'));
   const [head] = hosts(view.root, 'Head');
-  assert.match(head.props.children.props.children, /^Season 1 — Game of Thrones/);
+  assert.match(head.props.children.props.children, /^Season 2 — Lantern Street/);
 });
 
-test('episode rows expand in place and announce their state', () => {
+test('each release row is one labelled group', () => {
   const {element} = setup();
   const view = render(element());
-  const [row] = findByProp(view.root, 'aria-label', '1. Winter Is Coming. 17 Apr 2011, 1h 2m, rated 8.2 out of 10. ' + SEASON.episodes[0].overview);
-  assert.equal(row.props['aria-expanded'], false);
-  const clamped = hosts(row, 'Text').filter((node) => node.props.numberOfLines === 3);
-  assert.equal(clamped.length, 1);
-  press(row);
-  const [open] = findByProp(view.root, 'aria-expanded', true);
-  assert.ok(open);
-  assert.equal(hosts(open, 'Text').filter((node) => node.props.numberOfLines === 3).length, 0);
+  const [row] = findByProp(view.root, 'aria-label', 'S02E02. Lantern Street S02E02 1080p WEB h264-EXAMPLE EZTV. 1.88 GB · 210 seeds · 34 peers · 22 Dec 2025');
+  assert.equal(row.props.role, 'group');
+});
+
+test('season 0 is Other releases and its rows read Release', () => {
+  const {element} = setup({params: {id: '910001-lantern-street', season: '0'}, season: {episodes: OTHER, status: 'ready', retry: spy()}});
+  const view = render(element());
+  assert.deepEqual(new Set(headings(view.root)), new Set(['Other releases']));
+  const shown = texts(view.root);
+  assert.ok(shown.includes('Release'));
+  assert.ok(shown.includes('1 release'));
+  assert.equal(findByProp(view.root, 'aria-label', 'Other releases. Change season').length, 1);
 });
 
 test('the season chip opens the picker and choosing another season replaces the route', () => {
   const {element, pickers, kit} = setup();
   const view = render(element());
-  const [chip] = findByProp(view.root, 'aria-label', 'Season 1. Change season');
+  const [chip] = findByProp(view.root, 'aria-label', 'Season 2. Change season');
   assert.equal(pickers.at(-1).open, false);
   press(chip);
   assert.equal(pickers.at(-1).open, true);
-  assert.equal(pickers.at(-1).current, 1);
-  assert.equal(pickers.at(-1).seasons.length, 9);
-  act(() => pickers.at(-1).onSelect(1));
+  assert.equal(pickers.at(-1).current, 2);
+  assert.equal(pickers.at(-1).seasons.length, 3);
+  act(() => pickers.at(-1).onSelect(2));
   assert.deepEqual(kit.router.replace.calls, []);
   press(chip);
   act(() => pickers.at(-1).onSelect(0));
-  assert.deepEqual(kit.router.replace.calls, [['/title/tv/1399-game-of-thrones/season/0']]);
+  assert.deepEqual(kit.router.replace.calls, [['/title/tv/910001/season/0']]);
   assert.equal(pickers.at(-1).open, false);
 });
 
-test('unaired episodes say when they air and hide their overview', () => {
-  const future = {...SEASON, episodes: [{...SEASON.episodes[0], airDate: '2999-01-02', overview: 'A spoiler.'}]};
-  const {element} = setup({season: {season: future, status: 'ready', retry: spy()}});
+test('a TMDB name replaces the EZTV name when the find lookup has one', () => {
+  const {element} = setup({web: true, artwork: {title: 'Lantern Street (US)', overview: '', posterPath: null, backdropPath: null, rating: null}});
   const view = render(element());
-  const shown = texts(view.root);
-  assert.ok(shown.includes('Airs 2 Jan 2999'));
-  assert.ok(shown.includes('Not yet aired.'));
-  assert.equal(shown.includes('A spoiler.'), false);
+  assert.ok(texts(findByProp(view.root, 'href', '/title/tv/910001')[0]).includes('Lantern Street (US)'));
 });
 
-test('a season with no episodes says so, and loading shows busy skeletons', () => {
-  const empty = setup({season: {season: {...SEASON, episodes: []}, status: 'ready', retry: spy()}});
+test('a season with no releases says so, and loading shows busy skeletons', () => {
+  const empty = setup({season: {episodes: [], status: 'ready', retry: spy()}});
   assert.ok(texts(render(empty.element()).root).includes('No episodes listed yet.'));
-  const loading = setup({season: {season: null, status: 'loading', retry: spy()}});
+  const loading = setup({season: {episodes: null, status: 'loading', retry: spy()}});
   const view = render(loading.element());
   assert.ok(findByProp(view.root, 'aria-busy', true).length >= 1);
   assert.ok(texts(view.root).includes('Loading episodes'));
 });
 
-test('bad route params and a missing season show Season not found; a failed load offers Try again', () => {
-  for (const params of [{id: '1399', season: 'one'}, {id: 'abc', season: '1'}, {id: '1399', season: '1000'}]) {
+test('bad route params and a missing season show the not-found page once; a failed load offers Try again', () => {
+  for (const params of [{id: '910001', season: 'one'}, {id: 'abc', season: '1'}, {id: '910001', season: '1000'}]) {
     const {element, requested} = setup({params});
-    assert.ok(texts(render(element()).root).includes('Season not found'), JSON.stringify(params));
+    const shown = texts(render(element()).root);
+    assert.equal(shown.filter((line) => line === "We couldn't find this season").length, 1, JSON.stringify(params));
+    assert.ok(shown.includes('This season is no longer listed in the catalog.'));
     assert.deepEqual(requested, []);
   }
-  const missing = setup({season: {season: null, status: 'not_found', retry: spy()}});
-  assert.ok(texts(render(missing.element()).root).includes('Season not found'));
-  const failed = setup({season: {season: null, status: 'error', retry: spy()}});
+  const missing = setup({season: {episodes: null, status: 'not_found', retry: spy()}});
+  assert.ok(texts(render(missing.element()).root).includes("We couldn't find this season"));
+  const failed = setup({season: {episodes: null, status: 'error', retry: spy()}});
   const view = render(failed.element());
   assert.ok(texts(view.root).includes("Couldn't load this season"));
   press(hosts(view.root, 'Pressable').find((node) => texts(node).includes('Try again')));
   assert.equal(failed.state.season.retry.calls.length, 1);
 });
 
-test('before the show loads the page keeps the route slug for the season links', () => {
-  const pending = {key: 'tv:1399', details: null, header: null, status: 'loading', availabilityStatus: 'loading', refreshFailed: false, retry: spy()};
-  const {element, pickers} = setup({show: pending, params: {id: '1399-game-of-thrones', season: '2'}});
+test('before the show loads there is no show link and the picker has no seasons', () => {
+  const pending = {key: 'tv:910001', details: null, summary: null, status: 'loading', refreshFailed: false, retry: spy()};
+  const {element, pickers} = setup({web: true, show: pending, params: {id: '910001', season: '1'}});
   const view = render(element());
-  assert.deepEqual(headings(view.root), ['Season 2']);
+  assert.deepEqual(headings(view.root), ['Season 1']);
+  assert.equal(findByProp(view.root, 'href', '/title/tv/910001').length, 0);
+  assert.equal(texts(view.root).includes('Lantern Street'), false);
   assert.equal(pickers.at(-1).seasons.length, 0);
 });

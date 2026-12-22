@@ -43,8 +43,8 @@ function setup(initial) {
 }
 
 test('URL state is the codec parse of the route params', () => {
-  const screen = setup({q: 'dune', type: 'movie', page: '2', sort: null, genres: ['18', '80']});
-  assert.deepEqual(screen.latest().state, {...DEFAULT_SEARCH_URL_STATE, q: 'dune', type: 'movie', genres: [18, 80]});
+  const screen = setup({q: 'dune', genre: 'drama', page: '2', sort: null, quality: ['2160p', '720p']});
+  assert.deepEqual(screen.latest().state, {...DEFAULT_SEARCH_URL_STATE, q: 'dune', genre: 'drama', quality: '2160p'});
   screen.unmount();
 });
 
@@ -56,27 +56,23 @@ test('the state and commit keep their identity until a codec param changes', () 
   assert.equal(screen.seen.length, 3);
   assert.equal(screen.latest(), first);
   assert.equal(screen.latest().state, first.state);
-  screen.navigate({q: 'dune', type: 'tv'});
+  screen.navigate({q: 'dune', genre: 'western'});
   assert.notEqual(screen.latest().state, first.state);
   assert.equal(screen.latest().commit, first.commit);
-  assert.equal(screen.latest().state.type, 'tv');
+  assert.equal(screen.latest().state.genre, 'western');
   screen.unmount();
 });
 
 test('commit writes every codec key through the screen navigation and clears defaults', () => {
-  const screen = setup({q: 'dune', type: 'tv', sort: 'rating'});
-  act(() => screen.latest().commit({...screen.latest().state, q: '', type: 'all', genres: [18], sort: 'popular'}));
+  const screen = setup({q: 'dune', quality: '720p', sort: 'rating'});
+  act(() => screen.latest().commit({...screen.latest().state, q: '', quality: null, genre: 'drama', sort: null, rating: 7}));
   assert.deepEqual(screen.writes, [{
     q: undefined,
-    type: undefined,
-    genres: '18',
-    providers: undefined,
-    monetization: undefined,
+    genre: 'drama',
+    quality: undefined,
+    rating: '7',
     sort: undefined,
-    year_from: undefined,
-    year_to: undefined,
-    rating_min: undefined,
-    lang: undefined,
+    order: undefined,
   }]);
   assert.deepEqual(Object.keys(screen.writes[0]), [...searchUrlCodec.keys]);
   screen.unmount();

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import type {MovieDetails, TitleDetails, TitleSummary, TvDetails} from '@/core/domain/title';
+import type {MovieSummary, MovieTitle} from '@/core/domain/catalog';
 import {featuredMetaParts} from './featuredMeta';
 
-function summary(type: 'movie' | 'tv', id: number, year: number | null): TitleSummary {
+function summary(id: number, year: number | null): MovieSummary {
   return {
-    key: `${type}:${id}`,
-    type,
+    key: `movie:${id}`,
+    type: 'movie',
     id,
     slug: 'slug',
     title: 'Title',
@@ -17,36 +17,25 @@ function summary(type: 'movie' | 'tv', id: number, year: number | null): TitleSu
     posterPath: null,
     backdropPath: null,
     rating: 8.2,
-    voteCount: 1000,
-    genreIds: [],
+    voteCount: null,
+    genres: [],
     originalLanguage: 'en',
   };
 }
 
-function movieDetails(base: TitleSummary, runtimeMinutes: number | null, certification: string | null): MovieDetails {
-  return {...base, type: 'movie', runtimeMinutes, certification} as MovieDetails;
+function details(base: MovieSummary, runtimeMinutes: number | null, certification: string | null): MovieTitle {
+  return {
+    ...base, posterLargePath: null, runtimeMinutes, certification, imdbId: null, downloadCount: null, trailer: null,
+    screenshots: [], cast: [], recommendations: [],
+  };
 }
 
-function tvDetails(base: TitleSummary, patch: Pick<TvDetails, 'inProduction' | 'status' | 'lastAirDate'>): TvDetails {
-  return {...base, type: 'tv', ...patch} as TvDetails;
-}
-
-test('a movie shows year, runtime and certification once details arrive', () => {
-  const dune = summary('movie', 693134, 2024);
-  assert.deepEqual(featuredMetaParts(dune, null), ['2024']);
-  assert.deepEqual(featuredMetaParts(dune, movieDetails(dune, 166, 'PG-13')), ['2024', '2h 46m', 'PG-13']);
-  assert.deepEqual(featuredMetaParts(dune, movieDetails(dune, null, null)), ['2024']);
-  const other: TitleDetails = movieDetails(summary('movie', 1, 1999), 136, 'R');
-  assert.deepEqual(featuredMetaParts(dune, other), ['2024']);
-  assert.deepEqual(featuredMetaParts(summary('movie', 2, null), null), []);
-});
-
-test('a TV show shows an open year range while it runs, then its span', () => {
-  const show = summary('tv', 1399, 2019);
-  assert.deepEqual(featuredMetaParts(show, null), ['2019', 'TV']);
-  assert.deepEqual(featuredMetaParts(show, tvDetails(show, {inProduction: true, status: 'Returning Series', lastAirDate: '2025-05-01'})), ['2019–', 'TV']);
-  assert.deepEqual(featuredMetaParts(show, tvDetails(show, {inProduction: false, status: 'Returning Series', lastAirDate: '2025-05-01'})), ['2019–', 'TV']);
-  assert.deepEqual(featuredMetaParts(show, tvDetails(show, {inProduction: false, status: 'Ended', lastAirDate: '2023-04-10'})), ['2019–2023', 'TV']);
-  assert.deepEqual(featuredMetaParts(show, tvDetails(show, {inProduction: false, status: 'Ended', lastAirDate: '2019-06-01'})), ['2019', 'TV']);
-  assert.deepEqual(featuredMetaParts(summary('tv', 7, null), null), ['TV']);
+test('a movie shows year, runtime and certification once its details arrive', () => {
+  const resurrections = summary(38698, 2021);
+  assert.deepEqual(featuredMetaParts(resurrections, null), ['2021']);
+  assert.deepEqual(featuredMetaParts(resurrections, details(resurrections, 148, 'R')), ['2021', '2h 28m', 'R']);
+  assert.deepEqual(featuredMetaParts(resurrections, details(resurrections, null, null)), ['2021']);
+  assert.deepEqual(featuredMetaParts(resurrections, details(resurrections, 0, '')), ['2021']);
+  assert.deepEqual(featuredMetaParts(resurrections, details(summary(1, 1999), 136, 'R')), ['2021']);
+  assert.deepEqual(featuredMetaParts(summary(2, null), null), []);
 });

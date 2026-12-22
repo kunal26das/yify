@@ -2,34 +2,39 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {APP_NAME} from '@/core/config/app';
-import type {Episode, MovieDetails, TvDetails} from '@/core/domain/title';
+import type {EpisodeRelease, MovieTitle, ShowDetails} from '@/core/domain/catalog';
 import type {RegionAvailability} from '@/core/domain/providers';
 import {
   castItems,
-  creditLine,
-  detailRows,
   emptyAvailabilityCopy,
+  episodeCode,
   episodeLabel,
   episodeMeta,
-  episodeOverview,
-  isAired,
+  formatSize,
+  movieDetailRows,
+  movieMeta,
   parseSeasonNumber,
   providerRows,
+  routeTitleKey,
   seasonCards,
+  seasonLabel,
+  seasonSummaryLine,
   shareMessage,
+  showMeta,
   slugFromRouteId,
   stillItems,
+  TITLE_COPY,
   titleImages,
-  titleMeta,
-  tmdbUrl,
 } from './titleModel';
 
-function fixture<T>(name: string): T {
-  return JSON.parse(readFileSync(new URL(`../../server/fixtures/v2/${name}.json`, import.meta.url), 'utf8')).title as T;
+function fixture<T>(name: string, field: string): T {
+  return JSON.parse(readFileSync(new URL(`../../server/fixtures/v2/${name}.json`, import.meta.url), 'utf8'))[field] as T;
 }
 
-const movie = fixture<MovieDetails>('title.movie.603');
-const show = fixture<TvDetails>('title.tv.1399');
+const movie = fixture<MovieTitle>('title.movie.38698', 'title');
+const show = fixture<ShowDetails>('title.tv.910001', 'show');
+const seasonTwo = fixture<EpisodeRelease[]>('season.tv.910001.2', 'episodes');
+const otherReleases = fixture<EpisodeRelease[]>('season.tv.910001.0', 'episodes');
 
 function provider(id: number, name: string) {
   return {id, name, logoPath: null, priority: id};
@@ -60,97 +65,91 @@ test('provider rows follow Stream, Free, With ads, Rent, Buy, omit empty rows an
   assert.equal(emptyAvailabilityCopy('India'), 'Not available to stream, rent or buy in India right now.');
 });
 
-test('the meta line shows each fact once: movie year, runtime and certification; TV span, seasons and next episode', () => {
-  assert.equal(titleMeta(movie, movie), '1999 · 2h 16m · R');
-  assert.equal(titleMeta(show, show), '2011–2019 · 8 seasons · TV-MA');
-  const next = {...show, nextEpisode: {seasonNumber: 2, episodeNumber: 3, name: 'Next', airDate: '2026-12-12'}};
-  assert.equal(titleMeta(next, next), '2011–2019 · 8 seasons · TV-MA · Next: S2 E3 · 12 Dec');
-  assert.equal(titleMeta(movie, null), '1999');
+test('the movie meta line shows the YTS year, runtime and rating once, and only the year before details load', () => {
+  assert.equal(movieMeta(movie, movie), '2021 · 2h 28m · TV-PG');
+  assert.equal(movieMeta(movie, null), '2021');
+  assert.equal(movieMeta({...movie, year: null}, null), '');
+  assert.equal(movieMeta(movie, {...movie, runtimeMinutes: null, certification: null}), '2021');
 });
 
-test('details rows follow B4.4 and skip the original title when it matches', () => {
-  assert.deepEqual(detailRows(movie), [
-    {label: 'Original language', value: 'English'},
-    {label: 'Release date', value: '31 Mar 1999'},
-    {label: 'Runtime', value: '2h 16m'},
-    {label: 'Status', value: 'Released'},
+test('the show meta line counts real seasons and names the latest release', () => {
+  assert.equal(showMeta(show), '2 seasons · Latest: S02E02');
+  assert.equal(showMeta({...show, seasons: [{season: 0, releaseCount: 3}], latestEpisode: null}), '');
+  assert.equal(showMeta({...show, seasons: [{season: 1, releaseCount: 5}]}), '1 season · Latest: S02E02');
+});
+
+test('movie details list year, runtime, language and rating', () => {
+  assert.deepEqual(movieDetailRows(movie), [
+    {label: 'Year', value: '2021'},
+    {label: 'Runtime', value: '2h 28m'},
+    {label: 'Language', value: 'English'},
+    {label: 'Rated', value: 'TV-PG'},
   ]);
-  const rows = detailRows(show);
-  assert.deepEqual(rows.map((row) => row.label), ['Original language', 'First aired', 'Episodes', 'Status']);
+  assert.deepEqual(movieDetailRows({...movie, year: null, runtimeMinutes: null, originalLanguage: '', certification: null}), []);
 });
 
-test('the credit line names one or more directors, or the creators of a show, with person links', () => {
-  assert.deepEqual(creditLine(movie), {
-    label: 'Directors',
-    people: [
-      {key: 'person:9340', id: 9340, slug: 'lana-wachowski', name: 'Lana Wachowski'},
-      {key: 'person:9339', id: 9339, slug: 'lilly-wachowski', name: 'Lilly Wachowski'},
-    ],
-  });
-  const single = {...movie, crew: movie.crew.filter((credit) => credit.name === 'Lana Wachowski')};
-  assert.equal(creditLine(single)?.label, 'Director');
-  assert.deepEqual(creditLine(show), {
-    label: 'Created by',
-    people: [
-      {key: 'person:9813', id: 9813, slug: 'david-benioff', name: 'David Benioff'},
-      {key: 'person:228068', id: 228068, slug: 'd-b-weiss', name: 'D.B. Weiss'},
-    ],
-  });
-});
-
-test('cast rail items are the top 20 billed people with their characters', () => {
+test('cast rail items are the YTS cast with characters and photos, and never link to a person page', () => {
   const items = castItems(movie);
-  assert.equal(items.length, 20);
-  assert.deepEqual(items[0], {kind: 'person', personId: 6384, slug: 'keanu-reeves', name: 'Keanu Reeves', role: 'Neo', profilePath: '/8RZLOyYGsoRe9p44q3xin9QkMHv.jpg'});
+  assert.equal(items.length, movie.cast.length);
+  assert.deepEqual(items[0], {kind: 'person', name: 'Keanu Reeves', role: 'Neo / Thomas Anderson', profilePath: 'https://yts.pw/assets/images/actors/thumb/nm0000206.jpg'});
+  for (const item of items) assert.deepEqual(Object.keys(item).sort(), ['kind', 'name', 'profilePath', 'role']);
 });
 
-test('a cast credit without a person link becomes an unlinked rail item', () => {
-  const photo = 'https://images.filmhost.net/assets/images/actors/thumb/nm0005251.jpg';
-  const unlinked = {personKey: null, personId: null, slug: '', name: 'Carrie-Anne Moss', character: 'Trinity', profilePath: photo, episodeCount: null};
-  const [item] = castItems({...movie, cast: [unlinked]});
-  assert.deepEqual(item, {kind: 'person', personId: null, slug: '', name: 'Carrie-Anne Moss', role: 'Trinity', profilePath: photo});
-});
-
-test('season cards run in order with Specials last', () => {
+test('season cards run newest first, count releases, and season 0 is Other releases', () => {
   const cards = seasonCards(show.seasons);
-  assert.deepEqual(cards.map((card) => card.label), ['Season 1', 'Season 2', 'Season 3', 'Season 4', 'Season 5', 'Season 6', 'Season 7', 'Season 8', 'Specials']);
-  assert.equal(cards[0].meta, '10 episodes · 2011');
+  assert.deepEqual(cards, [
+    {seasonNumber: 2, label: 'Season 2', meta: '2 releases'},
+    {seasonNumber: 1, label: 'Season 1', meta: '2 releases'},
+    {seasonNumber: 0, label: 'Other releases', meta: '1 release'},
+  ]);
+  assert.equal(seasonLabel(0), TITLE_COPY.otherReleases);
+  assert.equal(seasonCards([{season: 3, releaseCount: 0}])[0].meta, '');
 });
 
-test('images come from the backdrop and open in a still rail', () => {
+test('images are the YTS screenshots, falling back to the backdrop, and open in a still rail', () => {
   const images = titleImages(movie);
-  assert.deepEqual(images, [{path: movie.backdropPath, kind: 'backdrop'}]);
-  assert.deepEqual(stillItems(images), [{kind: 'still', path: movie.backdropPath, index: 0}]);
-  assert.deepEqual(titleImages({...movie, backdropPath: null}), []);
+  assert.deepEqual(images.map((image) => image.kind), ['still', 'still', 'still']);
+  assert.deepEqual(stillItems(images).map((item) => [item.path, item.index]), movie.screenshots.map((path, index) => [path, index]));
+  assert.deepEqual(titleImages({...movie, screenshots: []}), [{path: movie.backdropPath, kind: 'backdrop'}]);
+  assert.deepEqual(titleImages({...movie, screenshots: [], backdropPath: null}), []);
 });
 
-test('share copy and the TMDB link follow B4.4', () => {
-  assert.equal(shareMessage('The Matrix', 1999), `The Matrix (1999) on ${APP_NAME}`);
-  assert.equal(shareMessage('Untitled', null), `Untitled on ${APP_NAME}`);
-  assert.equal(tmdbUrl('movie', 603), 'https://www.themoviedb.org/movie/603');
-  assert.equal(tmdbUrl('tv', 1399), 'https://www.themoviedb.org/tv/1399');
+test('share copy names the title and year', () => {
+  assert.equal(shareMessage('The Matrix Resurrections', 2021), `The Matrix Resurrections (2021) on ${APP_NAME}`);
+  assert.equal(shareMessage('Lantern Street', null), `Lantern Street on ${APP_NAME}`);
 });
 
-test('episode rows show date, runtime and rating once aired, and "Airs" with "Not yet aired." before', () => {
-  const aired: Episode = {id: 1, seasonNumber: 1, episodeNumber: 1, name: 'Winter Is Coming', overview: 'Jon Arryn is dead.', airDate: '2011-04-17', runtimeMinutes: 62, stillPath: null, rating: 8.24};
-  assert.equal(episodeMeta(aired, '2026-12-15'), '17 Apr 2011 · 1h 2m · ★ 8.2');
-  assert.equal(episodeOverview(aired, '2026-12-15'), 'Jon Arryn is dead.');
-  assert.equal(episodeLabel(aired, '2026-12-15'), '1. Winter Is Coming. 17 Apr 2011, 1h 2m, rated 8.2 out of 10. Jon Arryn is dead.');
-  const upcoming: Episode = {...aired, episodeNumber: 3, airDate: '2026-12-20', rating: 7.5, overview: 'Spoilers.'};
-  assert.equal(episodeMeta(upcoming, '2026-12-15'), 'Airs 20 Dec 2026');
-  assert.equal(episodeOverview(upcoming, '2026-12-15'), 'Not yet aired.');
-  assert.equal(episodeMeta({...upcoming, airDate: null}, '2026-12-15'), '');
-  assert.equal(isAired('2026-12-15', '2026-12-15'), true);
-  assert.equal(isAired(null, '2026-12-15'), false);
+test('episode rows show the release code, name, size, seeds, peers and date', () => {
+  const [latest] = seasonTwo;
+  assert.equal(episodeCode(latest), 'S02E02');
+  assert.equal(episodeCode(otherReleases[0]), 'Release');
+  assert.equal(episodeMeta(latest), '1.88 GB · 210 seeds · 34 peers · 22 Dec 2025');
+  assert.equal(episodeLabel(latest), 'S02E02. Lantern Street S02E02 1080p WEB h264-EXAMPLE EZTV. 1.88 GB · 210 seeds · 34 peers · 22 Dec 2025');
+  assert.equal(episodeMeta({...latest, sizeBytes: 0, seeds: 1, peers: 1, releasedAt: ''}), '1 seed · 1 peer');
+  assert.equal(seasonSummaryLine(seasonTwo), '2 releases');
+  assert.equal(formatSize(524_288_000), '524 MB');
+  assert.equal(formatSize(400), '1 MB');
+  assert.equal(formatSize(Number.NaN), '');
 });
 
-test('season route params accept 0–999 and the show slug comes from the route id', () => {
+test('route ids accept the YTS id or the show number with an optional slug, and refuse anything else', () => {
+  assert.equal(routeTitleKey('movie', '38698-the-matrix-resurrections'), 'movie:38698');
+  assert.equal(routeTitleKey('movie', '38698'), 'movie:38698');
+  assert.equal(routeTitleKey('tv', '910001'), 'tv:910001');
+  assert.equal(routeTitleKey('tv', ['910001-lantern-street']), 'tv:910001');
+  assert.equal(routeTitleKey('movie', '0'), null);
+  assert.equal(routeTitleKey('movie', '9999999999'), null);
+  assert.equal(routeTitleKey('movie', 'matrix'), null);
+  assert.equal(routeTitleKey('tv', undefined), null);
+});
+
+test('season route params accept 0–999 and the slug comes from the route id', () => {
   assert.equal(parseSeasonNumber('1'), 1);
   assert.equal(parseSeasonNumber('0'), 0);
   assert.equal(parseSeasonNumber(['12']), 12);
   assert.equal(parseSeasonNumber('1000'), null);
   assert.equal(parseSeasonNumber('one'), null);
   assert.equal(parseSeasonNumber(undefined), null);
-  assert.equal(slugFromRouteId('1399-game-of-thrones'), 'game-of-thrones');
-  assert.equal(slugFromRouteId('1399'), '');
+  assert.equal(slugFromRouteId('38698-the-matrix-resurrections'), 'the-matrix-resurrections');
+  assert.equal(slugFromRouteId('910001'), '');
 });

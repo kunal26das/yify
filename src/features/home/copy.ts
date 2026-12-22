@@ -9,11 +9,6 @@ export const HOME_COPY = {
   addedToWatchlist: 'Added to Watchlist',
   removedFromWatchlist: 'Removed from Watchlist',
   watchlistFull: 'Your watchlist is full (2,000 titles). Remove some titles to add more.',
-  servicesPrompt: 'Pick your streaming services to personalize this',
-  popularToggle: 'Show popular movies or TV',
-  popularMovies: 'Movies',
-  popularTv: 'TV',
-  tvMeta: 'TV',
   errorTitle: "Couldn't load Home",
   errorBody: 'Check your connection and try again.',
   offlineTitle: "You're offline",
@@ -54,14 +49,4 @@ export function homeNoticeMessage(kind: HomeNoticeKind, savedAt: number, now: nu
   const when = relativeTime(savedAt, now);
   if (kind === 'offline') return `You're offline. Showing picks from ${when}.`;
   return `${APP_NAME} can't reach its catalog right now. Showing picks from ${when}.`;
-}
-
-export function servicesSubtitle(names: readonly string[], total: number): string | null {
-  if (total <= 0 || names.length === 0) return null;
-  if (names.length === total && total <= 3) {
-    if (total === 1) return `From ${names[0]}`;
-    return `From ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-  }
-  const shown = names.slice(0, 2);
-  return `From ${shown.join(', ')} and ${total - shown.length} more`;
 }

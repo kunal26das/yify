@@ -33,7 +33,7 @@ test('a fresh device starts from the defaults with zero stamps and revision 0', 
   assert.deepEqual(store.get(), {...DEFAULT_PREFERENCES, services: {}});
   assert.deepEqual(store.access.read(), {
     rev: 0,
-    state: {values: {...DEFAULT_PREFERENCES, services: {}}, stamps: {theme: 0, accent: 0, region: 0, services: 0, recentPaused: 0, trailerCaptions: 0}},
+    state: {values: {...DEFAULT_PREFERENCES, services: {}}, stamps: {theme: 0, accent: 0, region: 0, services: 0, recentPaused: 0, trailerCaptions: 0, browseDefaults: 0}},
   });
 });
 
@@ -84,6 +84,10 @@ test('writing the current value is a no-op and invalid values are refused', () =
   assert.equal(store.set('services', {IN: [8, 119]}), true);
   assert.equal(store.set('services', {IN: [8, 119]}), false);
   assert.deepEqual(store.get().services, {IN: [8, 119]});
+  assert.equal(store.set('browseDefaults', {genre: 'anime' as never, quality: null, minimumRating: 0, sort: 'date_added', order: 'desc'}), false);
+  assert.equal(store.set('browseDefaults', {genre: 'drama', quality: null, minimumRating: 0, sort: 'seeds', order: 'desc'}), true);
+  assert.equal(store.set('browseDefaults', {genre: 'drama', quality: null, minimumRating: 0, sort: 'seeds', order: 'desc'}), false);
+  assert.deepEqual(store.get().browseDefaults, {genre: 'drama', quality: null, minimumRating: 0, sort: 'seeds', order: 'desc'});
 });
 
 test('an unknown accent id decodes to default and the other fields survive', () => {
@@ -106,7 +110,7 @@ test('sync access applies merged state, bumps the revision only when dirty, and 
   store.access.subscribe(() => notified.push(store.access.read().rev));
   const remote = {
     values: {...DEFAULT_PREFERENCES, theme: 'system' as const, region: 'GB', services: {GB: [8]}},
-    stamps: {theme: 200, accent: 0, region: 150, services: 150, recentPaused: 0, trailerCaptions: 0},
+    stamps: {theme: 200, accent: 0, region: 150, services: 150, recentPaused: 0, trailerCaptions: 0, browseDefaults: 0},
   };
   store.access.apply(remote, {dirty: false});
   assert.equal(store.access.read().rev, 1);
@@ -126,7 +130,7 @@ test('apply drops malformed fields through the shared codec instead of storing t
   const store = createPreferencesStore({kv: memoryKv()});
   store.access.apply({
     values: {...DEFAULT_PREFERENCES, accent: 'neon' as Preferences['accent'], region: 'XYZ'},
-    stamps: {theme: 1, accent: 5, region: 5, services: 0, recentPaused: 0, trailerCaptions: 0},
+    stamps: {theme: 1, accent: 5, region: 5, services: 0, recentPaused: 0, trailerCaptions: 0, browseDefaults: 0},
   }, {dirty: false});
   assert.equal(store.get().accent, 'default');
   assert.equal(store.get().region, null);

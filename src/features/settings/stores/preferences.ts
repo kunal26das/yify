@@ -28,10 +28,10 @@ export interface PreferencesStore {
   access: SyncedStoreAccess<PreferencesSectionState>;
 }
 
-export const PREFERENCE_KEYS: readonly (keyof Preferences)[] = ['theme', 'accent', 'region', 'services', 'recentPaused', 'trailerCaptions'];
+export const PREFERENCE_KEYS: readonly (keyof Preferences)[] = ['theme', 'accent', 'region', 'services', 'recentPaused', 'trailerCaptions', 'browseDefaults'];
 
 export function zeroStamps(): PreferenceStamps {
-  return {theme: 0, accent: 0, region: 0, services: 0, recentPaused: 0, trailerCaptions: 0};
+  return {theme: 0, accent: 0, region: 0, services: 0, recentPaused: 0, trailerCaptions: 0, browseDefaults: 0};
 }
 
 export function defaultPreferencesRecord(): PreferencesRecord {

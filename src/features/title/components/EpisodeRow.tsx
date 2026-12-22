@@ -1,47 +1,32 @@
 import type {JSX} from 'react';
-import {useState} from 'react';
 import {StyleSheet, View} from 'react-native';
-import type {Episode} from '@/core/domain/title';
-import {Artwork} from '@/core/ui/components/Artwork';
+import type {EpisodeRelease} from '@/core/domain/catalog';
 import {Text} from '@/core/ui/components/Text';
-import {Touchable} from '@/core/ui/components/Touchable';
 import {useTheme} from '@/core/ui/theme/useTheme';
-import {episodeLabel, episodeMeta, episodeOverview, episodeTitle} from '../titleModel';
+import {episodeCode, episodeLabel, episodeMeta} from '../titleModel';
 
 export interface EpisodeRowProps {
-  episode: Episode;
-  today: string;
+  episode: EpisodeRelease;
 }
 
-export const EPISODE_STILL_WIDTH = 120;
-export const EPISODE_OVERVIEW_LINES = 3;
-
-export function EpisodeRow({episode, today}: EpisodeRowProps): JSX.Element {
+export function EpisodeRow({episode}: EpisodeRowProps): JSX.Element {
   const theme = useTheme();
-  const [expanded, setExpanded] = useState(false);
-  const meta = episodeMeta(episode, today);
-  const overview = episodeOverview(episode, today);
+  const meta = episodeMeta(episode);
   return (
-    <Touchable
-      onPress={() => setExpanded((value) => !value)}
-      aria-expanded={expanded}
-      aria-label={episodeLabel(episode, today)}
-      shape="medium"
-      style={[styles.row, {gap: theme.space.lg, paddingVertical: theme.space.sm}]}
-    >
-      <Artwork kind="still" path={episode.stillPath} size="w300" width={EPISODE_STILL_WIDTH} alt="" decorative rounded="small"/>
-      <View style={[styles.text, {gap: theme.space.xxs}]}>
-        <Text variant="titleMedium" numberOfLines={expanded ? undefined : 2}>{episodeTitle(episode)}</Text>
-        {meta === '' ? null : <Text variant="bodySmall" color="onSurfaceVariant">{meta}</Text>}
-        {overview === '' ? null : (
-          <Text variant="bodyMedium" color="onSurfaceVariant" numberOfLines={expanded ? undefined : EPISODE_OVERVIEW_LINES}>{overview}</Text>
-        )}
+    <View role="group" aria-label={episodeLabel(episode)} style={[styles.row, {gap: theme.space.lg, paddingVertical: theme.space.sm}]}>
+      <View style={[styles.code, {borderRadius: theme.shape.small, backgroundColor: theme.colors.surfaceContainerHigh, paddingHorizontal: theme.space.sm, paddingVertical: theme.space.xs}]}>
+        <Text variant="labelLarge" aria-hidden>{episodeCode(episode)}</Text>
       </View>
-    </Touchable>
+      <View style={[styles.text, {gap: theme.space.xxs}]} aria-hidden>
+        <Text variant="bodyMedium" numberOfLines={2}>{episode.name}</Text>
+        {meta === '' ? null : <Text variant="bodySmall" color="onSurfaceVariant">{meta}</Text>}
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   row: {flexDirection: 'row', alignItems: 'flex-start'},
+  code: {minWidth: 72, alignItems: 'center'},
   text: {flex: 1, minWidth: 0},
 });

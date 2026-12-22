@@ -1,5 +1,5 @@
 import type {JSX} from 'react';
-import type {SeasonSummary} from '@/core/domain/title';
+import type {ShowSeasonSummary} from '@/core/domain/catalog';
 import {ListItem} from '@/core/ui/components/ListItem';
 import {Sheet} from '@/core/ui/components/Sheet';
 import {seasonCards, SEASON_COPY} from '../titleModel';
@@ -7,7 +7,7 @@ import {seasonCards, SEASON_COPY} from '../titleModel';
 export interface SeasonPickerSheetProps {
   open: boolean;
   onClose: () => void;
-  seasons: readonly SeasonSummary[];
+  seasons: readonly ShowSeasonSummary[];
   current: number;
   onSelect: (seasonNumber: number) => void;
 }

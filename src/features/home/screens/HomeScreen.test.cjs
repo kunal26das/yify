@@ -4,55 +4,72 @@ const {QueryClient, QueryClientProvider, onlineManager} = require('@tanstack/rea
 const {React, act, createKit, findByProp, hosts, press, render, spy, texts} = require('../../../core/ui/testing/kit.cjs');
 
 const HOUR = 60 * 60 * 1000;
-const GENRES = [{id: 28, name: 'Action', types: ['movie']}, {id: 10765, name: 'Sci-Fi & Fantasy', types: ['tv']}];
 const TRAILER = {key: 'dQw4w9WgXcQ', type: 'Trailer', name: 'Official Trailer', official: true, language: 'en', publishedAt: null};
+const GENRE_SLUGS = ['action', 'adventure', 'animation', 'comedy', 'crime', 'documentary', 'drama', 'fantasy', 'horror', 'mystery', 'romance', 'sci-fi', 'thriller', 'war', 'western'];
+const SECTION_TITLES = ['Just Added', 'Just Added Episodes', 'Top 10 of All Time', '4K Ultra HD', 'Critically Acclaimed', 'Loved by Viewers'];
 const originalFetch = globalThis.fetch;
 const cleanups = [];
 
-function summary(id, name, type = 'movie') {
+function summary(id, name) {
+  const slug = name.toLowerCase().replace(/\W+/g, '-');
   return {
-    key: `${type}:${id}`,
-    type,
+    key: `movie:${id}`,
+    type: 'movie',
     id,
-    slug: name.toLowerCase().replace(/\W+/g, '-'),
+    slug,
     title: name,
     originalTitle: name,
     year: 2026,
     releaseDate: null,
     overview: `${name} overview`,
-    posterPath: '/poster12345.jpg',
-    backdropPath: '/backdrop1234.jpg',
+    posterPath: `https://images.filmhost.net/assets/images/movies/${slug}/medium-cover.jpg`,
+    backdropPath: `https://images.filmhost.net/assets/images/movies/${slug}/background.jpg`,
     rating: 7.9,
-    voteCount: 900,
-    genreIds: [],
+    voteCount: null,
+    genres: [{name: 'Action', slug: 'action'}],
     originalLanguage: 'en',
   };
 }
 
-function rail(id, prefix, type = 'movie') {
-  return {id, kind: id === 'trending' ? 'ranked' : 'posters', items: [1, 2, 3].map((n) => summary(n + prefix, `${id} ${n}`, type))};
+function show(n) {
+  const id = 9100000 + n;
+  return {
+    key: `tv:${id}`,
+    type: 'tv',
+    id,
+    imdbId: `tt${id}`,
+    slug: `harbor-lights-${n}`,
+    title: `Harbor Lights ${n}`,
+    episodeCount: 4,
+    latestEpisode: {id: 2600000 + n, season: 1, episode: n, name: `Harbor Lights ${n} S01E0${n} 1080p WEB`, sizeBytes: 1610612736, seeds: 412, peers: 61, releasedAt: '2026-12-20T10:00:00.000Z'},
+    updatedAt: '2026-12-20T10:00:00.000Z',
+    thumbnailPath: null,
+  };
 }
 
-function home(region = 'IN') {
+function rail(id, prefix) {
+  const kind = id === 'top-10' ? 'ranked' : id === 'just-added' ? 'landscape' : 'posters';
+  return {id, kind, items: [1, 2, 3].map((n) => summary(n + prefix, `${id} ${n}`))};
+}
+
+function home() {
   return {
     v: 2,
-    region,
     generatedAt: '2026-12-15T10:00:00.000Z',
-    hero: [{...summary(171802, 'Blade Runner 2099', 'tv'), trailer: TRAILER}, {...summary(1458300, 'The Mosquito Bowl'), trailer: TRAILER}],
+    hero: [{...summary(171802, 'Blade Runner 2099'), trailer: TRAILER}, {...summary(1458300, 'The Mosquito Bowl'), trailer: TRAILER}],
     rails: [
-      rail('trending', 100),
-      rail('popular-movies', 200),
-      rail('in-theaters', 300),
-      rail('streaming-now', 400),
-      rail('popular-tv', 500, 'tv'),
-      rail('acclaimed', 600),
-      rail('new-episodes', 700, 'tv'),
+      rail('just-added', 100),
+      {id: 'latest-episodes', kind: 'shows', items: [1, 2, 3].map(show)},
+      rail('top-10', 300),
+      rail('uhd', 400),
+      rail('top-rated', 500),
+      rail('loved', 600),
     ],
   };
 }
 
 function seedSnapshot(kit, savedAt, data = home()) {
-  kit.kv.data.set(`v2.cache.home.${data.region}`, JSON.stringify({v: 1, d: {savedAt, data}}));
+  kit.kv.data.set('v2.cache.home', JSON.stringify({v: 1, d: {savedAt, data}}));
 }
 
 function serve(respond) {
@@ -84,12 +101,6 @@ function loadHome(options = {}) {
   const mod = kit.load('src/features/home/screens/HomeScreen.tsx', {
     'expo-router': {...router, useScrollToTop: spy(), useIsFocused: () => true},
     '@/core/platform/telemetry/events': {track, contentId: (type, id) => `${type}:${id}`},
-    '@/features/settings/public/region': {useEffectiveRegion: () => 'IN'},
-    '@/features/settings/public/streaming': {
-      useMyServices: () => options.services ?? [],
-      useProviderCatalog: () => ({providers: [], status: 'ready', retry: spy()}),
-    },
-    '@/features/search/public/useGenres': {useGenres: () => ({genres: GENRES, status: 'ready', retry: spy()})},
     '@/features/library/public/diary': {useDiary: (select) => select([])},
     '@/features/library/public/watchlist': {
       useInWatchlist: () => false,
@@ -140,9 +151,7 @@ test('loading: the first load shows skeleton sections under the wordmark bar, wi
   assert.equal(findByProp(view.root, 'role', 'main').length, 1);
   assert.equal(headings(view)[0], appName);
   assert.ok(shown.includes('Loading Featured today'));
-  for (const title of ['New on streaming', 'Trending this week', 'Popular movies', 'In theaters', 'New episodes', 'Critically acclaimed']) {
-    assert.ok(shown.includes(`Loading ${title}`), title);
-  }
+  for (const title of SECTION_TITLES) assert.ok(shown.includes(`Loading ${title}`), title);
   assert.ok(findByProp(view.root, 'aria-busy', true).length >= 7);
   assert.equal(hosts(view.root, 'FlatList').length, 0);
   assert.equal(shown.includes("Couldn't load Home"), false);
@@ -164,7 +173,7 @@ test('snapshot offline: a cold start without a connection renders the saved Home
   await settle();
   assert.deepEqual(calls, []);
   assert.ok(texts(view.root).includes("You're offline. Showing picks from 3 hours ago."));
-  assert.deepEqual(headings(view), [appName, 'Blade Runner 2099', 'New on streaming', 'Trending this week', 'Popular movies', 'In theaters', 'New episodes', 'Critically acclaimed', 'Browse by genre']);
+  assert.deepEqual(headings(view), [appName, 'Blade Runner 2099', ...SECTION_TITLES, 'Browse by genre']);
 });
 
 test('error with no snapshot: a failed first load shows the page error, and Try again refetches', async () => {
@@ -222,42 +231,38 @@ test('the featured card opens the title, plays the trailer in TrailerFrame and t
   const view = mount(HomeScreen);
   await settle();
   assert.equal(hosts(view.root, 'TrailerFrame').length, 0);
-  const [card] = findByProp(view.root, 'aria-label', 'Featured today: Blade Runner 2099, 2026, TV show, rated 7.9 out of 10');
+  const [card] = findByProp(view.root, 'aria-label', 'Featured today: Blade Runner 2099, 2026, Movie, rated 7.9 out of 10');
   press(card);
-  assert.equal(open.calls[0][0].title.key, 'tv:171802');
+  assert.equal(open.calls[0][0].title.key, 'movie:171802');
   press(findByProp(view.root, 'role', 'button').find((node) => texts(node).includes('Play trailer')));
   const [frame] = hosts(view.root, 'TrailerFrame');
   assert.equal(frame.props.open, true);
   assert.equal(frame.props.surface, 'home');
-  assert.equal(frame.props.titleKey, 'tv:171802');
+  assert.equal(frame.props.titleKey, 'movie:171802');
   assert.equal(frame.props.video.key, TRAILER.key);
   act(() => frame.props.onClose());
   assert.equal(hosts(view.root, 'TrailerFrame')[0].props.open, false);
   press(findByProp(view.root, 'accessibilityRole', 'togglebutton').find((node) => texts(node).includes('Watchlist')));
-  assert.equal(toggleWatchlist.calls[0][0], 'tv:171802');
-  assert.deepEqual(track.calls.at(-1)[0], {name: 'watchlist_add', params: {content_type: 'tv', content_id: 'tv:171802', surface: 'home'}});
+  assert.equal(toggleWatchlist.calls[0][0], 'movie:171802');
+  assert.deepEqual(track.calls.at(-1)[0], {name: 'watchlist_add', params: {content_type: 'movie', content_id: 'movie:171802', surface: 'home'}});
 });
 
-test('See all links match B4.1 and the Popular toggle is kept in v2.ui.home', async () => {
+test('See all links open Search with v1 filters and the genre chips use the v1 slugs', async () => {
   const {kit, HomeScreen} = loadHome({web: true});
   seedSnapshot(kit, Date.now());
   serve((url) => (url.pathname === '/api/v2/home' ? json(home()) : json({error: {code: 'not_found', message: 'Not found'}}, 404)));
   const view = mount(HomeScreen);
   await settle();
   const seeAll = (title) => findByProp(view.root, 'aria-label', `See all ${title}`).map((node) => node.props.href);
-  assert.deepEqual(seeAll('New on streaming'), ['/search?type=movie&monetization=stream&sort=release']);
-  assert.deepEqual(seeAll('Popular movies'), ['/search?type=movie']);
-  assert.deepEqual(seeAll('Critically acclaimed'), ['/search?type=movie&sort=rating']);
-  assert.deepEqual(seeAll('Trending this week'), []);
-  assert.deepEqual(seeAll('In theaters'), []);
-  assert.deepEqual(seeAll('New episodes'), []);
-  assert.deepEqual(findByProp(view.root, 'href', '/settings/streaming').length, 1);
-  assert.deepEqual(GENRES.map((genre) => findByProp(view.root, 'href', `/search?type=${genre.types[0]}&genres=${genre.id}`).length), [1, 1]);
-  const [toggle] = findByProp(view.root, 'role', 'radiogroup');
-  assert.equal(toggle.props['aria-label'], 'Show popular movies or TV');
-  press(findByProp(view.root, 'role', 'radio').find((node) => node.props['aria-label'] === 'TV'));
-  assert.deepEqual(JSON.parse(kit.kv.data.get('v2.ui.home')).d, {popular: 'tv'});
-  assert.deepEqual(seeAll('Popular TV'), ['/search?type=tv']);
+  assert.deepEqual(seeAll('Just Added'), ['/search?sort=date_added']);
+  assert.deepEqual(seeAll('4K Ultra HD'), ['/search?quality=2160p&sort=download_count']);
+  assert.deepEqual(seeAll('Critically Acclaimed'), ['/search?rating=7&sort=rating']);
+  assert.deepEqual(seeAll('Loved by Viewers'), ['/search?sort=like_count']);
+  assert.deepEqual(seeAll('Top 10 of All Time'), []);
+  assert.deepEqual(seeAll('Just Added Episodes'), []);
+  assert.deepEqual(GENRE_SLUGS.map((slug) => findByProp(view.root, 'href', `/search?genre=${slug}`).length), GENRE_SLUGS.map(() => 1));
+  assert.equal(findByProp(view.root, 'href', '/settings/streaming').length, 0);
+  assert.equal(findByProp(view.root, 'role', 'radiogroup').length, 0);
 });
 
 test('rails mount their lists only near the viewport and stay mounted', async () => {

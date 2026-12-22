@@ -1,6 +1,5 @@
 import {Redirect} from 'expo-router';
 import {EmptyState} from '@/core/ui/components/EmptyState';
-import {ErrorState} from '@/core/ui/components/ErrorState';
 import {LEGACY_COPY} from '../legacyCopy';
 import type {LegacyTarget} from '../legacyTarget';
 import {LegacyFrame} from './LegacyFrame';
@@ -22,17 +21,10 @@ export function OldLinkState() {
 
 export function LegacyResolution({target}: {target: LegacyTarget}) {
   if (target.state === 'old-link') return <OldLinkState/>;
-  if (target.state === 'error') {
-    return (
-      <LegacyFrame title={LEGACY_COPY.barTitle}>
-        <ErrorState title={LEGACY_COPY.errorTitle} onRetry={target.retry}/>
-      </LegacyFrame>
-    );
-  }
   return (
     <LegacyFrame title={LEGACY_COPY.resolvingTitle}>
       <ResolvingTitle/>
-      {target.state === 'resolved' ? <Redirect href={target.href}/> : null}
+      <Redirect href={target.href}/>
     </LegacyFrame>
   );
 }

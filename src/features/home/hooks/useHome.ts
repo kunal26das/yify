@@ -1,11 +1,9 @@
 import {useQueryClient} from '@tanstack/react-query';
 import {useMemo} from 'react';
-import type {HomeResponse} from '@/core/domain/api';
-import type {RegionCode} from '@/core/domain/providers';
+import type {CatalogHomeResponse} from '@/core/domain/catalog';
 import {homeQueryOptions} from '@/core/query/options';
 import {useSnapshotQuery} from '@/core/query/useSnapshotQuery';
 import {useHydrated} from '@/core/ui/layout/useWindowClass';
-import {useEffectiveRegion} from '@/features/settings/public/region';
 import type {HomeNoticeKind} from '../copy';
 import type {HomePage, HomeQuerySignals} from '../homeState';
 import {homeNoticeKind, homePage, refreshFailed} from '../homeState';
@@ -17,8 +15,7 @@ export interface HomeNotice {
 }
 
 export interface HomeState {
-  region: RegionCode;
-  data: HomeResponse | undefined;
+  data: CatalogHomeResponse | undefined;
   page: HomePage;
   notice: HomeNotice | null;
   refreshFailedAt: number | null;
@@ -26,11 +23,10 @@ export interface HomeState {
 }
 
 export function useHome(): HomeState {
-  const region = useEffectiveRegion();
   const hydrated = useHydrated();
   const online = useOnline();
   const client = useQueryClient();
-  const options = useMemo(() => homeQueryOptions(region), [region]);
+  const options = useMemo(() => homeQueryOptions(), []);
   const query = useSnapshotQuery({...options, enabled: hydrated});
   const data = hydrated ? query.data : undefined;
   const signals: HomeQuerySignals = {
@@ -43,7 +39,6 @@ export function useHome(): HomeState {
   const kind = homeNoticeKind(signals);
   const {refetch} = query;
   return {
-    region,
     data,
     page: hydrated ? homePage(signals) : 'loading',
     notice: kind === null ? null : {kind, savedAt: query.dataUpdatedAt},

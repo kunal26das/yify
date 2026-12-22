@@ -9,7 +9,6 @@ const {render} = require('../../../tests/helpers/render.cjs');
 const h = React.createElement;
 const originalFetch = globalThis.fetch;
 const serverDefault = environmentManager.isServer();
-const ACTION = [{id: 28, name: 'Action', types: ['movie']}];
 const REGIONS = [{code: 'IN', name: 'India'}, {code: 'US', name: 'United States'}];
 const WINDOW = {'react-native': {useWindowDimensions: () => ({width: 1280, height: 900, scale: 1, fontScale: 1})}};
 
@@ -19,14 +18,14 @@ afterEach(() => {
   delete globalThis.window;
 });
 
-function home(region, generatedAt) {
-  return {v: 2, region, generatedAt, hero: [], rails: []};
+function home(generatedAt) {
+  return {v: 2, generatedAt, hero: [], rails: []};
 }
 
 function snapshots(savedAt, homeSavedAt = savedAt) {
   return {
-    'v2.cache.home.IN': {v: 1, d: {savedAt: homeSavedAt, data: home('IN', 'snapshot')}},
-    'v2.cache.reference': {v: 1, d: {savedAt, genres: ACTION, regions: REGIONS}},
+    'v2.cache.home': {v: 1, d: {savedAt: homeSavedAt, data: home('snapshot')}},
+    'v2.cache.reference': {v: 1, d: {savedAt, regions: REGIONS}},
   };
 }
 
@@ -67,22 +66,18 @@ function nativeModules(entries) {
 }
 
 function app({options, client}) {
-  function Genres() {
-    const {data} = useQuery(options.genresQueryOptions());
-    return h('p', {id: 'genres'}, data === undefined ? 'genres pending' : data.map((genre) => genre.name).join(', '));
-  }
   function Regions() {
     const {data} = useQuery(options.regionsQueryOptions());
     return h('p', {id: 'regions'}, data === undefined ? 'regions pending' : data.map((region) => region.name).join(', '));
   }
   function Home() {
-    const {data} = useQuery(options.homeQueryOptions('IN'));
-    return h('p', {id: 'home'}, data === undefined ? 'home pending' : `home ${data.region} ${data.generatedAt}`);
+    const {data} = useQuery(options.homeQueryOptions());
+    return h('p', {id: 'home'}, data === undefined ? 'home pending' : `home ${data.generatedAt}`);
   }
   const fallback = h('p', null, 'loading');
   return h(QueryClientProvider, {client}, h('main', null,
-    h(Genres),
-    h(React.Suspense, {fallback}, h(Regions), h(React.Suspense, {fallback}, h(Home)))));
+    h(Regions),
+    h(React.Suspense, {fallback}, h(React.Suspense, {fallback}, h(Home)))));
 }
 
 function deferredFetch() {
@@ -140,9 +135,9 @@ test('web renders the server markup while hydrating with stored snapshots, then 
 });
 
 function assertSeeded(view, live, savedAt, requests) {
-  assert.equal(view.serverHtml, '<main><p id="genres">genres pending</p><!--$--><p id="regions">regions pending</p><!--$--><p id="home">home pending</p><!--/$--><!--/$--></main>');
-  assert.equal(view.html(), '<main><p id="genres">Action</p><!--$--><p id="regions">India, United States</p><!--$--><p id="home">home IN snapshot</p><!--/$--><!--/$--></main>');
-  for (const options of [live.options.genresQueryOptions(), live.options.regionsQueryOptions(), live.options.homeQueryOptions('IN')]) {
+  assert.equal(view.serverHtml, '<main><p id="regions">regions pending</p><!--$--><!--$--><p id="home">home pending</p><!--/$--><!--/$--></main>');
+  assert.equal(view.html(), '<main><p id="regions">India, United States</p><!--$--><!--$--><p id="home">home snapshot</p><!--/$--><!--/$--></main>');
+  for (const options of [live.options.regionsQueryOptions(), live.options.homeQueryOptions()]) {
     const state = live.client.getQueryState(options.queryKey);
     assert.deepEqual([state.status, state.dataUpdateCount, state.dataUpdatedAt], ['success', 0, savedAt], options.queryKey.join('/'));
   }
@@ -162,27 +157,29 @@ test('web seeds only a query that still has no data, and loader, fetched and in-
     stop.push(regions.subscribe(() => undefined));
     assert.deepEqual(regions.getCurrentResult().data, loaded);
 
-    const genres = new QueryObserver(client, options.genresQueryOptions());
-    assert.equal(genres.getCurrentResult().data, undefined);
-    stop.push(genres.subscribe(() => undefined));
-    assert.deepEqual(genres.getCurrentResult().data, ACTION);
-    assert.equal(client.getQueryState(options.genresQueryOptions().queryKey).dataUpdateCount, 0);
+    const second = webModules();
+    const seeded = new QueryObserver(second.client, second.options.regionsQueryOptions());
+    assert.equal(seeded.getCurrentResult().data, undefined);
+    stop.push(seeded.subscribe(() => undefined));
+    assert.deepEqual(seeded.getCurrentResult().data, REGIONS);
+    assert.equal(second.client.getQueryState(second.options.regionsQueryOptions().queryKey).dataUpdateCount, 0);
+    stop.push(() => second.client.clear());
 
-    const prefetch = client.prefetchQuery(options.homeQueryOptions('IN'));
+    const prefetch = client.prefetchQuery(options.homeQueryOptions());
     await drain();
     assert.deepEqual(requests.map((request) => request.url.pathname), ['/api/v2/home']);
-    const homeObserver = new QueryObserver(client, options.homeQueryOptions('IN'));
+    const homeObserver = new QueryObserver(client, options.homeQueryOptions());
     stop.push(homeObserver.subscribe(() => undefined));
     assert.equal(homeObserver.getCurrentResult().data.generatedAt, 'snapshot');
     assert.equal(homeObserver.getCurrentResult().dataUpdatedAt, savedAt);
     assert.equal(homeObserver.getCurrentResult().fetchStatus, 'fetching');
-    requests[0].resolve(home('IN', 'fetched'));
+    requests[0].resolve(home('fetched'));
     await prefetch;
     await drain();
     assert.equal(homeObserver.getCurrentResult().data.generatedAt, 'fetched');
-    assert.equal(client.getQueryState(options.homeQueryOptions('IN').queryKey).dataUpdateCount, 1);
+    assert.equal(client.getQueryState(options.homeQueryOptions().queryKey).dataUpdateCount, 1);
 
-    const later = new QueryObserver(client, options.homeQueryOptions('IN'));
+    const later = new QueryObserver(client, options.homeQueryOptions());
     stop.push(later.subscribe(() => undefined));
     assert.equal(later.getCurrentResult().data.generatedAt, 'fetched');
     assert.equal(requests.length, 1);
@@ -199,9 +196,9 @@ test('native still applies the snapshot when the query is created, before any ob
     assert.equal(options.regionsQueryOptions().meta, undefined);
     const regions = new QueryObserver(client, options.regionsQueryOptions());
     assert.deepEqual(regions.getCurrentResult().data, REGIONS);
-    const homeObserver = new QueryObserver(client, options.homeQueryOptions('IN'));
+    const homeObserver = new QueryObserver(client, options.homeQueryOptions());
     assert.equal(homeObserver.getCurrentResult().data.generatedAt, 'snapshot');
-    for (const query of [options.regionsQueryOptions(), options.homeQueryOptions('IN')]) {
+    for (const query of [options.regionsQueryOptions(), options.homeQueryOptions()]) {
       const state = client.getQueryState(query.queryKey);
       assert.deepEqual([state.status, state.dataUpdateCount, state.dataUpdatedAt], ['success', 0, savedAt]);
     }

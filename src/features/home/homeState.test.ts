@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {APP_NAME} from '@/core/config/app';
-import {homeNoticeMessage, relativeTime, servicesSubtitle} from './copy';
+import {homeNoticeMessage, relativeTime} from './copy';
 import type {HomeQuerySignals} from './homeState';
 import {homeNoticeKind, homePage, refreshFailed} from './homeState';
 
@@ -61,14 +61,4 @@ test('the A4.5 offline and outage copy carries the app name and the snapshot age
   const now = 50 * DAY;
   assert.equal(homeNoticeMessage('offline', now - 3 * HOUR, now), "You're offline. Showing picks from 3 hours ago.");
   assert.equal(homeNoticeMessage('outage', now - 30 * HOUR, now), `${APP_NAME} can't reach its catalog right now. Showing picks from yesterday.`);
-});
-
-test('the services subtitle names up to two services and counts the rest', () => {
-  assert.equal(servicesSubtitle([], 0), null);
-  assert.equal(servicesSubtitle([], 2), null);
-  assert.equal(servicesSubtitle(['Netflix'], 1), 'From Netflix');
-  assert.equal(servicesSubtitle(['Netflix', 'JioHotstar'], 2), 'From Netflix and JioHotstar');
-  assert.equal(servicesSubtitle(['Netflix', 'JioHotstar', 'Apple TV'], 3), 'From Netflix, JioHotstar and Apple TV');
-  assert.equal(servicesSubtitle(['Netflix', 'JioHotstar', 'Apple TV', 'Amazon Prime Video'], 4), 'From Netflix, JioHotstar and 2 more');
-  assert.equal(servicesSubtitle(['Netflix'], 3), 'From Netflix and 2 more');
 });

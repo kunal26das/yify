@@ -1,30 +1,29 @@
 import {infiniteQueryOptions, keepPreviousData, queryOptions} from '@tanstack/react-query';
-import {decodeHomeResponse} from '@/core/api/decode';
+import {decodeCatalogHomeResponse} from '@/core/api/decode';
 import {
-  fetchDiscover,
+  fetchCatalogList,
   fetchFind,
-  fetchGenres,
   fetchGeo,
   fetchHome,
   fetchLegacyMovie,
-  fetchPerson,
+  fetchMovie,
   fetchProviders,
   fetchRegions,
+  fetchReleases,
   fetchSearch,
   fetchSeason,
-  fetchTitle,
+  fetchShow,
+  fetchShows,
   loadAvailability,
   normalizeSearchQuery,
 } from '@/core/api/endpoints';
-import type {DiscoverResponse, HomeResponse, SearchResponse} from '@/core/domain/api';
-import type {PersonKey, TitleKey} from '@/core/domain/keys';
+import type {CatalogFilters, CatalogHomeResponse, CatalogListResponse, CatalogSearchResponse, ShowsResponse} from '@/core/domain/catalog';
+import type {TitleKey} from '@/core/domain/keys';
 import type {Region, RegionCode} from '@/core/domain/providers';
-import type {DiscoverParams, SearchType} from '@/core/domain/search';
-import type {Genre} from '@/core/domain/title';
 import {HYDRATES} from '@/core/platform/hydration';
 import {readValue, writeValue} from '@/core/storage/json';
 import type {HomeCache, ReferenceCache} from '@/core/storage/keys';
-import {CODECS, KEY_PREFIXES, KEYS} from '@/core/storage/keys';
+import {CODECS, KEYS} from '@/core/storage/keys';
 import {kv} from '@/core/storage/kv';
 import {queryKeys} from './keys';
 import type {QuerySnapshot} from './snapshots';
@@ -44,9 +43,9 @@ export const QUERY_TIMES = {
   discover: {staleTime: 10 * MINUTE, gcTime: 30 * MINUTE},
   search: {staleTime: 10 * MINUTE, gcTime: 30 * MINUTE},
   title: {staleTime: 30 * MINUTE, gcTime: HOUR},
-  season: {staleTime: 30 * MINUTE, gcTime: HOUR},
-  person: {staleTime: HOUR, gcTime: HOUR},
-  genres: {staleTime: DAY, gcTime: Infinity},
+  releases: {staleTime: 10 * MINUTE, gcTime: 30 * MINUTE},
+  season: {staleTime: 10 * MINUTE, gcTime: HOUR},
+  shows: {staleTime: 10 * MINUTE, gcTime: 30 * MINUTE},
   regions: {staleTime: DAY, gcTime: Infinity},
   providers: {staleTime: DAY, gcTime: DAY},
   availability: {staleTime: 6 * HOUR, gcTime: 6 * HOUR},
@@ -55,7 +54,6 @@ export const QUERY_TIMES = {
   geo: {staleTime: 7 * DAY, gcTime: Infinity},
 } as const satisfies Record<string, QueryTimes>;
 
-export const HOME_SNAPSHOT_REGIONS = 2;
 export const SEARCH_MIN_LENGTH = 2;
 
 function attempt<T>(work: () => T): T | null {
@@ -66,40 +64,23 @@ function attempt<T>(work: () => T): T | null {
   }
 }
 
-export function readHomeSnapshot(region: RegionCode): HomeCache | null {
-  const cached = attempt(() => readValue(kv, KEYS.homeCache(region), CODECS.homeCache));
-  if (cached === null || cached.data.region !== region) return null;
-  const data = attempt(() => decodeHomeResponse(cached.data));
+export function readHomeSnapshot(): HomeCache | null {
+  const cached = attempt(() => readValue(kv, KEYS.homeCache, CODECS.homeCache));
+  if (cached === null) return null;
+  const data = attempt(() => decodeCatalogHomeResponse(cached.data));
   return data === null ? null : {savedAt: cached.savedAt, data};
 }
 
-export function writeHomeSnapshot(data: HomeResponse, now: number = Date.now()): void {
-  if (attempt(() => writeValue(kv, KEYS.homeCache(data.region), CODECS.homeCache, {savedAt: now, data})) !== true) return;
-  const saved: {key: string; savedAt: number}[] = [];
-  for (const key of kv.keys()) {
-    if (!key.startsWith(KEY_PREFIXES.homeCache)) continue;
-    const cached = attempt(() => readValue(kv, key, CODECS.homeCache));
-    saved.push({key, savedAt: cached?.savedAt ?? -1});
-  }
-  saved.sort((a, b) => b.savedAt - a.savedAt);
-  for (const {key} of saved.slice(HOME_SNAPSHOT_REGIONS)) kv.remove(key);
+export function writeHomeSnapshot(data: CatalogHomeResponse, now: number = Date.now()): void {
+  attempt(() => writeValue(kv, KEYS.homeCache, CODECS.homeCache, {savedAt: now, data}));
 }
 
 export function readReferenceSnapshot(): ReferenceCache | null {
   return attempt(() => readValue(kv, KEYS.referenceCache, CODECS.referenceCache));
 }
 
-function writeReferenceSnapshot(patch: {genres?: Genre[]; regions?: Region[]}, now: number = Date.now()): void {
-  const current = readReferenceSnapshot();
-  const genres = patch.genres ?? current?.genres ?? [];
-  const regions = patch.regions ?? current?.regions ?? [];
-  const keepsOlderList = (patch.genres === undefined && genres.length > 0) || (patch.regions === undefined && regions.length > 0);
-  const next: ReferenceCache = {
-    savedAt: current !== null && keepsOlderList ? Math.min(current.savedAt, now) : now,
-    genres,
-    regions,
-  };
-  attempt(() => writeValue(kv, KEYS.referenceCache, CODECS.referenceCache, next));
+function writeReferenceSnapshot(regions: Region[], now: number = Date.now()): void {
+  attempt(() => writeValue(kv, KEYS.referenceCache, CODECS.referenceCache, {savedAt: now, regions}));
 }
 
 function nonEmpty<T>(items: readonly T[] | undefined): items is readonly T[] {
@@ -130,48 +111,64 @@ function referenceSnapshot<T>(list: (cache: ReferenceCache) => readonly T[]): Qu
   return nonEmpty(items) ? {data: [...items], savedAt: cached.savedAt} : null;
 }
 
-export function homeQueryOptions(region: RegionCode) {
+export function homeQueryOptions() {
   return queryOptions({
-    queryKey: queryKeys.home(region),
+    queryKey: queryKeys.home(),
     queryFn: async ({signal}) => {
-      const data = await fetchHome(region, signal);
+      const data = await fetchHome(signal);
       writeHomeSnapshot(data);
       return data;
     },
-    ...snapshotSeed(() => readHomeSnapshot(region)),
+    ...snapshotSeed(() => readHomeSnapshot()),
     ...QUERY_TIMES.home,
   });
 }
 
-export function discoverQueryOptions(params: DiscoverParams) {
+export function discoverQueryOptions(filters: CatalogFilters) {
   return infiniteQueryOptions({
-    queryKey: queryKeys.discover(params),
-    queryFn: ({pageParam, signal}) => fetchDiscover(params, pageParam, signal),
+    queryKey: queryKeys.discover(filters),
+    queryFn: ({pageParam, signal}) => fetchCatalogList(filters, pageParam, signal),
     initialPageParam: 1,
-    getNextPageParam: (last: DiscoverResponse) => (last.page < last.totalPages ? last.page + 1 : undefined),
+    getNextPageParam: (last: CatalogListResponse) => (last.hasMore ? last.page + 1 : undefined),
     placeholderData: keepPreviousData,
     ...QUERY_TIMES.discover,
   });
 }
 
-export function searchQueryOptions(q: string, type: SearchType) {
+export function searchQueryOptions(q: string, filters: CatalogFilters) {
   const query = normalizeSearchQuery(q);
   return infiniteQueryOptions({
-    queryKey: queryKeys.search(query, type),
-    queryFn: ({pageParam, signal}) => fetchSearch(query, type, pageParam, signal),
+    queryKey: queryKeys.search(query, filters),
+    queryFn: ({pageParam, signal}) => fetchSearch(query, filters, pageParam, signal),
     initialPageParam: 1,
-    getNextPageParam: (last: SearchResponse) => (last.page < last.totalPages ? last.page + 1 : undefined),
+    getNextPageParam: (last: CatalogSearchResponse) => (last.hasMore ? last.page + 1 : undefined),
     placeholderData: keepPreviousData,
     enabled: query.length >= SEARCH_MIN_LENGTH,
     ...QUERY_TIMES.search,
   });
 }
 
-export function titleQueryOptions(key: TitleKey) {
+export function movieQueryOptions(key: TitleKey) {
   return queryOptions({
     queryKey: queryKeys.title(key),
-    queryFn: ({signal}) => fetchTitle(key, signal),
+    queryFn: ({signal}) => fetchMovie(key, signal),
     ...QUERY_TIMES.title,
+  });
+}
+
+export function showQueryOptions(key: TitleKey) {
+  return queryOptions({
+    queryKey: queryKeys.title(key),
+    queryFn: ({signal}) => fetchShow(key, signal),
+    ...QUERY_TIMES.title,
+  });
+}
+
+export function releasesQueryOptions(key: TitleKey) {
+  return queryOptions({
+    queryKey: queryKeys.releases(key),
+    queryFn: ({signal}) => fetchReleases(key, signal),
+    ...QUERY_TIMES.releases,
   });
 }
 
@@ -183,24 +180,13 @@ export function seasonQueryOptions(key: TitleKey, season: number) {
   });
 }
 
-export function personQueryOptions(key: PersonKey) {
-  return queryOptions({
-    queryKey: queryKeys.person(key),
-    queryFn: ({signal}) => fetchPerson(key, signal),
-    ...QUERY_TIMES.person,
-  });
-}
-
-export function genresQueryOptions() {
-  return queryOptions({
-    queryKey: queryKeys.genres(),
-    queryFn: async ({signal}) => {
-      const genres = await fetchGenres(signal);
-      writeReferenceSnapshot({genres});
-      return genres;
-    },
-    ...snapshotSeed(() => referenceSnapshot((cache) => cache.genres)),
-    ...QUERY_TIMES.genres,
+export function showsQueryOptions() {
+  return infiniteQueryOptions({
+    queryKey: queryKeys.shows(),
+    queryFn: ({pageParam, signal}) => fetchShows(pageParam, signal),
+    initialPageParam: 1,
+    getNextPageParam: (last: ShowsResponse) => (last.hasMore ? last.page + 1 : undefined),
+    ...QUERY_TIMES.shows,
   });
 }
 
@@ -209,7 +195,7 @@ export function regionsQueryOptions() {
     queryKey: queryKeys.regions(),
     queryFn: async ({signal}) => {
       const regions = await fetchRegions(signal);
-      writeReferenceSnapshot({regions});
+      writeReferenceSnapshot(regions);
       return regions;
     },
     ...snapshotSeed(() => referenceSnapshot((cache) => cache.regions)),

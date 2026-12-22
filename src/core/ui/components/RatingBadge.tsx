@@ -13,7 +13,11 @@ export interface RatingBadgeProps {
 export const MIN_RATING_VOTES = 10;
 
 export function ratingLabel(value: number): string {
-  return `Rated ${formatRating(value)} out of 10 on TMDB`;
+  return `Rated ${formatRating(value)} out of 10`;
+}
+
+export function ratingText(value: number): string {
+  return `${formatRating(value)}/10`;
 }
 
 export function isRatingShown(value: number | null, votes?: number | null): value is number {
@@ -26,7 +30,7 @@ export function RatingBadge({value, votes, size = 'medium'}: RatingBadgeProps) {
   return (
     <View role="img" aria-label={ratingLabel(value)} style={[styles.row, {gap: theme.space.xs}]}>
       <Icon name="star" filled size={size === 'small' ? 18 : 20} color="ratingStar"/>
-      <Text variant={size === 'small' ? 'bodySmall' : 'labelLarge'} aria-hidden>{formatRating(value)}</Text>
+      <Text variant={size === 'small' ? 'bodySmall' : 'labelLarge'} aria-hidden>{ratingText(value)}</Text>
     </View>
   );
 }

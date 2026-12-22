@@ -7,7 +7,7 @@ import type {DiaryEntry, HalfStars, LibraryEntry, RecentEntry, RecentState, Titl
 import type {Consent, Preferences, PreferenceStamps, PreferencesSectionState} from '@/core/domain/preferences';
 import type {CatalogProvider, Region, RegionAvailability, RegionCode} from '@/core/domain/providers';
 import type {SectionName, SyncFailure, SyncStatus, SyncedStoreAccess} from '@/core/domain/sync/types';
-import type {Genre, Video} from '@/core/domain/title';
+import type {Video} from '@/core/domain/title';
 import type {MediaCardItem} from '@/core/navigation/hrefs';
 import type {AuthAdapter, auth} from '@/core/platform/auth/firebaseAuth';
 import type {CardSurface} from '@/core/ui/components/MediaCard';
@@ -32,7 +32,6 @@ import type {
 } from '@/features/monetization/public/types';
 import type {TrailerFrame, TrailerFrameProps} from '@/features/player/public/TrailerFrame';
 import type {HeaderSearch} from '@/features/search/public/HeaderSearch';
-import type {useGenres} from '@/features/search/public/useGenres';
 import type {ConsentPrompt} from '@/features/settings/public/ConsentPrompt';
 import type {getConsent, isConsentPromptResolved, setConsent, startConsent, subscribeConsent, useConsent} from '@/features/settings/public/consent';
 import type {CountryPickerSheet} from '@/features/settings/public/CountryPickerSheet';
@@ -44,7 +43,7 @@ import type {
   clearLocalAccountData, deleteRemoteAccountData, importV1Again, pauseSync, prepareSignOut, resumeSync, startSync, syncNow, useSyncStatus, useV1ImportStatus,
 } from '@/features/sync/public/sync';
 import type {AvailabilityState, useAvailability} from '@/features/title/public/useAvailability';
-import type {titleQueryOptions} from '@/features/title/public/titleQuery';
+import type {movieQueryOptions, showQueryOptions} from '@/features/title/public/titleQuery';
 import type {useOpenMedia} from '@/features/title/public/useOpenMedia';
 import type {AppRoot} from './public/AppRoot';
 import type {AppTabBar} from './public/AppTabBar';
@@ -81,7 +80,6 @@ export type ShellContracts = [
 ];
 
 export type SearchContracts = [
-  Expect<Equal<typeof useGenres, () => {genres: readonly Genre[]; status: Status; retry(): void}>>,
   Expect<Equal<typeof HeaderSearch, () => JSX.Element>>,
 ];
 
@@ -89,7 +87,8 @@ export type TitleContracts = [
   Expect<Equal<typeof useOpenMedia, (surface: CardSurface) => (item: MediaCardItem) => void>>,
   Expect<Equal<AvailabilityState, {availability: RegionAvailability | null; status: Status; updatedAt: number | null; retry(): void}>>,
   Expect<Equal<typeof useAvailability, (key: TitleKey | null, region?: RegionCode) => AvailabilityState>>,
-  Expect<Equal<Parameters<typeof titleQueryOptions>, [key: TitleKey]>>,
+  Expect<Equal<Parameters<typeof movieQueryOptions>, [key: TitleKey]>>,
+  Expect<Equal<Parameters<typeof showQueryOptions>, [key: TitleKey]>>,
 ];
 
 export type PlayerContracts = [
