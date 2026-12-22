@@ -3,7 +3,7 @@ import type {PropsWithChildren} from 'react';
 import {SITE_URL, canonicalUrl, getWebPageMeta, getWebStartupScript, WebStartupPlaceholder} from '@/presentation';
 
 const BASE_URL = process.env.EXPO_WEB_BASE_URL ?? '';
-const TITLE = 'Yify — Movie Discovery App for iPhone, Android & Web';
+const TITLE = 'Yify — Movie Discovery App for the Web';
 const DESCRIPTION =
     'Discover popular and newly added movies, explore trailers and ratings, and find where to watch. ' +
     'Keep your favorites in a personal watchlist.';
@@ -13,7 +13,7 @@ const JSON_LD = JSON.stringify({
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
     name: 'Yify',
-    operatingSystem: 'ANDROID, IOS',
+    operatingSystem: 'Any',
     applicationCategory: 'EntertainmentApplication',
     offers: {'@type': 'Offer', price: '0', priceCurrency: 'USD'},
     url: `${SITE_URL}/`,

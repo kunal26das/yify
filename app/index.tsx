@@ -16,7 +16,7 @@ export default function HomeRoute() {
   const shelves = useHomeViewModel(movies);
   const shows = useShowsViewModel(useShowRepository(), useTmdbRepository());
     usePageMeta({
-        title: 'Yify — Discover Movies | Free on iPhone, Android & Web',
+        title: 'Yify — Discover Movies | Free in Your Browser',
         description:
             'Discover popular and newly added movies, explore trailers and ratings, and find where to watch. Keep your favorites in a personal watchlist.',
         canonical: canonicalUrl('/'),
@@ -24,7 +24,7 @@ export default function HomeRoute() {
   return (
     <>
       <Head>
-        <title>Yify — Discover Movies | Free on iPhone, Android & Web</title>
+        <title>Yify — Discover Movies | Free in Your Browser</title>
         <meta
           name="description"
           content="Discover popular and newly added movies, explore trailers and ratings, and find where to watch. Keep your favorites in a personal watchlist."

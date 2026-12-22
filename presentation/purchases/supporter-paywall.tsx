@@ -224,7 +224,7 @@ function SupporterPaywallContent({request, onClose, session, acting, setActing, 
             try {
                 const restored = await purchases.restore();
                 return restored ? 'Your Plus access is active.' : purchaseFailureMessage(purchases.getState().failure) ?? (Platform.OS === 'web'
-                    ? 'No active purchase was found for this Yify account. Sign in with the account you used to pay. For an App Store or Google Play purchase, restore in the mobile app.'
+                    ? 'No active purchase was found for this Yify account. Sign in with the account you used to pay. For a Google Play purchase, restore in the mobile app.'
                     : 'No active purchase was found. Check that you are using the store account you used to pay.');
             } catch { return 'We could not restore purchases. Please try again.'; }
         });
