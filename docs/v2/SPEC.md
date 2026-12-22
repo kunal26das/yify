@@ -3023,7 +3023,7 @@ Route files live in root `app/` (A1). URLs are A7.2's and the authoritative file
 
 **Rebuild (2026-12-22).** Route changes: the person route goes (stage S4); `/shows` and `/anime` join the shared stack (stages S7 and S8); the static `/guide` page returns (stage G); Search's parameters become v1's filters (stage S4); `[id]` is the YTS id for movies and the IMDb number for TV (stage S4) ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
-There is no separate browse route. A rail's "See all" opens Search with the equivalent discover parameters, where one exists (§4.1). Rails without a discover equivalent (Trending, In theaters, New episodes) have no "See all".
+There is no separate browse route. As in v1, a Home shelf's "See all" opens the list for that shelf's query, which in v2 is Search with the shelf's v1 filters (§4.1). The episodes strip links to `/shows` and the watchlist rail to the Library ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 2).
 
 ### B1.3 Window classes and chrome
 
@@ -4763,6 +4763,8 @@ Sections, in v1's order:
 | 7 | Loved | most liked first | "Loved by Viewers" |
 | 8–22 | Genre rails | one lazy request per genre, in v1's genre order | the genre's v1 label ("Action" to "Western") |
 | 23 | Watchlist | the local watchlist, shown when it is not empty | "Watchlist" |
+
+Each shelf's "See all" opens Search with that shelf's query (its genre, quality, minimum rating, sort and order; §4.2), where v1 opened its browse grid with the same query. As in v1, the episodes strip links to `/shows`, the watchlist rail links to the Library and the hero has no "See all".
 
 Upcoming stays out of v2.0 (Part 0, I-14). `src/features/home/homeSections.ts` is a typed const of the table above, ported from v1's `presentation/movies/constants/homeShelves.ts`. There is no footer on Android; web gets `SiteFooter` (§4.17).
 
