@@ -7,7 +7,7 @@ process.env.TZ = 'UTC';
 
 const PLAY_FALLBACK = 'https://play.google.com/store/account/subscriptions?sku=yify_plus&package=io.github.kunal26das.yify';
 
-test('benefits claim no ads only on Android', () => {
+test('only the Android benefits make an ad-free claim', () => {
   assert.deepEqual(plusBenefits('android'), [`No ${APP_NAME} ads`, 'Unlimited lists', 'Your year in review', 'Accent themes']);
   assert.deepEqual(plusBenefits('web'), ['Unlimited lists', 'Your year in review', 'Accent themes']);
   assert.ok(plusBenefits('web').every((line) => !/ads/i.test(line)));
