@@ -71,7 +71,7 @@ export function SearchField({value, onChangeText, onSubmit, onFocus, variant, au
         selectionColor={theme.colors.primary}
         cursorColor={theme.colors.onSurface}
         role="searchbox"
-        aria-label={SEARCH_LABEL}
+        aria-label={placeholder}
         inputMode="search"
         enterKeyHint="search"
         returnKeyType="search"
