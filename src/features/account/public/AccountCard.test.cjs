@@ -115,3 +115,32 @@ test('a denied sync asks to sign in again', async () => {
   assert.equal(signIn.calls.length, 1);
   view.unmount();
 });
+
+test('the signed-in card renders the sync-owned status copy and its action for every state', (t) => {
+  t.mock.timers.enable({apis: ['Date', 'setInterval'], now: NOW});
+  const kit = createKit();
+  const copy = kit.load('src/features/sync/public/statusCopy.ts');
+  const statuses = [
+    {state: 'idle', lastSyncedAt: null, pending: false},
+    {state: 'idle', lastSyncedAt: NOW - 3 * 3_600_000, pending: false},
+    {state: 'idle', lastSyncedAt: NOW - 30 * 3_600_000, pending: false},
+    {state: 'syncing', lastSyncedAt: NOW, pending: true},
+    {state: 'error', failure: 'offline', sections: [], lastSyncedAt: NOW, pending: true},
+    {state: 'error', failure: 'oversized', sections: ['lists'], lastSyncedAt: NOW, pending: true},
+    {state: 'error', failure: 'newer-schema', sections: ['watchlist', 'recent'], lastSyncedAt: NOW, pending: false},
+    {state: 'deleted'},
+  ];
+  for (const status of statuses) {
+    const expected = copy.describeSyncStatus(status, NOW);
+    assert.equal(expected.action, null);
+    const {mod} = loadCard({session: {...SIGNED_OUT, account: ACCOUNT}, status});
+    const view = render(React.createElement(mod.AccountCard));
+    const link = view.byLabel('Account settings: Ada Lovelace')[0];
+    assert.equal(texts(link).filter(Boolean).at(-1), expected.message);
+    assert.equal(view.root.findAll((node) => node.type === 'Pressable' && node !== link).length, 0);
+    view.unmount();
+  }
+  assert.equal(copy.describeSyncStatus(statuses[0], NOW).message, 'Syncing…');
+  assert.equal(copy.describeSyncStatus(statuses[2], NOW).message, 'Synced 1 day ago');
+  assert.equal(copy.describeSyncStatus(statuses[5], NOW).message, 'Your lists are too large to sync. Remove some items to continue.');
+});

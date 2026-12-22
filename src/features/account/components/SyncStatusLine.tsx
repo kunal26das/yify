@@ -4,27 +4,27 @@ import type {SyncStatus} from '@/core/domain/sync/types';
 import {Button} from '@/core/ui/components/Button';
 import {Text} from '@/core/ui/components/Text';
 import {useTheme} from '@/core/ui/theme/useTheme';
+import type {SyncStatusAction, SyncStatusCopy} from '@/features/sync/public/statusCopy';
+import {describeSyncStatus, SYNC_ACTION_COPY, syncStatusTicks} from '@/features/sync/public/statusCopy';
 import {syncNow} from '@/features/sync/public/sync';
 import {signInWithFeedback} from '../public/signInFeedback';
-import type {SyncAction, SyncLine} from '../syncCopy';
-import {SYNC_COPY, syncLine, syncLineTicks} from '../syncCopy';
 
 const TICK_MS = 60_000;
 
-export function useSyncLine(status: SyncStatus): SyncLine | null {
-  const active = syncLineTicks(status);
+export function useSyncLine(status: SyncStatus): SyncStatusCopy | null {
+  const active = syncStatusTicks(status);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!active) return undefined;
     const timer = setInterval(() => setNow(Date.now()), TICK_MS);
     return () => clearInterval(timer);
   }, [active]);
-  return syncLine(status, now);
+  return describeSyncStatus(status, now);
 }
 
-export function SyncActionButton({action, manual = false}: {action: SyncAction; manual?: boolean}) {
-  if (action === 'sign-in') return <Button variant="text" label={SYNC_COPY.signIn} onPress={() => void signInWithFeedback()}/>;
-  if (action === 'retry' || manual) return <Button variant="text" label={manual ? SYNC_COPY.syncNow : SYNC_COPY.retry} onPress={syncNow}/>;
+export function SyncActionButton({action, manual = false}: {action: SyncStatusAction; manual?: boolean}) {
+  if (action === 'sign-in') return <Button variant="text" label={SYNC_ACTION_COPY.signIn} onPress={() => void signInWithFeedback()}/>;
+  if (action === 'retry' || manual) return <Button variant="text" label={manual ? SYNC_ACTION_COPY.syncNow : SYNC_ACTION_COPY.retry} onPress={syncNow}/>;
   return null;
 }
 
@@ -40,7 +40,7 @@ export function SyncStatusLine({status, manual = false}: SyncStatusLineProps) {
   const canSync = status.state !== 'deleted' && status.state !== 'syncing';
   return (
     <View style={[styles.row, {gap: theme.space.xs}]}>
-      <Text variant="bodySmall" color="onSurfaceVariant" style={styles.text}>{line.text}</Text>
+      <Text variant="bodySmall" color="onSurfaceVariant" style={styles.text}>{line.message}</Text>
       <SyncActionButton action={line.action} manual={manual && canSync && line.action !== 'sign-in'}/>
     </View>
   );
