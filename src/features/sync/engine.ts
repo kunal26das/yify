@@ -2,7 +2,7 @@ import {AuthTokenError} from '@/core/domain/account';
 import {utf8Bytes} from '@/core/domain/sync/canonical';
 import {isoToMs} from '@/core/domain/sync/clamp';
 import type {MetaState} from '@/core/domain/sync/meta';
-import {META_BUDGET_BYTES, decode as decodeMeta} from '@/core/domain/sync/meta';
+import {META_BUDGET_BYTES, decode as decodeMeta, importCurrent} from '@/core/domain/sync/meta';
 import type {SectionRecord} from '@/core/domain/sync/record';
 import {emptySectionRecord, emptySyncRecord} from '@/core/domain/sync/record';
 import type {SectionName, SyncFailure, SyncStatus, SyncedStoreAccess} from '@/core/domain/sync/types';
@@ -435,7 +435,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       try {
         const current = await readMeta();
         setImportStatus({lastImportedAt: current?.state.v1Import?.at ?? null, running: false});
-        let needed = forced || current === null || current.state.v1Import === null || record.importPending !== null;
+        let needed = forced || current === null || !importCurrent(current.state) || record.importPending !== null;
         if (!needed && current !== null && (record.v1CheckedAt === null || now - record.v1CheckedAt >= V1_CHECK_INTERVAL_MS)) {
           needed = await v1Changed(current);
           record.v1CheckedAt = deps.now();

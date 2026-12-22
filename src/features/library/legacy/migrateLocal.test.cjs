@@ -8,8 +8,12 @@ const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const NOW = Date.UTC(2026, 11, 1, 12);
 const IMAGE = 'https://img.example.invalid';
+const COVERS = 'https://images.filmhost.net/assets/images/movies';
+const MATRIX_COVER = `${COVERS}/the_matrix_1999/medium-cover.jpg`;
+const JOURNAL_COVER = `${COVERS}/journal/large-cover.jpg`;
+const HISTORY_COVER = `${COVERS}/the_matrix_1999/small-cover.jpg`;
 
-const MATRIX = {id: 8462, imdbCode: 'tt0133093', title: 'The Matrix', year: 1999, posterUrls: [`${IMAGE}/m.jpg`], thumbnailUrls: [`${IMAGE}/t.jpg`], torrents: [{hash: 'abc'}]};
+const MATRIX = {id: 8462, imdbCode: 'tt0133093', title: 'The Matrix', year: 1999, posterUrls: [`${IMAGE}/m.jpg`, MATRIX_COVER], thumbnailUrls: [`${IMAGE}/t.jpg`], torrents: [{hash: 'abc'}]};
 const HEAT = {id: 77, imdbCode: '', title: 'Heat', year: 1995, backgroundImageUrl: `${IMAGE}/h.jpg`};
 
 function journal(entries, clearedAt = 0) {
@@ -17,7 +21,7 @@ function journal(entries, clearedAt = 0) {
 }
 
 function journalEntry(id, movieId, title, watchedOn, updatedAt, extra = {}) {
-  return {id, movie: {id: movieId, title, year: 2000, runtimeMinutes: 100, genres: ['Drama'], posterUrl: `${IMAGE}/j.jpg`}, watchedOn, rating: 8, note: `Note ${id}`, updatedAt, deletedAt: 0, ...extra};
+  return {id, movie: {id: movieId, title, year: 2000, runtimeMinutes: 100, genres: ['Drama'], posterUrl: id === 'j_a' ? JOURNAL_COVER : `${IMAGE}/j.jpg`}, watchedOn, rating: 8, note: `Note ${id}`, updatedAt, deletedAt: 0, ...extra};
 }
 
 function library({watched = {}, collections = {}, memberships = {}, clearedAt = 0} = {}) {
@@ -25,7 +29,7 @@ function library({watched = {}, collections = {}, memberships = {}, clearedAt = 
 }
 
 const DELETED_KEYS = [
-  'settings:notifications', 'settings:confirmWatchlistRemoval', 'settings:browseDefaults', 'settings:notify',
+  'settings:notifications', 'settings:confirmWatchlistRemoval', 'settings:notify',
   'watchlist:funnel_saved_milestones_v1', 'library:mutationBlocked', 'purchases:app_user_id',
   'nudge:state', 'nudge:discovery_dismissed', 'nudge:first_home_visit',
   'streaming:tmdb-availability-v1', 'streaming:tmdb-catalog-v1', 'streaming:tmdb-regions-v1',
@@ -43,6 +47,7 @@ function v1Device(overrides = {}) {
     'settings:streamingServices': JSON.stringify({IN: ['tmdb:8', 'tmdb:119', 'bad'], XX1: ['tmdb:2']}),
     'settings:historyPaused': 'true',
     'settings:playback': JSON.stringify({trailerCaptions: true, autoplay: false}),
+    'settings:browseDefaults': JSON.stringify({sort_by: 'seeds', order_by: 'asc', quality: '2160p', genre: 'sci-fi', minimum_rating: 6}),
     'watchlist:items': JSON.stringify([MATRIX, HEAT]),
     'sync:watchlistMarks': JSON.stringify({version: 2, items: [], marks: {8462: {at: NOW - 5 * DAY, deleted: false}, 999: {at: NOW - 4 * DAY, deleted: true}}}),
     'library:state': library({
@@ -51,7 +56,7 @@ function v1Device(overrides = {}) {
       memberships: {c_fav: {8462: {at: NOW - 8 * DAY, value: true}, 77: {at: NOW - 8 * DAY, value: true}}},
     }),
     'history:state': JSON.stringify({version: 1, clearedAt: 0, removed: {'movie:12': NOW - 3 * DAY}, entries: [
-      {key: 'movie:8462', title: 'The Matrix', watchedAt: NOW - 2 * DAY, imageUrl: `${IMAGE}/hist.jpg`},
+      {key: 'movie:8462', title: 'The Matrix', watchedAt: NOW - 2 * DAY, imageUrl: HISTORY_COVER},
       {key: 'show:944947', title: 'Game of Thrones', watchedAt: NOW - DAY, imageUrl: `${IMAGE}/show.jpg`},
     ]}),
     'journal:account:A': journal({j_a: journalEntry('j_a', 8462, 'The Matrix', '2026-11-02', NOW - 6 * DAY), j_b: journalEntry('j_b', 8462, 'The Matrix', '2026-11-20', NOW - 2 * DAY)}),
@@ -96,20 +101,22 @@ test('1. every v1 source is read and only the removed-feature and cache keys are
   const env = device(v1Device());
   env.runner.migrateLocalNow();
   for (const key of DELETED_KEYS) assert.equal(env.kv.data.has(key), false, key);
-  for (const key of ['journal:account:A', 'sync:linkedUid', 'library:state', 'watchlist:items', 'purchases:ads_removed:v2:A', 'privacy:choices', 'sync:lastSyncedAt']) {
+  for (const key of ['journal:account:A', 'sync:linkedUid', 'library:state', 'watchlist:items', 'purchases:ads_removed:v2:A', 'privacy:choices', 'sync:lastSyncedAt', 'settings:browseDefaults']) {
     assert.equal(env.kv.data.has(key), true, key);
   }
   assert.deepEqual(value(env.kv, 'v2.consent'), {analytics: true, youtube: false, noticeVersion: '2026-09-25-v2', decidedAt: '2026-10-01T10:00:00.000Z'});
   const prefs = value(env.kv, 'v2.prefs');
   assert.deepEqual([prefs.values.theme, prefs.values.region, prefs.values.services, prefs.values.recentPaused, prefs.values.trailerCaptions], ['light', 'IN', {IN: [8, 119]}, true, true]);
+  assert.deepEqual(prefs.values.browseDefaults, {genre: 'sci-fi', quality: '2160p', minimumRating: 6, sort: 'seeds', order: 'asc'});
   assert.equal(prefs.stamps.theme, NOW - 20 * DAY);
+  assert.equal(prefs.stamps.browseDefaults, NOW - 20 * DAY);
   assert.equal(prefs.stamps.accent, 0);
   assert.deepEqual(value(env.kv, 'v2.search.recent'), {terms: ['matrix', 'Heat']});
-  assert.deepEqual(Object.keys(value(env.kv, 'v2.library.watchlist').state.entries).sort(), ['imdb:tt0133093', 'v1:77']);
-  assert.deepEqual(value(env.kv, 'v2.library.watchlist').state.removed, {'v1:999': NOW - 4 * DAY});
-  assert.deepEqual(Object.keys(value(env.kv, 'v2.library.recent').state.entries).sort(), ['imdb:tt0133093', 'imdb:tt0944947']);
+  assert.deepEqual(Object.keys(value(env.kv, 'v2.library.watchlist').state.entries).sort(), ['movie:77', 'movie:8462']);
+  assert.deepEqual(value(env.kv, 'v2.library.watchlist').state.removed, {'movie:999': NOW - 4 * DAY});
+  assert.deepEqual(Object.keys(value(env.kv, 'v2.library.recent').state.entries).sort(), ['movie:8462', 'tv:944947']);
   const lists = value(env.kv, 'v2.library.lists').state.lists;
-  assert.deepEqual(Object.keys(lists.c_fav.items).sort(), ['imdb:tt0133093', 'v1:77']);
+  assert.deepEqual(Object.keys(lists.c_fav.items).sort(), ['movie:77', 'movie:8462']);
   assert.deepEqual([lists.c_gone.name, lists.c_gone.removedAt > 0], ['Removed list', true]);
   assert.deepEqual(value(env.kv, 'v2.library.owner'), {uid: 'A', settled: false});
   const migration = value(env.kv, 'v2.migration');
@@ -117,10 +124,10 @@ test('1. every v1 source is read and only the removed-feature and cache keys are
 });
 
 test('a device without v1 keys records none and touches nothing else', () => {
-  const env = device({'v2.ui.home': JSON.stringify({v: 1, d: {popular: 'tv'}})});
+  const env = device({'v2.ui.title': JSON.stringify({v: 1, d: {signInHintShown: true}})});
   env.runner.migrateLocalNow();
   assert.equal(value(env.kv, 'v2.migration').localV1, 'none');
-  assert.deepEqual([...env.kv.data.keys()].sort(), ['v2.migration', 'v2.ui.home']);
+  assert.deepEqual([...env.kv.data.keys()].sort(), ['v2.migration', 'v2.ui.title']);
 });
 
 test('2. running phase A again yields byte-identical v2 values', () => {
@@ -142,17 +149,24 @@ test('2. running phase A again yields byte-identical v2 values', () => {
   }
 });
 
-test('3. a watchlist IMDb code and a journal entry for the same v1 id share one imdb key', () => {
+test('3. a watchlist item and a journal entry for the same v1 id share one movie key', () => {
   const env = device(v1Device());
   env.runner.migrateLocalNow();
   const keys = new Set(liveDiary(env.kv).filter((entry) => entry.id.startsWith('j_')).map((entry) => entry.key));
-  assert.deepEqual([...keys], ['imdb:tt0133093']);
-  assert.ok(value(env.kv, 'v2.library.watchlist').state.entries['imdb:tt0133093']);
+  assert.deepEqual([...keys], ['movie:8462']);
+  assert.ok(value(env.kv, 'v2.library.watchlist').state.entries['movie:8462']);
 });
 
-test('4. no v1 image URL reaches any v2 value', () => {
+test('4. safe v1 poster URLs carry over while unsafe image hosts and release data never reach v2', () => {
   const env = device(v1Device());
   env.runner.migrateLocalNow();
+  assert.equal(value(env.kv, 'v2.library.watchlist').state.entries['movie:8462'].snapshot.posterPath, MATRIX_COVER);
+  assert.equal(value(env.kv, 'v2.library.watchlist').state.entries['movie:77'].snapshot.posterPath, null);
+  assert.equal(liveDiary(env.kv).find((entry) => entry.id === 'j_a').snapshot.posterPath, JOURNAL_COVER);
+  assert.equal(liveDiary(env.kv).find((entry) => entry.id === 'j_b').snapshot.posterPath, MATRIX_COVER);
+  assert.equal(value(env.kv, 'v2.library.recent').state.entries['movie:8462'].snapshot.posterPath, HISTORY_COVER);
+  assert.equal(value(env.kv, 'v2.library.recent').state.entries['tv:944947'].snapshot.posterPath, null);
+  assert.equal(value(env.kv, 'v2.library.lists').state.lists.c_fav.items['movie:8462'].snapshot.posterPath, MATRIX_COVER);
   for (const [key, text] of Object.entries(v2Values(env.kv))) {
     assert.equal(text.includes(IMAGE), false, key);
     assert.equal(text.includes('torrent'), false, key);
@@ -170,40 +184,30 @@ test('5. a watched mark plus a journal entry for the same movie keep only the jo
   assert.deepEqual([mark.watchedOn, mark.rating, mark.note, mark.snapshot.title], [null, null, '', 'Title unavailable']);
 });
 
-const MATRIX_RESOLVED = {key: 'movie:603', slug: 'the-matrix', title: 'The Matrix', year: 1999, posterPath: '/f89U3ADr1oiB1s9GkdPOEpXUk5H.jpg', imdbId: 'tt0133093'};
+const MATRIX_RESOLVED = {key: 'movie:603', slug: 'the-matrix', title: 'The Matrix', year: 1999, posterPath: null, imdbId: 'tt0133093'};
+const UNTITLED = {title: 'Heat', year: 1995, posterPath: null, slug: ''};
 
-test('6. resolution rekeys every section, keeps tombstones and is idempotent', async () => {
-  const env = device(v1Device(), {postResolve: async (request) => ({
-    v: 2,
-    imdb: Object.fromEntries(request.imdb.map((code) => [code, code === 'tt0133093' ? MATRIX_RESOLVED : null])),
-    v1: Object.fromEntries(request.v1.map((candidate) => [String(candidate.id), null])),
-    failed: {imdb: [], v1: []},
-  })});
+function legacyLibrary(entries) {
+  return {
+    'v2.library.watchlist': JSON.stringify({v: 1, d: {rev: 1, state: {entries, removed: {}}}}),
+    'v2.migration': JSON.stringify({v: 1, d: {localV1: 'done', completedAt: NOW - DAY, resolutions: {}, v1CleanupAt: null, noticeShown: false}}),
+  };
+}
+
+test('6. converted v1 libraries carry no legacy keys, so the resolver has nothing to send', async () => {
+  const env = device(v1Device());
   env.runner.migrateLocalNow();
+  const before = JSON.stringify(env.runner.currentSections());
+  for (const key of ['v1:', 'imdb:']) assert.equal(before.includes(`"${key}`), false, key);
   await env.runner.runLegacyResolution();
-  const [request] = env.postResolve.calls[0];
-  assert.ok(request.imdb.length + request.v1.length <= 12);
-  assert.deepEqual(request.v1.find((candidate) => candidate.id === 77), {id: 77, title: 'Heat', year: 1995});
-  const sections = env.runner.currentSections();
-  assert.equal(sections.watchlist.entries['movie:603'].snapshot.title, 'The Matrix');
-  assert.equal(sections.watchlist.entries['imdb:tt0133093'], undefined);
-  assert.equal(sections.watchlist.entries['movie:603'].addedAt, NOW - 5 * DAY);
-  assert.ok(sections.watchlist.entries['v1:77']);
-  assert.equal(sections.watchlist.removed['v1:999'], NOW - 4 * DAY);
-  assert.ok(Object.values(sections.diary.entries).filter((entry) => entry.deletedAt === 0 && entry.key === 'movie:603').length === 2);
-  assert.ok(sections.lists.lists.c_fav.items['movie:603']);
-  assert.ok(sections.recent.entries['movie:603']);
-  const before = JSON.stringify(sections);
-  await env.runner.runLegacyResolution();
+  assert.equal(env.postResolve.calls.length, 0);
   assert.equal(JSON.stringify(env.runner.currentSections()), before);
-  assert.equal(env.track.calls[0][0].name, 'library_migration');
-  assert.equal(env.track.calls[0][0].params.resolved, 1);
-  assert.equal(env.track.calls[0][0].params.result, 'partial');
+  assert.deepEqual(env.track.calls, []);
 });
 
 test('7. failures back off 1 h, 6 h, 24 h, 72 h, then 7 days apart and never become final; only null is final', async () => {
   let answer = 'fail';
-  const env = device({'watchlist:items': JSON.stringify([HEAT])}, {postResolve: async (request) => (
+  const env = device(legacyLibrary({'v1:77': {addedAt: NOW - DAY, snapshot: UNTITLED}}), {postResolve: async (request) => (
     answer === 'fail' ? {v: 2, imdb: {}, v1: {}, failed: {imdb: [], v1: request.v1.map((candidate) => candidate.id)}}
       : {v: 2, imdb: {}, v1: {77: null}, failed: {imdb: [], v1: []}}
   )});
@@ -237,7 +241,7 @@ test('7. failures back off 1 h, 6 h, 24 h, 72 h, then 7 days apart and never bec
 });
 
 test('a network error backs off the whole batch without ever making it final', async () => {
-  const env = device({'watchlist:items': JSON.stringify([HEAT, MATRIX])}, {postResolve: async () => {
+  const env = device(legacyLibrary({'v1:77': {addedAt: NOW - DAY, snapshot: UNTITLED}, 'imdb:tt0133093': {addedAt: NOW - DAY, snapshot: {...UNTITLED, title: 'The Matrix'}}}), {postResolve: async () => {
     throw new TypeError('Network request failed');
   }});
   env.runner.migrateLocalNow();
@@ -248,11 +252,23 @@ test('a network error backs off the whole batch without ever making it final', a
   assert.equal(env.track.calls[0][0].params.result, 'failed');
 });
 
+test('a legacy key that still resolves is rekeyed in place and keeps its date', async () => {
+  const env = device(legacyLibrary({'imdb:tt0133093': {addedAt: NOW - 5 * DAY, snapshot: {...UNTITLED, title: 'The Matrix'}}}), {postResolve: async (request) => ({
+    v: 2, imdb: Object.fromEntries(request.imdb.map((code) => [code, MATRIX_RESOLVED])), v1: {}, failed: {imdb: [], v1: []},
+  })});
+  env.runner.migrateLocalNow();
+  await env.runner.runLegacyResolution();
+  const sections = env.runner.currentSections();
+  assert.equal(sections.watchlist.entries['imdb:tt0133093'], undefined);
+  assert.equal(sections.watchlist.entries['movie:603'].addedAt, NOW - 5 * DAY);
+  assert.equal(env.track.calls[0][0].params.resolved, 1);
+});
+
 test('8. corrupt JSON in one v1 key does not stop the others', () => {
   const env = device(v1Device({'watchlist:items': '{not json', 'library:state': '[]', 'privacy:choices': 'nope'}));
   env.runner.migrateLocalNow();
   assert.equal(value(env.kv, 'v2.migration').localV1, 'done');
-  assert.deepEqual(value(env.kv, 'v2.library.watchlist').state, {entries: {}, removed: {'v1:999': NOW - 4 * DAY}});
+  assert.deepEqual(value(env.kv, 'v2.library.watchlist').state, {entries: {}, removed: {'movie:999': NOW - 4 * DAY}});
   assert.equal(value(env.kv, 'v2.consent'), null);
   assert.deepEqual(liveDiary(env.kv).map((entry) => entry.id).sort(), ['j_a', 'j_b']);
   assert.ok(value(env.kv, 'v2.library.recent'));
@@ -288,7 +304,7 @@ test('10. on a multi-account device the owner fills the sections and other accou
   assert.deepEqual(liveDiary(env.kv).map((entry) => entry.id).sort(), ['j_a', 'j_b', 'w1_4321']);
   const stash = value(env.kv, 'v2.stash.B');
   assert.deepEqual(Object.keys(stash.diary.entries).sort(), ['j_x', 'w1_600']);
-  assert.equal(stash.diary.entries.j_x.key, 'v1:555');
+  assert.equal(stash.diary.entries.j_x.key, 'movie:555');
   assert.deepEqual(Object.keys(stash.lists.lists), ['c_b']);
   assert.equal(stash.savedAt, NOW);
   assert.equal(value(env.kv, 'v2.stash.C'), null);
@@ -313,29 +329,29 @@ test('11. a pending library transition names the owner and supplies its library'
   assert.ok(value(env.kv, 'v2.stash.A'));
 });
 
-test('12. the same watched mark gets the same id on two devices and a resolved journal entry drops it', async () => {
+test('12. the same watched mark gets the same id and movie key on two devices', () => {
   const markOnly = {'library:state': library({watched: {8462: {at: NOW - 10 * DAY, value: true}}})};
   const phone = device(markOnly);
   const browser = device(markOnly);
   phone.runner.migrateLocalNow();
   browser.runner.migrateLocalNow();
-  assert.deepEqual(liveDiary(phone.kv).map((entry) => [entry.id, entry.key]), [['w1_8462', 'v1:8462']]);
-  assert.deepEqual(liveDiary(browser.kv).map((entry) => entry.id), ['w1_8462']);
-  const env = device({
-    ...markOnly,
-    'journal:account:A': journal({j_z: journalEntry('j_z', 9999, 'The Matrix', '2026-11-02', NOW - 6 * DAY)}),
-    'sync:linkedUid': 'A',
-  }, {postResolve: async (request) => ({
-    v: 2,
-    imdb: {},
-    v1: Object.fromEntries(request.v1.map((candidate) => [String(candidate.id), MATRIX_RESOLVED])),
-    failed: {imdb: [], v1: []},
-  })});
+  assert.deepEqual(liveDiary(phone.kv).map((entry) => [entry.id, entry.key]), [['w1_8462', 'movie:8462']]);
+  assert.deepEqual(liveDiary(browser.kv).map((entry) => [entry.id, entry.key]), [['w1_8462', 'movie:8462']]);
+});
+
+test('13. after the catalog epoch clears the old v2 state, phase A runs again once from the v1 backup', () => {
+  const env = device(v1Device());
   env.runner.migrateLocalNow();
-  assert.deepEqual(liveDiary(env.kv).map((entry) => entry.id).sort(), ['j_z', 'w1_8462']);
-  await env.runner.runLegacyResolution();
-  const live = Object.values(env.runner.currentSections().diary.entries).filter((entry) => entry.deletedAt === 0);
-  assert.deepEqual(live.map((entry) => [entry.id, entry.key]), [['j_z', 'movie:603']]);
+  const first = v2Values(env.kv);
+  const wiped = Object.fromEntries([...env.kv.data.entries()].filter(([key]) => !key.startsWith('v2.library.') && key !== 'v2.migration'));
+  const again = device(wiped);
+  again.runner.migrateLocalNow();
+  assert.deepEqual(Object.keys(value(again.kv, 'v2.library.watchlist').state.entries).sort(), ['movie:77', 'movie:8462']);
+  assert.equal(value(again.kv, 'v2.migration').localV1, 'done');
+  const writes = again.kv.writes.length;
+  again.runner.migrateLocalNow();
+  assert.equal(again.kv.writes.length, writes);
+  assert.deepEqual(v2Values(again.kv)['v2.library.watchlist'], first['v2.library.watchlist']);
 });
 
 test('the v1 backup is removed at v1CleanupAt and not before', () => {

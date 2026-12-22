@@ -1,13 +1,13 @@
 import type {UseQueryResult} from '@tanstack/react-query';
 import {useQueries} from '@tanstack/react-query';
 import {useCallback, useMemo} from 'react';
+import type {MovieTitle} from '@/core/domain/catalog';
 import type {DiaryInsights, InsightsWindow, TitleFacts} from '@/core/domain/insights';
 import {diaryInsights, insightYears} from '@/core/domain/insights';
 import type {EntryKey, TitleKey} from '@/core/domain/keys';
 import {parseTitleKey} from '@/core/domain/keys';
 import type {DiaryEntry} from '@/core/domain/library';
-import type {TitleDetails} from '@/core/domain/title';
-import {titleQueryOptions} from '@/features/title/public/titleQuery';
+import {movieQueryOptions} from '@/features/title/public/titleQuery';
 import {useDiary} from '../public/diary';
 
 export const INSIGHT_FACT_LIMIT = 60;
@@ -42,13 +42,13 @@ export function insightFactKeys(entries: readonly DiaryEntry[], window: Insights
     if (keys.size >= INSIGHT_FACT_LIMIT) break;
     if (entry.watchedOn === null || !entry.watchedOn.startsWith(prefix)) continue;
     const parsed = parseTitleKey(entry.key);
-    if (parsed !== null) keys.add(parsed.key);
+    if (parsed !== null && parsed.type === 'movie') keys.add(parsed.key);
   }
   return [...keys];
 }
 
-export function factsOf(detail: TitleDetails): TitleFacts {
-  return {runtimeMinutes: detail.runtimeMinutes, genres: detail.genres.map((genre) => genre.name)};
+export function factsOf(movie: MovieTitle): TitleFacts {
+  return {runtimeMinutes: movie.runtimeMinutes, genres: movie.genres.map((genre) => genre.name)};
 }
 
 export function useDiaryInsights(period: 'year' | 'month', options: DiaryInsightsOptions = {}): DiaryInsightsResult {
@@ -60,7 +60,7 @@ export function useDiaryInsights(period: 'year' | 'month', options: DiaryInsight
   const window = useMemo<InsightsWindow>(() => ({year, month}), [year, month]);
   const withFacts = options.facts !== false;
   const keys = useMemo(() => (withFacts ? insightFactKeys(entries, window) : []), [entries, window, withFacts]);
-  const combine = useCallback((results: readonly UseQueryResult<TitleDetails>[]): FactsTable => {
+  const combine = useCallback((results: readonly UseQueryResult<MovieTitle>[]): FactsTable => {
     const table = new Map<EntryKey, TitleFacts>();
     results.forEach((result, index) => {
       const key = keys[index];
@@ -68,7 +68,7 @@ export function useDiaryInsights(period: 'year' | 'month', options: DiaryInsight
     });
     return {table, loading: results.some((result) => result.isPending)};
   }, [keys]);
-  const facts = useQueries({queries: keys.map((key) => titleQueryOptions(key)), combine});
+  const facts = useQueries({queries: keys.map((key) => movieQueryOptions(key)), combine});
   const insights = useMemo(() => diaryInsights(entries, window, (key) => facts.table.get(key) ?? null), [entries, window, facts]);
   return {insights, years, factsLoading: facts.loading};
 }

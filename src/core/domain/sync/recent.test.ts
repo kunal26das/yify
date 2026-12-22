@@ -30,7 +30,7 @@ test('an empty state round-trips and junk decodes to an empty state', () => {
 
 test('decoding drops entries with bad keys, stamps or titles and keeps a valid clear horizon', () => {
   const payload = JSON.stringify({
-    v: 1,
+    v: 2,
     entries: {
       'movie:1': {viewedAt: 10, snapshot: snap('One')},
       'show:1': {viewedAt: 10, snapshot: snap('Show')},

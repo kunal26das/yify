@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {canonicalJson, readPayload, utf8Bytes} from './canonical';
+import {canonicalJson, posterBytes, postersToDrop, readPayload, readSectionPayload, utf8Bytes} from './canonical';
 import {clampStamp, clampStamps, isoToMs} from './clamp';
 import {nextStamp} from './stamps';
 
@@ -42,4 +42,23 @@ test('clamping lowers only the stamps above the ceiling', () => {
   assert.deepEqual(clampStamps({a: 1, b: 9}, 4), {a: 1, b: 4});
   assert.equal(isoToMs('2026-11-27T10:00:00.123456Z'), Date.parse('2026-11-27T10:00:00.123Z'));
   assert.equal(isoToMs('nope'), null);
+});
+
+test('section payloads read a matching version, treat older versions as empty and refuse newer ones', () => {
+  assert.deepEqual(readSectionPayload('{"v":2,"entries":{"a":1}}', 2), {v: 2, entries: {a: 1}});
+  assert.deepEqual(readSectionPayload('{"v":1,"entries":{"a":1}}', 2), {});
+  assert.deepEqual(readSectionPayload('{"entries":{"a":1}}', 2), {});
+  assert.deepEqual(readSectionPayload('not json', 2), {});
+  assert.equal(readSectionPayload('{"v":3}', 2), null);
+});
+
+test('posters drop in the given order until enough bytes are saved, skipping items without one', () => {
+  const url = 'https://images.filmhost.net/a/medium-cover.jpg';
+  assert.equal(posterBytes(null), 0);
+  assert.equal(posterBytes(url), JSON.stringify(url).length - 'null'.length);
+  const items = [{id: 1, poster: url}, {id: 2, poster: null}, {id: 3, poster: url}, {id: 4, poster: url}];
+  assert.deepEqual([...postersToDrop(items, 1, (item) => item.poster)].map((item) => item.id), [1]);
+  assert.deepEqual([...postersToDrop(items, posterBytes(url) + 1, (item) => item.poster)].map((item) => item.id), [1, 3]);
+  assert.deepEqual([...postersToDrop(items, 0, (item) => item.poster)], []);
+  assert.deepEqual([...postersToDrop(items, 10_000, (item) => item.poster)].map((item) => item.id), [1, 3, 4]);
 });

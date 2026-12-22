@@ -44,6 +44,29 @@ export function readPayload(payload: string, schema: number): JsonRecord | null 
   return data;
 }
 
+export function readSectionPayload(payload: string, schema: number): JsonRecord | null {
+  const data = readPayload(payload, schema);
+  if (data === null) return null;
+  return data.v === schema ? data : {};
+}
+
+export function posterBytes(posterPath: string | null): number {
+  return posterPath === null ? 0 : utf8Bytes(JSON.stringify(posterPath)) - utf8Bytes('null');
+}
+
+export function postersToDrop<T>(oldestFirst: readonly T[], overBytes: number, posterOf: (item: T) => string | null): Set<T> {
+  const dropped = new Set<T>();
+  let remaining = overBytes;
+  for (const item of oldestFirst) {
+    if (remaining <= 0) break;
+    const saved = posterBytes(posterOf(item));
+    if (saved <= 0) continue;
+    dropped.add(item);
+    remaining -= saved;
+  }
+  return dropped;
+}
+
 export function compareText(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }

@@ -12,6 +12,7 @@ import {device, START} from './testing/harness';
 
 const UID = 'user-v1';
 const HOUR = 60 * 60 * 1000;
+const COVER = 'https://images.filmhost.net/assets/images/movies/heat_1995/medium-cover.jpg';
 
 function v1Users(fake: FakeFirestore, items: {id: number; title: string; imdbCode?: string}[]): string {
   return fake.put(`users/${UID}`, {
@@ -54,14 +55,14 @@ test('the first run imports the v1 documents into every section and writes meta 
   const journalTime = v1Journal(fake);
   const phone = importingDevice(fake);
   await signIn(phone);
-  assert.deepEqual(Object.keys(phone.watchlist.state().entries).sort(), ['imdb:tt0133093', 'v1:77']);
+  assert.deepEqual(Object.keys(phone.watchlist.state().entries).sort(), ['movie:77', 'movie:8462']);
   const live = Object.values(phone.diary.state().entries).filter((entry) => entry.deletedAt === 0);
-  assert.deepEqual(live.map((entry) => [entry.id, entry.key]).sort(), [['j_1', 'imdb:tt0133093'], ['w1_77', 'v1:77']]);
-  assert.deepEqual(Object.keys(phone.lists.state().lists.c_1?.items ?? {}), ['v1:77']);
-  assert.deepEqual(Object.keys(phone.recent.state().entries), ['v1:77']);
+  assert.deepEqual(live.map((entry) => [entry.id, entry.key]).sort(), [['j_1', 'movie:8462'], ['w1_77', 'movie:77']]);
+  assert.deepEqual(Object.keys(phone.lists.state().lists.c_1?.items ?? {}), ['movie:77']);
+  assert.deepEqual(Object.keys(phone.recent.state().entries), ['movie:77']);
   assert.equal(phone.preferences.state().values.theme, 'light');
   assert.equal(phone.preferences.state().stamps.theme, START - 20 * HOUR);
-  assert.deepEqual(remoteMeta(fake), {v1Import: {at: START, usersUpdateTime: usersTime, journalUpdateTime: journalTime}});
+  assert.deepEqual(remoteMeta(fake), {v1Import: {at: START, version: 2, usersUpdateTime: usersTime, journalUpdateTime: journalTime}});
   const metaWrites = fake.requests.filter((request) => request.path === ':commit' && JSON.stringify(request.body).includes('/sections/meta'));
   assert.equal(metaWrites.length, 1);
   assert.deepEqual((metaWrites[0].body as {writes: {currentDocument: unknown}[]}).writes[0].currentDocument, {exists: false});
@@ -74,7 +75,7 @@ test('an account without v1 documents still records the import and later runs sk
   const fake = createFakeFirestore(START);
   const phone = importingDevice(fake);
   await signIn(phone);
-  assert.deepEqual(remoteMeta(fake), {v1Import: {at: START, usersUpdateTime: null, journalUpdateTime: null}});
+  assert.deepEqual(remoteMeta(fake), {v1Import: {at: START, version: 2, usersUpdateTime: null, journalUpdateTime: null}});
   const count = fake.requests.length;
   await phone.engine.trigger('manual');
   assert.equal(fake.requests.slice(count).some((request) => request.path === `users/${UID}`), false);
@@ -89,10 +90,10 @@ test('a newer v1 updateTime found by the hourly check imports again and updates 
   const newer = v1Users(fake, [{id: 8462, title: 'The Matrix', imdbCode: 'tt0133093'}, {id: 603, title: 'Arrival', imdbCode: 'tt2543164'}]);
   await phone.timers.advance(HOUR - 1000);
   await phone.engine.trigger('manual');
-  assert.equal(phone.watchlist.state().entries['imdb:tt2543164'], undefined);
+  assert.equal(phone.watchlist.state().entries['movie:603'], undefined);
   await phone.timers.advance(1000);
   await phone.engine.trigger('manual');
-  assert.ok(phone.watchlist.state().entries['imdb:tt2543164']);
+  assert.ok(phone.watchlist.state().entries['movie:603']);
   assert.equal(remoteMeta(fake)?.v1Import?.usersUpdateTime, newer);
   assert.equal(remoteMeta(fake)?.v1Import?.at, START + HOUR);
   const checks = fake.requests.filter((request) => request.path === `users/${UID}` && request.query === '?mask.fieldPaths=preferencesUpdatedAt');
@@ -119,13 +120,33 @@ test('meta written first by another device is read back and the merge continues'
   const phone = importingDevice(fake);
   fake.intercept(({method, path}) => {
     if (method !== 'GET' || path !== `users/${UID}/sections/meta`) return null;
-    fake.put(`users/${UID}/sections/meta`, {payload: {stringValue: '{"v":1,"v1Import":{"at":5,"journalUpdateTime":null,"usersUpdateTime":"x"}}'}, schema: {integerValue: '1'}});
+    fake.put(`users/${UID}/sections/meta`, {payload: {stringValue: '{"v":1,"v1Import":{"at":5,"journalUpdateTime":null,"usersUpdateTime":"x","version":2}}'}, schema: {integerValue: '1'}});
     return {status: 404, body: {error: {status: 'NOT_FOUND'}}};
   });
   await signIn(phone);
-  assert.ok(phone.watchlist.state().entries['v1:77']);
+  assert.ok(phone.watchlist.state().entries['movie:77']);
   assert.equal(remoteMeta(fake)?.v1Import?.at, 5);
   assert.equal(phone.engine.status().state, 'idle');
+});
+
+test('an import recorded by an earlier client runs again exactly once and records the new version', async () => {
+  const fake = createFakeFirestore(START);
+  const usersTime = v1Users(fake, [{id: 8462, title: 'The Matrix', imdbCode: 'tt0133093'}, {id: 77, title: 'Heat'}]);
+  fake.put(`users/${UID}/sections/meta`, {payload: {stringValue: `{"v":1,"v1Import":{"at":5,"journalUpdateTime":null,"usersUpdateTime":"${usersTime}"}}`}, schema: {integerValue: '1'}});
+  const phone = importingDevice(fake);
+  await signIn(phone);
+  assert.deepEqual(Object.keys(phone.watchlist.state().entries).sort(), ['movie:77', 'movie:8462']);
+  assert.deepEqual(remoteMeta(fake), {v1Import: {at: START, version: 2, usersUpdateTime: usersTime, journalUpdateTime: null}});
+  const full = () => fake.requests.filter((request) => request.path === `users/${UID}` && request.query === '').length;
+  assert.equal(full(), 1);
+  await phone.timers.advance(HOUR);
+  await phone.engine.trigger('manual');
+  await phone.engine.trigger('manual');
+  assert.equal(full(), 1);
+  const laptop = importingDevice(fake);
+  await signIn(laptop);
+  assert.equal(full(), 1);
+  assert.deepEqual(Object.keys(laptop.watchlist.state().entries).sort(), ['movie:77', 'movie:8462']);
 });
 
 test('a v1 journal in deletion stops the run with the deleted status', async () => {
@@ -136,13 +157,19 @@ test('a v1 journal in deletion stops the run with the deleted status', async () 
   assert.deepEqual(phone.engine.status(), {state: 'deleted'});
 });
 
-test('local v1 data links ids to IMDb codes the same way phase A did', async () => {
+test('local v1 data keeps the YTS id as the key and fills in titles and posters the account lacks', async () => {
   const fake = createFakeFirestore(START);
+  v1Users(fake, []);
   v1Journal(fake);
-  const phone = importingDevice(fake, {watchlist: [{id: 8462, title: 'The Matrix', year: 1999, imdbCode: 'tt0133093'}]});
+  const phone = importingDevice(fake, {watchlist: [{id: 77, title: 'Heat', year: 1995, imdbCode: 'tt0113277', posterUrl: COVER}]});
   await signIn(phone);
-  const keys = Object.values(phone.diary.state().entries).map((entry) => entry.key);
-  assert.deepEqual(keys, ['imdb:tt0133093']);
+  const live = Object.values(phone.diary.state().entries).filter((entry) => entry.deletedAt === 0);
+  assert.deepEqual(live.map((entry) => entry.key).sort(), ['movie:77', 'movie:8462']);
+  const heat = live.find((entry) => entry.key === 'movie:77');
+  assert.equal(heat?.snapshot.title, 'Heat');
+  assert.equal(heat?.snapshot.year, 1995);
+  assert.equal(heat?.snapshot.posterPath, COVER);
+  assert.equal(phone.recent.state().entries['movie:77']?.snapshot.posterPath, COVER);
 });
 
 test('import again re-runs the import, updates its time and reports the result', async () => {

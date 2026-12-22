@@ -5,7 +5,7 @@ import {parseHistory, parseJournal, parseLibrary, parseSyncedPreferences, parseW
 import type {DiaryState, ListsState, RecentState, WatchlistState} from '@/core/domain/library';
 import type {PreferencesSectionState} from '@/core/domain/preferences';
 import type {MetaState} from '@/core/domain/sync/meta';
-import {decode as decodeMeta, encode as encodeMeta, META_BUDGET_BYTES} from '@/core/domain/sync/meta';
+import {decode as decodeMeta, encode as encodeMeta, importCurrent, META_BUDGET_BYTES, V1_IMPORT_VERSION} from '@/core/domain/sync/meta';
 import type {FirestoreDocument, FirestoreRest, Precondition} from '@/core/platform/firestore/rest';
 import {booleanField, FirestoreError, integerField, stringField, V1_DOCUMENT_RESPONSE_CAP} from '@/core/platform/firestore/rest';
 import type {ImportOutcome, ImportRequest, MetaSnapshot, SectionAdapter} from './engine';
@@ -83,7 +83,7 @@ async function commitMeta(deps: ImportDeps, request: ImportRequest, state: MetaS
       if (!(error instanceof FirestoreError) || error.failure !== 'conflict' || attempt >= 3) throw error;
       const document = await request.authed((token) => deps.rest.getSection(request.uid, 'meta', token, META_BUDGET_BYTES));
       const remote = document === null || document.payload === null ? null : decodeMeta(document.payload);
-      if (document !== null && remote !== null && remote.v1Import !== null && request.meta === null) return {state: remote, updateTime: document.updateTime};
+      if (document !== null && remote !== null && importCurrent(remote) && request.meta === null) return {state: remote, updateTime: document.updateTime};
       precondition = document === null ? {exists: false} : {updateTime: document.updateTime};
     }
   }
@@ -97,7 +97,7 @@ export async function importV1(deps: ImportDeps, request: ImportRequest): Promis
   const converted = convertV1Documents(users, journal, deps.localSources());
   request.applying(() => mergeConverted(deps.adapters, converted));
   const state: MetaState = {
-    v1Import: {at: request.now, usersUpdateTime: users?.updateTime ?? null, journalUpdateTime: journal?.updateTime ?? null},
+    v1Import: {at: request.now, version: V1_IMPORT_VERSION, usersUpdateTime: users?.updateTime ?? null, journalUpdateTime: journal?.updateTime ?? null},
   };
   const meta = await commitMeta(deps, request, state);
   return {kind: 'imported', meta};
