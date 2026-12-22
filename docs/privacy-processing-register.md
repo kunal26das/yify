@@ -2,7 +2,7 @@
 
 Reviewed 25 September 2026. Responsible owner: Kunal Das, operating as Kudos Labs; contact: `kunal26das@gmail.com`. Audience: adults 18+. This working register supports the privacy branch and its release review; it does not certify compliance or describe unshipped controls as live. Owner/legal validation of the proposed grounds and operating targets below is pending.
 
-Owner-authorized correspondence address: C-92/93 Chhatrapati NAGAR, Bhopal, Madhya Pradesh 462041, India, matching the [public Play listing](https://play.google.com/store/apps/details?id=io.github.kunal26das.yify&hl=en). Adding it to the privacy branch does not establish that the updated notice is already published.
+Owner-authorized correspondence address: C-92/93 Chhatrapati NAGAR, Bhopal, Madhya Pradesh 462041, India. The published [privacy notice](https://yify.expo.app/privacy/) gives the same address.
 
 ## Processing decisions
 
