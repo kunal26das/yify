@@ -14,10 +14,6 @@ import type {LibraryTarget} from './target';
 
 export const LINK_COPIED = 'Link copied';
 
-export function canShare(target: LibraryTarget): boolean {
-  return parseTitleKey(target.key) !== null;
-}
-
 export async function shareTarget(target: LibraryTarget): Promise<void> {
   const parsed = parseTitleKey(target.key);
   if (parsed === null) return;

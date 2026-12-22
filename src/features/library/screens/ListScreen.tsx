@@ -18,7 +18,7 @@ import {Text} from '@/core/ui/components/Text';
 import {TopAppBar} from '@/core/ui/components/TopAppBar';
 import {useTheme} from '@/core/ui/theme/useTheme';
 import {useOpenMedia} from '@/features/title/public/useOpenMedia';
-import {canShare, shareTarget} from '../actions';
+import {shareTarget} from '../actions';
 import {ListNameSheet} from '../components/ListNameSheet';
 import {removeList, renameList, restoreList, setListItem, useList} from '../public/lists';
 import {diaryStore, watchedKeys} from '../stores/diaryStore';
@@ -80,7 +80,7 @@ export function ListScreen() {
   const quickActions = (target: LibraryTarget): ActionSheetAction[] => [
     {icon: 'delete', label: `Remove from ${list.name}`, onPress: () => removeItem(target), destructive: true},
     {icon: 'open_in_new', label: 'Open title', onPress: () => openMedia(entryItem(target))},
-    ...(canShare(target) ? [{icon: 'share' as const, label: 'Share', onPress: () => void shareTarget(target)}] : []),
+    {icon: 'share', label: 'Share', onPress: () => void shareTarget(target)},
   ];
 
   return (
