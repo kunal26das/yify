@@ -187,21 +187,180 @@ test('the S1-4 server budget counts every non-map byte and allows bundled fixtur
   const {BUNDLED_FIXTURE_ALLOWANCE, SERVER_BUDGET_BYTES, serverBudgetVerdict, strictServerBudget} = await checker;
   assert.equal(SERVER_BUDGET_BYTES, 5_000_000);
   const measured = {bytes: 9_635_103, maps: 1, fixtureBytes: 4_658_532, fixtureBundles: 24};
-  assert.equal(serverBudgetVerdict({...measured, bytes: 5_000_000}).verdict, 'pass');
+  assert.deepEqual(serverBudgetVerdict({...measured, bytes: 5_000_000}), {verdict: 'pass', message: 'dist/server: 5000000 bytes without source maps against the 5000000 byte budget of C3.3 S1-4', overage: 0});
   const allowed = serverBudgetVerdict(measured);
   assert.equal(allowed.verdict, 'allowed');
+  assert.equal(allowed.overage, 0);
   assert.match(allowed.message, /9635103 bytes .* 4635103 bytes over; 4658532 of them .* 24 bundles \(4976571 bytes without it\)/);
-  assert.match(allowed.message, new RegExp(`Allowance ${BUNDLED_FIXTURE_ALLOWANCE} .* never applies to main or with --strict`));
+  assert.match(allowed.message, new RegExp(`Allowance ${BUNDLED_FIXTURE_ALLOWANCE} \\(D1\\) until Kit 4 .* never applies to main or with --strict$`));
   const strict = serverBudgetVerdict(measured, {strict: true});
   assert.equal(strict.verdict, 'fail');
-  assert.match(strict.message, /does not apply to main or with --strict/);
-  assert.equal(serverBudgetVerdict({...measured, fixtureBytes: 4_000_000}).verdict, 'fail');
-  assert.equal(serverBudgetVerdict({...measured, fixtureBytes: 0, fixtureBundles: 0}).verdict, 'fail');
+  assert.match(strict.message, /the bundled-fixtures allowance does not apply to main or with --strict$/);
   assert.equal(strictServerBudget(false, {}), false);
   assert.equal(strictServerBudget(true, {}), true);
   assert.equal(strictServerBudget(false, {GITHUB_BASE_REF: 'redesign/v2', GITHUB_REF: 'refs/pull/1133/merge'}), false);
   assert.equal(strictServerBudget(false, {GITHUB_BASE_REF: 'main', GITHUB_REF: 'refs/pull/1200/merge'}), true);
   assert.equal(strictServerBudget(false, {GITHUB_BASE_REF: '', GITHUB_REF: 'refs/heads/main'}), true);
+});
+
+test('D10 notes the S1-4 overage without fixture data during integration and fails only above the 10,000,000 byte ceiling', async () => {
+  const {SERVER_BUDGET_DECISION, SERVER_INTEGRATION_CEILING_BYTES, serverBudgetVerdict} = await checker;
+  assert.equal(SERVER_BUDGET_DECISION, 'D10');
+  assert.equal(SERVER_INTEGRATION_CEILING_BYTES, 10_000_000);
+  const merged = {bytes: 13_232_535, maps: 9_430_772, fixtureBytes: 5_152_243, fixtureBundles: 24};
+  const integration = serverBudgetVerdict(merged);
+  assert.deepEqual([integration.verdict, integration.overage], ['allowed', 3_080_292]);
+  assert.match(integration.message, /8232535 bytes over; 5152243 of them .* \(8080292 bytes without it\)\. Allowance bundled-fixtures \(D1\) .*\. The other 3080292 bytes over are noted under D10 until the Kit 4 release-blocker pass$/);
+  const release = serverBudgetVerdict(merged, {strict: true});
+  assert.deepEqual([release.verdict, release.overage], ['fail', 3_080_292]);
+  assert.match(release.message, /8232535 bytes over, and still over without fixture data; .*; neither the bundled-fixtures allowance nor D10 applies to main or with --strict$/);
+  const plain = {bytes: 8_000_000, maps: 0, fixtureBytes: 0, fixtureBundles: 0};
+  assert.deepEqual(serverBudgetVerdict(plain), {
+    verdict: 'noted',
+    message: 'dist/server: 8000000 bytes without source maps against the 5000000 byte budget of C3.3 S1-4: 3000000 bytes over, noted under D10 until the Kit 4 release-blocker pass',
+    overage: 3_000_000,
+  });
+  const plainRelease = serverBudgetVerdict(plain, {strict: true});
+  assert.equal(plainRelease.verdict, 'fail');
+  assert.match(plainRelease.message, /3000000 bytes over; D10 does not apply to main or with --strict$/);
+  assert.equal(serverBudgetVerdict({...plain, bytes: 10_000_000}).verdict, 'noted');
+  const ceiling = serverBudgetVerdict({...plain, bytes: 10_000_001});
+  assert.deepEqual([ceiling.verdict, ceiling.overage], ['fail', 5_000_001]);
+  assert.match(ceiling.message, /5000001 bytes over; without fixture data it is 10000001 bytes, over the 10000000 byte integration ceiling of D10$/);
+  assert.equal(serverBudgetVerdict({...merged, bytes: 15_152_243}).verdict, 'allowed');
+  assert.equal(serverBudgetVerdict({...merged, bytes: 15_152_244}).verdict, 'fail');
+  assert.equal(serverBudgetVerdict({...plain, bytes: 10_000_001}, {ceiling: 20_000_000}).verdict, 'noted');
+});
+
+test('the D10 note gives the overage without fixture data and the largest contributors', async () => {
+  const {SERVER_CONTRIBUTOR_LIMIT, serverOverageNote} = await checker;
+  const contributors = [
+    {name: '@sentry/*', bytes: 1_221_524},
+    {name: '@revenuecat/purchases-js', bytes: 1_149_757},
+    {name: 'src/server/tmdb', bytes: 786_794},
+  ];
+  assert.equal(serverOverageNote({bytes: 9_635_103, fixtureBytes: 4_658_532}, contributors), null);
+  assert.equal(serverOverageNote({bytes: 5_000_000, fixtureBytes: 0}, contributors), null);
+  assert.equal(
+    serverOverageNote({bytes: 13_232_535, fixtureBytes: 5_152_243}, contributors, {limit: 2}),
+    'D10: dist/server is 8080292 bytes without fixture data, 3080292 bytes over the 5000000 byte S1-4 budget; under D10 this does not block integration merges until the Kit 4 release-blocker pass, and the check fails above the 10000000 byte integration ceiling. Largest contributors, in bytes summed over every server bundle: @sentry/* 1221524, @revenuecat/purchases-js 1149757',
+  );
+  assert.match(serverOverageNote({bytes: 8_000_000, fixtureBytes: 0}, [], {strict: true}), /^D10: dist\/server is 8000000 bytes without fixture data, 3000000 bytes over .*; D10 does not apply to main or with --strict, so S1-4 fails\. Largest contributors, in bytes summed over every server bundle: none attributed$/);
+  const many = Array.from({length: 12}, (_, index) => ({name: `package-${index}`, bytes: 100 - index}));
+  assert.equal(SERVER_CONTRIBUTOR_LIMIT, 8);
+  assert.match(serverOverageNote({bytes: 6_000_000, fixtureBytes: 0}, many), /package-7 93$/);
+});
+
+const VLQ_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+function vlq(value) {
+  let rest = value < 0 ? -value * 2 + 1 : value * 2;
+  let encoded = '';
+  do {
+    const digit = rest % 32;
+    rest = Math.floor(rest / 32);
+    encoded += VLQ_ALPHABET[rest > 0 ? digit + 32 : digit];
+  } while (rest > 0);
+  return encoded;
+}
+
+function encodeMappings(lines) {
+  let source = 0;
+  return lines.map((segments) => {
+    let column = 0;
+    return segments.map((segment) => {
+      const fields = [segment[0] - column];
+      column = segment[0];
+      if (segment.length > 1) {
+        fields.push(segment[1] - source, 0, 0);
+        source = segment[1];
+      }
+      return fields.map(vlq).join('');
+    }).join(',');
+  }).join(';');
+}
+
+test('source map mappings decode to the generated column and source of every segment', async () => {
+  const {mappingLines} = await checker;
+  assert.deepEqual(mappingLines('AAAA,KCAA;ADAA'), [[[0, 0], [5, 1]], [[0, 0]]]);
+  assert.deepEqual(mappingLines('gBAAA'), [[[16, 0]]]);
+  assert.deepEqual(mappingLines('AAAAC,EAAA'), [[[0, 0], [2, 0]]]);
+  assert.deepEqual(mappingLines('A,CCAA;;'), [[[0, -1], [1, 1]], [], []]);
+  assert.deepEqual(mappingLines(''), [[]]);
+  assert.throws(() => mappingLines('A*'), /invalid source map mapping character/);
+  const lines = [[[0, 3], [70_000, 0], [70_031, 7]], [[0], [4, 2]], []];
+  assert.deepEqual(mappingLines(encodeMappings(lines)), [[[0, 3], [70_000, 0], [70_031, 7]], [[0, -1], [4, 2]], []]);
+});
+
+test('contributors are named by package, by the first levels of src, or as runtime code', async () => {
+  const {RUNTIME_CONTRIBUTOR, contributorName} = await checker;
+  assert.equal(contributorName('/node_modules/@revenuecat/purchases-js/dist/Purchases.es.js'), '@revenuecat/purchases-js');
+  assert.equal(contributorName('/node_modules/react-native-reanimated/lib/module/index.js'), 'react-native-reanimated');
+  assert.equal(contributorName('/node_modules/expo-router/node_modules/@react-navigation/native/lib/index.js'), '@react-navigation/native');
+  assert.equal(contributorName('\0shim:react-native-web/dist/exports/AppRegistry/AppContainer.js'), 'react-native-web');
+  assert.equal(contributorName('/src/server/tmdb/client.ts'), 'src/server/tmdb');
+  assert.equal(contributorName('/src/core/ui/components/Sheet.tsx'), 'src/core/ui');
+  assert.equal(contributorName('/src/server/env.ts'), 'src/server');
+  assert.equal(contributorName('/src/entry.ts'), 'src/entry.ts');
+  assert.equal(contributorName('/app/(tabs)/_layout.tsx'), 'app');
+  assert.equal(contributorName('/app?ctx=c9915d5ced2b656047aa496292a87964b21f4221'), 'app');
+  assert.equal(contributorName('/config/brand.json'), 'config');
+  for (const source of ['__prelude__', '\0polyfill:external-require', '\0node:crypto', '__sentry-options__']) {
+    assert.equal(contributorName(source), RUNTIME_CONTRIBUTOR, JSON.stringify(source));
+  }
+});
+
+test('bundle bytes go to the source of each mapped span, module wrappers included, and fixture data is left out', async () => {
+  const {UNMAPPED_CONTRIBUTOR, bundleContributions, groupContributors} = await checker;
+  const fixture = '{v:2,overview:"A computer hacker learns the truth about reality"}';
+  const fixtureLine = `__d(function(g,r,i,a,m,e,d){m.exports=${fixture}},3,[]);`;
+  const wrapped = '__d(function(g,r,i,a,m,e,d){e.run=function(){return 1}},1,[2]);';
+  const lines = [wrapped, 'é=1;', '/* license */', fixtureLine, 'tail'];
+  const code = lines.join('\n');
+  const map = {
+    sources: ['/node_modules/@scope/pkg/index.js', '/src/features/home/a.ts', '/node_modules/react-dom/cjs/x.js'],
+    mappings: encodeMappings([[[0], [28, 0], [40, 0]], [[0, 1], [1, 2]], [], [[0]], [[0, 0]]]),
+  };
+  const fixtureBytes = (line) => (line === fixtureLine ? Buffer.byteLength(fixture) : 0);
+  const totals = bundleContributions(code, map, fixtureBytes);
+  assert.deepEqual(Object.fromEntries(totals), {
+    '@scope/pkg': Buffer.byteLength(wrapped) + 1 + 4,
+    'src/features/home': 2,
+    'react-dom': 4,
+    [UNMAPPED_CONTRIBUTOR]: Buffer.byteLength('/* license */') + 1 + Buffer.byteLength(fixtureLine) + 1 - Buffer.byteLength(fixture),
+  });
+  assert.equal([...totals.values()].reduce((sum, bytes) => sum + bytes, 0), Buffer.byteLength(code) - Buffer.byteLength(fixture));
+  assert.deepEqual(Object.fromEntries(bundleContributions('x\ny', {sources: [], mappings: ''})), {[UNMAPPED_CONTRIBUTOR]: 3});
+  assert.deepEqual(groupContributors(new Map([['@sentry/core', 5], ['@sentry/browser', 3], ['@revenuecat/purchases-js', 7], ['react', 1], ['src/core/ui', 7]])), [
+    {name: '@sentry/*', bytes: 8},
+    {name: '@revenuecat/purchases-js', bytes: 7},
+    {name: 'src/core/ui', bytes: 7},
+    {name: 'react', bytes: 1},
+  ]);
+});
+
+test('server contributors add up every server bundle without fixture data', async () => {
+  const {UNMAPPED_CONTRIBUTOR, serverContributors} = await checker;
+  const directory = mkdtempSync(join(tmpdir(), 'yify-web-export-'));
+  try {
+    const fingerprints = ['A computer hacker learns the truth about reality'];
+    const fixture = '{v:2,overview:"A computer hacker learns the truth about reality"}';
+    mkdirSync(join(directory, 'server/_expo/functions'), {recursive: true});
+    const mapped = ['__d(function(g,r,i,a,m,e,d){m.exports=function(){}},1,[]);', `__d(function(g,r,i,a,m,e,d){m.exports=${fixture}},2,[]);`].join('\n');
+    writeFileSync(join(directory, 'server/_expo/functions/a.js'), mapped);
+    writeFileSync(join(directory, 'server/_expo/functions/a.js.map'), JSON.stringify({sources: ['/node_modules/@sentry/core/build/index.js'], mappings: encodeMappings([[[28, 0]], [[0]]])}));
+    const unmapped = `__d(function(g,r,i,a,m,e,d){m.exports=${fixture}},2,[]);\nvar x=1;`;
+    writeFileSync(join(directory, 'server/_expo/functions/b.js'), unmapped);
+    writeFileSync(join(directory, 'server/_expo/routes.json'), '{}');
+    const wrapper = Buffer.byteLength(mapped.split('\n')[1]) - Buffer.byteLength(fixture);
+    assert.deepEqual(serverContributors(directory, fingerprints), [
+      {name: UNMAPPED_CONTRIBUTOR, bytes: Buffer.byteLength(unmapped) - Buffer.byteLength(fixture) + wrapper},
+      {name: '@sentry/core', bytes: Buffer.byteLength(mapped.split('\n')[0]) + 1},
+    ]);
+    assert.equal(serverContributors(directory, []).find((entry) => entry.name === UNMAPPED_CONTRIBUTOR).bytes, Buffer.byteLength(unmapped) + Buffer.byteLength(mapped.split('\n')[1]));
+  } finally {
+    rmSync(directory, {recursive: true, force: true});
+  }
 });
 
 test('the light theme passes only when every sampled frame paints the light surface until it settles', async () => {

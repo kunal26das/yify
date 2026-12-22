@@ -100,6 +100,11 @@ export const LOADER_DATA_ACCEPT = 'application/json';
 export const API_CLIENT_ACCEPT = 'application/json, text/plain, */*';
 export const UNTITLED_ROUTE_PATHS = ['/title/tv/1399-game-of-thrones/season/1', '/movie/8462', '/show/944947', '/movies', '/shows', '/no-such-page'];
 export const SERVER_BUDGET_BYTES = 5_000_000;
+export const SERVER_INTEGRATION_CEILING_BYTES = 10_000_000;
+export const SERVER_BUDGET_DECISION = 'D10';
+export const SERVER_CONTRIBUTOR_LIMIT = 8;
+export const UNMAPPED_CONTRIBUTOR = '(unmapped)';
+export const RUNTIME_CONTRIBUTOR = '(runtime)';
 export const BUNDLED_FIXTURE_ALLOWANCE = 'bundled-fixtures';
 export const RENDER_P50_BUDGET_MS = 150;
 export const NAV_WIDTHS = [{width: 360, nav: 'bar'}, {width: 700, nav: 'rail'}, {width: 1280, nav: 'header'}];
@@ -373,16 +378,140 @@ export function strictServerBudget(strict, env = process.env) {
   return strict === true || env.GITHUB_BASE_REF === 'main' || env.GITHUB_REF === 'refs/heads/main';
 }
 
-export function serverBudgetVerdict(size, {strict = false, budget = SERVER_BUDGET_BYTES} = {}) {
+export function serverBudgetVerdict(size, {strict = false, budget = SERVER_BUDGET_BYTES, ceiling = SERVER_INTEGRATION_CEILING_BYTES} = {}) {
   const over = size.bytes - budget;
   const withoutFixtures = size.bytes - size.fixtureBytes;
+  const overage = Math.max(0, withoutFixtures - budget);
   const measured = `dist/server: ${size.bytes} bytes without source maps against the ${budget} byte budget of C3.3 S1-4`;
-  if (over <= 0) return {verdict: 'pass', message: measured};
+  if (over <= 0) return {verdict: 'pass', message: measured, overage};
   const fixtures = `${size.fixtureBytes} of them are src/server/fixtures/v2 JSON in ${size.fixtureBundles} bundles (${withoutFixtures} bytes without it)`;
-  if (size.fixtureBytes === 0) return {verdict: 'fail', message: `${measured}: ${over} bytes over`};
-  if (withoutFixtures > budget) return {verdict: 'fail', message: `${measured}: ${over} bytes over, and still over without fixture data; ${fixtures}`};
-  if (strict) return {verdict: 'fail', message: `${measured}: ${over} bytes over; ${fixtures}; the ${BUNDLED_FIXTURE_ALLOWANCE} allowance does not apply to main or with --strict`};
-  return {verdict: 'allowed', message: `${measured}: ${over} bytes over; ${fixtures}. Allowance ${BUNDLED_FIXTURE_ALLOWANCE} until P1 keeps fixture JSON out of production bundles; it never applies to main or with --strict`};
+  if (strict) {
+    if (size.fixtureBytes === 0) return {verdict: 'fail', message: `${measured}: ${over} bytes over; ${SERVER_BUDGET_DECISION} does not apply to main or with --strict`, overage};
+    if (overage > 0) return {verdict: 'fail', message: `${measured}: ${over} bytes over, and still over without fixture data; ${fixtures}; neither the ${BUNDLED_FIXTURE_ALLOWANCE} allowance nor ${SERVER_BUDGET_DECISION} applies to main or with --strict`, overage};
+    return {verdict: 'fail', message: `${measured}: ${over} bytes over; ${fixtures}; the ${BUNDLED_FIXTURE_ALLOWANCE} allowance does not apply to main or with --strict`, overage};
+  }
+  if (withoutFixtures > ceiling) return {verdict: 'fail', message: `${measured}: ${over} bytes over; without fixture data it is ${withoutFixtures} bytes, over the ${ceiling} byte integration ceiling of ${SERVER_BUDGET_DECISION}`, overage};
+  if (size.fixtureBytes === 0) return {verdict: 'noted', message: `${measured}: ${over} bytes over, noted under ${SERVER_BUDGET_DECISION} until the Kit 4 release-blocker pass`, overage};
+  const rest = overage > 0 ? `. The other ${overage} bytes over are noted under ${SERVER_BUDGET_DECISION} until the Kit 4 release-blocker pass` : '';
+  return {verdict: 'allowed', message: `${measured}: ${over} bytes over; ${fixtures}. Allowance ${BUNDLED_FIXTURE_ALLOWANCE} (D1) until Kit 4 keeps fixture JSON out of production server bundles; it never applies to main or with --strict${rest}`, overage};
+}
+
+const VLQ_DIGITS = new Map([...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'].map((character, index) => [character, index]));
+
+export function mappingLines(mappings) {
+  const lines = [[]];
+  let column = 0;
+  let source = 0;
+  let fields = [];
+  let value = 0;
+  let scale = 1;
+  const endSegment = () => {
+    if (fields.length === 0) return;
+    column += fields[0];
+    if (fields.length > 1) source += fields[1];
+    lines[lines.length - 1].push([column, fields.length > 1 ? source : -1]);
+    fields = [];
+  };
+  for (const character of mappings) {
+    if (character === ',' || character === ';') {
+      endSegment();
+      if (character === ';') {
+        lines.push([]);
+        column = 0;
+      }
+      continue;
+    }
+    const digit = VLQ_DIGITS.get(character);
+    if (digit === undefined) throw new Error(`invalid source map mapping character ${JSON.stringify(character)}`);
+    value += (digit % 32) * scale;
+    if (digit >= 32) {
+      scale *= 32;
+      continue;
+    }
+    fields.push(value % 2 === 1 ? -Math.floor(value / 2) : Math.floor(value / 2));
+    value = 0;
+    scale = 1;
+  }
+  endSegment();
+  return lines;
+}
+
+export function contributorName(source) {
+  const path = source.startsWith('\0shim:') ? `/node_modules/${source.slice('\0shim:'.length)}` : source;
+  const packageAt = path.lastIndexOf('node_modules/');
+  if (packageAt >= 0) {
+    const [scope, name] = path.slice(packageAt + 'node_modules/'.length).split('/');
+    return scope.startsWith('@') && name !== undefined ? `${scope}/${name}` : scope;
+  }
+  if (!path.startsWith('/')) return RUNTIME_CONTRIBUTOR;
+  const segments = path.slice(1).split(/[/?]/);
+  if (segments[0] !== 'src') return segments[0];
+  return segments.slice(0, Math.max(2, Math.min(3, segments.length - 1))).join('/');
+}
+
+export function bundleContributions(code, map, fixtureBytes = () => 0) {
+  const totals = new Map();
+  const add = (name, bytes) => {
+    if (bytes > 0) totals.set(name, (totals.get(name) ?? 0) + bytes);
+  };
+  const names = (map.sources ?? []).map(contributorName);
+  const segmentsByLine = mappingLines(map.mappings ?? '');
+  const lines = code.split('\n');
+  lines.forEach((text, index) => {
+    const newline = index < lines.length - 1 ? 1 : 0;
+    const ascii = !/[^\x00-\x7f]/.test(text);
+    const bytes = (start, end) => (ascii ? Math.max(0, end - start) : Buffer.byteLength(text.slice(start, end)));
+    const mapped = (segmentsByLine[index] ?? []).filter(([column, source]) => source >= 0 && column < text.length);
+    if (mapped.length === 0) {
+      add(UNMAPPED_CONTRIBUTOR, bytes(0, text.length) + newline - fixtureBytes(text));
+      return;
+    }
+    mapped.forEach(([column, source], position) => {
+      const last = position === mapped.length - 1;
+      add(names[source] ?? UNMAPPED_CONTRIBUTOR, bytes(position === 0 ? 0 : column, last ? text.length : mapped[position + 1][0]) + (last ? newline : 0));
+    });
+  });
+  return totals;
+}
+
+export function groupContributors(totals) {
+  const scopes = new Map();
+  for (const name of totals.keys()) {
+    const scope = /^(@[^/]+)\/[^/]+$/.exec(name)?.[1];
+    if (scope !== undefined) scopes.set(scope, (scopes.get(scope) ?? 0) + 1);
+  }
+  const grouped = new Map();
+  for (const [name, bytes] of totals) {
+    const scope = /^(@[^/]+)\/[^/]+$/.exec(name)?.[1];
+    const label = scope !== undefined && scopes.get(scope) > 1 ? `${scope}/*` : name;
+    grouped.set(label, (grouped.get(label) ?? 0) + bytes);
+  }
+  return [...grouped].map(([name, bytes]) => ({name, bytes})).sort((a, b) => b.bytes - a.bytes || a.name.localeCompare(b.name));
+}
+
+export function serverContributors(dist, fingerprints = fixtureFingerprints()) {
+  const totals = new Map();
+  const fixtureBytes = (source) => fixtureModuleBytes(source, fingerprints);
+  for (const file of filesUnder(join(dist, 'server')).filter((path) => path.endsWith('.js'))) {
+    const code = readFileSync(file, 'utf8');
+    const mapFile = `${file}.map`;
+    const contributions = existsSync(mapFile)
+      ? bundleContributions(code, JSON.parse(readFileSync(mapFile, 'utf8')), fixtureBytes)
+      : new Map([[UNMAPPED_CONTRIBUTOR, Buffer.byteLength(code) - fixtureBytes(code)]]);
+    for (const [name, bytes] of contributions) totals.set(name, (totals.get(name) ?? 0) + bytes);
+  }
+  return groupContributors(totals);
+}
+
+export function serverOverageNote(size, contributors, {strict = false, budget = SERVER_BUDGET_BYTES, ceiling = SERVER_INTEGRATION_CEILING_BYTES, limit = SERVER_CONTRIBUTOR_LIMIT} = {}) {
+  const withoutFixtures = size.bytes - size.fixtureBytes;
+  const overage = withoutFixtures - budget;
+  if (overage <= 0) return null;
+  const policy = strict
+    ? `${SERVER_BUDGET_DECISION} does not apply to main or with --strict, so S1-4 fails`
+    : `under ${SERVER_BUDGET_DECISION} this does not block integration merges until the Kit 4 release-blocker pass, and the check fails above the ${ceiling} byte integration ceiling`;
+  const largest = contributors.slice(0, limit).map(({name, bytes}) => `${name} ${bytes}`).join(', ');
+  return `${SERVER_BUDGET_DECISION}: dist/server is ${withoutFixtures} bytes without fixture data, ${overage} bytes over the ${budget} byte S1-4 budget; ${policy}. Largest contributors, in bytes summed over every server bundle: ${largest || 'none attributed'}`;
 }
 
 export function hexToRgb(hex) {
@@ -727,11 +856,13 @@ async function checkUntitledRoutes(context) {
 }
 
 async function measureRender(context, dist, strict) {
-  const size = serverBundleSize(dist);
+  const fingerprints = fixtureFingerprints();
+  const size = serverBundleSize(dist, fingerprints);
   const budget = serverBudgetVerdict(size, {strict});
   context.rows.push({check: 'server bundle', path: 'dist/server', status: budget.verdict, detail: `${size.bytes} bytes without maps (${size.maps} in maps), ${size.fixtureBytes} fixture data in ${size.fixtureBundles} bundles, ${size.bytes - size.fixtureBytes} without it`});
   if (budget.verdict === 'fail') context.failures.push(budget.message);
   if (budget.verdict === 'allowed') context.allowed.push(budget.message);
+  if (budget.overage > 0) context.notes.push(serverOverageNote(size, serverContributors(dist, fingerprints), {strict}));
   const timings = [];
   for (const page of SSR_PAGES) {
     for (let warm = 0; warm < 3; warm += 1) await (await request(context.origin, page.path)).arrayBuffer();
