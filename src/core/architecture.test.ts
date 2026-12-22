@@ -84,6 +84,33 @@ const SDK_RULES: readonly {packages: RegExp; allowed: readonly string[]}[] = [
   {packages: /^(?:expo-in-app-updates|expo-updates)$/, allowed: ['src/core/platform/updates/', 'src/core/platform/telemetry/']},
   {packages: /^(?:expo-network|expo-localization|expo-web-browser|expo-linking|expo-haptics)$/, allowed: ['src/core/platform/']},
   {packages: /^@tanstack\/react-query$/, allowed: ['src/core/query/', 'src/core/api/', 'src/features/']},
+  {packages: /^jose$/, allowed: ['src/server/catalog/subscribers/']},
+  {packages: /^@xmldom\/xmldom$/, allowed: ['src/server/sources/nyaa/']},
+];
+
+const PACKAGE_FIXTURES: readonly {path: string; source: string; allowed: boolean}[] = [
+  {path: 'src/server/catalog/subscribers/firebase.ts', source: "import {createLocalJWKSet, jwtVerify} from 'jose'", allowed: true},
+  {path: 'src/server/catalog/subscribers/firebase.ts', source: "import type {JSONWebKeySet} from 'jose'", allowed: true},
+  {path: 'src/server/catalog/subscribers/keys/header.ts', source: "export {decodeProtectedHeader} from 'jose'", allowed: true},
+  {path: 'src/server/sources/nyaa/nyaa.ts', source: "import {DOMParser} from '@xmldom/xmldom'", allowed: true},
+  {path: 'src/server/sources/nyaa/nyaa.ts', source: "import type {Document, Element, Node} from '@xmldom/xmldom'", allowed: true},
+  {path: 'src/server/http/respond.ts', source: "import type {RequestHandler} from 'expo-router/server'", allowed: true},
+  {path: 'src/server/tmdb/client.ts', source: "import {jwtVerify} from 'jose'", allowed: false},
+  {path: 'src/server/tmdb/client.ts', source: "import type {JSONWebKeySet} from 'jose'", allowed: false},
+  {path: 'src/server/tmdb/client.ts', source: "import {DOMParser} from '@xmldom/xmldom'", allowed: false},
+  {path: 'src/server/catalog/handler.ts', source: "import {jwtVerify} from 'jose'", allowed: false},
+  {path: 'src/server/catalog/subscribers.ts', source: "import {jwtVerify} from 'jose'", allowed: false},
+  {path: 'src/server/sources/nyaa/nyaa.ts', source: "import {jwtVerify} from 'jose'", allowed: false},
+  {path: 'src/server/catalog/subscribers/firebase.ts', source: "import {DOMParser} from '@xmldom/xmldom'", allowed: false},
+  {path: 'src/server/sources/http/jsonRequest.ts', source: "import {DOMParser} from '@xmldom/xmldom'", allowed: false},
+  {path: 'src/server/catalog/subscribers/firebase.ts', source: "import {initializeApp} from 'firebase/app'", allowed: false},
+  {path: 'src/server/sources/nyaa/nyaa.ts', source: "import {StatusError} from 'expo-router/server'", allowed: false},
+  {path: 'src/core/platform/auth/session.web.ts', source: "import {decodeJwt} from 'jose'", allowed: false},
+  {path: 'src/features/account/platform/token.ts', source: "const {decodeJwt} = await import('jose')", allowed: false},
+  {path: 'app/(tabs)/(you)/you.tsx', source: "import type {JWTPayload} from 'jose'", allowed: false},
+  {path: 'src/core/api/client.ts', source: "import {DOMParser} from '@xmldom/xmldom'", allowed: false},
+  {path: 'src/features/search/screens/SearchScreen.tsx', source: "const {DOMParser} = await import('@xmldom/xmldom')", allowed: false},
+  {path: 'src/core/domain/title.ts', source: "import {DOMParser} from '@xmldom/xmldom'", allowed: false},
 ];
 
 interface ImportRef {
@@ -133,6 +160,30 @@ function resolveLocal(file: string, specifier: string): string | null {
   if (specifier.startsWith('@/')) return `src/${specifier.slice(2)}`;
   if (specifier.startsWith('.')) return toPosix(relative(ROOT, join(ROOT, dirname(file), specifier)));
   return null;
+}
+
+function packageViolations(path: string, text: string): string[] {
+  const violations: string[] = [];
+  for (const ref of importsOf(text)) {
+    if (isLocal(ref.specifier)) continue;
+    if (path.startsWith('src/core/domain/') || path.startsWith('src/core/config/')) {
+      violations.push(`${path}: imports the package ${ref.specifier}`);
+      continue;
+    }
+    const rule = SDK_RULES.find((candidate) => candidate.packages.test(packageName(ref.specifier)));
+    if (path.startsWith('src/server/')) {
+      const serverFolders = rule?.allowed.filter((prefix) => prefix.startsWith('src/server/')) ?? [];
+      if (serverFolders.some((prefix) => path.startsWith(prefix))) continue;
+      if (ref.kind === 'type' && ref.specifier === 'expo-router/server') continue;
+      const allowance = serverFolders.length > 0 ? `${ref.specifier} only in ${serverFolders.join(', ')}` : 'no other package';
+      violations.push(`${path}: server code may import only types from expo-router/server and ${allowance}, not ${ref.kind} ${ref.specifier}`);
+      continue;
+    }
+    if (rule !== undefined && !rule.allowed.some((prefix) => path.startsWith(prefix))) {
+      violations.push(`${path}: ${ref.specifier} is allowed only in ${rule.allowed.join(', ')}`);
+    }
+  }
+  return violations;
 }
 
 function closingIndex(text: string, open: number, opener: string, closer: string): number {
@@ -249,27 +300,21 @@ test('6. loader and generateMetadata exports follow the twin and static-route ru
   assert.deepEqual(violations, []);
 });
 
-test('7. third-party SDKs stay in their adapter folders', () => {
-  const violations: string[] = [];
-  for (const path of runtimeFiles) {
-    for (const ref of importsOf(read(path))) {
-      if (isLocal(ref.specifier)) continue;
-      const name = packageName(ref.specifier);
-      if (path.startsWith('src/core/domain/') || path.startsWith('src/core/config/')) {
-        violations.push(`${path}: imports the package ${ref.specifier}`);
-        continue;
+test('7. third-party SDKs stay in their adapter folders', async (t) => {
+  await t.test('the source tree', () => {
+    assert.deepEqual(runtimeFiles.flatMap((path) => packageViolations(path, read(path))), []);
+  });
+  for (const {path, source, allowed} of PACKAGE_FIXTURES) {
+    await t.test(`${allowed ? 'allows' : 'rejects'} ${source} in ${path}`, () => {
+      const violations = packageViolations(path, source);
+      if (allowed) {
+        assert.deepEqual(violations, []);
+        return;
       }
-      if (path.startsWith('src/server/') && !(ref.kind === 'type' && ref.specifier === 'expo-router/server')) {
-        violations.push(`${path}: server code may only import type from expo-router/server, not ${ref.kind} ${ref.specifier}`);
-        continue;
-      }
-      const rule = SDK_RULES.find((candidate) => candidate.packages.test(name));
-      if (rule !== undefined && !rule.allowed.some((prefix) => path.startsWith(prefix))) {
-        violations.push(`${path}: ${ref.specifier} is allowed only in ${rule.allowed.join(', ')}`);
-      }
-    }
+      assert.equal(violations.length, 1);
+      assert.ok(violations[0].startsWith(`${path}: `), violations[0]);
+    });
   }
-  assert.deepEqual(violations, []);
 });
 
 test('8. no banned strings in src/ or app/, and the TMDB API host only in server code', () => {
