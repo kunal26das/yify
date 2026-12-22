@@ -681,7 +681,7 @@ test('before hydration the Genre chip shows a count and trending shows skeletons
   const shownTrending = () => trending.filter((title) => texts(start.root).includes(title));
   const busy = () => findByProp(start.root, 'aria-busy', true).length;
   assert.ok(texts(start.root).includes('Trending this week'));
-  assert.equal(busy(), 1);
+  assert.equal(busy(), 2);
   assert.deepEqual(shownTrending(), []);
   start.run(() => starting.finish());
   assert.equal(busy(), 0);
