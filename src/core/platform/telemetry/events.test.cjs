@@ -48,8 +48,8 @@ test('track forwards the typed event, screen views go through the screen API and
   assert.deepEqual(calls.screens, [['title_movie'], ['home']]);
   assert.deepEqual(calls.properties, [[{plus: 'true', signed_in: 'false'}]]);
   assert.equal(await events.getAppInstanceId(), 'instance');
-  assert.equal(events.ANALYTICS_EVENT_NAMES.length, 23);
-  assert.equal(new Set(events.ANALYTICS_EVENT_NAMES).size, 23);
+  assert.equal(events.ANALYTICS_EVENT_NAMES.length, 22);
+  assert.equal(new Set(events.ANALYTICS_EVENT_NAMES).size, 22);
 });
 
 test('no catalog event uses a name or prefix that RNFirebase rejects or GA4 reserves', () => {

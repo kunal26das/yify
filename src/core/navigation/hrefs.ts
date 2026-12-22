@@ -12,9 +12,14 @@ export type MediaCardItem =
   | {kind: 'title'; title: TitleSummary}
   | {kind: 'entry'; key: EntryKey; snapshot: TitleSnapshot};
 
-export type MediaTarget =
-  | {kind: 'title'; key: TitleKey; type: MediaType; id: number; slug: string; title: string; posterPath: string | null}
-  | {kind: 'legacy'; title: string};
+export interface MediaTarget {
+  key: TitleKey;
+  type: MediaType;
+  id: number;
+  slug: string;
+  title: string;
+  posterPath: string | null;
+}
 
 const LIST_ID = /^[A-Za-z0-9_-]{1,100}$/;
 const MAX_SEASON = 999;
@@ -59,20 +64,11 @@ export function shareUrl(href: string): string {
 export function mediaTarget(item: MediaCardItem): MediaTarget {
   const key = item.kind === 'title' ? item.title.key : item.key;
   const snapshot = item.kind === 'title' ? item.title : item.snapshot;
-  const parsed = parseTitleKey(key);
-  if (parsed === null) return {kind: 'legacy', title: snapshot.title};
-  return {
-    kind: 'title',
-    key: parsed.key,
-    type: parsed.type,
-    id: parsed.id,
-    slug: snapshot.slug,
-    title: snapshot.title,
-    posterPath: snapshot.posterPath,
-  };
+  const {type, id} = titleParts(key);
+  return {key, type, id, slug: snapshot.slug, title: snapshot.title, posterPath: snapshot.posterPath};
 }
 
 export function mediaHref(item: MediaCardItem): string {
   const target = mediaTarget(item);
-  return target.kind === 'title' ? titleHref(target.key, target.slug) : searchHref({q: target.title});
+  return titleHref(target.key, target.slug);
 }

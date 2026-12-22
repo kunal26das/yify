@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import type {EntryKey} from '../keys';
 import type {RecentState} from '../library';
 import {LIMITS} from '../library';
-import {clear, decode, empty, encode, liveEntries, merge, prune, record, remove} from './recent';
+import {clear, decode, empty, encode, liveEntries, merge, normalize, prune, record, remove} from './recent';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -45,6 +45,23 @@ test('decoding drops entries with bad keys, stamps or titles and keeps a valid c
   assert.deepEqual(keys(parsed), ['movie:1']);
   assert.deepEqual(parsed.removed, {'movie:9': 5});
   assert.equal(parsed.clearedAt, 3);
+});
+
+test('decoding rejects entries and tombstones keyed by a v1 id or an IMDb code', () => {
+  const parsed = decode(JSON.stringify({
+    v: 2,
+    entries: {'v1:8462': {viewedAt: 10, snapshot: snap('Old')}, 'imdb:tt0133093': {viewedAt: 10, snapshot: snap('Old')}, 'movie:1': {viewedAt: 10, snapshot: snap('One')}},
+    removed: {'v1:12': 5, 'imdb:tt0111161': 5, 'movie:9': 5},
+    clearedAt: 0,
+  }));
+  assert.ok(parsed);
+  assert.deepEqual(keys(parsed), ['movie:1']);
+  assert.deepEqual(parsed.removed, {'movie:9': 5});
+});
+
+test('normalize leaves the state as it is, since every entry already carries a title key', () => {
+  const before = state({'movie:1': 10, 'tv:1399': 20});
+  assert.equal(normalize(before), before);
 });
 
 test('recording promotes a revisited title to the top with a strictly newer stamp', () => {

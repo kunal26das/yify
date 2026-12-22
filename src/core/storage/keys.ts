@@ -1,9 +1,8 @@
-import type {ResolvedTitle} from '@/core/domain/api';
 import type {CatalogHomeResponse} from '@/core/domain/catalog';
 import {decodeCatalogFilters} from '@/core/domain/catalog';
 import {isLocalDate} from '@/core/domain/dates';
-import type {EntryKey, LegacyKey} from '@/core/domain/keys';
-import {isEntryKey, isLegacyKey, parseTitleKey} from '@/core/domain/keys';
+import type {EntryKey} from '@/core/domain/keys';
+import {isEntryKey} from '@/core/domain/keys';
 import type {
   DiaryEntry,
   DiaryState,
@@ -71,23 +70,12 @@ export interface AccountStash {
   recent?: RecentState;
 }
 
-export interface UnresolvedLegacy {
-  unresolved: true;
-  attempts: number;
-  nextAttemptAt: number;
-  final: boolean;
-}
-
-export type LegacyResolution = ResolvedTitle | UnresolvedLegacy;
-
 export type LocalMigrationStatus = 'pending' | 'done' | 'none';
 
 export interface MigrationState {
   localV1: LocalMigrationStatus;
   completedAt: number | null;
-  resolutions: Partial<Record<LegacyKey, LegacyResolution>>;
   v1CleanupAt: number | null;
-  noticeShown: boolean;
 }
 
 export interface HomeCache {
@@ -149,10 +137,6 @@ function stampOr(value: unknown, fallback: number): number {
 
 function nullableStamp(value: unknown): number | null {
   return isStamp(value) ? value : null;
-}
-
-function isNullableString(value: unknown): value is string | null {
-  return value === null || typeof value === 'string';
 }
 
 function isYear(value: unknown): value is number {
@@ -452,44 +436,13 @@ function decodeAccountStash(value: unknown): AccountStash | null {
   return stash;
 }
 
-function decodeResolvedTitle(data: JsonRecord): ResolvedTitle | null {
-  const parsed = typeof data.key === 'string' ? parseTitleKey(data.key) : null;
-  const {slug, title, year, posterPath, imdbId} = data;
-  if (parsed === null || typeof slug !== 'string' || typeof title !== 'string') return null;
-  if (!(year === null || isYear(year)) || !isNullableString(posterPath) || !isNullableString(imdbId)) return null;
-  return {key: parsed.key, slug, title, year, posterPath, imdbId};
-}
-
-function decodeResolution(value: unknown): LegacyResolution | null {
-  const data = asRecord(value);
-  if (data === null) return null;
-  if (data.unresolved !== true) return decodeResolvedTitle(data);
-  const {attempts, nextAttemptAt, final} = data;
-  if (!isStamp(attempts) || !isStamp(nextAttemptAt) || typeof final !== 'boolean') return null;
-  return {unresolved: true, attempts, nextAttemptAt, final};
-}
-
-function decodeResolutions(value: unknown): Partial<Record<LegacyKey, LegacyResolution>> {
-  const result: Partial<Record<LegacyKey, LegacyResolution>> = {};
-  const data = asRecord(value);
-  if (data === null) return result;
-  for (const [key, item] of Object.entries(data)) {
-    if (!isLegacyKey(key)) continue;
-    const resolution = decodeResolution(item);
-    if (resolution !== null) result[key] = resolution;
-  }
-  return result;
-}
-
 function decodeMigrationState(value: unknown): MigrationState | null {
   const data = asRecord(value);
   if (data === null || !isMember(LOCAL_MIGRATION, data.localV1)) return null;
   return {
     localV1: data.localV1,
     completedAt: nullableStamp(data.completedAt),
-    resolutions: decodeResolutions(data.resolutions),
     v1CleanupAt: nullableStamp(data.v1CleanupAt),
-    noticeShown: data.noticeShown === true,
   };
 }
 

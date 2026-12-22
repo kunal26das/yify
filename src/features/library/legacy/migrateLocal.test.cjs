@@ -1,11 +1,9 @@
 const assert = require('node:assert/strict');
 const {test} = require('node:test');
-const {fixedClock, libraryMocks, memoryKv, spy} = require('../testing/library.cjs');
+const {fixedClock, libraryMocks, memoryKv} = require('../testing/library.cjs');
 
 const RUNNER = 'src/features/library/legacy/legacyRunner.ts';
-const STATUS = 'src/features/library/legacy/resolveLegacy.ts';
-const HOUR = 60 * 60 * 1000;
-const DAY = 24 * HOUR;
+const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 11, 1, 12);
 const IMAGE = 'https://img.example.invalid';
 const COVERS = 'https://images.filmhost.net/assets/images/movies';
@@ -72,16 +70,8 @@ function v1Device(overrides = {}) {
 
 function device(initial, options = {}) {
   const kv = memoryKv({initial, failWrites: options.failWrites});
-  const clock = fixedClock(options.now ?? NOW);
-  const postResolve = spy(options.postResolve ?? (async () => ({v: 2, imdb: {}, v1: {}, failed: {imdb: [], v1: []}})));
-  const network = {online: true};
-  const env = libraryMocks({kv, clock, extra: {
-    '@/core/api/endpoints': {postResolve},
-    '@/core/platform/network': {isOnline: () => network.online, subscribeOnline: () => () => undefined},
-    '@/core/platform/appState': {subscribeForeground: () => () => undefined},
-  }});
-  const runner = env.load(RUNNER);
-  return {...env, runner, postResolve, network};
+  const env = libraryMocks({kv, clock: fixedClock(options.now ?? NOW)});
+  return {...env, runner: env.load(RUNNER)};
 }
 
 function value(kv, key) {
@@ -184,84 +174,12 @@ test('5. a watched mark plus a journal entry for the same movie keep only the jo
   assert.deepEqual([mark.watchedOn, mark.rating, mark.note, mark.snapshot.title], [null, null, '', 'Title unavailable']);
 });
 
-const MATRIX_RESOLVED = {key: 'movie:603', slug: 'the-matrix', title: 'The Matrix', year: 1999, posterPath: null, imdbId: 'tt0133093'};
-const UNTITLED = {title: 'Heat', year: 1995, posterPath: null, slug: ''};
-
-function legacyLibrary(entries) {
-  return {
-    'v2.library.watchlist': JSON.stringify({v: 1, d: {rev: 1, state: {entries, removed: {}}}}),
-    'v2.migration': JSON.stringify({v: 1, d: {localV1: 'done', completedAt: NOW - DAY, resolutions: {}, v1CleanupAt: null, noticeShown: false}}),
-  };
-}
-
-test('6. converted v1 libraries carry no legacy keys, so the resolver has nothing to send', async () => {
+test('6. converted v1 libraries carry only catalog keys and send nothing anywhere', () => {
   const env = device(v1Device());
   env.runner.migrateLocalNow();
-  const before = JSON.stringify(env.runner.currentSections());
-  for (const key of ['v1:', 'imdb:']) assert.equal(before.includes(`"${key}`), false, key);
-  await env.runner.runLegacyResolution();
-  assert.equal(env.postResolve.calls.length, 0);
-  assert.equal(JSON.stringify(env.runner.currentSections()), before);
+  const sections = JSON.stringify(['v2.library.watchlist', 'v2.library.diary', 'v2.library.lists', 'v2.library.recent'].map((key) => value(env.kv, key)));
+  for (const key of ['v1:', 'imdb:']) assert.equal(sections.includes(`"${key}`), false, key);
   assert.deepEqual(env.track.calls, []);
-});
-
-test('7. failures back off 1 h, 6 h, 24 h, 72 h, then 7 days apart and never become final; only null is final', async () => {
-  let answer = 'fail';
-  const env = device(legacyLibrary({'v1:77': {addedAt: NOW - DAY, snapshot: UNTITLED}}), {postResolve: async (request) => (
-    answer === 'fail' ? {v: 2, imdb: {}, v1: {}, failed: {imdb: [], v1: request.v1.map((candidate) => candidate.id)}}
-      : {v: 2, imdb: {}, v1: {77: null}, failed: {imdb: [], v1: []}}
-  )});
-  env.runner.migrateLocalNow();
-  const gaps = [];
-  for (let attempt = 1; attempt <= 7; attempt += 1) {
-    await env.runner.runLegacyResolution();
-    const record = value(env.kv, 'v2.migration').resolutions['v1:77'];
-    assert.deepEqual([record.unresolved, record.final, record.attempts], [true, false, attempt]);
-    gaps.push(record.nextAttemptAt - env.clock.clock.time);
-    env.clock.clock.time = record.nextAttemptAt - 1;
-    await env.runner.runLegacyResolution();
-    assert.equal(value(env.kv, 'v2.migration').resolutions['v1:77'].attempts, attempt);
-    env.clock.clock.time = record.nextAttemptAt;
-  }
-  assert.deepEqual(gaps, [HOUR, 6 * HOUR, DAY, 3 * DAY, 7 * DAY, 7 * DAY, 7 * DAY]);
-  env.network.online = false;
-  await env.runner.runLegacyResolution();
-  assert.equal(value(env.kv, 'v2.migration').resolutions['v1:77'].attempts, 7);
-  env.network.online = true;
-  answer = 'null';
-  await env.runner.runLegacyResolution();
-  assert.deepEqual(value(env.kv, 'v2.migration').resolutions['v1:77'], {unresolved: true, attempts: 8, nextAttemptAt: env.clock.clock.time, final: true});
-  assert.equal(env.runner.currentSections().watchlist.entries['v1:77'].snapshot.title, 'Heat');
-  const calls = env.postResolve.calls.length;
-  await env.runner.runLegacyResolution();
-  assert.equal(env.postResolve.calls.length, calls);
-  env.runner.retryLegacyNow();
-  await env.runner.runLegacyResolution();
-  assert.ok(env.postResolve.calls.length > calls);
-});
-
-test('a network error backs off the whole batch without ever making it final', async () => {
-  const env = device(legacyLibrary({'v1:77': {addedAt: NOW - DAY, snapshot: UNTITLED}, 'imdb:tt0133093': {addedAt: NOW - DAY, snapshot: {...UNTITLED, title: 'The Matrix'}}}), {postResolve: async () => {
-    throw new TypeError('Network request failed');
-  }});
-  env.runner.migrateLocalNow();
-  await env.runner.runLegacyResolution();
-  const resolutions = value(env.kv, 'v2.migration').resolutions;
-  assert.deepEqual(Object.keys(resolutions).sort(), ['imdb:tt0133093', 'v1:77']);
-  for (const record of Object.values(resolutions)) assert.deepEqual([record.final, record.attempts, record.nextAttemptAt], [false, 1, NOW + HOUR]);
-  assert.equal(env.track.calls[0][0].params.result, 'failed');
-});
-
-test('a legacy key that still resolves is rekeyed in place and keeps its date', async () => {
-  const env = device(legacyLibrary({'imdb:tt0133093': {addedAt: NOW - 5 * DAY, snapshot: {...UNTITLED, title: 'The Matrix'}}}), {postResolve: async (request) => ({
-    v: 2, imdb: Object.fromEntries(request.imdb.map((code) => [code, MATRIX_RESOLVED])), v1: {}, failed: {imdb: [], v1: []},
-  })});
-  env.runner.migrateLocalNow();
-  await env.runner.runLegacyResolution();
-  const sections = env.runner.currentSections();
-  assert.equal(sections.watchlist.entries['imdb:tt0133093'], undefined);
-  assert.equal(sections.watchlist.entries['movie:603'].addedAt, NOW - 5 * DAY);
-  assert.equal(env.track.calls[0][0].params.resolved, 1);
 });
 
 test('8. corrupt JSON in one v1 key does not stop the others', () => {
@@ -364,19 +282,4 @@ test('the v1 backup is removed at v1CleanupAt and not before', () => {
   due.runner.migrateLocalNow();
   assert.deepEqual([...due.kv.data.keys()].filter((key) => !key.startsWith('v2.')), ['purchases:ads_removed:v2:A']);
   assert.equal(value(due.kv, 'v2.migration').v1CleanupAt, null);
-});
-
-test('the banner waits until nothing is pending and counts only final unmatched titles', () => {
-  const env = libraryMocks();
-  const {legacyStatus} = env.load(STATUS);
-  const sections = {
-    watchlist: {entries: {'v1:1': {addedAt: 1, snapshot: {title: 'A', year: null, posterPath: null, slug: ''}}, 'movie:2': {addedAt: 2, snapshot: {title: 'B', year: null, posterPath: null, slug: ''}}}, removed: {}},
-    diary: {entries: {}, clearedAt: 0},
-    lists: {lists: {}, clearedAt: 0},
-    recent: {entries: {'imdb:tt0000001': {viewedAt: 1, snapshot: {title: 'C', year: null, posterPath: null, slug: ''}}}, removed: {}, clearedAt: 0},
-  };
-  const base = {localV1: 'done', completedAt: 1, v1CleanupAt: 2, noticeShown: false};
-  assert.deepEqual(legacyStatus(sections, {...base, resolutions: {}}), {unresolved: 0, pending: 2});
-  assert.deepEqual(legacyStatus(sections, {...base, resolutions: {'v1:1': {unresolved: true, attempts: 1, nextAttemptAt: 0, final: true}, 'imdb:tt0000001': {unresolved: true, attempts: 1, nextAttemptAt: 5, final: false}}}), {unresolved: 1, pending: 1});
-  assert.deepEqual(legacyStatus(sections, {...base, resolutions: {'v1:1': {unresolved: true, attempts: 1, nextAttemptAt: 0, final: true}, 'imdb:tt0000001': MATRIX_RESOLVED}}), {unresolved: 1, pending: 0});
 });

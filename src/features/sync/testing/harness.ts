@@ -1,4 +1,3 @@
-import {NO_RESOLUTIONS} from '@/core/domain/legacy/rekey';
 import type {DiaryState, ListsState, RecentState, WatchlistState} from '@/core/domain/library';
 import type {PreferencesSectionState} from '@/core/domain/preferences';
 import * as diary from '@/core/domain/sync/diary';
@@ -74,10 +73,10 @@ export function device(fake: FakeFirestore, options: DeviceOptions = {}): Device
   };
   const rest = createFirestoreRest({projectId: 'demo-yify', fetch: fake.fetch, baseUrl: 'https://firestore.test'});
   const adapters: ImportAdapters = {
-    watchlist: codecAdapter('watchlist', watchlist.WATCHLIST_BUDGET_BYTES, watchlist, access.watchlist, (state) => watchlist.normalize(state, NO_RESOLUTIONS)),
-    diary: codecAdapter('diary', diary.DIARY_BUDGET_BYTES, diary, access.diary, (state) => diary.normalize(state, NO_RESOLUTIONS)),
-    lists: codecAdapter('lists', lists.LISTS_BUDGET_BYTES, lists, access.lists, (state) => lists.normalize(state, NO_RESOLUTIONS)),
-    recent: codecAdapter('recent', recent.RECENT_BUDGET_BYTES, recent, access.recent, (state) => recent.normalize(state, NO_RESOLUTIONS)),
+    watchlist: codecAdapter('watchlist', watchlist.WATCHLIST_BUDGET_BYTES, watchlist, access.watchlist, watchlist.normalize),
+    diary: codecAdapter('diary', diary.DIARY_BUDGET_BYTES, diary, access.diary, diary.normalize),
+    lists: codecAdapter('lists', lists.LISTS_BUDGET_BYTES, lists, access.lists, lists.normalize),
+    recent: codecAdapter('recent', recent.RECENT_BUDGET_BYTES, recent, access.recent, recent.normalize),
     preferences: codecAdapter('preferences', preferences.PREFERENCES_BUDGET_BYTES, preferences, access.preferences, preferences.normalize),
   };
   const engine = createSyncEngine({

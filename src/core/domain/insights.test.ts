@@ -77,7 +77,7 @@ test('the year and month come from the written calendar date, not edit times or 
 });
 
 test('watched marks without a date stay out of yearly insights', () => {
-  const result = diaryInsights([entry('w1_42', {watchedOn: null, key: 'v1:42'}), entry('dated')], YEAR);
+  const result = diaryInsights([entry('w1_42', {watchedOn: null, key: 'movie:42'}), entry('dated')], YEAR);
   assert.equal(result.watches, 1);
   assert.deepEqual(insightYears([entry('w1_42', {watchedOn: null})]), []);
 });
@@ -125,7 +125,7 @@ test('unknown runtimes are counted explicitly and never add guessed minutes', ()
 test('TV entries count as shows and never add an episode runtime as hours', () => {
   const result = diaryInsights([
     entry('show', {key: 'tv:1399', snapshot: {title: 'A show', year: 2011, posterPath: null, slug: ''}}),
-    entry('legacy', {key: 'v1:12'}),
+    entry('no-facts', {key: 'movie:12'}),
     entry('movie'),
   ], YEAR, lookup({'tv:1399': {runtimeMinutes: 60, genres: ['Drama']}, 'movie:1': {runtimeMinutes: 120, genres: []}}));
   assert.equal(result.tvShows, 1);

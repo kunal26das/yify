@@ -1,10 +1,8 @@
 export type MediaType = 'movie' | 'tv';
 export type TitleKey = `movie:${number}` | `tv:${number}`;
-export type LegacyKey = `v1:${number}` | `imdb:tt${string}`;
-export type EntryKey = TitleKey | LegacyKey;
+export type EntryKey = TitleKey;
 
 export const TITLE_KEY_PATTERN = /^(movie|tv):([1-9]\d{0,9})$/;
-export const LEGACY_KEY_PATTERN = /^(?:v1:[1-9]\d{0,9}|imdb:tt\d{7,10})$/;
 export const MAX_TITLE_ID = 2147483647;
 
 function assertId(id: number): void {
@@ -25,10 +23,6 @@ export function parseTitleKey(value: string): {type: MediaType; id: number; key:
   return {type, id, key: `${type}:${id}`};
 }
 
-export function isLegacyKey(value: string): value is LegacyKey {
-  return LEGACY_KEY_PATTERN.test(value);
-}
-
 export function isEntryKey(value: string): value is EntryKey {
-  return parseTitleKey(value) !== null || isLegacyKey(value);
+  return parseTitleKey(value) !== null;
 }

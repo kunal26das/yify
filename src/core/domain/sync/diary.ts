@@ -1,10 +1,8 @@
 import {isLocalDate} from '../dates';
 import type {EntryKey} from '../keys';
-import {isEntryKey, isLegacyKey} from '../keys';
+import {isEntryKey} from '../keys';
 import type {DiaryEntry, DiaryState, HalfStars} from '../library';
 import {LIMITS} from '../library';
-import type {Resolutions} from '../legacy/rekey';
-import {applyResolutions, diaryLegacyKeys, rekeyDiary} from '../legacy/rekey';
 import {asRecord, canonicalJson, compareText, postersToDrop, readSectionPayload, utf8Bytes} from './canonical';
 import {clampStamp} from './clamp';
 import {decodeSnapshot, removedSnapshot} from './snapshot';
@@ -126,9 +124,6 @@ function preferred(a: DiaryEntry, b: DiaryEntry): DiaryEntry {
   const rb = revision(b);
   if (ra !== rb) return ra > rb ? a : b;
   if (a.deletedAt !== b.deletedAt) return a.deletedAt > b.deletedAt ? a : b;
-  const legacyA = isLegacyKey(a.key);
-  const legacyB = isLegacyKey(b.key);
-  if (legacyA !== legacyB) return legacyA ? b : a;
   return compareText(canonicalJson(a), canonicalJson(b)) >= 0 ? a : b;
 }
 
@@ -189,8 +184,8 @@ function dropDuplicatedMarks(state: DiaryState): DiaryState {
   return changed ? {entries, clearedAt: state.clearedAt} : state;
 }
 
-export function normalize(state: DiaryState, resolutions: Resolutions): DiaryState {
-  return dropDuplicatedMarks(applyResolutions(state, resolutions, diaryLegacyKeys, rekeyDiary));
+export function normalize(state: DiaryState): DiaryState {
+  return dropDuplicatedMarks(state);
 }
 
 export function latestStamp(state: DiaryState): number {

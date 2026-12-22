@@ -2,8 +2,6 @@ import type {EntryKey} from '../keys';
 import {isEntryKey} from '../keys';
 import type {ListItem, ListsState, TitleSnapshot, UserList} from '../library';
 import {LIMITS} from '../library';
-import type {Resolutions} from '../legacy/rekey';
-import {applyResolutions, listsLegacyKeys, rekeyLists} from '../legacy/rekey';
 import {asRecord, canonicalJson, compareText, postersToDrop, readSectionPayload, utf8Bytes} from './canonical';
 import {clampStamp} from './clamp';
 import {decodeSnapshot, removedSnapshot} from './snapshot';
@@ -203,8 +201,8 @@ export function clamp(state: ListsState, ceiling: number): ListsState {
   return merge({lists, clearedAt: clampStamp(state.clearedAt, ceiling)}, empty());
 }
 
-export function normalize(state: ListsState, resolutions: Resolutions): ListsState {
-  return applyResolutions(state, resolutions, listsLegacyKeys, rekeyLists);
+export function normalize(state: ListsState): ListsState {
+  return state;
 }
 
 export function prune(state: ListsState, now: number): ListsState {

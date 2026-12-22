@@ -37,15 +37,14 @@ export type AnalyticsEvent =
   | {name: 'ad_shown'; params: {placement: 'title_open'; open_ordinal: number}}
   | {name: 'ad_skipped'; params: {reason: AdSkipReasonParam}}
   | {name: 'insights_view'; params: {plus: Flag; period: 'month' | 'year'}}
-  | {name: 'setting_change'; params: {setting: SettingName; value: string}}
-  | {name: 'library_migration'; params: {resolved: number; unresolved: number; result: 'ok' | 'partial' | 'failed'}};
+  | {name: 'setting_change'; params: {setting: SettingName; value: string}};
 
 export type AnalyticsEventName = AnalyticsEvent['name'];
 
 export const ANALYTICS_EVENT_NAMES: readonly AnalyticsEventName[] = [
   'screen_view', 'select_content', 'search', 'trailer_start', 'watchlist_add', 'watchlist_remove', 'watched_add', 'list_create',
   'list_item_add', 'watch_provider_open', 'share', 'login', 'sign_up', 'paywall_view', 'purchase_start', 'purchase_result',
-  'restore_result', 'play_store_open', 'ad_shown', 'ad_skipped', 'insights_view', 'setting_change', 'library_migration',
+  'restore_result', 'play_store_open', 'ad_shown', 'ad_skipped', 'insights_view', 'setting_change',
 ];
 
 export function contentId(type: ContentType, id: number): ContentId {
