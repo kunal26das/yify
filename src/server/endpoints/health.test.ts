@@ -134,7 +134,7 @@ test('the image proxy streams JPEG and PNG bodies from image.tmdb.org with the d
   assert.equal(jpeg.headers.get('content-length'), '4');
   assert.equal(jpeg.headers.get('cache-control'), 'public, max-age=31536000, s-maxage=31536000, immutable');
   assert.equal(jpeg.headers.get('x-content-type-options'), 'nosniff');
-  assert.equal(jpeg.headers.get('access-control-allow-origin'), null);
+  assert.equal(jpeg.headers.get('access-control-allow-origin'), '*');
   assert.deepEqual([...new Uint8Array(await jpeg.arrayBuffer())], [0xff, 0xd8, 0xff, 0xd9]);
   const png = await image('w92', 'pbpMk2JmcoNnQwx5JGpXngfoWtp.png');
   assert.equal(png.headers.get('content-type'), 'image/png');

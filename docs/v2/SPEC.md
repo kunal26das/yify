@@ -1290,7 +1290,7 @@ All verified on 2026-11-26.
 | `v1Id` (path) | `^[1-9]\d{0,9}$` |
 | POST bodies | `Content-Type: application/json`, at most 16 384 bytes, else `413 payload_too_large` |
 
-**Responses.** `Content-Type: application/json; charset=utf-8`, `X-Content-Type-Options: nosniff`, `X-Yify-Source: upstream | memory | last-good`. No `Access-Control-Allow-Origin` header: web clients call same-origin, native clients do not need CORS, and third-party sites cannot read the API from browsers. Every route exports `OPTIONS` returning `204` with `Allow: GET, POST, OPTIONS` (as applicable) and no CORS headers, so EAS's permissive default never applies.
+**Responses.** `Content-Type: application/json; charset=utf-8`, `X-Content-Type-Options: nosniff`, `X-Yify-Source: upstream | memory | last-good`, `Access-Control-Allow-Origin: *` and `Access-Control-Expose-Headers: Retry-After`. The Electron desktop app's renderer runs on a loopback origin and calls the API cross-origin, so every `/api/v2` response is public to browsers, as v1's public catalog is; clients never send credentials ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 2, stage D). Every route exports `OPTIONS` returning `204` with `Allow` and `Access-Control-Allow-Methods` set to `GET, HEAD, OPTIONS` or `POST, OPTIONS`, `Access-Control-Allow-Headers: Accept, Content-Type, X-Yify-Client` and `Access-Control-Max-Age: 600`, so EAS's permissive default never applies. The v1 routes keep v1's own CORS rules.
 
 **Error envelope.** `ApiErrorBody` (section 2.10):
 
@@ -2882,7 +2882,7 @@ API
 5. With TMDB mocked to fail after one success, a repeated request returns 200 with `X-Yify-Source: last-good` and the `lastGood` policy; with no prior success it returns 502 with `Retry-After: 30`.
 6. `curl -sI https://yify--v2.expo.app/api/v2/home?region=IN` (spike S2) shows the `list` policy, and a second request within 15 minutes shows an EAS cache hit.
 7. No response body, log line or cache key contains the TMDB credential (test greps responses and logs in the handler tests).
-8. A cross-origin browser `fetch` to `/api/v2/home` from another origin fails CORS; the same-origin web app and native app work.
+8. A cross-origin browser `fetch` to `/api/v2/home` without credentials succeeds with `Access-Control-Allow-Origin: *`, so the desktop app works alongside the same-origin web app and the native app ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), stage D).
 9. v1 routes: the goldens of stage S1 replay byte for byte (status, every header and the body bytes) for every operation of `/api/catalog/*`, `/api/subscriber-catalog/*`, `/api/native-subscriber-catalog/*` and `/api/availability-alerts/status`; `scripts/check-legacy-contract.mjs` passes against the preview alias (S2) and production (step c); an installed 1.8.33 build browses without errors after step (c) (1.8.x hard-codes `yify.expo.app`, so it cannot be pointed at a preview) ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 0).
 
 Client data

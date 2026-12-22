@@ -55,7 +55,8 @@ test('a movie projects the recorded TMDB response with caps, slug, trailer, cert
   assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.detail);
   assert.equal(response.headers.get('x-yify-source'), 'upstream');
   assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
-  assert.equal(response.headers.get('access-control-allow-origin'), null);
+  assert.equal(response.headers.get('access-control-allow-origin'), '*');
+  assert.equal(response.headers.get('access-control-allow-credentials'), null);
   const {v, title} = await readJson(response) as {v: number; title: Record<string, any>};
   assert.equal(v, 2);
   assert.equal(title.key, 'movie:603');
