@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {existsSync} from 'node:fs';
 import {test} from 'node:test';
 import {INDEXABLE_HOST, staticMetadata} from '@/core/config/seo';
 import {
@@ -10,6 +11,7 @@ import {
   sitemapFile,
   sitemapIndex,
   sitemapNames,
+  STATIC_PATHS,
 } from '@/server/seo/sitemaps';
 
 process.env.YIFY_API_FIXTURES = '1';
@@ -41,11 +43,12 @@ test('the sitemap index lists static, movie-1..5, tv-1..3 and person-1..2 on the
   assert.ok(!xml.includes('<lastmod>'));
 });
 
-test('the static sitemap lists the four indexable static pages and leaves out the noindex search and plus pages', async () => {
+test('the static sitemap lists the five indexable static pages, the guide included, and leaves out the noindex search and plus pages', async () => {
   const response = await sitemapFile(get('/sitemaps/static.xml'), 'static.xml');
   assertSitemapResponse(response);
   assert.deepEqual(locs(await response.text()), [
     'https://yify.expo.app/',
+    'https://yify.expo.app/guide.html',
     'https://yify.expo.app/privacy.html',
     'https://yify.expo.app/terms.html',
     'https://yify.expo.app/support.html',
@@ -53,6 +56,12 @@ test('the static sitemap lists the four indexable static pages and leaves out th
   assert.equal(staticMetadata('home', INDEXABLE_HOST).robots, undefined);
   for (const page of ['search', 'plus'] as const) {
     assert.deepEqual(staticMetadata(page, INDEXABLE_HOST).robots, {index: false, follow: true}, page);
+  }
+});
+
+test('every static sitemap page other than Home is a file in public/', () => {
+  for (const path of STATIC_PATHS.filter((entry) => entry !== '/')) {
+    assert.ok(existsSync(new URL(`../../public${path}`, import.meta.url)), path);
   }
 });
 
