@@ -2,7 +2,7 @@
 
 ## Context
 
-See proposal.md for why. The branch starts from `fa0086f`, the final commit of #1143, which carries the reviewed `release/` security overrides; it is rebased onto main after #1143 is squash-merged. Branch protection on `main` requires "Typecheck and tests" and "Web exports render and isolate catalog data". `deploy-hosting.yml` and `dependabot-maintenance.yml` run after the workflow named `CI`. The Dependabot scripts keep their own list of checks an update must pass, which named the console job, and `scripts/main-ci.mjs validate` requires the same list before a Hosting deployment.
+See proposal.md for why. The branch started from `fa0086f`, a commit of #1143 that carries the reviewed `release/` security overrides, and is rebased onto #1143's squash merge `51bb9f1`. #1143 changed nothing under `release/` after `fa0086f`, so the tool's lockfile is derived from the final `release/yarn.lock`. Branch protection on `main` requires "Typecheck and tests" and "Web exports render and isolate catalog data". `deploy-hosting.yml` and `dependabot-maintenance.yml` run after the workflow named `CI`. The Dependabot scripts keep their own list of checks an update must pass, which named the console job, and `scripts/main-ci.mjs validate` requires the same list before a Hosting deployment.
 
 ## Goals / Non-Goals
 
@@ -38,4 +38,4 @@ See proposal.md for why. The branch starts from `fa0086f`, the final commit of #
 
 ## Migration Plan
 
-Rebase onto main after #1143 is squash-merged, open the PR and merge after the required checks and the new EAS CLI job pass. The next main CI deploys both web sites with EAS CLI from `tools/eas-cli`; confirm that Hosting run succeeds. Roll back by reverting the squash commit, which restores the console and its lockfile.
+After rebasing onto #1143's squash merge, open the PR and merge after the required checks and the new EAS CLI job pass. The next main CI deploys both web sites with EAS CLI from `tools/eas-cli`; confirm that Hosting run succeeds. Roll back by reverting the squash commit, which restores the console and its lockfile.

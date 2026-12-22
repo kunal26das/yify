@@ -28,6 +28,6 @@
 
 ## 5. Verification
 
-- [x] 5.1 On 22 December, pass local gates: frozen installs from scratch of both manifests leave both lockfiles unchanged; exact pins, typecheck, 2,463 app tests (the environment-gated R8 artifact test skips) and 51 workspace tests, the update channel, both web export checks, every workflow's YAML and strict OpenSpec validation pass; the EAS CLI job's steps pass in a clean export without root dependencies.
-- [ ] 5.2 After rebasing onto main once #1143 is squash-merged, pass the required checks, including the reviewed Expo doctor, and the EAS CLI job on the PR head. On this base the doctor fails with `Unreviewed Expo dependency: @expo/ui@58.1.2; expected ~58.2.0.`, which #1143 resolves.
+- [x] 5.1 On 22 December, after rebasing onto #1143's squash merge, pass local gates: frozen installs from scratch of both manifests leave both lockfiles unchanged; exact pins, typecheck, 2,463 app tests (the environment-gated R8 artifact test skips), 51 workspace tests and the 31 EAS CLI tests, the update channel, the agent team policy, the online Expo doctor with only reviewed deviations, both web export checks, every workflow's YAML and strict OpenSpec validation of active and archived changes pass; the EAS CLI job's steps pass in a clean export without root dependencies.
+- [ ] 5.2 Pass the required checks, including the reviewed Expo doctor, and the EAS CLI job on the PR head.
 - [ ] 5.3 After merging, confirm that the main CI Hosting deployment installs EAS CLI from `tools/eas-cli` and succeeds.
