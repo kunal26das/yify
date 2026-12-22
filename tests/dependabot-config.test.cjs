@@ -150,12 +150,13 @@ test('security groups cover every ecosystem independently of normal update level
   }
 });
 
-test('Hosting takes its EAS CLI from the Dependabot-managed release lockfile', () => {
+test('Hosting takes its EAS CLI from the Dependabot-managed EAS CLI lockfile', () => {
   const workflow = load(readFileSync(join(root, '.github/workflows/deploy-hosting.yml'), 'utf8'));
   const steps = workflow.jobs.deploy.steps;
-  assert.ok(steps.some((step) => step['working-directory'] === 'release' && /yarn install.*--frozen-lockfile/.test(step.run)));
-  assert.ok(!steps.some((step) => /npm install.*eas-cli@/.test(step.run ?? '')));
+  assert.ok(steps.some((step) => step['working-directory'] === 'tools/eas-cli' && /yarn install.*--frozen-lockfile/.test(step.run)));
+  assert.ok(!steps.some((step) => /npm install.*eas-cli|npx .*eas-cli/.test(step.run ?? '')));
   assert.ok(steps.some((step) => /bash scripts\/eas\.sh deploy/.test(step.run ?? '')));
+  assert.match(readFileSync(join(root, 'scripts/eas.sh'), 'utf8'), /^EAS_BIN="\$PROJECT_ROOT\/tools\/eas-cli\/node_modules\/\.bin\/eas"$/m);
 });
 
 test('root clean reinstall removes installed files from every app workspace before resolving', async t => {

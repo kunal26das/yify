@@ -193,6 +193,34 @@ jobs:
         run: yarn build
         working-directory: release
 
+  eas-cli:
+    needs: dependabot-context
+    name: Test locked EAS CLI
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.dependabot_head || github.sha }}
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Install locked EAS CLI
+        run: yarn install --frozen-lockfile --non-interactive
+        working-directory: tools/eas-cli
+
+      - name: Test project archives
+        run: yarn test
+        working-directory: tools/eas-cli
+
+      - name: Run the locked version through the EAS wrapper
+        env:
+          EXPO_TOKEN: dummy
+        run: bash scripts/eas.sh --version | grep -F "eas-cli/$(node -p "require('./tools/eas-cli/package.json').dependencies['eas-cli']") "
+
   dependabot-clean-install:
     name: Dependabot clean reinstall (${{ needs.dependabot-context.outputs.scope || 'root' }})
     needs: dependabot-context
