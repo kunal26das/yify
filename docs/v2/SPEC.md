@@ -2913,7 +2913,7 @@ Routes
 24. `adb shell pm get-app-links io.github.kunal26das.yify` reports `yify.expo.app: verified` on the Play-installed 1.8.33 (Play App Signing certificate) and on the upload-key bundletool APK of release step (d).
 25. No route file exceeds 30 lines; every `titleHref` result starts with `/title/`; no v2 code builds `/movie/…` or `/show/…` links.
 
-**Rebuild (2026-12-22).** Item 4's catalog endpoints use recorded responses from v1's sources, and TMDB fixtures remain only for find and where to watch. In item 15, entries keep their v1 titles and safe posters under converted keys, with no resolution step. Item 16 is superseded: catalog images load from the catalog hosts (A3.5) ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
+**Rebuild (2026-12-22).** In items 4 and 5, the catalog endpoints use recorded responses from v1's sources, and item 5 makes those sources fail instead of TMDB; TMDB fixtures and failures remain only for find and where to watch. In item 15, entries keep their v1 titles and safe posters under converted keys, with no resolution step. Item 16 is superseded: catalog images load from the catalog hosts (A3.5) ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 ---
 
