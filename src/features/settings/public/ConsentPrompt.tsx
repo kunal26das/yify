@@ -16,6 +16,7 @@ import {setOverlayHeight} from '@/core/ui/overlayInset';
 import {usePlayerOpen} from '@/core/ui/overlays';
 import {elevation} from '@/core/ui/theme/elevation';
 import {useTheme} from '@/core/ui/theme/useTheme';
+import {usePlusSheetOpen} from '@/features/monetization/public/plus';
 import {externalLink} from '../platform/links';
 import {answerConsentPrompt, observeConsentPath, useConsent, useConsentPromptDeferred, watchConsentPromptTime} from './consent';
 
@@ -84,10 +85,11 @@ export function ConsentPrompt(): JSX.Element | null {
   const consent = useConsent();
   const deferred = useConsentPromptDeferred();
   const playerOpen = usePlayerOpen();
+  const plusSheetOpen = usePlusSheetOpen();
   const hydrated = useHydrated();
   const pathname = usePathname();
   const due = consentPromptDue(consent) && !deferred;
-  const visible = hydrated && due && !playerOpen;
+  const visible = hydrated && due && !playerOpen && !plusSheetOpen;
 
   useEffect(() => {
     if (due) observeConsentPath(pathname, visible);

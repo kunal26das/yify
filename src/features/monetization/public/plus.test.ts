@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {canCreateCustomList, effectiveAccent, insightsAccess} from './plus';
+import {canCreateCustomList, effectiveAccent, insightsAccess} from '../plus/gates';
 import {FREE_CUSTOM_LIST_LIMIT} from './types';
 
 test('free users create lists up to the limit and Plus members without one (C1.11)', () => {

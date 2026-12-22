@@ -50,7 +50,7 @@ test('Android non-members see the four benefits and See Plus', () => {
   view.unmount();
 });
 
-test('the web play_link card makes no ads claim and links to Google Play', async () => {
+test('the web play_link card makes no claim about ads and links to Google Play', async () => {
   const {PlusCard, track, signInWithFeedback} = loadPlusCard({web: true});
   const view = render(React.createElement(PlusCard));
   const lines = texts(view.root);

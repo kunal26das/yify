@@ -12,11 +12,34 @@ function pressable(root, label) {
   return root.findAll((node) => node.type === 'Pressable' && texts(node).includes(label)).at(-1);
 }
 
-function loadPrompt({consent = DEFAULT_CONSENT, deferred = false, playerOpen = false, width = 390} = {}) {
+function fakePlusController(kit) {
+  const {createStore} = kit.load('src/core/store/createStore.ts');
+  const {initialPlusState} = kit.load('src/features/monetization/plus/plusMachine.ts');
+  return {
+    store: createStore({load: () => initialPlusState('store'), serverState: initialPlusState('store')}),
+    boot: spy(),
+    dispatch: spy(),
+    start: spy(),
+    status: () => 'free',
+    ensureKnown: spy(() => Promise.resolve('free')),
+  };
+}
+
+function realPlusModule(kit) {
+  const sheet = kit.load('src/features/monetization/plus/paywallSheet.ts');
+  const controller = fakePlusController(kit);
+  const plus = kit.load('src/features/monetization/public/plus.ts', {
+    '../plus/plusRuntime': {plusController: () => controller},
+    '../plus/paywallSheet': sheet,
+  });
+  return {plus, sheet};
+}
+
+function loadPrompt({consent = DEFAULT_CONSENT, deferred = false, playerOpen = false, plusSheetOpen = false, width = 390, plusModule} = {}) {
   const kit = createKit();
   kit.rn.setWindowDimensions({width});
   const route = {pathname: '/'};
-  const state = {consent, deferred, playerOpen};
+  const state = {consent, deferred, playerOpen, plusSheetOpen};
   const stopWatching = spy();
   const answerConsentPrompt = spy();
   const observeConsentPath = spy();
@@ -27,6 +50,7 @@ function loadPrompt({consent = DEFAULT_CONSENT, deferred = false, playerOpen = f
     'expo-router': {...kit.mocks['expo-router'], usePathname: () => route.pathname},
     './consent': {useConsent: () => state.consent, useConsentPromptDeferred: () => state.deferred, answerConsentPrompt, observeConsentPath, watchConsentPromptTime},
     '@/core/ui/overlays': {usePlayerOpen: () => state.playerOpen},
+    '@/features/monetization/public/plus': plusModule ? plusModule(kit) : {usePlusSheetOpen: () => state.plusSheetOpen},
     '@/core/ui/overlayInset': {setOverlayHeight},
     '@/core/platform/openUrl': {openUrl},
   });
@@ -50,8 +74,8 @@ test('a due prompt is a labelled region with the B4.13 copy and three answers', 
   view.unmount();
 });
 
-test('the prompt stays away once decided, once deferred and while a trailer plays', () => {
-  for (const options of [{consent: DECIDED}, {deferred: true}, {playerOpen: true}]) {
+test('the prompt stays away once decided, once deferred, while a trailer plays and while the Plus sheet is open', () => {
+  for (const options of [{consent: DECIDED}, {deferred: true}, {playerOpen: true}, {plusSheetOpen: true}]) {
     const {ConsentPrompt} = loadPrompt(options);
     const view = render(React.createElement(ConsentPrompt));
     assert.equal(view.byRole('region').length, 0);
@@ -81,6 +105,44 @@ test('route changes and visible time feed the deferral rules', () => {
   view.update(React.createElement(ConsentPrompt));
   assert.equal(observeConsentPath.calls.some(([path]) => path === '/browse'), false);
   assert.equal(watchConsentPromptTime.calls.length, 1);
+  view.unmount();
+});
+
+test('the prompt never shows over the Plus sheet, stops counting visible time and returns once the sheet closes', () => {
+  const {ConsentPrompt, state, observeConsentPath, watchConsentPromptTime, stopWatching, setOverlayHeight} = loadPrompt();
+  const view = render(React.createElement(ConsentPrompt));
+  assert.equal(view.byRole('region').length, 1);
+  assert.equal(watchConsentPromptTime.calls.length, 1);
+  state.plusSheetOpen = true;
+  view.update(React.createElement(ConsentPrompt));
+  assert.equal(view.byRole('region').length, 0);
+  assert.deepEqual(observeConsentPath.calls.at(-1), ['/', false]);
+  assert.equal(stopWatching.calls.length, 1);
+  assert.deepEqual(setOverlayHeight.calls.at(-1), ['consent', null]);
+  state.plusSheetOpen = false;
+  view.update(React.createElement(ConsentPrompt));
+  assert.equal(view.byRole('region').length, 1);
+  assert.deepEqual(observeConsentPath.calls.at(-1), ['/', true]);
+  assert.equal(watchConsentPromptTime.calls.length, 2);
+  view.unmount();
+});
+
+test('opening the paywall through the Plus public API hides the prompt until the sheet closes', () => {
+  let shared = null;
+  const {ConsentPrompt} = loadPrompt({
+    plusModule: (kit) => {
+      shared = realPlusModule(kit);
+      return shared.plus;
+    },
+  });
+  const view = render(React.createElement(ConsentPrompt));
+  assert.equal(view.byRole('region').length, 1);
+  act(() => shared.plus.openPaywall('you_card'));
+  assert.equal(shared.plus.isPlusSheetOpen(), true);
+  assert.equal(view.byRole('region').length, 0);
+  act(() => shared.sheet.closePaywallSheet());
+  assert.equal(shared.plus.isPlusSheetOpen(), false);
+  assert.equal(view.byRole('region').length, 1);
   view.unmount();
 });
 
