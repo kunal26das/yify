@@ -14,7 +14,7 @@
     },
     {
       "package": "expo-router",
-      "version": "58.1.0",
+      "version": "58.1.1",
       "file": "build/loaders/resolveLoaderPath.js",
       "before": "607db5e43c241061353f8f09de660e5123468be68f7b3010408ba9527bce19ba",
       "after": "9e2ef2dc3c900ed0084304e7c03f8bde2ae4befdc5bdcd899a847df5b58ea3b0",
