@@ -19,5 +19,5 @@
 
 ## 3. Remaining gates
 
-- [ ] 3.1 Move Firebase JavaScript beyond 13.1.0 (#1097 proposes 13.4.0) once React Native Firebase depends on it.
+- [x] 3.1 Move Firebase JavaScript beyond 13.1.0 (#1097 proposes 13.4.0) once React Native Firebase depends on it: #1143, merged as `51bb9f1` with main CI 50941628707 passing, moved `firebase` to 13.3.0, the exact version React Native Firebase 27.2.0's `@react-native-firebase/app` declares. 13.4.0 is not adopted because React Native Firebase does not depend on it; #1097 is closed. `yarn.lock` resolves only `firebase@13.3.0`.
 - [ ] 3.2 Regenerate the iOS Podfile.lock on macOS and pass iOS simulator builds before any iOS build or update for runtime 1.8.33.

@@ -19,4 +19,4 @@
 ## 3. Remaining gates
 
 - [ ] 3.1 Regenerate the iOS Podfile.lock on macOS once the CocoaPods CDN serves the Google Mobile Ads podspecs, and pass iOS Debug/Release simulator builds with one linked GIDSignIn copy, no duplicate-class warnings and a sign-in URL launch check before any iOS build or update for runtime 1.8.32.
-- [ ] 3.2 Move Firebase JavaScript to 13.3.0 once React Native Firebase depends on it.
+- [x] 3.2 Move Firebase JavaScript to 13.3.0 once React Native Firebase depends on it: #1143, merged as `51bb9f1` with main CI 50941628707 passing, moved `firebase` from 13.1.0 to 13.3.0 together with React Native Firebase 27.2.0, whose `@react-native-firebase/app` declares `firebase` 13.3.0 as an exact dependency. `yarn.lock` resolves only `firebase@13.3.0`.
