@@ -96,7 +96,7 @@ export function initialPlusState(mode: PlusMode, cache: PlusEntitlement | null =
     bootCache,
     sdk: 'unconfigured',
     identity: {desired: undefined, active: null, revision: 0},
-    entitlement: mode === 'store' && bootCache !== null ? bootCache : UNKNOWN_ENTITLEMENT,
+    entitlement: bootCache ?? UNKNOWN_ENTITLEMENT,
     offers: {status: 'idle', items: [], revision: 0},
     flow: {kind: 'idle'},
     message: null,
@@ -159,22 +159,26 @@ function apply(state: PlusState, customer: CustomerSnapshot, now: number): {stat
   return {state: {...state, entitlement}, entitlement};
 }
 
+function webEntitlement(desired: string | null | undefined, bootCache: PlusEntitlement | null, unmatched: PlusEntitlement): PlusEntitlement {
+  if (desired === null) return FREE_ENTITLEMENT;
+  if (desired === undefined) return bootCache ?? unmatched;
+  return bootCache !== null && bootCache.appUserId === desired ? bootCache : unmatched;
+}
+
 function boot(state: PlusState, event: Extract<PlusEvent, {type: 'BOOT'}>): PlusTransition {
   const bootCache = event.cache === null ? null : interpretCache(event.cache, event.now);
-  if (event.support === 'no_key') {
-    return unchanged({...state, sdk: 'unavailable', bootCache, entitlement: FREE_ENTITLEMENT});
-  }
   if (state.mode === 'store') {
+    if (event.support === 'no_key') return unchanged({...state, sdk: 'unavailable', bootCache, entitlement: FREE_ENTITLEMENT});
     return {
       state: {...state, sdk: 'configuring', bootCache, entitlement: bootCache ?? UNKNOWN_ENTITLEMENT},
       effects: [{type: 'configure'}],
     };
   }
   const desired = state.identity.desired;
-  const entitlement = desired === null
-    ? FREE_ENTITLEMENT
-    : typeof desired === 'string' && bootCache !== null && bootCache.appUserId === desired ? bootCache : UNKNOWN_ENTITLEMENT;
-  return unchanged({...state, sdk: 'unconfigured', bootCache, entitlement});
+  if (event.support === 'no_key') {
+    return unchanged({...state, sdk: 'unavailable', bootCache, entitlement: webEntitlement(desired, bootCache, FREE_ENTITLEMENT)});
+  }
+  return unchanged({...state, sdk: 'unconfigured', bootCache, entitlement: webEntitlement(desired, bootCache, UNKNOWN_ENTITLEMENT)});
 }
 
 function authChanged(state: PlusState, uid: string | null): PlusTransition {
@@ -201,8 +205,7 @@ function authChanged(state: PlusState, uid: string | null): PlusTransition {
       effects: [{type: 'clear_cache'}],
     };
   }
-  const cached = state.bootCache !== null && state.bootCache.appUserId === uid ? state.bootCache : null;
-  const entitlement = cached ?? (state.sdk === 'unavailable' ? FREE_ENTITLEMENT : UNKNOWN_ENTITLEMENT);
+  const entitlement = webEntitlement(uid, state.bootCache, state.sdk === 'unavailable' ? FREE_ENTITLEMENT : UNKNOWN_ENTITLEMENT);
   return unchanged({...state, sdk, identity: {...state.identity, desired: uid, revision}, entitlement, offers, flow, message: null});
 }
 

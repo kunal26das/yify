@@ -10,7 +10,6 @@ const NOW = Date.parse('2026-12-01T00:00:00.000Z');
 const FUTURE = '2099-01-01T00:00:00.000Z';
 const PAST = '2026-11-01T00:00:00.000Z';
 const ANON = '$RCAnonymousID:device';
-const MODES: readonly PlusMode[] = ['store', 'play_link', 'web_checkout'];
 const WEB_MODES: readonly PlusMode[] = ['play_link', 'web_checkout'];
 
 const MONTHLY: PlusOffer = {
@@ -78,13 +77,29 @@ function tracked(effects: readonly PlusEffect[]): unknown[] {
 }
 
 describe('BOOT (T1-T3)', () => {
-  it('T1: without a key every mode is unavailable and free, with or without a cache', () => {
-    for (const mode of MODES) {
-      for (const entitlement of [null, cache(true, FUTURE, 'uid-a')]) {
-        const {state, effects} = reducePlus(initialPlusState(mode), {type: 'BOOT', now: NOW, cache: entitlement, support: 'no_key'});
-        assert.equal(state.sdk, 'unavailable');
-        assert.equal(state.entitlement.status, 'free');
-        assert.deepEqual(effects, []);
+  it('T1: without a key every mode is unavailable; store mode is free with or without a cache, and the web applies its cache rule with free for no match', () => {
+    for (const entitlement of [null, cache(true, FUTURE, 'uid-a')]) {
+      const {state, effects} = reducePlus(initialPlusState('store'), {type: 'BOOT', now: NOW, cache: entitlement, support: 'no_key'});
+      assert.equal(state.sdk, 'unavailable');
+      assert.equal(state.entitlement.status, 'free');
+      assert.deepEqual(effects, []);
+    }
+    const cases: [string | null | undefined, PlusEntitlement | null, string][] = [
+      [undefined, null, 'free'],
+      [undefined, cache(true, FUTURE, 'uid-a'), 'plus'],
+      [undefined, cache(true, PAST, 'uid-a'), 'free'],
+      ['uid-a', cache(true, FUTURE, 'uid-a'), 'plus'],
+      ['uid-b', cache(true, FUTURE, 'uid-a'), 'free'],
+      [null, cache(true, FUTURE, 'uid-a'), 'free'],
+    ];
+    for (const mode of WEB_MODES) {
+      for (const [desired, entitlement, expected] of cases) {
+        const label = `${mode}, uid ${String(desired)}, cache ${entitlement?.status ?? 'none'}`;
+        const start = desired === undefined ? initialPlusState(mode) : reducePlus(initialPlusState(mode), {type: 'AUTH_CHANGED', uid: desired}).state;
+        const {state, effects} = reducePlus(start, {type: 'BOOT', now: NOW, cache: entitlement, support: 'no_key'});
+        assert.equal(state.sdk, 'unavailable', label);
+        assert.equal(plusStatusAt(state, NOW), expected, label);
+        assert.deepEqual(effects, [], label);
       }
     }
   });
@@ -107,16 +122,54 @@ describe('BOOT (T1-T3)', () => {
     assert.equal(booted('store', stale).entitlement.status, 'plus');
   });
 
-  it('T3: web modes stay unconfigured, keep the cache aside and report unknown', () => {
+  it('T3: web modes stay unconfigured and keep the cache aside; until AUTH_CHANGED the cached status stands, then only the matching cache counts', () => {
+    const cases: [string | null | undefined, PlusEntitlement | null, string][] = [
+      [undefined, null, 'unknown'],
+      [undefined, cache(true, FUTURE, 'uid-a'), 'plus'],
+      [undefined, cache(true, null, 'uid-a'), 'plus'],
+      [undefined, cache(true, PAST, 'uid-a'), 'free'],
+      [undefined, cache(false, null, 'uid-a'), 'free'],
+      ['uid-a', cache(true, FUTURE, 'uid-a'), 'plus'],
+      ['uid-b', cache(true, FUTURE, 'uid-a'), 'unknown'],
+      [null, cache(true, FUTURE, 'uid-a'), 'free'],
+    ];
     for (const mode of WEB_MODES) {
-      for (const entitlement of [null, cache(true, FUTURE, 'uid-a')]) {
-        const {state, effects} = reducePlus(initialPlusState(mode), {type: 'BOOT', now: NOW, cache: entitlement, support: 'supported'});
-        assert.equal(state.sdk, 'unconfigured');
-        assert.equal(state.entitlement.status, 'unknown');
-        assert.equal(state.bootCache?.appUserId ?? null, entitlement?.appUserId ?? null);
-        assert.deepEqual(effects, []);
+      for (const [desired, entitlement, expected] of cases) {
+        const label = `${mode}, uid ${String(desired)}, cache ${entitlement?.status ?? 'none'}`;
+        const start = desired === undefined ? initialPlusState(mode) : reducePlus(initialPlusState(mode), {type: 'AUTH_CHANGED', uid: desired}).state;
+        const {state, effects} = reducePlus(start, {type: 'BOOT', now: NOW, cache: entitlement, support: 'supported'});
+        assert.equal(state.sdk, 'unconfigured', label);
+        assert.equal(plusStatusAt(state, NOW), expected, label);
+        assert.equal(state.bootCache?.appUserId ?? null, entitlement?.appUserId ?? null, label);
+        assert.deepEqual(effects, [], label);
       }
     }
+  });
+
+  it('web: the first client state already reports the cached status, which T10 keeps for its own account and T11 drops', () => {
+    for (const mode of WEB_MODES) {
+      assert.equal(initialPlusState(mode).entitlement.status, 'unknown');
+      assert.equal(plusStatusAt(initialPlusState(mode, cache(false, null, 'uid-a'), NOW), NOW), 'free');
+      assert.equal(plusStatusAt(initialPlusState(mode, cache(true, PAST, 'uid-a'), NOW), NOW), 'free');
+      const first = initialPlusState(mode, cache(true, FUTURE, 'uid-a'), NOW);
+      assert.equal(first.sdk, 'unconfigured');
+      assert.equal(first.identity.desired, undefined);
+      assert.equal(plusStatusAt(first, NOW), 'plus');
+      const boot = reducePlus(first, {type: 'BOOT', now: NOW, cache: cache(true, FUTURE, 'uid-a'), support: 'supported'});
+      assert.equal(plusStatusAt(boot.state, NOW), 'plus');
+      assert.deepEqual(boot.effects, []);
+      const own = reducePlus(boot.state, {type: 'AUTH_CHANGED', uid: 'uid-a'});
+      assert.equal(plusStatusAt(own.state, NOW), 'plus');
+      assert.deepEqual(own.effects, []);
+      const other = reducePlus(boot.state, {type: 'AUTH_CHANGED', uid: 'uid-b'});
+      assert.equal(other.state.entitlement.status, 'unknown');
+      assert.deepEqual(other.effects, []);
+      const signedOut = reducePlus(first, {type: 'AUTH_CHANGED', uid: null});
+      assert.equal(signedOut.state.entitlement.status, 'free');
+      assert.equal(signedOut.state.bootCache, null);
+      assert.deepEqual(signedOut.effects, [{type: 'clear_cache'}]);
+    }
+    assert.equal(plusStatusAt(initialPlusState('store', cache(true, FUTURE), NOW), NOW), 'plus');
   });
 });
 

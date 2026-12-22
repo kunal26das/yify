@@ -51,6 +51,7 @@ interface Options {
   mode?: PlusMode;
   hasKey?: boolean;
   uid?: string | null;
+  authPending?: boolean;
   cache?: PlusEntitlement;
   v1?: V1EntitlementCache | null;
   consented?: boolean;
@@ -130,7 +131,7 @@ function harness(options: Options = {}) {
     },
     subscribeUid: (listener) => {
       uidListener = listener;
-      listener(options.uid ?? null);
+      if (options.authPending !== true) listener(options.uid ?? null);
       return () => undefined;
     },
     onAccountDeleted: (listener) => {
@@ -466,6 +467,43 @@ describe('plusController on the web', () => {
     h.signIn('uid-a');
     await flush();
     assert.deepEqual(h.calls, ['identify:uid-a']);
+  });
+
+  it('a cached entitlement gates from the first read while the stored session loads, and its own account keeps it', async () => {
+    const cache: PlusEntitlement = {...FREE_ENTITLEMENT, ...entitlement(true), status: 'plus', source: 'cache', appUserId: 'uid-a', checkedAt: NOW - 1000};
+    for (const hasKey of [true, false]) {
+      const h = harness({mode: 'play_link', authPending: true, hasKey, cache});
+      assert.equal(h.controller.status(), 'plus');
+      h.controller.start();
+      h.runIdle();
+      await flush();
+      assert.equal(h.controller.status(), 'plus');
+      assert.equal(await h.controller.ensureKnown(), 'plus');
+      assert.deepEqual(h.plusProperty, [true]);
+      h.signIn('uid-a');
+      await flush();
+      assert.equal(h.controller.status(), 'plus');
+      assert.deepEqual(h.calls, []);
+      assert.ok(h.storage.data.has('plus.entitlement.v1'));
+    }
+  });
+
+  it('a cached entitlement yields to the account that signs in: unknown for another uid, free and cleared when signed out', async () => {
+    const cache: PlusEntitlement = {...FREE_ENTITLEMENT, ...entitlement(true), status: 'plus', source: 'cache', appUserId: 'uid-a', checkedAt: NOW - 1000};
+    const other = harness({mode: 'play_link', authPending: true, cache});
+    other.controller.start();
+    other.runIdle();
+    other.signIn('uid-b');
+    assert.equal(other.controller.status(), 'unknown');
+    const signedOut = harness({mode: 'play_link', uid: null, cache});
+    assert.equal(signedOut.controller.status(), 'plus');
+    signedOut.controller.start();
+    assert.equal(signedOut.controller.status(), 'free');
+    assert.equal(signedOut.storage.data.has('plus.entitlement.v1'), false);
+    signedOut.runIdle();
+    await flush();
+    assert.equal(signedOut.controller.status(), 'free');
+    assert.deepEqual(signedOut.calls, []);
   });
 
   it('a fresh matching cache gates without loading the SDK', async () => {
