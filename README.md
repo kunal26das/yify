@@ -27,5 +27,5 @@ yarn test
 ## Documentation
 
 - [Development](docs/development.md) — setup, commands, and code structure.
-- [Releases](docs/releases.md) — Android builds, Expo OTA updates, and web deployment.
+- [Releases](docs/releases.md) — web deployment, Expo OTA updates, and native builds.
 - [RevenueCat operations](docs/revenuecat-operations.md) — subscriptions, ad tracking, and integrations.

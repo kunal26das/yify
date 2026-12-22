@@ -14,7 +14,7 @@ Modules core 58.2.2 moves the modules-v2 Gradle plugin and runtime to 0.3.0. `Ex
 
 Metro config 58.0.27 runs on Metro 0.88.2 and keeps that release's new resolver defaults (package-root `exports` and late `browser` redirection) and shared transform results off, resolves Metro's empty module to a file, disables Terser's `compress.arrows` so async object methods are not rewritten into async arrows for Hermes, selects the Node crawler explicitly, and leaves the run-module statement to the Metro that loads the config. The CLI prefixes weak-module requires with `transformer.globalPrefix` to match. Router 58.1.0 resolves external redirects, rejects navigation that a navigator blocks instead of focusing it, reuses only a matching prepared stack layout when preloading, and downgrades a second mount during an Android activity relaunch to a warning. Background location no longer stops its shared service before a pending bind completes. The dev launcher handles device-login URLs. UI adds fit-to-contents hosts, an image rendering-mode modifier and a system-default 24-hour time picker; the app does not import UI components. LogBox, Image and UI change Gradle version strings, and Expo's bundled recommendations move to the 58.1.3 cohort.
 
-Config plugins 58.0.14 marks `expo_runtime_version` as untranslatable, so the release console and the R8 test read the runtime string with or without that attribute.
+Config plugins 58.0.14 marks `expo_runtime_version` as untranslatable, so the R8 test reads the runtime string with or without that attribute.
 
 ## Expo 58.0.26 and Reanimated 4.8.0: runtime 1.8.32/code 114
 

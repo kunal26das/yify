@@ -15,7 +15,7 @@ const expectedRoles = [
   ['release_engineer', 'Release, CI and Developer Experience Engineer', 'gpt-6-sol', 'high'],
   ['growth', 'Growth and Customer Acquisition Strategist', 'gpt-6-sol', 'high'],
   ['analyst', 'Product and Revenue Analyst', 'gpt-6-sol', 'high'],
-  ['monetization', 'Subscriptions, Advertising and Store Operations Specialist', 'gpt-6-sol', 'high'],
+  ['monetization', 'Subscriptions and Advertising Specialist', 'gpt-6-sol', 'high'],
 ];
 const prohibitedActions = ['merge', 'publish', 'production_release', 'production_config_change', 'campaign_launch', 'recurring_schedule'];
 const assignmentActions = ['read', 'edit', 'test', 'review', 'prepare_release'];

@@ -48,7 +48,7 @@ Error reporting and source-map uploads are covered in [Sentry setup](sentry.md).
 | `domain/` | Entities, repository/service interfaces, and business rules |
 | `data/` | API, storage, Firebase, purchases, and other implementations |
 | `desktop/` | Electron shell |
-| `release/` | Release console with its own dependencies |
+| `tools/eas-cli/` | Locked EAS CLI used by `scripts/eas.sh`, outside the Yarn workspaces |
 
 Keep `domain` independent of the other layers. `data` and `presentation` use domain
 interfaces and do not import each other. Dependencies are assembled in `data/di/`
