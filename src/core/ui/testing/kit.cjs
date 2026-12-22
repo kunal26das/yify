@@ -56,7 +56,7 @@ function createRouterMock(overrides = {}) {
     back: spy(),
     navigate: spy(),
   };
-  const state = {canGoBack: true, segments: ['(tabs)', '(home)'], ...overrides};
+  const state = {canGoBack: true, segments: ['(tabs)', '(home)'], focused: true, ...overrides};
   return {
     router,
     state,
@@ -65,6 +65,7 @@ function createRouterMock(overrides = {}) {
       useCanGoBack: () => state.canGoBack,
       useSegments: () => state.segments,
       useFocusEffect: (effect) => React.useEffect(effect, [effect]),
+      useIsFocused: () => state.focused,
     },
   };
 }

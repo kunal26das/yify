@@ -1,0 +1,188 @@
+import {createRequire} from 'node:module';
+import {pathToFileURL} from 'node:url';
+import {API_CLIENT_ACCEPT, documentTitle, isAllowedLocation, isNoindex, jsonLdBlocks, linkHrefs, LOADER_DATA_ACCEPT, metaContent, SITE_ORIGIN} from './check-web-export.mjs';
+
+const require = createRequire(import.meta.url);
+const {HTML_CACHE} = require('../config/webHeaders.cjs');
+const APP_NAME = require('../config/brand.json').appName;
+
+export const ADS_PUBLISHER_ID = 'pub-2292299294214510';
+export const LIVE_TITLE = {redirect: '/title/movie/603', path: '/title/movie/603-the-matrix', loader: '/_expo/loaders/title/movie/603'};
+export const LIVE_LEGAL_FILES = ['/privacy.html', '/terms.html', '/delete-account.html', '/support.html'];
+export const LIVE_LEGAL_REDIRECTS = ['/privacy', '/privacy/', '/terms/', '/delete-account/', '/support/'];
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+const TORRENT_FIELDS = ['"hash"', '"seeds"', '"peers"', 'magnet:'];
+const REQUEST_TIMEOUT_MS = 30_000;
+
+function liveOrigin(value) {
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error(`--origin must be an absolute URL, received ${value}`);
+  }
+  if (url.protocol !== 'https:' && url.hostname !== '127.0.0.1' && url.hostname !== 'localhost') throw new Error('--origin must use https');
+  if (url.pathname !== '/' || url.search || url.hash || url.username || url.password) throw new Error('--origin must be a bare origin');
+  return url;
+}
+
+function hasMovieJsonLd(html) {
+  try {
+    const blocks = jsonLdBlocks(html);
+    return blocks.length === 1 && blocks[0]['@type'] === 'Movie';
+  } catch {
+    return false;
+  }
+}
+
+function isNoindexNofollow(html) {
+  const robots = metaContent(html, 'robots') ?? '';
+  return /noindex/.test(robots) && /nofollow/.test(robots);
+}
+
+export function torrentArraysEmpty(value) {
+  if (Array.isArray(value)) return value.every(torrentArraysEmpty);
+  if (value === null || typeof value !== 'object') return true;
+  return Object.entries(value).every(([key, child]) => (key === 'torrents' ? Array.isArray(child) && child.length === 0 : torrentArraysEmpty(child)));
+}
+
+export async function checkLiveWeb(origin, {preview = false, tmdbKey = 'env', legacy = 'ok'} = {}) {
+  const base = liveOrigin(origin);
+  const failures = [];
+  const passed = [];
+  const redirects = [];
+  async function load(path, init = {}) {
+    const url = new URL(path, base);
+    try {
+      const response = await fetch(url, {redirect: 'manual', ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)});
+      const text = await response.text();
+      if (REDIRECT_STATUSES.has(response.status)) redirects.push({url: url.href, status: response.status, location: response.headers.get('location')});
+      return {url: url.href, status: response.status, headers: response.headers, text};
+    } catch (error) {
+      return {url: url.href, status: 'network error', headers: new Headers(), text: '', error: error.message};
+    }
+  }
+  function expect(result, ok, assertion) {
+    if (ok && result.error === undefined) passed.push(`${result.url} ${assertion}`);
+    else failures.push({url: result.url, status: result.status, assertion: result.error === undefined ? assertion : `${assertion} (${result.error})`});
+  }
+  async function reachWithin(path, maxRedirects) {
+    let result = await load(path);
+    for (let hops = 0; REDIRECT_STATUSES.has(result.status) && hops < maxRedirects; hops += 1) {
+      result = await load(new URL(result.headers.get('location') ?? '', result.url).href);
+    }
+    return result;
+  }
+
+  const health = await load('/api/v2/health');
+  let healthBody = null;
+  try {
+    healthBody = JSON.parse(health.text);
+  } catch {
+    healthBody = null;
+  }
+  expect(health, health.status === 200 && healthBody?.tmdbKey === tmdbKey && healthBody?.legacy === legacy, `is 200 with tmdbKey "${tmdbKey}" and legacy "${legacy}"`);
+
+  const home = await load('/');
+  expect(home, home.status === 200 && (home.headers.get('content-type') ?? '').includes('text/html') && (documentTitle(home.text) ?? '').startsWith(APP_NAME), `is 200 HTML whose <title> starts with ${APP_NAME}`);
+
+  const moved = await load(LIVE_TITLE.redirect);
+  expect(moved, moved.status === 301 && moved.headers.get('location') === LIVE_TITLE.path, `answers 301 with the relative Location ${LIVE_TITLE.path}`);
+  const title = await load(LIVE_TITLE.path);
+  const canonical = `${SITE_ORIGIN}${LIVE_TITLE.path}`;
+  expect(title, title.status === 200, 'is 200');
+  expect(title, linkHrefs(title.text, 'canonical').includes(canonical), 'has the canonical link');
+  expect(title, hasMovieJsonLd(title.text), 'has the Movie JSON-LD');
+  expect(title, title.headers.get('cache-control') === HTML_CACHE, `has Cache-Control ${HTML_CACHE}`);
+  if (preview) {
+    expect(title, isNoindexNofollow(title.text), 'is noindex,nofollow on the preview alias');
+  } else {
+    expect(title, !isNoindex(title.text, title.headers), 'has no noindex in production');
+  }
+  const apiClient = await load(LIVE_TITLE.path, {headers: {accept: API_CLIENT_ACCEPT}});
+  expect(apiClient, apiClient.status === 200 && linkHrefs(apiClient.text, 'canonical').includes(canonical) && hasMovieJsonLd(apiClient.text), `is the full document (canonical link and Movie JSON-LD) with Accept: ${API_CLIENT_ACCEPT}`);
+  if (preview) {
+    const nonce = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+    const acceptProbe = `${LIVE_TITLE.path}?accept-probe=${nonce}`;
+    await load(acceptProbe, {headers: {accept: LOADER_DATA_ACCEPT}});
+    const afterAccept = await load(acceptProbe);
+    expect(afterAccept, afterAccept.status === 200 && hasMovieJsonLd(afterAccept.text), `still has the Movie JSON-LD right after an Accept: ${LOADER_DATA_ACCEPT} request for the same URL, so the edge cache never serves the loader-less HTML to every client`);
+    const hostProbe = `${LIVE_TITLE.path}?host-probe=${nonce}`;
+    const forwarded = await load(hostProbe, {headers: {'x-forwarded-host': 'yify.expo.app'}});
+    expect(forwarded, forwarded.status === 200 && !isNoindex(forwarded.text, forwarded.headers), 'is indexable with X-Forwarded-Host: yify.expo.app');
+    const afterHost = await load(hostProbe);
+    expect(afterHost, isNoindexNofollow(afterHost.text), 'stays noindex,nofollow right after an X-Forwarded-Host: yify.expo.app request for the same URL, so the forwarded host never leaks into the shared cache');
+  }
+
+  const missing = await load('/title/movie/999999999');
+  expect(missing, missing.status === 404, 'is 404');
+  const loader = await load(LIVE_TITLE.loader, {headers: {accept: LOADER_DATA_ACCEPT}});
+  expect(loader, loader.status === 200 && loader.text.trim() === 'null' && (loader.headers.get('cache-control') ?? '').includes('no-store'), 'is 200 null with Cache-Control no-store');
+
+  const legacyMovie = await load('/movie/8462');
+  expect(legacyMovie, legacyMovie.status === 301 && (legacyMovie.headers.get('location') ?? '').startsWith('/title/movie/'), 'answers 301 to a /title/movie/ URL');
+
+  const catalog = await load('/api/catalog/movies?v=2&page=1');
+  let catalogBody = null;
+  try {
+    catalogBody = JSON.parse(catalog.text);
+  } catch {
+    catalogBody = null;
+  }
+  expect(catalog, catalog.status === 200 && catalogBody !== null, 'is 200 JSON');
+  expect(catalog, TORRENT_FIELDS.every((field) => !catalog.text.includes(field)), `contains none of ${TORRENT_FIELDS.join(', ')}`);
+  expect(catalog, catalogBody !== null && torrentArraysEmpty(catalogBody), 'has only empty torrents arrays');
+  const subscriber = await load('/api/subscriber-catalog/movies');
+  expect(subscriber, subscriber.status === 404, 'is 404');
+
+  const robots = await load('/robots.txt');
+  expect(robots, robots.status === 200 && robots.text.split(/\r?\n/).some((line) => line.trim() === 'Disallow: /api/'), 'disallows /api/');
+  const appAds = await load('/app-ads.txt');
+  expect(appAds, appAds.status === 200 && appAds.text.includes(ADS_PUBLISHER_ID), `contains ${ADS_PUBLISHER_ID}`);
+  const assetLinks = await load('/.well-known/assetlinks.json');
+  expect(assetLinks, assetLinks.status === 200, 'is 200');
+
+  for (const path of LIVE_LEGAL_FILES) {
+    const page = await load(path);
+    expect(page, page.status === 200, 'is 200');
+  }
+  for (const path of LIVE_LEGAL_REDIRECTS) {
+    const page = await reachWithin(path, 1);
+    expect(page, page.status === 200, `reaches a 200 page from ${path} in at most one redirect`);
+  }
+
+  for (const redirect of redirects) {
+    expect({url: redirect.url, status: redirect.status}, isAllowedLocation(redirect.location), `Location ${redirect.location ?? '(none)'} starts with / or ${SITE_ORIGIN}/`);
+  }
+  return {origin: base.origin, preview, failures, passed};
+}
+
+export function parseLiveArguments(argv) {
+  let origin = null;
+  let preview = false;
+  for (let index = 0; index < argv.length; index += 1) {
+    if (argv[index] === '--origin' && argv[index + 1] !== undefined) {
+      origin = argv[index + 1];
+      index += 1;
+    } else if (argv[index] === '--preview') preview = true;
+    else return null;
+  }
+  return origin === null ? null : {origin, preview};
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const parsed = parseLiveArguments(process.argv.slice(2));
+  if (parsed === null) {
+    console.error('usage: node scripts/check-live-web.mjs --origin <https-origin> [--preview]');
+    process.exit(2);
+  }
+  try {
+    const {failures, passed} = await checkLiveWeb(parsed.origin, {preview: parsed.preview});
+    for (const failure of failures) console.error(`FAIL ${failure.url} (${failure.status}): ${failure.assertion}`);
+    console.log(`${passed.length} live web assertions passed, ${failures.length} failed on ${parsed.origin}${parsed.preview ? ' (preview)' : ''}.`);
+    if (failures.length > 0) process.exitCode = 1;
+  } catch (error) {
+    console.error(`FAIL ${error.message}`);
+    process.exitCode = 1;
+  }
+}

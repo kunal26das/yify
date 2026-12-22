@@ -24,6 +24,18 @@ test('every screen is the main landmark with the document title set after mount'
   assert.equal(hosts(view.root, 'Text').some((node) => node.props.role === 'heading'), false);
 });
 
+test('only the focused screen carries the main id, so the skip link never targets a hidden stacked screen', () => {
+  const {ScreenScaffold, MAIN_ID, kit} = setup({web: true, router: {focused: false}});
+  const hidden = render(React.createElement(ScreenScaffold, {title: 'Home'}, React.createElement('Text', null, 'Body')));
+  const [anchor] = findByProp(hidden.root, 'role', 'main');
+  assert.equal(anchor.props.nativeID, undefined);
+  assert.equal(anchor.props.tabIndex, -1);
+  kit.routerState.focused = true;
+  const shown = render(React.createElement(ScreenScaffold, {title: 'The Matrix'}, React.createElement('Text', null, 'Body')));
+  assert.equal(findByProp(shown.root, 'role', 'main')[0].props.nativeID, MAIN_ID);
+  assert.equal(MAIN_ID, 'main');
+});
+
 test('on web the main region is focusable, the expanded-web H1 is rendered and Title pages can opt out', () => {
   const {ScreenScaffold, mainContent} = setup({web: true});
   const view = render(React.createElement(ScreenScaffold, {title: 'Library', documentTitle: 'Library | App'}, React.createElement('Text', null, 'Body')));

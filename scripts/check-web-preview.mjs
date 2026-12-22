@@ -1,73 +1,106 @@
+import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
+import {TELEMETRY_HOSTS} from './check-web-export.mjs';
+
+const APP_NAME = JSON.parse(readFileSync(new URL('../config/brand.json', import.meta.url), 'utf8')).appName;
+
+export const PREVIEW_TITLE_PATH = '/title/movie/603-the-matrix';
+export const PREVIEW_API_PATH = '/api/v2/title/movie/603?region=US';
+export const PREVIEW_LOADER_PATH = '/_expo/loaders/title/movie/603';
+const TMDB_KEY_SOURCES = new Set(['fixtures', 'env']);
 
 export function isPreviewRequestAllowed(requestUrl, previewUrl, assetOrigins = []) {
-    try {
-        const request = new URL(requestUrl);
-        if (!['http:', 'https:'].includes(request.protocol) || request.username || request.password) return false;
-        return request.origin === new URL(previewUrl).origin || assetOrigins.includes(request.origin);
-    } catch {
-        return false;
-    }
+  try {
+    const request = new URL(requestUrl);
+    if (!['http:', 'https:'].includes(request.protocol) || request.username || request.password) return false;
+    return request.origin === new URL(previewUrl).origin || assetOrigins.includes(request.origin);
+  } catch {
+    return false;
+  }
+}
+
+function previewBase(previewUrl) {
+  let base;
+  try {
+    base = new URL(previewUrl);
+  } catch {
+    throw new Error('Preview URL must be an absolute HTTP URL');
+  }
+  if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password || base.search || base.hash) {
+    throw new Error('Preview URL must be an HTTP origin without credentials, query, or fragment');
+  }
+  if (base.pathname !== '/') {
+    throw new Error('Preview URL must be the origin root: the v2 web build has no base path (C3.1)');
+  }
+  return base;
 }
 
 export async function checkWebPreview(previewUrl, {timeoutMs = 30_000} = {}) {
-    const base = new URL(previewUrl);
-    if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password || base.search || base.hash) {
-        throw new Error('Preview URL must be an HTTP page URL without credentials, query, or fragment.');
+  const base = previewBase(previewUrl);
+  const checks = [];
+  async function fetchChecked(path, contentType, init = {}) {
+    const url = new URL(path, base);
+    let result;
+    try {
+      result = await fetch(url, {credentials: 'omit', redirect: 'error', ...init, signal: AbortSignal.timeout(timeoutMs)});
+    } catch {
+      throw new Error(`${url.pathname}: preview request failed, timed out or redirected`);
     }
-    if (!base.pathname.endsWith('/')) base.pathname += '/';
-    const checks = [];
-    async function response(url, contentType) {
-        let result;
-        try {
-            result = await fetch(url, {credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(timeoutMs)});
-        } catch {
-            throw new Error(`${url.pathname}: preview request failed or timed out`);
-        }
-        if (result.status !== 200) throw new Error(`${url.pathname}: expected HTTP 200, received ${result.status}`);
-        if (!result.headers.get('content-type')?.toLowerCase().includes(contentType)) {
-            throw new Error(`${url.pathname}: expected ${contentType}; a static fallback is not a catalog API`);
-        }
-        return result;
+    if (result.status !== 200) throw new Error(`${url.pathname}: expected HTTP 200, received ${result.status}`);
+    if (!result.headers.get('content-type')?.toLowerCase().includes(contentType)) {
+      throw new Error(`${url.pathname}: expected ${contentType}; a static server cannot run the API routes or the server render`);
     }
-    for (const [route, title] of [['', 'Yify'], ['movies', 'Browse Movies'], ['shows', 'Shows']]) {
-        const url = new URL(route, base);
-        const result = await response(url, 'text/html');
-        const html = await result.text();
-        if (!html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.includes(title)) {
-            throw new Error(`${url.pathname}: missing expected page title ${title}`);
-        }
-        checks.push({path: url.pathname, status: result.status});
+    return result;
+  }
+  async function json(path) {
+    const result = await fetchChecked(path, 'application/json', {headers: {accept: 'application/json'}});
+    try {
+      return await result.json();
+    } catch {
+      throw new Error(`${new URL(path, base).pathname}: invalid JSON`);
     }
-    for (const operation of ['movies', 'shows']) {
-        const url = new URL(`/api/catalog/${operation}?page=1&limit=1&v=2`, base);
-        const result = await response(url, 'application/json');
-        let body;
-        try {
-            body = await result.json();
-        } catch {
-            throw new Error(`${url.pathname}: invalid catalog JSON`);
-        }
-        if (!Array.isArray(body?.[operation]) || !Number.isInteger(body.pageNumber) || body.pageNumber < 1 ||
-            typeof body.hasMore !== 'boolean' || (operation === 'movies' &&
-                (!Number.isInteger(body.movieCount) || body.movieCount < 0))) {
-            throw new Error(`${url.pathname}: invalid ${operation} catalog response shape`);
-        }
-        checks.push({path: url.pathname, status: result.status, count: body[operation].length});
-    }
-    return {baseUrl: base.href, checks};
+  }
+
+  const health = await json('/api/v2/health');
+  if (health?.v !== 2 || health.ok !== true || !TMDB_KEY_SOURCES.has(health.tmdbKey)) {
+    throw new Error('/api/v2/health: expected {v: 2, ok: true} with tmdbKey "fixtures" or "env"');
+  }
+  checks.push({path: '/api/v2/health', status: 200, tmdbKey: health.tmdbKey});
+
+  const home = await (await fetchChecked('/', 'text/html')).text();
+  if (!home.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.startsWith(APP_NAME)) {
+    throw new Error(`/: the page title does not start with ${APP_NAME}`);
+  }
+  if (!/<div[^>]*\bid="root"/.test(home)) throw new Error('/: the HTML has no root element');
+  checks.push({path: '/', status: 200});
+
+  const title = await (await fetchChecked(PREVIEW_TITLE_PATH, 'text/html')).text();
+  if (!/<script type="application\/ld\+json">/.test(title) || !/<link rel="canonical"/.test(title)) {
+    throw new Error(`${PREVIEW_TITLE_PATH}: no JSON-LD or canonical link; serve the server export, not a static fallback`);
+  }
+  checks.push({path: PREVIEW_TITLE_PATH, status: 200});
+
+  const api = await json(PREVIEW_API_PATH);
+  if (api?.v !== 2 || api.title?.key !== 'movie:603') throw new Error('/api/v2/title/movie/603: invalid title response shape');
+  checks.push({path: '/api/v2/title/movie/603', status: 200});
+
+  if (await json(PREVIEW_LOADER_PATH) !== null) throw new Error(`${PREVIEW_LOADER_PATH}: loader-data requests must answer null`);
+  checks.push({path: PREVIEW_LOADER_PATH, status: 200});
+
+  return {baseUrl: base.href, tmdbKey: health.tmdbKey, checks};
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-    if (process.argv.length !== 3) {
-        console.error('usage: node scripts/check-web-preview.mjs <preview-page-url>');
-        process.exitCode = 2;
-    } else {
-        try {
-            console.log(JSON.stringify(await checkWebPreview(process.argv[2]), null, 2));
-        } catch (error) {
-            console.error(`Preview is not ready: ${error.message}. Serve a Hosting export with Expo serve or configure same-origin catalog fixtures before browser navigation.`);
-            process.exitCode = 1;
-        }
+  if (process.argv.length !== 3) {
+    console.error('usage: node scripts/check-web-preview.mjs <preview-origin>');
+    process.exitCode = 2;
+  } else {
+    try {
+      console.log(JSON.stringify(await checkWebPreview(process.argv[2]), null, 2));
+      console.log(`Block ${TELEMETRY_HOSTS.join(', ')} in the browser before navigating.`);
+    } catch (error) {
+      console.error(`Preview is not ready: ${error.message}. Serve the server export with YIFY_API_FIXTURES=1 npx expo serve dist --port <port> before browser navigation.`);
+      process.exitCode = 1;
     }
+  }
 }

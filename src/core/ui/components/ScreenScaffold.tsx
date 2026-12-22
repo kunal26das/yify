@@ -1,5 +1,5 @@
 import {pageTitle} from '@/core/config/seo';
-import {useFocusEffect} from 'expo-router';
+import {useFocusEffect, useIsFocused} from 'expo-router';
 import Head from 'expo-router/head';
 import type {ReactNode} from 'react';
 import {useCallback, useRef} from 'react';
@@ -29,6 +29,7 @@ let focusedScreens = 0;
 export function ScreenScaffold({topBar, title, documentTitle, width = 'grid', heading = 'scaffold', children}: ScreenScaffoldProps) {
   const theme = useTheme();
   const hydrated = useHydrated();
+  const focused = useIsFocused();
   const main = useRef<HostInstance>(null);
 
   useFocusEffect(useCallback(() => {
@@ -48,7 +49,7 @@ export function ScreenScaffold({topBar, title, documentTitle, width = 'grid', he
       ref={main}
       {...webMain}
       role="main"
-      nativeID={MAIN_ID}
+      nativeID={focused ? MAIN_ID : undefined}
       dataSet={{screen: ''}}
       style={[styles.root, {backgroundColor: theme.colors.surface}]}
     >
