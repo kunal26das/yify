@@ -10,7 +10,6 @@ import {usePalette} from '../../hooks/use-palette';
 import {useResponsive} from '../../hooks/use-responsive';
 import {useSubscriberAccess} from '../../hooks/use-subscriber-access';
 import {DESTINATIONS, useGoTo} from '../constants/destinations';
-import {PlayStoreButton} from './PlayStoreButton';
 
 interface FooterLink {
     label: string;
@@ -72,9 +71,6 @@ export function HomeFooter() {
                     <ThemedText style={[styles.tagline, {color: colors.textMuted}]}>
                         Explore films through trailers and ratings, and save a personal watchlist. Find where to watch in your country with links to streaming services.
                     </ThemedText>
-                    <View style={styles.store}>
-                        <PlayStoreButton source="home_footer"/>
-                    </View>
                 </Animated.View>
 
                 <View style={[styles.columns, isPhone && styles.columnsPhone]}>
@@ -112,7 +108,6 @@ const styles = StyleSheet.create({
     brand: {flexShrink: 1, maxWidth: 320, gap: Spacing.md},
     wordmark: {fontSize: 32, lineHeight: 42, letterSpacing: -1.5, fontFamily: FontFamily.displaySemibold},
     tagline: {fontSize: 14, lineHeight: 22, fontFamily: FontFamily.regular},
-    store: {marginTop: Spacing.md},
 
     columns: {flexDirection: 'row', gap: Spacing.xxxl},
     columnsPhone: {gap: Spacing.lg, justifyContent: 'space-between'},

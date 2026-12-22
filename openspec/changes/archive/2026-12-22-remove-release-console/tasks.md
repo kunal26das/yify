@@ -29,5 +29,9 @@
 ## 5. Verification
 
 - [x] 5.1 On 22 December, after rebasing onto #1143's squash merge, pass local gates: frozen installs from scratch of both manifests leave both lockfiles unchanged; exact pins, typecheck, 2,463 app tests (the environment-gated R8 artifact test skips), 51 workspace tests and the 31 EAS CLI tests, the update channel, the agent team policy, the online Expo doctor with only reviewed deviations, both web export checks, every workflow's YAML and strict OpenSpec validation of active and archived changes pass; the EAS CLI job's steps pass in a clean export without root dependencies.
-- [ ] 5.2 Pass the required checks, including the reviewed Expo doctor, and the EAS CLI job on the PR head.
-- [ ] 5.3 After merging, confirm that the main CI Hosting deployment installs EAS CLI from `tools/eas-cli` and succeeds.
+- [x] 5.2 Pass the required checks, including the reviewed Expo doctor, and the EAS CLI job on the PR head: on PR #1145's head `ae111c1`, CI run 50943408450 passed "Typecheck and tests", "Web exports render and isolate catalog data", "Test locked EAS CLI" and "Verify dependency automation context", and compile-only Android QA 50943408426 and the HSDP dependency check 50943408541 passed.
+- [x] 5.3 After merging, confirm that the main CI Hosting deployment installs EAS CLI from `tools/eas-cli` and succeeds: #1145 merged as `1ab29b3`, main CI 50948453866 passed, and Hosting deployment 50948933464 passed its "Install locked EAS CLI" and "Deploy to EAS Hosting" steps, with Pages deployment 50948933437 also passing. `node scripts/check-web-preview.mjs https://yify.expo.app/` passes against the live site.
+
+## Closure
+
+Every task is complete. The change was archived on 22 December 2026 without spec changes.

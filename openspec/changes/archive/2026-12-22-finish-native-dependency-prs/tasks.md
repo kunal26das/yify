@@ -61,3 +61,7 @@
 - Local JDK 17 compile-only release APK and AAB passed for all four ABIs; native packaging found 37 compressed libraries per ABI and `extractNativeLibs=true`. Isolated API 35 arm64 clean launch and upgrade checks passed with all outbound traffic blocked. Linux compile-only run [38231309280](https://github.com/kunal26das/yify/actions/runs/38231309280) subsequently succeeded on the final PR head. No production signing or store publication is claimed by those checks.
 - Main CI [38232880736](https://github.com/kunal26das/yify/actions/runs/38232880736), Hosting [38233398667](https://github.com/kunal26das/yify/actions/runs/38233398667) and Pages [38233398643](https://github.com/kunal26das/yify/actions/runs/38233398643) succeeded. Hosting deployment `e1iecv0lm4` and Pages publish version 1.8.21 with Sentry release metadata. Live mobile Hosting and desktop Pages guest checks rendered the actual catalog, homepage and Preferences without browser runtime errors, with optional analytics off. An initial shows-API 502 recovered on recheck against both current and prior deployments.
 - The owner's subsequent Android deployment request is tracked in `finish-android-crash-release`; it does not change this dependency-integration result. Native build 103 and later store availability need their own signed-artifact and delivery receipts.
+
+## Closure
+
+Every task is complete. The change was archived on 22 December 2026 without spec changes.

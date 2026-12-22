@@ -14,7 +14,7 @@ Server-verified Anime/raw access remains a separate contract and cannot be infer
 
 ## Release and evidence
 
-Track the prior monetization release in [rethink-monetization](../openspec/changes/rethink-monetization/tasks.md) and the yearly selector/catalog release in [complete-yearly-plus](../openspec/changes/complete-yearly-plus/tasks.md). The OTA targets existing runtime 1.8.25/code 107 without native or dependency changes. Publication alone does not prove client receipt; an export does not prove rendering. Record actual per-platform release dates and previous rollback identifiers.
+Track the prior monetization release in [rethink-monetization](../openspec/changes/archive/2026-12-22-rethink-monetization/tasks.md) and the yearly selector/catalog release in [complete-yearly-plus](../openspec/changes/complete-yearly-plus/tasks.md). The OTA targets existing runtime 1.8.25/code 107 without native or dependency changes. Publication alone does not prove client receipt; an export does not prove rendering. Record actual per-platform release dates and previous rollback identifiers.
 
 The current release's live growth baseline is **unknown**. Historical September aggregate snapshots, dimension setup and offline report fixtures do not establish a new ordered conversion cohort. Previously proposed September experiment windows must not be treated as completed measurements. Keep financial/customer snapshots private and use the [subscription funnel](subscription-funnel.md) only within its stated consent, dimension and cohort limits.
 

@@ -21,3 +21,7 @@
 - [x] 3.2 Confirm the EAS Hosting and GitHub Pages deployments render catalog artwork on both sites (runs 45319102035 and 45319101991).
 - [x] 3.3 Confirm an installed production Android binary renders catalog artwork from the deployed API (1.8.29/code 111 without an update).
 - [x] 3.4 Deliver saved-entry repair to installed apps through the next binary or an authorized OTA update built from each runtime's compatible source (Production OTA groups `2b47b925-ba77-45d7-93c5-38472a5e52ff` for 1.8.29 and `860214b3-8065-49c5-b8c7-542bdd85aae1` for 1.8.32).
+
+## Closure
+
+Every task is complete, and direct catalog artwork, the public projection's image checks and the saved-entry repair are still on `main`. The change was archived on 22 December 2026, and its three requirements form the new `catalog-artwork` spec.

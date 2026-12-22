@@ -43,7 +43,6 @@ export type { PreferencesViewModel } from './movies/usePreferencesViewModel';
 export { DESTINATIONS, destinationHref } from './movies/constants/destinations';
 export type { Destination, DestinationKey } from './movies/constants/destinations';
 export { HomeFooter } from './movies/components/HomeFooter';
-export { PlayStoreButton, PLAY_STORE_URL } from './movies/components/PlayStoreButton';
 export { usePreferences } from './hooks/use-preferences';
 export { usePurchases, useAdsRemoved } from './hooks/use-purchases';
 export { useAuth } from './hooks/use-auth';

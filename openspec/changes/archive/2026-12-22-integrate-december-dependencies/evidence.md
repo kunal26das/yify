@@ -19,7 +19,7 @@ GitHub reported 64 open Dependabot alerts from 38 advisories: tar (19 root, 23 r
 
 ## Upstream review
 
-- Expo's SDK 58 recommendations are Expo 58.1.3 and React Native 0.88.2, with modules core 58.2.2, CLI 58.1.25, Metro config 58.0.27 on Metro 0.88.2, Router 58.1.0, UI 58.1.2 and Screens 4.31.0. The guard review is in [the native-source guard notes](../../../patches/expo-native/README.md).
+- Expo's SDK 58 recommendations are Expo 58.1.3 and React Native 0.88.2, with modules core 58.2.2, CLI 58.1.25, Metro config 58.0.27 on Metro 0.88.2, Router 58.1.0, UI 58.1.2 and Screens 4.31.0. The guard review is in [the native-source guard notes](../../../../patches/expo-native/README.md).
 - React Native Firebase 27.2.0 moves the Android BoM to 35.2.0 and Firebase JavaScript to 13.3.0, both as exact dependencies; the Apple SDK stays 13.1.1. Its fixes cover Firestore and Functions error mapping, a Performance listener leak and Messaging and Analytics under Swift Package Manager.
 - Sentry React Native 8.37.0 moves Android to 8.66.0 and Cocoa to 9.36.0, keeps the JavaScript SDK at 10.78.0 and still writes Gradle plugin 6.27.0.
 - React Native Purchases 12.0.0 drops CocoaPods, requires PurchasesHybridCommon 21.0.0, which the CocoaPods trunk does not have, and tells CocoaPods projects to stay on 11.x. 11.1.1 carries purchases-hybrid-common 20.16.0. 11.0.5 stopped sending `DISABLED` for an unset entitlement verification mode, so the native default, `INFORMATIONAL`, would have applied.
@@ -35,7 +35,7 @@ All 103 guarded sources were compared with the published tarballs: 78 move to a 
 
 ## Security fixes
 
-The branch lockfiles contain no version inside any alert's vulnerable range: recomputing each live alert's range against them gives 0 of 64, against `3c6d6c1` 64 of 64. Two independent lockfile scanners report 0 vulnerable entries on the branch and 15 on main. The per-advisory table and API review are in the [pin review](../../../docs/dependency-pin-review.md#16-december-2026-security-and-pin-review).
+The branch lockfiles contain no version inside any alert's vulnerable range: recomputing each live alert's range against them gives 0 of 64, against `3c6d6c1` 64 of 64. Two independent lockfile scanners report 0 vulnerable entries on the branch and 15 on main. The per-advisory table and API review are in the [pin review](../../../../docs/dependency-pin-review.md#16-december-2026-security-and-pin-review).
 
 The overrides were exercised at runtime:
 
@@ -84,7 +84,7 @@ Recomputing each of the 64 open alerts against the committed lockfiles matches 0
 
 Expo 58.1.4, published on 16 December after the last CI run, moved SDK 58's recommendations, and the online doctor rejected two of them: `Unreviewed Expo dependency: @expo/ui@58.1.2; expected ~58.2.0.` and `Unreviewed Expo dependency: react-native-worklets@0.14.0; expected 0.13.3.` The other moves are patch releases inside installed minors (Expo itself, expo-background-task, expo-blur, expo-notifications, Expo Router, expo-task-manager and expo-updates), which the reviewed doctor lists for the next coordinated update; they stay.
 
-UI moves to 58.2.0, the newest 58.2 release. Nothing imports it; it stays for retained Compose work. It uses no new modules-core API, so Expo 58.1.3 and modules core 58.2.2 stay. Its only changed guard is `android/build.gradle`: the version strings and `androidx.activity:activity-compose` 1.10.1 for the new Compose `BackHandler` view. Between the release runtime classpaths before and after, the only change is `androidx.activity`, `activity-ktx` and `activity-compose` moving from 1.8.2 to 1.10.1; the [guard notes](../../../patches/expo-native/README.md) summarise the Activity 1.9 and 1.10 changes, none of which the app calls directly.
+UI moves to 58.2.0, the newest 58.2 release. Nothing imports it; it stays for retained Compose work. It uses no new modules-core API, so Expo 58.1.3 and modules core 58.2.2 stay. Its only changed guard is `android/build.gradle`: the version strings and `androidx.activity:activity-compose` 1.10.1 for the new Compose `BackHandler` view. Between the release runtime classpaths before and after, the only change is `androidx.activity`, `activity-ktx` and `activity-compose` moving from 1.8.2 to 1.10.1; the [guard notes](../../../../patches/expo-native/README.md) summarise the Activity 1.9 and 1.10 changes, none of which the app calls directly.
 
 Worklets moves to 0.14.2 rather than 0.13.3. Reanimated 4.8.0 declares `react-native-worklets` `0.14.x`, and every change Worklets shipped in 0.13.1 to 0.13.3 is in 0.14.0 or was cherry-picked into 0.14.1 and 0.14.2, apart from a CI runner change. The reviewed deviation now records 0.14.2 against Expo's 0.13.3. Both Worklets guards are byte-identical, Reanimated includes only the unchanged `worklets/Compat/StableApi.h`, and the lifecycle fixture passes its 23 installed cases and 10 upstream controls. The Babel plugin has a sixth Babel core import, so the reviewed adapter moves to before `e2049408…`, count 6 and after `a37a4968…`. The root lockfile changes only these two packages; Worklets now depends on `@jridgewell/trace-mapping` and `@jridgewell/sourcemap-codec`, which it already resolved, instead of `@jridgewell/remapping`.
 
