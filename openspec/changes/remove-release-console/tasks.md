@@ -23,6 +23,7 @@
 
 - [x] 4.1 Update `CLAUDE.md`, `AGENTS.md`, `README.md`, `docs/releases.md`, `docs/development.md`, `docs/dependency-automation.md`, `docs/sentry.md` and the native patch notes to describe web delivery, the locked EAS CLI, the absence of store publishing and the OTA runtime rule.
 - [x] 4.2 Rename the monetization role to "Subscriptions and Advertising Specialist" without store listings, and record the removal in `docs/agents/state.md`; `node scripts/check-agent-team.mjs` and the agent team tests pass.
+- [x] 4.3 Archive `release-android-1-8-25`, whose tasks were all complete, and `release-android-1-8-26` and `finish-android-crash-release`, whose remaining tasks are all store-release steps, with `--skip-specs`; each records a closure note, the unfinished tasks are marked not completed rather than checked, strict archived validation passes and the handoff links point to the archives.
 
 ## 5. Verification
 

@@ -21,3 +21,7 @@
 
 - Archive only after all tracked delivery outcomes are verified. Retain pending availability as active.
 - Continue separately tracked provider/billing and version-specific crash-health work without claiming this release proves recovery.
+
+## Closure
+
+Every tracked task was complete. Google Play publishing has since ended, and the change was archived on 22 December 2026 without spec changes.

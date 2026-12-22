@@ -16,13 +16,17 @@
 
 - [x] 3.1 Recheck EAS and Play for an existing code-108 build/upload, then have the release owner submit the verified build once using `play-production`; verify the submission ID, production track, completed status setting and exact build identity.
 - [x] 3.2 Verify the terminal submission and Play production AAB hash/version code against the tested candidate; report review as pending until authenticated Console availability is observed, and inspect remote state before any failed or uncertain retry.
-- [ ] 3.3 Confirm authenticated Play availability for version 1.8.26/code 108 and record its observed time in the shipped-runtime ledger.
-- [ ] 3.4 Reconcile sanitized release evidence and team handoff through reviewed CI; verify any automatic web workflow effects without triggering duplicate publication, then clean up release work.
+- Not completed: 3.3 Confirm authenticated Play availability for version 1.8.26/code 108 and record its observed time in the shipped-runtime ledger.
+- Not completed: 3.4 Reconcile sanitized release evidence and team handoff through reviewed CI; verify any automatic web workflow effects without triggering duplicate publication, then clean up release work.
 
 ## 4. Post-release observation
 
-- [ ] 4.1 Review version-specific Crashlytics/Sentry crash and ANR signals after availability with observation window and exposure, record a recovery, regression or inconclusive result, and leave independently tracked account/billing/provider gaps explicit.
+- Not completed: 4.1 Review version-specific Crashlytics/Sentry crash and ANR signals after availability with observation window and exposure, record a recovery, regression or inconclusive result, and leave independently tracked account/billing/provider gaps explicit.
 
 ## Workflow follow-up
 
 - Archive only after all tracked outcomes are verified; keep pending Play review or inconclusive health active.
+
+## Closure
+
+Google Play publishing ended before this change could complete, so tasks 3.3, 3.4 and 4.1 are recorded as not completed. The change was archived on 22 December 2026 without merging its spec delta.
