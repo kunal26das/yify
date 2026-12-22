@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {afterEach, beforeEach, test} from 'node:test';
+import {NEGATIVE_MAX_MS} from '@/server/http/lastGood';
 import {MAX_AVAILABILITY_KEYS} from '@/server/http/params';
 import {createFetchBudget, FETCH_BUDGET, UpstreamError} from '@/server/http/upstream';
 import type {FakeClock} from '@/server/testing/fakeClock';
@@ -16,6 +17,7 @@ import {
   PROVIDER_FETCHES,
   titleImdbId,
 } from './keys';
+import {loadMovieReleases} from './movies';
 
 let clock: FakeClock;
 
@@ -103,4 +105,19 @@ test('a movie without a usable IMDb code and a malformed key are not found', asy
   await assert.rejects(titleImdbId('movie:1234567', context(upstream)), notFound);
   await assert.rejects(titleImdbId('movie:999999', context(upstream)), notFound);
   await assert.rejects(titleImdbId('movie:0', context(upstream)), notFound);
+});
+
+test('a details read that finds an IMDb code while a refused mapping is still cached raises no unhandled rejection', async () => {
+  let imdbCode = 'tt12';
+  const upstream = createLoaderFetch((url) => (url.includes('movie_id=1234567&') ? detailsFor(1234567, imdbCode) : null));
+  const notFound = (error: unknown) => error instanceof UpstreamError && error.failure === 'not_found';
+  await assert.rejects(titleImdbId('movie:1234567', context(upstream)), notFound);
+  imdbCode = 'tt1234567';
+  await clock.advance(DETAIL_TTL_MS + 1);
+  const releases = await loadMovieReleases(1234567, context(upstream));
+  assert.equal(releases.source, 'upstream');
+  await new Promise((resolve) => setImmediate(resolve));
+  await assert.rejects(titleImdbId('movie:1234567', context(upstream)), notFound);
+  await clock.advance(NEGATIVE_MAX_MS);
+  assert.equal(await titleImdbId('movie:1234567', context(upstream)), 'tt1234567');
 });

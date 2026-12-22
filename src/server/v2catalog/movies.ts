@@ -56,7 +56,7 @@ export function movieList(params: ListMoviesParams, ttlMs: number, context: Cata
 function rememberImdbId(id: number, imdbCode: string): void {
   const imdbId = imdbTitleId(imdbCode);
   if (imdbId === null) return;
-  void cached(movieImdbKey(id), MAPPING_TTL_MS, async () => ({value: imdbId, bytes: imdbId.length}));
+  void cached(movieImdbKey(id), MAPPING_TTL_MS, async () => ({value: imdbId, bytes: imdbId.length})).catch(() => undefined);
 }
 
 export function movieDetails(id: number, context: CatalogContext): Promise<Cached<MovieDetails>> {
