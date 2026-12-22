@@ -6,6 +6,5 @@
   "ios.useFrameworks": "dynamic",
   "ios.forceStaticLinking": "[\"RNGoogleMobileAds\"]",
   "apple.privacyManifestAggregationEnabled": "true",
-  "EXPO_USE_PRECOMPILED_MODULES": "false",
-  "expo.location.motionActivityEnabled": "false"
+  "EXPO_USE_PRECOMPILED_MODULES": "false"
 }
