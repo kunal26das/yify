@@ -27,7 +27,7 @@ async function load(path: string): Promise<Record<string, unknown>> {
   return await import(pathToFileURL(path).href) as Record<string, unknown>;
 }
 
-test('every v2 route answers OPTIONS, aliases HEAD to GET and returns the 405 envelope for other methods', async () => {
+test('every v2 route answers OPTIONS with public CORS, aliases HEAD to GET and returns the 405 envelope for other methods', async () => {
   const routes = files(V2).filter((path) => path.endsWith('+api.ts'));
   assert.equal(routes.length, 16);
   for (const path of routes) {
@@ -41,15 +41,47 @@ test('every v2 route answers OPTIONS, aliases HEAD to GET and returns the 405 en
     const options = await (module.OPTIONS as Handler)();
     assert.equal(options.status, 204, name);
     assert.equal(options.headers.get('allow'), post ? 'POST, OPTIONS' : 'GET, HEAD, OPTIONS', name);
-    assert.equal(options.headers.get('access-control-allow-origin'), null, name);
+    assert.equal(options.headers.get('access-control-allow-origin'), '*', name);
+    assert.equal(options.headers.get('access-control-allow-methods'), options.headers.get('allow'), name);
+    assert.equal(options.headers.get('access-control-allow-headers'), 'Accept, Content-Type, X-Yify-Client', name);
+    assert.equal(options.headers.get('access-control-max-age'), '600', name);
+    assert.equal(options.headers.get('access-control-allow-credentials'), null, name);
     for (const method of wrong) {
       const response = await (module[method] as Handler)();
       assert.equal(response.status, 405, `${name} ${method}`);
       assert.equal(response.headers.get('cache-control'), 'no-store');
       assert.equal(response.headers.get('allow'), options.headers.get('allow'));
+      assert.equal(response.headers.get('access-control-allow-origin'), '*', `${name} ${method}`);
+      assert.equal(response.headers.get('access-control-expose-headers'), 'Retry-After', `${name} ${method}`);
       assert.deepEqual(await response.json(), {error: {code: 'method_not_allowed', message: 'The method is not allowed.'}});
     }
   }
+});
+
+test('the private v1 routes keep their own CORS rules: Authorization allowed and varied on, no v2 client header', async () => {
+  const preflightHeaders = {'Access-Control-Request-Method': 'GET', 'Access-Control-Request-Headers': 'Authorization, Accept'};
+  for (const route of ['subscriber-catalog', 'native-subscriber-catalog']) {
+    const module = await load(join(ROOT, `app/api/${route}/[operation]+api.ts`));
+    const response = await (module.OPTIONS as Handler)(new Request(`${ORIGIN}/api/${route}/anime?v=2`, {method: 'OPTIONS', headers: preflightHeaders}), {operation: 'anime'});
+    assert.equal(response.status, 204, route);
+    assert.equal(response.headers.get('access-control-allow-origin'), '*', route);
+    assert.equal(response.headers.get('access-control-allow-methods'), 'GET, OPTIONS', route);
+    assert.equal(response.headers.get('access-control-allow-headers'), 'Accept, Content-Type, Authorization', route);
+    assert.equal(response.headers.get('access-control-max-age'), '600', route);
+    assert.equal(response.headers.get('access-control-expose-headers'), null, route);
+    assert.equal(response.headers.get('vary'), 'Authorization', route);
+    assert.equal(response.headers.get('cache-control'), 'private, no-store', route);
+    const refused = await (module.OPTIONS as Handler)(new Request(`${ORIGIN}/api/${route}/anime?v=2`, {method: 'OPTIONS', headers: {...preflightHeaders, 'Access-Control-Request-Headers': 'X-Yify-Client'}}), {operation: 'anime'});
+    assert.equal(refused.status, 400, route);
+  }
+  const status = await load(join(ROOT, 'app/api/availability-alerts/status+api.ts'));
+  const response = await (status.OPTIONS as Handler)(new Request(`${ORIGIN}/api/availability-alerts/status`, {method: 'OPTIONS', headers: preflightHeaders}));
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get('access-control-allow-methods'), 'GET, OPTIONS');
+  assert.equal(response.headers.get('access-control-allow-headers'), 'Authorization, Accept');
+  assert.equal(response.headers.get('access-control-max-age'), null);
+  assert.equal(response.headers.get('vary'), 'Authorization');
+  assert.equal(response.headers.get('cache-control'), 'private, no-store');
 });
 
 test('the three v1 catalog routes keep every v1 method on one handler and answer HEAD with the v1 405', async () => {

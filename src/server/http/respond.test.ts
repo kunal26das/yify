@@ -40,7 +40,9 @@ test('a result becomes JSON with the cache policy, the source header and one log
   assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
   assert.equal(response.headers.get('cache-control'), 'public, max-age=300, s-maxage=900, stale-while-revalidate=3600, stale-if-error=604800');
   assert.equal(response.headers.get('x-yify-source'), 'fixture');
-  assert.equal(response.headers.get('access-control-allow-origin'), null);
+  assert.equal(response.headers.get('access-control-allow-origin'), '*');
+  assert.equal(response.headers.get('access-control-expose-headers'), 'Retry-After');
+  assert.equal(response.headers.get('access-control-allow-credentials'), null);
   assert.deepEqual(await response.json(), {v: 2, host: 'yify.expo.app', region: 'IN'});
   assert.equal(lines.length, 1);
   assert.deepEqual({...lines[0], ms: 0}, {t: 'api', route: 'home', status: 200, ms: 0, source: 'fixture', colo: 'bom', upstream: []});
@@ -178,11 +180,16 @@ test('unexpected errors are 500 internal, oversized bodies too, and slow handler
   await new Promise((resolve) => setTimeout(resolve, 40));
 });
 
-test('preflight answers 204 without CORS headers, and the public host comes from X-Forwarded-Host', () => {
+test('preflight answers 204 with public CORS for the desktop app, and the public host comes from X-Forwarded-Host', () => {
   const response = preflight('POST');
   assert.equal(response.status, 204);
   assert.equal(response.headers.get('allow'), 'POST, OPTIONS');
-  assert.equal(response.headers.get('access-control-allow-origin'), null);
+  assert.equal(response.headers.get('access-control-allow-origin'), '*');
+  assert.equal(response.headers.get('access-control-allow-methods'), 'POST, OPTIONS');
+  assert.equal(response.headers.get('access-control-allow-headers'), 'Accept, Content-Type, X-Yify-Client');
+  assert.equal(response.headers.get('access-control-max-age'), '600');
+  assert.equal(response.headers.get('access-control-allow-credentials'), null);
+  assert.equal(preflight('GET').headers.get('access-control-allow-methods'), 'GET, HEAD, OPTIONS');
   assert.equal(publicHost(request('/', {'x-forwarded-host': 'YIFY--V2.expo.app, edge'})), 'yify--v2.expo.app');
   assert.equal(publicHost(request()), 'yify.expo.app');
 });

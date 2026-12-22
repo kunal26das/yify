@@ -55,6 +55,13 @@ export const KB = 1024;
 
 const JSON_TYPE = 'application/json; charset=utf-8';
 
+const CORS_HEADERS: Readonly<Record<string, string>> = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Expose-Headers': 'Retry-After',
+};
+
+const CORS_REQUEST_HEADERS = 'Accept, Content-Type, X-Yify-Client';
+
 export interface ApiFailure {
   status: number;
   code: ApiErrorCode;
@@ -127,6 +134,7 @@ export function errorResponse(failure: ApiFailure): Response {
     'Content-Type': JSON_TYPE,
     'X-Content-Type-Options': 'nosniff',
     'Cache-Control': errorCacheControl(failure.status),
+    ...CORS_HEADERS,
   };
   if (failure.retryAfterSeconds !== undefined) {
     body.error.retryAfterSeconds = failure.retryAfterSeconds;
@@ -141,6 +149,7 @@ function successHeaders(contentType: string, policy: CachePolicyName, source: Re
     'X-Content-Type-Options': 'nosniff',
     'Cache-Control': CACHE_POLICIES[policy === 'private' || source !== 'last-good' ? policy : 'lastGood'],
     'X-Yify-Source': source,
+    ...CORS_HEADERS,
   };
 }
 
@@ -266,6 +275,10 @@ export function preflight(allow: 'GET' | 'POST'): Response {
       'Allow': allowed(allow),
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': allowed(allow),
+      'Access-Control-Allow-Headers': CORS_REQUEST_HEADERS,
+      'Access-Control-Max-Age': '600',
     },
   });
 }

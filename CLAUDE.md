@@ -19,6 +19,7 @@ Yify v2 is a movie and TV discovery and watch-diary app for Android and the web,
 | Expo dependency compatibility | `yarn check:expo` |
 | Web export, then render and budget checks | `yarn export:web && yarn check:web` |
 | Serve the web export | `yarn serve:web` |
+| Desktop app (Electron) | `yarn desktop` (export, then open), `yarn desktop:dev` (open the last `dist-desktop/`), `yarn desktop:build` (macOS), `yarn desktop:build:all`; `YIFY_DESKTOP_API_ORIGIN` points it at a test server |
 | Dev server | `yarn start`, `yarn web`, `yarn dev` (installed development client) |
 | Android | `yarn android`, `yarn android:debug` (JDK 17) |
 | Regenerate `android/` | `yarn prebuild` |
@@ -35,6 +36,7 @@ Yify v2 is a movie and TV discovery and watch-diary app for Android and the web,
 - **Platform-free core.** `core/domain` and `core/config` import no React, React Native, Expo, Firebase, Sentry or TanStack package.
 - **Platform twins.** `.web.ts(x)` twins exist only in `src/core/platform/**`, `src/core/ui/**`, `src/features/<name>/platform/**`, the three named core adapters (`core/api/baseUrl`, `core/query/lifecycle`, `core/storage/kv`) and the three SSR route twins. No `Platform.OS`, `typeof window`, `typeof document` or `typeof navigator` in features, routes or server code outside `platform/` folders.
 - **SDK containment.** Ads and purchases only in `src/features/monetization/platform/`; YouTube and WebView only in `src/features/player/platform/`; Sentry only in `src/core/platform/telemetry/`; Firebase only in `src/core/platform/{auth,firebase,telemetry}/`; `expo-sqlite` only in `src/core/storage/` (A1.5); `expo-notifications`, `expo-task-manager` and `expo-background-task` only in `src/features/alerts/platform/`, and Electron only in `desktop/` (architecture test 7).
+- **Desktop.** `desktop/` is v1's Electron app in CommonJS. It serves `dist-desktop/`, a client-rendered copy of the web export, from `http://127.0.0.1:41783` (a fixed port, because the origin keys saved data), and its renderer calls `/api/v2` on `https://yify.expo.app`, so every `/api/v2` response carries `Access-Control-Allow-Origin: *`. The v1 routes keep their own CORS rules.
 - **Erasable TypeScript.** No `enum`, `namespace`, parameter properties or `import x = require()`; type-only imports use `import type`. Pure tests run under Node's type stripping.
 - **No import-time side effects**, except the Sentry module that `entry.ts` loads first. Everything else starts from `src/features/shell/start.ts` after mount. Server state lives only in `getServerState()` on `globalThis`.
 - **Tests** sit next to their subject: `*.test.ts` for pure logic, `*.test.cjs` through `tests/helpers/loadTs.cjs` (with `rnMock.cjs` and `render.cjs`) for React, React Native and Expo modules. `tests/` holds the setup, helpers, contract tests and the plugin, script, Firestore rules and web tests.

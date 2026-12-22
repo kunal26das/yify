@@ -207,7 +207,8 @@ test('a POST takes one admission token before its body is read and the rest of i
   assert.equal(denied.status, 429);
   assert.equal(denied.headers.get('retry-after'), '1');
   assert.equal(denied.headers.get('cache-control'), 'no-store');
-  assert.equal(denied.headers.get('access-control-allow-origin'), null);
+  assert.equal(denied.headers.get('access-control-allow-origin'), '*');
+  assert.equal(denied.headers.get('access-control-expose-headers'), 'Retry-After');
   assert.deepEqual(await denied.json(), {error: {code: 'rate_limited', message: 'Too many requests.', retryAfterSeconds: 1}});
   assert.equal(pulled, 0);
   getServerState().admission.set(`json|${IP}`, {tokens: 2, updatedAt: fake.now(), active: 0});
