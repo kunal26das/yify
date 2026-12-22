@@ -276,6 +276,7 @@ function setup(t, options = {}) {
       useCanGoBack: () => false,
       useSegments: () => ['(tabs)', '(search)', 'search'],
       useFocusEffect: focus.useFocusEffect,
+      useIsFocused: () => focus.focused,
       useNavigation: () => navigation,
       useLocalSearchParams: () => React.useSyncExternalStore(route.subscribe, route.get),
       useScrollToTop: () => undefined,
