@@ -28,7 +28,7 @@ const KB = 1024;
 const EXPECTED = [
   'availability.IN.json', 'availability.US.json', 'find.json', 'home.json', 'lists.json', 'providers.IN.json',
   'providers.US.json', 'regions.json', 'releases.movie.38698.json', 'search.json', 'season.tv.910001.0.json', 'season.tv.910001.1.json',
-  'season.tv.910001.2.json', 'shows.json', 'title.movie.38698.json', 'title.tv.9100001.json', 'title.tv.910001.json',
+  'season.tv.910001.2.json', 'shows.json', 'title.movie.38698.json', 'title.tv.9100001.json', 'title.tv.9100002.json', 'title.tv.910001.json',
 ];
 
 type Decoder = (body: unknown) => unknown;
@@ -188,6 +188,7 @@ test('the catalog recordings, loader snapshots and v1 goldens may name their ups
     'src/server/v2catalog/snapshots/season.tv.910001.0.json',
     'src/server/v2catalog/snapshots/season.tv.910001.2.json',
     'src/server/v2catalog/snapshots/show.tv.9100001.json',
+    'src/server/v2catalog/snapshots/show.tv.9100002.json',
     'src/server/v2catalog/snapshots/show.tv.910001.json',
     'src/server/v2catalog/snapshots/shows.1.json',
     'src/server/v2catalog/snapshots/shows.2.json',

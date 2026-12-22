@@ -29,6 +29,7 @@ import type {
   MovieTitleResponse,
   Release,
   ShowDetails,
+  ShowReleaseStatus,
   ShowResponse,
   ShowSeasonResponse,
   ShowSeasonSummary,
@@ -62,6 +63,7 @@ const MOVIE_RAILS: Readonly<Record<MovieRailId, CatalogRail['kind']>> = {
   'loved': 'posters',
 };
 const MOVIE_RAIL_KINDS: Members<Exclude<CatalogRail['kind'], 'shows'>> = {landscape: true, ranked: true, posters: true};
+const SHOW_RELEASE_STATUSES: Members<ShowReleaseStatus> = {available: true, unavailable: true};
 const VIDEO_TYPES: Members<VideoType> = {
   'Trailer': true,
   'Teaser': true,
@@ -337,13 +339,16 @@ export function decodeShowDetails(value: unknown): ShowDetails | null {
   const data = record(value);
   const parsed = data === null ? null : showKeyOf(data);
   if (data === null || parsed === null) return null;
-  const {imdbId, slug, title, updatedAt, releaseCount, seasons} = data;
+  const {imdbId, slug, title, updatedAt, releaseStatus, releaseCount, seasons} = data;
   const thumbnailPath = imageRef(data.thumbnailPath);
   const latestEpisode = data.latestEpisode === null ? null : decodeEpisodeRelease(data.latestEpisode);
   if (typeof imdbId !== 'string' || !IMDB_ID.test(imdbId) || typeof slug !== 'string' || !(title === null || (typeof title === 'string' && title.length > 0))) return null;
   if (thumbnailPath === undefined || !isNullableString(updatedAt) || (data.latestEpisode !== null && latestEpisode === null)) return null;
-  if (!isCount(releaseCount) || !Array.isArray(seasons)) return null;
-  return {key: parsed.key, type: 'tv', id: parsed.id, imdbId, slug, title, thumbnailPath, updatedAt, latestEpisode, releaseCount, seasons: list(seasons, decodeShowSeasonSummary)};
+  if (!isMember(SHOW_RELEASE_STATUSES, releaseStatus) || !isCount(releaseCount) || !Array.isArray(seasons)) return null;
+  return {
+    key: parsed.key, type: 'tv', id: parsed.id, imdbId, slug, title, thumbnailPath, updatedAt, latestEpisode,
+    releaseStatus, releaseCount, seasons: list(seasons, decodeShowSeasonSummary),
+  };
 }
 
 function decodeHeroItem(value: unknown): CatalogHeroItem | null {

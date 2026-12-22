@@ -19,10 +19,16 @@ interface ShowPage {
   torrents: number[];
 }
 
+interface FailedPage {
+  query: string;
+  status: number;
+}
+
 interface LoaderSpec {
   origin: string;
   movieLists: MovieList[];
   showPages: ShowPage[];
+  failedShowPages: FailedPage[];
   torrents: {id: number}[];
 }
 
@@ -79,7 +85,15 @@ function showPage(page: ShowPage): Recorded {
   return {origin: SPEC.origin, url: `${SHOWS_BASE}get-torrents?${page.query}`, status: 200, contentType: 'application/json', json};
 }
 
-export const LOADER_RECORDINGS: readonly Recorded[] = [...SPEC.movieLists.map(movieList), ...SPEC.showPages.map(showPage)];
+function failedShowPage(page: FailedPage): Recorded {
+  return {origin: SPEC.origin, url: `${SHOWS_BASE}get-torrents?${page.query}`, status: page.status, contentType: 'text/plain', text: 'Bad Gateway'};
+}
+
+export const LOADER_RECORDINGS: readonly Recorded[] = [
+  ...SPEC.movieLists.map(movieList),
+  ...SPEC.showPages.map(showPage),
+  ...SPEC.failedShowPages.map(failedShowPage),
+];
 
 const BY_URL = new Map(LOADER_RECORDINGS.map((entry) => [entry.url, entry]));
 

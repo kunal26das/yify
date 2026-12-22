@@ -254,6 +254,13 @@ test('show details fall back to the scan alone when the listing has no group for
   const detailsOnly = showDetails(944947, null, [episode()]);
   assert.deepEqual(detailsOnly, {
     key: 'tv:944947', type: 'tv', id: 944947, imdbId: 'tt0944947', slug: '', title: null, thumbnailPath: null, updatedAt: null, latestEpisode: null,
-    releaseCount: 1, seasons: [{season: 2, releaseCount: 1}],
+    releaseStatus: 'available', releaseCount: 1, seasons: [{season: 2, releaseCount: 1}],
   });
+});
+
+test('show details without their episode pages keep the header and say the releases are unavailable', () => {
+  const header = showDetails(944947, show({imdbId: '0944947'}), null);
+  assert.equal(header.title, show({imdbId: '0944947'}).title);
+  assert.equal(header.latestEpisode?.id, show({imdbId: '0944947'}).latestEpisode.id);
+  assert.deepEqual([header.releaseStatus, header.releaseCount, header.seasons], ['unavailable', 0, []]);
 });

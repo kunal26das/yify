@@ -217,6 +217,8 @@ export interface ShowSeasonSummary {
   releaseCount: number;
 }
 
+export type ShowReleaseStatus = 'available' | 'unavailable';
+
 export interface ShowDetails {
   key: TitleKey;
   type: 'tv';
@@ -227,6 +229,7 @@ export interface ShowDetails {
   thumbnailPath: string | null;
   updatedAt: string | null;
   latestEpisode: EpisodeRelease | null;
+  releaseStatus: ShowReleaseStatus;
   releaseCount: number;
   seasons: ShowSeasonSummary[];
 }

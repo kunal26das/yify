@@ -194,7 +194,7 @@ export function seasonsOf(episodes: readonly ShowEpisode[]): ShowSeasonSummary[]
     .sort((a, b) => b.season - a.season);
 }
 
-export function showDetails(id: number, show: Show | null, episodes: readonly ShowEpisode[]): ShowDetails {
+export function showDetails(id: number, show: Show | null, episodes: readonly ShowEpisode[] | null): ShowDetails {
   const projected = show === null ? null : projectShow(show, {includeTorrentMetadata: true});
   const title = projected?.title || null;
   return {
@@ -207,7 +207,8 @@ export function showDetails(id: number, show: Show | null, episodes: readonly Sh
     thumbnailPath: projected?.thumbnailUrl ?? null,
     updatedAt: projected?.updatedAt ?? null,
     latestEpisode: show === null ? null : episodeRelease(show.latestEpisode),
-    releaseCount: episodes.length,
-    seasons: seasonsOf(episodes),
+    releaseStatus: episodes === null ? 'unavailable' : 'available',
+    releaseCount: episodes?.length ?? 0,
+    seasons: episodes === null ? [] : seasonsOf(episodes),
   };
 }

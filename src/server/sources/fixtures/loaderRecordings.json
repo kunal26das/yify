@@ -1,5 +1,5 @@
 {
-  "origin": "composed 2026-12-22 for the v2 catalog loader tests: each movie list reuses the movie objects recorded in recordings.json under an envelope chosen to drive the loader rules, because live YTS is not fetched; the show pages extend the synthetic EZTV pages in recordings.json, because eztvx.to does not resolve from the recording network",
+  "origin": "composed 2026-12-22 for the v2 catalog loader tests: each movie list reuses the movie objects recorded in recordings.json under an envelope chosen to drive the loader rules, because live YTS is not fetched; the show pages extend the synthetic EZTV pages in recordings.json, because eztvx.to does not resolve from the recording network; the failed show page answers 502 so a scan of 9100002 keeps its first page and loses the rest, the partial failure stage S7 shows as Episode releases unavailable",
   "movieLists": [
     {
       "query": "page=1&limit=10&minimum_rating=6&sort_by=date_added&order_by=desc",
@@ -191,6 +191,22 @@
       "imdbId": "0910001",
       "torrentsCount": 6,
       "torrents": []
+    },
+    {
+      "query": "page=1&limit=50&imdb_id=9100002",
+      "imdbId": "9100002",
+      "torrentsCount": 53,
+      "torrents": [
+        2600108,
+        2600105,
+        2600096
+      ]
+    }
+  ],
+  "failedShowPages": [
+    {
+      "query": "page=2&limit=50&imdb_id=9100002",
+      "status": 502
     }
   ],
   "torrents": [

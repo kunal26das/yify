@@ -159,12 +159,19 @@ test('releases, shows, show details and seasons decode and drop invalid rows', (
   assert.deepEqual(releases.releases.map((release) => release.quality), ['1080p']);
   const shows = decodeShowsResponse({v: 2, page: 1, hasMore: true, results: [show(910001), {...show(2), imdbId: 'nope'}, {...show(3), latestEpisode: null}]});
   assert.deepEqual(shows.results.map((item) => item.key), ['tv:910001']);
-  const detail = decodeShowResponse({v: 2, show: {
-    key: 'tv:910001', type: 'tv', id: 910001, imdbId: 'tt0910001', slug: 'lantern-street', title: null, thumbnailPath: null,
-    updatedAt: null, latestEpisode: null, releaseCount: 3, seasons: [{season: 2, releaseCount: 1}, {season: 0, releaseCount: 2}, {season: -1, releaseCount: 1}],
-  }}).show;
+  const shown = {
+    key: 'tv:910001', type: 'tv', id: 910001, imdbId: 'tt0910001', slug: 'lantern-street', title: null, thumbnailPath: null, updatedAt: null,
+    latestEpisode: null, releaseStatus: 'available', releaseCount: 3, seasons: [{season: 2, releaseCount: 1}, {season: 0, releaseCount: 2}, {season: -1, releaseCount: 1}],
+  };
+  const detail = decodeShowResponse({v: 2, show: shown}).show;
   assert.equal(detail.title, null);
+  assert.equal(detail.releaseStatus, 'available');
   assert.deepEqual(detail.seasons, [{season: 2, releaseCount: 1}, {season: 0, releaseCount: 2}]);
+  const partial = decodeShowResponse({v: 2, show: {...shown, title: 'Lantern Street', releaseStatus: 'unavailable', releaseCount: 0, seasons: []}}).show;
+  assert.deepEqual([partial.title, partial.releaseStatus, partial.releaseCount, partial.seasons], ['Lantern Street', 'unavailable', 0, []]);
+  for (const releaseStatus of [undefined, 'partial', null]) {
+    assert.throws(() => decodeShowResponse({v: 2, show: {...shown, releaseStatus}}), ApiDecodeError, String(releaseStatus));
+  }
   const season = decodeShowSeasonResponse({v: 2, key: 'tv:910001', season: 1, episodes: [episode(1), {...episode(2), id: 0}, {...episode(3), sizeBytes: -5}]});
   assert.deepEqual(season.episodes.map((item) => item.id), [1]);
 });

@@ -28,6 +28,7 @@ import shows from './v2/shows.json';
 import matrixResurrections from './v2/title.movie.38698.json';
 import lanternStreet from './v2/title.tv.910001.json';
 import harborLights from './v2/title.tv.9100001.json';
+import quietOrchard from './v2/title.tv.9100002.json';
 
 const LISTS = lists as unknown as Readonly<Record<string, CatalogListResponse>>;
 const SEARCH = search as unknown as Readonly<Record<string, CatalogSearchResponse>>;
@@ -45,7 +46,7 @@ const RELEASES: ReadonlyMap<number, MovieReleasesResponse> = new Map(
   [matrixReleases as unknown as MovieReleasesResponse].map((body) => [Number(body.key.slice('movie:'.length)), body] as const),
 );
 const SHOW_DETAILS: ReadonlyMap<number, ShowResponse> = new Map(
-  [lanternStreet, harborLights].map((value) => value as unknown as ShowResponse).map((body) => [body.show.id, body] as const),
+  [lanternStreet, harborLights, quietOrchard].map((value) => value as unknown as ShowResponse).map((body) => [body.show.id, body] as const),
 );
 const SEASONS: ReadonlyMap<string, ShowSeasonResponse> = new Map(
   [seasonOther, seasonOne, seasonTwo].map((value) => value as unknown as ShowSeasonResponse).map((body) => [`${body.key}/${body.season}`, body] as const),
