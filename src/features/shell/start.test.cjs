@@ -14,7 +14,6 @@ function loadStart() {
       return () => undefined;
     }},
     '@/core/platform/telemetry/start': {startTelemetry: record('startTelemetry')},
-    '@/core/platform/updates/storeUpdates': {startStoreUpdates: record('startStoreUpdates')},
     '@/core/query/lifecycle': {startQueryLifecycle: record('startQueryLifecycle')},
     '@/core/ui/connectivity': {setConnectivity},
     '@/core/ui/imageHost': {settleImageHost: record('settleImageHost')},
@@ -50,6 +49,5 @@ test('startApp runs every starter once, in the F0.5 order', () => {
     'startRegionDetection',
     'startPlus',
     'startAds',
-    'startStoreUpdates',
   ]);
 });

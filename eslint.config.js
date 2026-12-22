@@ -95,7 +95,7 @@ module.exports = defineConfig([
   {
     ignores: [
       'android/**', 'ios/**', 'dist/**', 'dist-hosting/**', 'public/**', 'assets/**', '**/node_modules/**',
-      'desktop-dist/**', 'store-artifacts/**', 'store-listing/**', 'docs/**', '.claude/**', '.expo/**', 'expo-env.d.ts',
+      'desktop-dist/**', 'store-artifacts/**', 'docs/**', '.claude/**', '.expo/**', 'expo-env.d.ts',
     ],
   },
   {

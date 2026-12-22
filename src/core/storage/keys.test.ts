@@ -63,8 +63,6 @@ test('the key catalogue names every A5.2 key exactly', () => {
     libraryUi: KEYS.libraryUi,
     plusEntitlement: KEYS.plusEntitlement,
     adsLastShownAt: KEYS.adsLastShownAt,
-    updatesPrompted: KEYS.updatesPrompted('117'),
-    updatesDownloaded: KEYS.updatesDownloaded('117'),
   }, {
     prefs: 'v2.prefs',
     consent: 'v2.consent',
@@ -86,8 +84,6 @@ test('the key catalogue names every A5.2 key exactly', () => {
     libraryUi: 'v2.ui.library',
     plusEntitlement: 'plus.entitlement.v1',
     adsLastShownAt: 'ads.lastShownAt',
-    updatesPrompted: 'updates.prompted.117',
-    updatesDownloaded: 'updates.downloaded.117',
   });
 });
 
@@ -97,12 +93,8 @@ test('scoped keys share their prefixes and reject empty or malformed scopes', ()
   assert.ok(KEYS.homeCache('US').startsWith(KEY_PREFIXES.homeCache));
   assert.ok(KEYS.homeCache('US').startsWith(KEY_PREFIXES.cache));
   assert.ok(KEYS.referenceCache.startsWith(KEY_PREFIXES.cache));
-  assert.ok(KEYS.updatesPrompted('1').startsWith(KEY_PREFIXES.updatesPrompted));
-  assert.ok(KEYS.updatesDownloaded('1').startsWith(KEY_PREFIXES.updatesDownloaded));
   assert.throws(() => KEYS.syncState(''), RangeError);
   assert.throws(() => KEYS.stash(''), RangeError);
-  assert.throws(() => KEYS.updatesPrompted(''), RangeError);
-  assert.throws(() => KEYS.updatesDownloaded(''), RangeError);
   for (const region of ['', 'in', 'IND', 'I1']) assert.throws(() => KEYS.homeCache(region), RangeError, region);
 });
 
@@ -117,7 +109,7 @@ test('only the caches use the evictable prefix and every envelope key is a v2 ke
     const resolved = typeof key === 'function' ? key(name === 'homeCache' ? 'IN' : 'uid123') : key;
     assert.ok(resolved.startsWith('v2.'), name);
   }
-  for (const raw of [KEYS.plusEntitlement, KEYS.adsLastShownAt, KEYS.updatesPrompted('1'), KEYS.updatesDownloaded('1')]) {
+  for (const raw of [KEYS.plusEntitlement, KEYS.adsLastShownAt]) {
     assert.equal(raw.startsWith('v2.'), false, raw);
   }
 });

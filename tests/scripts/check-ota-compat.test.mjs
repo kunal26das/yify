@@ -303,10 +303,10 @@ test('eas.sh runs the OTA guard before update and never reaches eas-cli when it 
     assert.equal(build.privacy, false);
 });
 
-test('eas.sh runs the live privacy preflight before production builds and Play submissions', (t) => {
+test('eas.sh runs the live privacy preflight before production builds and submissions', (t) => {
     const cwd = fixture(t);
     const eas = wrapper(t, cwd);
-    for (const args of [['build', '--platform', 'android', '--profile', 'production'], ['submit', '--platform', 'android', '--profile', 'play-production', '--id', 'build-id']]) {
+    for (const args of [['build', '--platform', 'android', '--profile', 'production'], ['submit', '--platform', 'android', '--id', 'build-id']]) {
         const passed = eas(args);
         assert.equal(passed.status, 0, passed.stderr);
         assert.equal(passed.privacy, true);

@@ -23,9 +23,9 @@ function fixture(t) {
             staging: {environment: 'preview'}, inherited: {extends: 'production'},
         },
         submit: {
-            production: {android: {track: 'internal'}}, 'play-production': {extends: 'production', android: {track: 'production'}},
+            production: {android: {track: 'internal'}}, release: {extends: 'production', android: {track: 'production'}},
             preview: {android: {track: 'internal'}}, staging: {android: {track: 'internal'}},
-            inherited: {extends: 'play-production'},
+            inherited: {extends: 'release'},
         },
     }));
     t.after(() => fs.rmSync(cwd, {recursive: true, force: true}));
@@ -109,11 +109,11 @@ test('production builds, submissions, auto-submits, aliases and inherited profil
     const f = fixture(t);
     for (const args of [
         ['build', '--platform', 'android', '--profile', 'production', '--auto-submit', '--json'],
-        ['build', '-p', 'android', '-e', 'production', '--auto-submit-with-profile', 'play-production'],
+        ['build', '-p', 'android', '-e', 'production', '--auto-submit-with-profile', 'release'],
         ['build', '--platform=all', '--profile=inherited'],
-        ['build', '--platform', 'android', '--profile', 'preview', '--auto-submit-with-profile=play-production'],
-        ['submit', '--platform=android', '--profile=play-production', '--latest'],
-        ['build:submit', '-p=android', '-e=play-production'],
+        ['build', '--platform', 'android', '--profile', 'preview', '--auto-submit-with-profile=release'],
+        ['submit', '--platform=android', '--profile=release', '--latest'],
+        ['build:submit', '-p=android', '-e=release'],
         ['submit', '--platform', 'android', '--profile', 'inherited'],
         ['build'], ['submit', '-p', 'android'],
     ]) {
@@ -129,7 +129,7 @@ test('preview, staging, iOS, help, dry-run, and read-only commands never contact
         ['submit', '--platform', 'android', '--profile', 'staging'],
         ['build', '--platform', 'android', '--profile', 'staging'],
         ['build', '--profile', 'production', '--platform', 'ios'],
-        ['submit', '-e', 'play-production', '-p', 'ios'],
+        ['submit', '-e', 'release', '-p', 'ios'],
         ['build', '--help'], ['submit', '-h'], ['build', '--dry-run'], ['submit', '--dry-run'],
         ['build:list'], ['submission:details'], ['update:list'], ['deploy', '--dry-run'],
     ]) {

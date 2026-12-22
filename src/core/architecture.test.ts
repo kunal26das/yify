@@ -86,11 +86,13 @@ const SDK_RULES: readonly {packages: RegExp; allowed: readonly string[]}[] = [
   {packages: /^(?:@react-native-firebase\/.+|firebase)$/, allowed: ['src/core/platform/auth/', 'src/core/platform/firebase/', 'src/core/platform/telemetry/']},
   {packages: /^@react-native-google-signin\/google-signin$/, allowed: ['src/core/platform/auth/']},
   {packages: /^expo-sqlite$/, allowed: ['src/core/storage/']},
-  {packages: /^(?:expo-in-app-updates|expo-updates)$/, allowed: ['src/core/platform/updates/', 'src/core/platform/telemetry/']},
+  {packages: /^expo-updates$/, allowed: ['src/core/platform/updates/', 'src/core/platform/telemetry/']},
   {packages: /^(?:expo-network|expo-localization|expo-web-browser|expo-linking|expo-haptics)$/, allowed: ['src/core/platform/']},
   {packages: /^@tanstack\/react-query$/, allowed: ['src/core/query/', 'src/core/api/', 'src/features/']},
   {packages: /^jose$/, allowed: ['src/server/catalog/subscribers/']},
   {packages: /^@xmldom\/xmldom$/, allowed: ['src/server/sources/nyaa/']},
+  {packages: /^(?:expo-notifications|expo-task-manager|expo-background-task)$/, allowed: ['src/features/alerts/platform/']},
+  {packages: /^electron$/, allowed: ['desktop/']},
 ];
 
 const PACKAGE_FIXTURES: readonly {path: string; source: string; allowed: boolean}[] = [
@@ -116,6 +118,28 @@ const PACKAGE_FIXTURES: readonly {path: string; source: string; allowed: boolean
   {path: 'src/core/api/client.ts', source: "import {DOMParser} from '@xmldom/xmldom'", allowed: false},
   {path: 'src/features/search/screens/SearchScreen.tsx', source: "const {DOMParser} = await import('@xmldom/xmldom')", allowed: false},
   {path: 'src/core/domain/title.ts', source: "import {DOMParser} from '@xmldom/xmldom'", allowed: false},
+  {path: 'src/features/alerts/platform/notifications.ts', source: "import * as Notifications from 'expo-notifications'", allowed: true},
+  {path: 'src/features/alerts/platform/notifications.ts', source: "import type {NotificationTriggerInput} from 'expo-notifications'", allowed: true},
+  {path: 'src/features/alerts/platform/backgroundTask.ts', source: "import * as TaskManager from 'expo-task-manager'", allowed: true},
+  {path: 'src/features/alerts/platform/backgroundTask.ts', source: "const BackgroundTask = await import('expo-background-task')", allowed: true},
+  {path: 'desktop/main.js', source: "const {app, BrowserWindow, ipcMain} = require('electron')", allowed: true},
+  {path: 'desktop/preload.js', source: "const {contextBridge, ipcRenderer} = require('electron')", allowed: true},
+  {path: 'desktop/notifier.js', source: "const {Notification} = require('electron/main')", allowed: true},
+  {path: 'src/features/alerts/screens/AlertsScreen.tsx', source: "import * as Notifications from 'expo-notifications'", allowed: false},
+  {path: 'src/features/alerts/hooks/useAlertPermission.ts', source: "import type {NotificationPermissionsStatus} from 'expo-notifications'", allowed: false},
+  {path: 'src/features/alerts/stores/alerts.ts', source: "import * as TaskManager from 'expo-task-manager'", allowed: false},
+  {path: 'src/features/alerts/platform.ts', source: "import * as Notifications from 'expo-notifications'", allowed: false},
+  {path: 'src/features/settings/platform/alerts.ts', source: "const Notifications = await import('expo-notifications')", allowed: false},
+  {path: 'src/core/platform/notifications.ts', source: "import * as Notifications from 'expo-notifications'", allowed: false},
+  {path: 'src/features/shell/start.ts', source: "import * as BackgroundTask from 'expo-background-task'", allowed: false},
+  {path: 'app/_layout.tsx', source: "import 'expo-task-manager'", allowed: false},
+  {path: 'src/server/alerts/worker.ts', source: "import * as Notifications from 'expo-notifications'", allowed: false},
+  {path: 'desktop/main.js', source: "const Notifications = require('expo-notifications')", allowed: false},
+  {path: 'src/core/platform/desktop.ts', source: "import {ipcRenderer} from 'electron'", allowed: false},
+  {path: 'src/features/alerts/platform/desktop.web.ts', source: "import {ipcRenderer} from 'electron'", allowed: false},
+  {path: 'app/_layout.tsx', source: "const {app} = await import('electron')", allowed: false},
+  {path: 'src/server/http/respond.ts', source: "import type {App} from 'electron'", allowed: false},
+  {path: 'src/desktop/main.js', source: "const {app} = require('electron')", allowed: false},
 ];
 
 interface ImportRef {
@@ -218,6 +242,7 @@ function exportedFunction(text: string, name: string): {async: boolean; body: st
 
 const sourceFiles = [...walk('src'), ...walk('app')].filter((path) => SOURCE_FILE.test(path));
 const runtimeFiles = sourceFiles.filter((path) => !TEST_FILE.test(path));
+const desktopFiles = walk('desktop').filter((path) => SOURCE_FILE.test(path) && !TEST_FILE.test(path));
 const appFiles = walk('app');
 
 test('1. src/app does not exist, so the router root stays app/', () => {
@@ -307,7 +332,7 @@ test('6. loader and generateMetadata exports follow the twin and static-route ru
 
 test('7. third-party SDKs stay in their adapter folders', async (t) => {
   await t.test('the source tree', () => {
-    assert.deepEqual(runtimeFiles.flatMap((path) => packageViolations(path, read(path))), []);
+    assert.deepEqual([...runtimeFiles, ...desktopFiles].flatMap((path) => packageViolations(path, read(path))), []);
   });
   for (const {path, source, allowed} of PACKAGE_FIXTURES) {
     await t.test(`${allowed ? 'allows' : 'rejects'} ${source} in ${path}`, () => {

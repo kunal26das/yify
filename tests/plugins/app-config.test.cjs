@@ -6,14 +6,16 @@ const {loadTs} = require('../helpers/loadTs.cjs');
 
 const root = path.resolve(__dirname, '../..');
 const pkg = require('../../package.json');
+const appJson = require('../../app.json');
 const brand = require('../../config/brand.json');
 const legacyRedirects = require('../../config/legacy-redirects.json');
 const sentry = require('../../sentry.options.json');
 const {ENFORCED_CSP, pageHeaders} = require('../../config/webHeaders.cjs');
+const raster = import('../../scripts/brand/raster.mjs');
 
 const ENV_KEYS = ['EXPO_UPDATE_CHANNEL', 'EXPO_PUBLIC_WEB_CHECKOUT'];
 const REMOVED_PLUGINS = [
-    '@react-native-firebase/crashlytics', './plugins/withCrashlyticsNdk', 'expo-location', 'expo-notifications', 'expo-background-task',
+    '@react-native-firebase/crashlytics', './plugins/withCrashlyticsNdk', 'expo-location',
 ];
 
 function loadConfig(env = {}) {
@@ -77,6 +79,8 @@ test('brand values come from config/brand.json', () => {
     assert.equal(Object.hasOwn(config.android.adaptiveIcon, 'backgroundImage'), false);
     const fonts = pluginOptions(config, 'expo-font').fonts;
     assert.deepEqual(fonts.slice(0, 3), [brand.fonts.display.file, brand.fonts.body.file, brand.fonts.bodyStrong.file]);
+    assert.equal(pluginOptions(config, 'expo-notifications').color, brand.androidIconBackground);
+    assert.equal(Object.hasOwn(pluginOptions(appJson.expo, 'expo-notifications'), 'color'), false);
 });
 
 test('every asset path in the resolved config exists on disk', () => {
@@ -91,12 +95,30 @@ test('every asset path in the resolved config exists on disk', () => {
         config.web.favicon,
         splash.image,
         splash.dark.image,
+        pluginOptions(config, 'expo-notifications').icon,
         ...pluginOptions(config, 'expo-font').fonts,
     ];
     for (const file of paths) {
         assert.equal(typeof file, 'string');
         assert.ok(fs.statSync(path.resolve(root, file)).isFile(), `${file} exists`);
     }
+});
+
+test('the notification icon is a white silhouette inside a transparent 2 dp margin', async () => {
+    const {decodePng} = await raster;
+    const {width, height, pixels} = decodePng(fs.readFileSync(path.resolve(root, pluginOptions(loadConfig(), 'expo-notifications').icon)));
+    assert.deepEqual([width, height], [96, 96]);
+    let covered = 0;
+    for (let y = 0; y < height; y += 1) {
+        for (let x = 0; x < width; x += 1) {
+            const index = (y * width + x) * 4;
+            if (pixels[index + 3] === 0) continue;
+            covered += 1;
+            assert.deepEqual([...pixels.subarray(index, index + 3)], [255, 255, 255], `pixel ${x},${y} is white`);
+            assert.ok(x >= 8 && x < 88 && y >= 8 && y < 88, `pixel ${x},${y} stays inside the margin`);
+        }
+    }
+    assert.ok(covered > width * height * 0.2, `${covered} covered pixels`);
 });
 
 test('web headers carry the enforced CSP and a report-only policy for both checkout states', () => {
