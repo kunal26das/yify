@@ -17,7 +17,7 @@ const TOOLS_TREE = 'f'.repeat(40);
 const EAS_CLI_TREE = '9'.repeat(40);
 const LOCK = Buffer.from('# yarn lockfile v1\ntest:\n  version "1.0.1"\n');
 const DATE = '2026-09-25T00:00:00Z';
-const names = ['Typecheck and tests', 'Web exports render and isolate catalog data', 'Typecheck and test release console'];
+const names = ['Typecheck and tests', 'Web exports render and isolate catalog data', 'Test locked EAS CLI'];
 
 function rootLock(version) {
   return Buffer.from(`# yarn lockfile v1\neslint@${version}:\n  version "${version}"\n  resolved "https://registry.yarnpkg.com/eslint/-/eslint-${version}.tgz#${'a'.repeat(40)}"\n  integrity sha512-${Buffer.alloc(64, 1).toString('base64')}\n`);

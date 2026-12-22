@@ -10,7 +10,7 @@ const DIGEST = /^[a-f0-9]{64}$/;
 const INTEGER = /^[1-9][0-9]*$/;
 const TITLE = 'chore(deps): commit regenerated yarn.lock [dependabot skip]';
 const HEAD_PROPAGATION_DELAYS = [1000, 2000, 4000, 8000, 15000];
-const REQUIRED_CHECKS = ['Typecheck and tests', 'Web exports render and isolate catalog data', 'Typecheck and test release console'];
+const REQUIRED_CHECKS = ['Typecheck and tests', 'Web exports render and isolate catalog data', 'Test locked EAS CLI'];
 const BLOCKED_CONCLUSIONS = new Set(['failure', 'cancelled', 'timed_out', 'action_required', 'startup_failure', 'skipped', 'neutral']);
 const SCOPES = {
   root: { lockfile: 'yarn.lock', manifests: ['package.json', 'crashreporting/package.json', 'tooling/package.json'] },

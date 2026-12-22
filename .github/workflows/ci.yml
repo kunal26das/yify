@@ -162,37 +162,6 @@ jobs:
       - name: Check Pages rendering and static client data boundary
         run: node scripts/check-web-export.mjs dist --static
 
-  release-console:
-    needs: dependabot-context
-    name: Typecheck and test release console
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.dependabot_head || github.sha }}
-
-      - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-
-      - name: Install dependencies
-        run: yarn install --frozen-lockfile
-        working-directory: release
-
-      - name: Typecheck
-        run: npx tsc --noEmit
-        working-directory: release
-
-      - name: Tests
-        run: yarn test
-        working-directory: release
-
-      - name: Build
-        run: yarn build
-        working-directory: release
-
   eas-cli:
     needs: dependabot-context
     name: Test locked EAS CLI

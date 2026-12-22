@@ -12,7 +12,7 @@ const REPOSITORY_ID = 283553926;
 const FOLLOWUP_ID = 789;
 const ORIGINAL = Buffer.from('# yarn lockfile v1\noriginal:\n  version "1.0.0"\n');
 const REGENERATED = Buffer.from('# yarn lockfile v1\noriginal:\n  version "1.0.1"\n');
-const names = ['Typecheck and tests', 'Web exports render and isolate catalog data', 'Typecheck and test release console'];
+const names = ['Typecheck and tests', 'Web exports render and isolate catalog data', 'Test locked EAS CLI'];
 
 async function fixture(options = {}) {
   const { digest, commitMessage } = await helpers;

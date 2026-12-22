@@ -39,7 +39,6 @@
     "deploy:hosting": "yarn export:hosting && node scripts/check-web-export.mjs dist-hosting --server && bash scripts/eas.sh deploy --export-dir dist-hosting --environment production",
     "deploy:hosting:prod": "yarn export:hosting && node scripts/check-web-export.mjs dist-hosting --server && bash scripts/eas.sh deploy --export-dir dist-hosting --environment production --prod",
     "test:crashreporting": "yarn workspace @yify/crashreporting test",
-    "release": "cd release && yarn gui",
     "postinstall": "node scripts/expo-native-compat.mjs && node scripts/apply-tooling-compatibility.mjs && node scripts/check-firebase-compat.mjs"
   },
   "dependencies": {

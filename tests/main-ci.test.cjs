@@ -11,7 +11,7 @@ const MAIN = 'a'.repeat(40);
 const NEXT = 'b'.repeat(40);
 const HEAD = 'c'.repeat(40);
 const names = ['Verify dependency automation context', 'Typecheck and tests',
-  'Web exports render and isolate catalog data', 'Typecheck and test release console'];
+  'Web exports render and isolate catalog data', 'Test locked EAS CLI'];
 
 function fixture() {
   const repo = { id: REPOSITORY_ID, full_name: REPOSITORY };

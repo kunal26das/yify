@@ -7,7 +7,7 @@ const REPOSITORY = 'kunal26das/yify';
 const SHA = /^[a-f0-9]{40}$/;
 const INTEGER = /^[1-9][0-9]*$/;
 const REQUIRED_CHECKS = ['Verify dependency automation context', 'Typecheck and tests',
-  'Web exports render and isolate catalog data', 'Typecheck and test release console'];
+  'Web exports render and isolate catalog data', 'Test locked EAS CLI'];
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
