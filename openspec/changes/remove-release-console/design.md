@@ -14,7 +14,7 @@ See proposal.md for why. The branch starts from `fa0086f`, the final commit of #
 **Non-Goals:**
 
 - Upgrading EAS CLI, or reviewing its transitive versions again; this change moves them unchanged.
-- Changing the live privacy preflight, which still runs before production Android EAS builds.
+- Changing when the live privacy preflight runs. It still runs before production Android EAS builds and submissions; only its hardcoded `play-production` name goes, so every other profile resolves through eas.json and an unknown one stops before the handoff.
 
 ## Decisions
 

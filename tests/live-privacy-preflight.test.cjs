@@ -26,9 +26,9 @@ function fixture(t) {
             staging: {environment: 'preview'}, inherited: {extends: 'production'},
         },
         submit: {
-            production: {android: {track: 'internal'}}, 'play-production': {extends: 'production', android: {track: 'production'}},
+            production: {android: {track: 'internal'}}, release: {extends: 'production', android: {track: 'production'}},
             preview: {android: {track: 'internal'}}, staging: {android: {track: 'internal'}},
-            inherited: {extends: 'play-production'},
+            inherited: {extends: 'release'},
         },
     }));
     t.after(() => fs.rmSync(cwd, {recursive: true, force: true}));
@@ -59,7 +59,7 @@ test('either address failing blocks EAS before its remote handoff', async (t) =>
     const f = fixture(t);
     for (const badUrl of [canonical, store]) {
         let handoffs = 0;
-        await assert.rejects(runEas('/eas', ['build', '--platform', 'android', '--profile', 'production', '--auto-submit-with-profile', 'play-production'], {
+        await assert.rejects(runEas('/eas', ['build', '--platform', 'android', '--profile', 'production', '--auto-submit-with-profile', 'release'], {
             ...f, env: {EXPO_TOKEN: 'must-not-be-sent-to-policy'}, run: async () => { handoffs += 1; return 0; },
             verifyPrivacy: (options) => checkLivePrivacy({...options, fetch: async (url) => url === badUrl ? html('Not found', 404) : html()}),
         }), /HTTP 404.*handoff stopped/);
@@ -100,7 +100,7 @@ test('timeout aborts stalled connections and body reads before any handoff', asy
     for (const stallBody of [false, true]) {
         let handoffs = 0;
         const signals = [];
-        await assert.rejects(runEas('/eas', ['submit', '-p', 'android', '-e', 'play-production'], {
+        await assert.rejects(runEas('/eas', ['submit', '-p', 'android', '-e', 'release'], {
             ...f, run: async () => { handoffs += 1; return 0; },
             verifyPrivacy: (options) => checkLivePrivacy({...options, timeoutMs: 15, fetch: async (_url, {signal}) => {
                 signals.push(signal);
@@ -121,11 +121,11 @@ test('production build, submission, auto-submit, aliases and inherited profiles 
     const f = fixture(t);
     for (const args of [
         ['build', '--platform', 'android', '--profile', 'production', '--auto-submit', '--json'],
-        ['build', '-p', 'android', '-e', 'production', '--auto-submit-with-profile', 'play-production'],
+        ['build', '-p', 'android', '-e', 'production', '--auto-submit-with-profile', 'release'],
         ['build', '--platform=all', '--profile=inherited'],
-        ['build', '--platform', 'android', '--profile', 'preview', '--auto-submit-with-profile=play-production'],
-        ['submit', '--platform=android', '--profile=play-production', '--latest'],
-        ['build:submit', '-p=android', '-e=play-production'],
+        ['build', '--platform', 'android', '--profile', 'preview', '--auto-submit-with-profile=release'],
+        ['submit', '--platform=android', '--profile=release', '--latest'],
+        ['build:submit', '-p=android', '-e=release'],
         ['submit', '--platform', 'android', '--profile', 'inherited'],
         ['build'], ['submit', '-p', 'android'],
     ]) {
@@ -144,6 +144,23 @@ test('production build, submission, auto-submit, aliases and inherited profiles 
     }
 });
 
+test('unknown Android profiles, including the retired play-production name, stop before the live check and the handoff', async (t) => {
+    const [, {runEas}] = await modules;
+    const f = fixture(t);
+    for (const [args, message] of [
+        [['submit', '-p', 'android', '-e', 'play-production'], /Invalid EAS submit profile: play-production/],
+        [['build', '--platform', 'android', '--profile', 'preview', '--auto-submit-with-profile', 'play-production'], /Invalid EAS submit profile: play-production/],
+        [['build', '--platform', 'android', '--profile', 'missing'], /Invalid EAS build profile: missing/],
+    ]) {
+        let handoffs = 0;
+        await assert.rejects(runEas('/eas', args, {
+            ...f, env: {}, verifyPrivacy: async () => assert.fail('Unexpected live check'),
+            run: async () => { handoffs += 1; return 0; },
+        }), message);
+        assert.equal(handoffs, 0);
+    }
+});
+
 test('preview, staging, iOS, help, dry-run, and read-only commands never contact the legal site', async (t) => {
     const [, {runEas}] = await modules;
     const f = fixture(t);
@@ -152,7 +169,7 @@ test('preview, staging, iOS, help, dry-run, and read-only commands never contact
         ['submit', '--platform', 'android', '--profile', 'staging'],
         ['build', '--platform', 'android', '--profile', 'staging'],
         ['build', '--profile', 'production', '--platform', 'ios'],
-        ['submit', '-e', 'play-production', '-p', 'ios'],
+        ['submit', '-e', 'release', '-p', 'ios'],
         ['build', '--help'], ['submit', '-h'], ['build', '--dry-run'], ['submit', '--dry-run'],
         ['build:list'], ['submission:details'], ['update:list'], ['deploy', '--dry-run'],
     ]) {

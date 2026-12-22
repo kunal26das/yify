@@ -18,6 +18,7 @@
 - [x] 3.1 Remove the production AAB verification workflow, its verifier, candidate file and emulator scripts, and `scripts/play-upload.sh`, after confirming no other caller; the root test script no longer lists their tests.
 - [x] 3.2 Remove `release/`, `yarn release`, the console CI job, its tsconfig exclude, and the 1.8.14 OTA workflow and controller; the Dependabot and main CI check lists name "Test locked EAS CLI", every listed name exists in `ci.yml`, and branch protection still requires only the two unchanged checks.
 - [x] 3.3 Remove the `submit:android` scripts and the eas.json submit profiles; eas.json validates against EAS CLI 27.11.0's schema with its build profiles intact.
+- [x] 3.4 Drop the hardcoded `play-production` name from the live privacy preflight; its tests keep a production-track submit profile, auto-submit and inheritance requiring the check through eas.json, and a new test stops the retired name and other unknown profiles before the check and the handoff.
 
 ## 4. Documentation
 
