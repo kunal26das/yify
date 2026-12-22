@@ -10,7 +10,7 @@ test('the input is a labelled searchbox with search keyboard hints', () => {
   const [input] = hosts(view.root, 'TextInput');
   assert.equal(input.props.role, 'searchbox');
   assert.equal(input.props['aria-label'], SEARCH_LABEL);
-  assert.equal(SEARCH_LABEL, 'Search movies, TV shows and people');
+  assert.equal(SEARCH_LABEL, 'Search movies');
   assert.equal(input.props.placeholder, SEARCH_LABEL);
   assert.equal(input.props.inputMode, 'search');
   assert.equal(input.props.enterKeyHint, 'search');

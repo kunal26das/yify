@@ -19,7 +19,7 @@ export interface SearchFieldProps {
   placeholder?: string;
 }
 
-export const SEARCH_LABEL = 'Search movies, TV shows and people';
+export const SEARCH_LABEL = 'Search movies';
 export const SEARCH_SHORTCUT = '/';
 
 const HEIGHT = {appBar: 56, header: 44} as const;
