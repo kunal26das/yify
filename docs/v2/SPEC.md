@@ -2977,8 +2977,8 @@ Conventions used in this part:
 
 | Destination | Job | Root URL | Replaces |
 | --- | --- | --- | --- |
-| Home | Discover something to watch | `/` | `/`, the `/movies` rails, `/shows`, the hero and the footer |
-| Search | Find a title or a person, or browse with filters | `/search` | The search overlay, the `/movies` grid and filter modal, `/shows`, `/browse` |
+| Home | Discover something to watch | `/` | `/`, the `/movies` rails, the hero and the footer |
+| Search | Find a movie, or browse with v1's filters ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 1 and R6) | `/search` | The search overlay, the `/movies` grid and filter modal, `/browse` |
 | Library | What you saved, watched, listed and opened | `/library` | `/watchlist`, `/journal`, `/history`, collections |
 | You | Account, Plus, settings, about | `/you` | `/preferences`, `/upgrade` |
 
