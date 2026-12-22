@@ -11,7 +11,7 @@ export const SITEMAP_CACHE_CONTROL = 'public, max-age=3600, s-maxage=86400, stal
 export const PAGES_PER_SITEMAP = 25;
 export const FETCH_CONCURRENCY = 5;
 export const SITEMAP_FILES: Readonly<Record<SitemapSource, number>> = {movie: 5, tv: 3, person: 2};
-export const STATIC_PATHS: readonly string[] = ['/', '/search', '/plus', '/privacy.html', '/terms.html', '/support.html'];
+export const STATIC_PATHS: readonly string[] = ['/', '/privacy.html', '/terms.html', '/support.html'];
 
 export type SitemapSource = MediaType | 'person';
 export type SitemapName = {kind: 'static'} | {kind: SitemapSource; index: number};

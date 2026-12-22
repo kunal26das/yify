@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {INDEXABLE_HOST, staticMetadata} from '@/core/config/seo';
 import {
   escapeXml,
   pageRange,
@@ -38,17 +39,19 @@ test('the sitemap index lists static, movie-1..5, tv-1..3 and person-1..2 on the
   assert.ok(!xml.includes('<lastmod>'));
 });
 
-test('the static sitemap lists the six indexable static pages', async () => {
+test('the static sitemap lists the four indexable static pages and leaves out the noindex search and plus pages', async () => {
   const response = await sitemapFile(get('/sitemaps/static.xml'), 'static.xml');
   assertSitemapResponse(response);
   assert.deepEqual(locs(await response.text()), [
     'https://yify.expo.app/',
-    'https://yify.expo.app/search',
-    'https://yify.expo.app/plus',
     'https://yify.expo.app/privacy.html',
     'https://yify.expo.app/terms.html',
     'https://yify.expo.app/support.html',
   ]);
+  assert.equal(staticMetadata('home', INDEXABLE_HOST).robots, undefined);
+  for (const page of ['search', 'plus'] as const) {
+    assert.deepEqual(staticMetadata(page, INDEXABLE_HOST).robots, {index: false, follow: true}, page);
+  }
 });
 
 test('catalog sitemaps use canonical slug URLs, de-duplicate pages and omit lastmod', async () => {
