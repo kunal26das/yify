@@ -1,9 +1,9 @@
 {
-  "reactNative": "0.88.1",
+  "reactNative": "0.88.2",
   "sources": [
     {
       "package": "expo",
-      "version": "58.0.26",
+      "version": "58.1.3",
       "file": "ios/Expo/ExpoReactNativeFactory.swift",
       "sha256": "c967602d600c3a331799f1f8669615006c865337d6e9ed4a8c766a38d39d0dcc",
       "upstream": [
@@ -12,7 +12,7 @@
     },
     {
       "package": "expo-modules-core",
-      "version": "58.1.0",
+      "version": "58.2.2",
       "file": "android/src/main/cpp/fabric/AndroidExpoViewComponentDescriptor.cpp",
       "sha256": "43af18848f364124ebd96f7949ae45e2999b54b2ca638af115fca1a40891caf0",
       "upstream": [
@@ -22,7 +22,7 @@
     },
     {
       "package": "expo",
-      "version": "58.0.26",
+      "version": "58.1.3",
       "file": "src/winter/runtime.ts",
       "sha256": "f63e1909e7a6a3c7d222428c268358c7a90402e7bc65fa3ec089eeeefe6ee3fa",
       "upstream": [
@@ -31,9 +31,9 @@
     },
     {
       "package": "@expo/cli",
-      "version": "58.1.21",
+      "version": "58.1.25",
       "file": "build/src/start/server/metro/withMetroMultiPlatform.js",
-      "sha256": "cd7f5cbea24bc57c3358d4302915bf5ed969ff4ff87e39f65bf08c87063e503e",
+      "sha256": "231f4184332a6c64cf71265feabe2da0842cd0b19ba526a72ec4d667c908b3ab",
       "upstream": [
         "https://github.com/expo/expo/pull/48770",
         "https://github.com/expo/expo/pull/49444",
@@ -42,9 +42,9 @@
     },
     {
       "package": "@expo/metro-config",
-      "version": "58.0.23",
+      "version": "58.0.27",
       "file": "build/ExpoMetroConfig.js",
-      "sha256": "724ebf2dbc7c42b8cddbb30a0438b6f5d0f52001967427fff1e9cf0ced9374f1",
+      "sha256": "71c5484732977821532d74cb08d0c88cec311ed7a80fbaecd946413f3b2f39c9",
       "upstream": [
         "https://github.com/expo/expo/pull/48770",
         "https://github.com/expo/expo/pull/48034",
@@ -54,7 +54,7 @@
     },
     {
       "package": "expo-modules-core",
-      "version": "58.1.0",
+      "version": "58.2.2",
       "file": "android/cmake/main.cmake",
       "sha256": "9d1059f17bb8f4133f1478509c0e26f9d7a814b7ef423fe1ceead5d8259e82d4",
       "upstream": [
@@ -63,9 +63,9 @@
     },
     {
       "package": "expo-dev-launcher",
-      "version": "58.0.21",
+      "version": "58.1.1",
       "file": "ios/EXDevLauncherController.m",
-      "sha256": "b734d2bbc864f591c502ba3e6cfd543c8bf938e68ddbb166de2e99e5f16e6b03",
+      "sha256": "09f826a16048a5fe77ccf3ede306e1caee19e89d13278f8b5d8918a0c09abf0e",
       "upstream": [
         "https://github.com/expo/expo/pull/48770",
         "https://github.com/expo/expo/pull/47638",
@@ -75,7 +75,7 @@
     },
     {
       "package": "expo-updates",
-      "version": "58.0.22",
+      "version": "58.0.23",
       "file": "android/proguard-rules.pro",
       "sha256": "6024dfa46d89846921f9ec768eb2a3cc1dc8b0a60fa21976985235a36880f4f5",
       "upstream": [
@@ -84,9 +84,9 @@
     },
     {
       "package": "expo-image",
-      "version": "58.0.18",
+      "version": "58.0.19",
       "file": "android/build.gradle",
-      "sha256": "4b4ff08e2dec3d011dd9e872fa2aa0ebac8b58e5db968e4d6e9efe4e3bf2b3a2",
+      "sha256": "92cde09c4021bb7afd503ee8861aa90cd95fc0a5d58a04f023612cef2d5c8249",
       "upstream": [
         "https://github.com/expo/expo/pull/48770",
         "https://github.com/expo/expo/releases/tag/expo-image%4058.0.13",
@@ -97,9 +97,9 @@
     },
     {
       "package": "@expo/log-box",
-      "version": "58.0.15",
+      "version": "58.0.16",
       "file": "android/build.gradle",
-      "sha256": "ffb873dab2ded52a73f031d90c090591abc1ecd46343716b94f98d1c5572b842",
+      "sha256": "40891e3a11711201910e79657b0b3bb40f10da9352dba61d778b57adb025f82a",
       "upstream": [
         "https://github.com/expo/expo/pull/48770",
         "https://github.com/expo/expo/releases/tag/%40expo%2Flog-box%4058.0.11",
@@ -108,15 +108,16 @@
     },
     {
       "package": "@expo/ui",
-      "version": "58.0.29",
+      "version": "58.2.0",
       "file": "android/build.gradle",
-      "sha256": "859cdd1d5613d25954224e06333cec6b1f22c8eb1a9b23b73d2029c2f825598a",
+      "sha256": "546a840248cf380203473c5d5fd7b4e93c2db914c5bc43794ea8457b9ae6d102",
       "upstream": [
         "https://github.com/expo/expo/pull/48770",
         "https://github.com/expo/expo/releases/tag/%40expo%2Fui%4058.0.14",
         "https://github.com/expo/expo/pull/51426",
         "https://github.com/expo/expo/releases/tag/%40expo%2Fui%4058.0.21",
-        "https://github.com/expo/expo/releases/tag/%40expo%2Fui%4058.0.23"
+        "https://github.com/expo/expo/releases/tag/%40expo%2Fui%4058.0.23",
+        "https://github.com/expo/expo/pull/55620"
       ]
     },
     {
@@ -140,9 +141,9 @@
     },
     {
       "package": "expo-modules-core",
-      "version": "58.1.0",
+      "version": "58.2.2",
       "file": "expo-module-gradle-plugin/build.gradle.kts",
-      "sha256": "3050177d82409e610f64224d15120fec05b155e8573b97a5248c705862e1680f",
+      "sha256": "f34bc5c9254697443b7a4a1cdb1f0acd2e18c380e97aaff730aa1fc22ef35930",
       "upstream": [
         "https://github.com/expo/expo/pull/48770",
         "https://github.com/expo/expo/releases/tag/expo-modules-core%4058.0.20"
@@ -150,7 +151,7 @@
     },
     {
       "package": "expo-dev-launcher",
-      "version": "58.0.21",
+      "version": "58.1.1",
       "file": "expo-dev-launcher-gradle-plugin/build.gradle.kts",
       "sha256": "fa57e74a7179891b599886d21141772b9676bee985bbe46f5b1c7304ae7633ef",
       "upstream": [
@@ -168,7 +169,7 @@
     },
     {
       "package": "expo-modules-core",
-      "version": "58.1.0",
+      "version": "58.2.2",
       "file": "expo-module-gradle-plugin/src/main/kotlin/expo/modules/plugin/ProjectConfiguration.kt",
       "sha256": "d1b49dbb438654e834704480c395be003e1e5279d7b87da1e5726382898f6b31",
       "upstream": [
@@ -178,7 +179,7 @@
     },
     {
       "package": "expo-modules-core",
-      "version": "58.1.0",
+      "version": "58.2.2",
       "file": "expo-module-gradle-plugin/src/main/kotlin/expo/modules/plugin/android/AndroidLibraryExtension.kt",
       "sha256": "a022ab0675f61550b922a49890a7a742e9979c0bf393ef9a63c5ded84237f302",
       "upstream": [
@@ -187,7 +188,7 @@
     },
     {
       "package": "expo-modules-core",
-      "version": "58.1.0",
+      "version": "58.2.2",
       "file": "expo-module-gradle-plugin/src/main/kotlin/expo/modules/plugin/android/MavenPublicationExtension.kt",
       "sha256": "d0c5e89ae02d3753ea301c2f18ad642a0e86d806a9148cfb742c9f7dcbff124d",
       "upstream": [
@@ -196,7 +197,7 @@
     },
     {
       "package": "expo-dev-launcher",
-      "version": "58.0.21",
+      "version": "58.1.1",
       "file": "ios/Headers/RCTCxxBridge+Private.h",
       "sha256": null,
       "upstream": [
@@ -205,7 +206,7 @@
     },
     {
       "package": "expo-dev-launcher",
-      "version": "58.0.21",
+      "version": "58.1.1",
       "file": "ios/EXDevLauncherUtils.swift",
       "sha256": "662e99f9ffe35d555b06838fb42f8f9f7071957b77e0f0d155ae1e2d960fd7cc",
       "upstream": [
@@ -214,7 +215,7 @@
     },
     {
       "package": "expo-dev-launcher",
-      "version": "58.0.21",
+      "version": "58.1.1",
       "file": "ios/Errors/EXDevLauncherErrorManager.swift",
       "sha256": "0dcd083d659c2691500df89b5dfb5a7f764675070e397d9ebb9a205565288ec9",
       "upstream": [
@@ -224,7 +225,7 @@
     },
     {
       "package": "expo-dev-launcher",
-      "version": "58.0.21",
+      "version": "58.1.1",
       "file": "ios/Errors/EXDevLauncherRedBox.h",
       "sha256": null,
       "upstream": [
@@ -233,7 +234,7 @@
     },
     {
       "package": "expo-dev-launcher",
-      "version": "58.0.21",
+      "version": "58.1.1",
       "file": "ios/Errors/EXDevLauncherRedBox.m",
       "sha256": null,
       "upstream": [
@@ -242,7 +243,7 @@
     },
     {
       "package": "expo-dev-launcher",
-      "version": "58.0.21",
+      "version": "58.1.1",
       "file": "ios/Headers/RCTBundleURLProvider+Private.h",
       "sha256": null,
       "upstream": [
@@ -251,7 +252,7 @@
     },
     {
       "package": "expo-dev-launcher",
-      "version": "58.0.21",
+      "version": "58.1.1",
       "file": "ios/ReactNative/EXDevLauncherEarlySetup.m",
       "sha256": null,
       "upstream": [
@@ -260,7 +261,7 @@
     },
     {
       "package": "expo-dev-launcher",
-      "version": "58.0.21",
+      "version": "58.1.1",
       "file": "ios/ReactNative/EXDevLauncherRedBoxInterceptor.swift",
       "sha256": null,
       "upstream": [
@@ -269,7 +270,7 @@
     },
     {
       "package": "expo-dev-launcher",
-      "version": "58.0.21",
+      "version": "58.1.1",
       "file": "ios/Headers/EXDevLauncherRedBoxProtocol.h",
       "sha256": null,
       "upstream": [
@@ -344,7 +345,7 @@
     },
     {
       "package": "expo-dev-launcher",
-      "version": "58.0.21",
+      "version": "58.1.1",
       "file": "expo-dev-launcher.podspec",
       "sha256": "08219da9108ca15ac8ea198cb1073aa2435cfe7565cf1dede66a14e601ca2f67",
       "upstream": [
@@ -353,7 +354,7 @@
     },
     {
       "package": "expo-dev-launcher",
-      "version": "58.0.21",
+      "version": "58.1.1",
       "file": "ios/EXDevLauncherController.h",
       "sha256": "c2cdf641c47544ff58730c4335535a0356c48cc00e748828bf3d782e7cca8e58",
       "upstream": [
@@ -362,7 +363,7 @@
     },
     {
       "package": "expo-dev-launcher",
-      "version": "58.0.21",
+      "version": "58.1.1",
       "file": "ios/ReactDelegateHandler/ExpoDevLauncherReactDelegateHandler.swift",
       "sha256": "f9e30559a84b63d3fbc713350f9bec9b7349804a60a875473dd48c396fe80a1a",
       "upstream": [
@@ -371,7 +372,7 @@
     },
     {
       "package": "expo-dev-launcher",
-      "version": "58.0.21",
+      "version": "58.1.1",
       "file": "ios/Unsafe/RCTPackagerConnection+EXDevLauncherPackagerConnectionInterceptor.h",
       "sha256": null,
       "upstream": [
@@ -380,7 +381,7 @@
     },
     {
       "package": "expo-dev-launcher",
-      "version": "58.0.21",
+      "version": "58.1.1",
       "file": "ios/Unsafe/RCTPackagerConnection+EXDevLauncherPackagerConnectionInterceptor.m",
       "sha256": null,
       "upstream": [
@@ -398,7 +399,7 @@
     },
     {
       "package": "react-native-worklets",
-      "version": "0.14.0",
+      "version": "0.14.2",
       "file": "compatibility.json",
       "sha256": "8bc345ab4c2b51a5e388306c041f167e2cd49e0c0cf9502c571600968687d635",
       "upstream": [
@@ -407,7 +408,7 @@
     },
     {
       "package": "react-native-worklets",
-      "version": "0.14.0",
+      "version": "0.14.2",
       "file": "android/src/main/java/com/swmansion/worklets/runloop/AnimationFrameQueue.kt",
       "sha256": "be595eb53b3b7b8fc8a457c5a36d4d392fa60369b2a439b9f259f1269e3aedf6"
     },
@@ -431,7 +432,7 @@
     },
     {
       "package": "react-native",
-      "version": "0.88.1",
+      "version": "0.88.2",
       "file": "ReactAndroid/src/main/java/com/facebook/react/modules/core/ReactChoreographer.kt",
       "sha256": "ce7223e6c53dea829e873595f7d41e918a8dd906a3d3d250882be0de9f08ebbb",
       "upstream": [
@@ -440,7 +441,7 @@
     },
     {
       "package": "react-native",
-      "version": "0.88.1",
+      "version": "0.88.2",
       "file": "ReactAndroid/src/main/java/com/facebook/react/internal/ChoreographerProvider.kt",
       "sha256": "9180d11e12d5e850a5338185576ead0c57f1ddba3f5c0ab9b4a256b7ff4af765",
       "upstream": [
@@ -449,66 +450,66 @@
     },
     {
       "package": "expo",
-      "version": "58.0.26",
+      "version": "58.1.3",
       "file": "ios/Expo/ExpoAppSceneDelegate.swift",
       "sha256": "a39cfa10500282124e09a96e1ef9c61dfd8c2ac9ef69f3e2bbde959e75074eb6"
     },
     {
       "package": "expo-modules-core",
-      "version": "58.1.0",
+      "version": "58.2.2",
       "file": "android/cmake/common.cmake",
       "sha256": "d77390291455391014aa719b8d58df8b2d3e1fc3bf591e5171579dd30663e65b"
     },
     {
       "package": "expo-modules-core",
-      "version": "58.1.0",
+      "version": "58.2.2",
       "file": "android/cmake/jsi.cmake",
       "sha256": "4a9d5c30945107e8269ecba36336526f53e09217c1bed35d63db18f493866371"
     },
     {
       "package": "expo-modules-core",
-      "version": "58.1.0",
+      "version": "58.2.2",
       "file": "android/cmake/pch-ccache.cmake",
       "sha256": "0ddb6381885e975624228ec57f8b490028e5f83739130a3a6bc2301716d3f555"
     },
     {
       "package": "expo-modules-core",
-      "version": "58.1.0",
+      "version": "58.2.2",
       "file": "android/cmake/tests.cmake",
       "sha256": "eee71356ef185fa8d8116a065b8689693537c6f24b1343cef27ba0b5d3b51ae2"
     },
     {
       "package": "expo-modules-core",
-      "version": "58.1.0",
+      "version": "58.2.2",
       "file": "android/cmake/worklets.cmake",
       "sha256": "238a2a8814c0c39c6738cfdba2fb0c204aac3b0e9cd59a12aeebf0d1474ab41f"
     },
     {
       "package": "expo-modules-core",
-      "version": "58.1.0",
+      "version": "58.2.2",
       "file": "android/src/main/java/expo/modules/kotlin/exception/CodedException.kt",
       "sha256": "09f02eba4d4de7c3231da11b9f055de7d641e99f4f76921a3aaa36fb74658bb5"
     },
     {
       "package": "expo-modules-core",
-      "version": "58.1.0",
+      "version": "58.2.2",
       "file": "android/src/main/java/expo/modules/kotlin/jni/PromiseImpl.kt",
       "sha256": "cc2c738144881b46904eaaebc29e1dc420e74e7ff4f187e0e725c9295b0fb66f"
     },
     {
       "package": "expo-modules-core",
-      "version": "58.1.0",
+      "version": "58.2.2",
       "file": "android/src/main/java/expo/modules/v2/ExpoModulesV2Host.kt",
-      "sha256": "fc00fbabb48df94d462c2d88daa8890de5232cadb808b95bbe52aa8e92d9d15e",
+      "sha256": "1431229b241385f498e629aeb9dee6c1f0048032ebd54e1fb7f51df49f5297c9",
       "upstream": [
         "https://github.com/expo/expo/releases/tag/expo-modules-core%4058.0.20"
       ]
     },
     {
       "package": "expo-modules-core",
-      "version": "58.1.0",
+      "version": "58.2.2",
       "file": "ios/Core/AppContext.swift",
-      "sha256": "e7092736b737788b70d35a420cd4a53378e94146e9096750c3e1083efec185ee",
+      "sha256": "ca52ddf1076d6a0605da7b63b68a0a8e813782ef01f6f516d32e2f2c905223f7",
       "upstream": [
         "https://github.com/expo/expo/pull/51368",
         "https://github.com/expo/expo/pull/51728",
@@ -518,9 +519,9 @@
     },
     {
       "package": "expo-modules-core",
-      "version": "58.1.0",
+      "version": "58.2.2",
       "file": "ios/Core/Views/SwiftUI/SwiftUIHostingView.swift",
-      "sha256": "c7a5ef38d036186e83ead076dff53f1d94a4ef84ae032d986f2315961de8f9cf",
+      "sha256": "79c2c2fcd0331f2fb1f8faadd9416d5b27b481e099572b51d50b760912f9acae",
       "upstream": [
         "https://github.com/expo/expo/pull/51420",
         "https://github.com/expo/expo/releases/tag/expo-modules-core%4058.0.26"
@@ -528,9 +529,9 @@
     },
     {
       "package": "expo-modules-core",
-      "version": "58.1.0",
+      "version": "58.2.2",
       "file": "android/build.gradle",
-      "sha256": "d2f302bb1b151b2fffcb363d7f34a62378bdd3ca3c3a17415d5741fcbbd22641",
+      "sha256": "8d33d83c791134f551a196101aee3400340b4522402d2d2d5f12cc0be30e686b",
       "upstream": [
         "https://github.com/expo/expo/releases/tag/expo-modules-core%4058.0.14",
         "https://github.com/expo/expo/releases/tag/expo-modules-core%4058.0.20",
@@ -540,9 +541,9 @@
     },
     {
       "package": "expo",
-      "version": "58.0.26",
+      "version": "58.1.3",
       "file": "bundledNativeModules.json",
-      "sha256": "d59e10fa356b16f3fcc740e8f21b0fba7f6783bc8e6297f490ea40a740c07f86",
+      "sha256": "d7a9595905f82812256f0e36801b6cecf1a1dc37d705e99ecfc1ef2f2cd04f62",
       "upstream": [
         "https://github.com/expo/expo/releases/tag/expo%4058.0.6",
         "https://github.com/expo/expo/releases/tag/expo%4058.0.12",
@@ -552,49 +553,49 @@
     },
     {
       "package": "@expo/ui",
-      "version": "58.0.29",
+      "version": "58.2.0",
       "file": "android/src/main/java/expo/modules/ui/DatePickerView.kt",
-      "sha256": "e77a53075b387dfeda01b9809ed15ad66c6074cfc29ba3bbd05140afeef06909",
+      "sha256": "cd6bcc5c23244e2a8130a05edcddb97ac89062e087bf3005fc874cfd7abd3664",
       "upstream": [
         "https://github.com/expo/expo/pull/51426"
       ]
     },
     {
       "package": "@expo/ui",
-      "version": "58.0.29",
+      "version": "58.2.0",
       "file": "ios/ArrangementViewView.swift",
       "sha256": "dbf560e837eec7ef2860df5d4dae932c3a10ae193526a2da4b4f0be838d8a26d"
     },
     {
       "package": "@expo/ui",
-      "version": "58.0.29",
+      "version": "58.2.0",
       "file": "ios/ExpoUIModule.swift",
       "sha256": "c5c872cb159afa181d1be0cff72c1501f05d7959c7547863eef0815b8834aa2d"
     },
     {
       "package": "@expo/ui",
-      "version": "58.0.29",
+      "version": "58.2.0",
       "file": "ios/Modifiers/ArrangementModifiers.swift",
       "sha256": "7a9b811792402a4130010f8fc3d3dc81de0e3549e2caafdb5b675270a77c277a"
     },
     {
       "package": "@expo/ui",
-      "version": "58.0.29",
+      "version": "58.2.0",
       "file": "ios/Modifiers/HingeObservationModifiers.swift",
       "sha256": "ed39b754fc61b6be78bb55e6ed3d66d3a64c4834712cbea31d2f1a51d713f44a"
     },
     {
       "package": "@expo/ui",
-      "version": "58.0.29",
+      "version": "58.2.0",
       "file": "ios/Modifiers/ViewModifierRegistry.swift",
-      "sha256": "4cb49138695127b562e79727299068b0652172ba50d0752e35e281a6a4cd914b",
+      "sha256": "e0b5855ae893c4629bcffe9154927f58e69b34b9b91687971f6d676722392a68",
       "upstream": [
         "https://github.com/expo/expo/releases/tag/%40expo%2Fui%4058.0.23"
       ]
     },
     {
       "package": "expo",
-      "version": "58.0.26",
+      "version": "58.1.3",
       "file": "src/winter/setupReactNativeEnvironment.ts",
       "sha256": "b63ad0ca1d9fb19c09ed88f07ddcf136b1e0099188987141c7a74375640023fe",
       "upstream": [
@@ -603,7 +604,7 @@
     },
     {
       "package": "expo",
-      "version": "58.0.26",
+      "version": "58.1.3",
       "file": "src/winter/runtime.native.ts",
       "sha256": "c5c4cf20bae6bc0dae0c0432511eebee871f1ae0742cfffa26e7e8a9230d3e87",
       "upstream": [
@@ -612,7 +613,7 @@
     },
     {
       "package": "react-native",
-      "version": "0.88.1",
+      "version": "0.88.2",
       "file": "src/setup-env.js",
       "sha256": "f94d5aa7f137425574da86025e97451ea1e5e885626dda2719cba51fc32a5aef",
       "upstream": [
@@ -622,7 +623,7 @@
     },
     {
       "package": "expo-modules-jsi",
-      "version": "58.0.23",
+      "version": "58.0.24",
       "file": "apple/Sources/ExpoModulesJSI/Runtime/JavaScriptRuntime.swift",
       "sha256": "43c32ac85f7a83e68fdc53f360e89898a0cc1c425d3d333f7164dee80e57d03f",
       "upstream": [
@@ -636,19 +637,19 @@
     },
     {
       "package": "expo-modules-core",
-      "version": "58.1.0",
+      "version": "58.2.2",
       "file": "android/src/main/cpp/worklets/Serializable.h",
       "sha256": "dd7412f7459f2ddbd0f79042d94c6b47b6e9d315bab30b2119f272b83a8e6145"
     },
     {
       "package": "expo-modules-core",
-      "version": "58.1.0",
+      "version": "58.2.2",
       "file": "android/src/main/cpp/worklets/Worklet.cpp",
       "sha256": "21a60055f43700789ffdce7dd53f0f8ba5a974c4b804ca566d9358eda2aa465a"
     },
     {
       "package": "expo-modules-core",
-      "version": "58.1.0",
+      "version": "58.2.2",
       "file": "common/cpp/JSI/JSIUtils.cpp",
       "sha256": "c02d5350598974d3117984eeb6c1f20fdb49538cd9550bc876a94cd5e61c9b89",
       "upstream": [
@@ -657,7 +658,7 @@
     },
     {
       "package": "expo-modules-core",
-      "version": "58.1.0",
+      "version": "58.2.2",
       "file": "ios/WorkletsAdapter/ExpoWorkletsBridgeProvider.mm",
       "sha256": "e24458d4507ccbc3b2f866b6248d416c8ce95fb808abf2d10cc2ac9ea3d74980"
     },
@@ -675,57 +676,57 @@
     },
     {
       "package": "@expo/ui",
-      "version": "58.0.29",
+      "version": "58.2.0",
       "file": "ios/HostView.swift",
-      "sha256": "8694ad224b490533622be5137429a5267d4d7f985cafee4f6fdc745600bb4fa8",
+      "sha256": "6650d57762f7e5aeb47ba6a49713016095aba96be9a98d128f3f1132f2e0e898",
       "upstream": [
         "https://github.com/expo/expo/releases/tag/%40expo%2Fui%4058.0.23"
       ]
     },
     {
       "package": "expo-router",
-      "version": "58.0.32",
+      "version": "58.1.0",
       "file": "build/fork/useLinking.native.js",
-      "sha256": "ad83defa8d03728987d1f5e5c756eee05acbe82d00b04ab131ec11cdbffb4861"
+      "sha256": "0f6b4c72f697f444b6e159410f77e8568e7db220015810095de26692e7a3adb2"
     },
     {
       "package": "expo-router",
-      "version": "58.0.32",
+      "version": "58.1.0",
       "file": "build/global-state/getNavigationAction.js",
-      "sha256": "520d8892be5f63aa1e0dda746f4bfccf96edff9405853686fe65da6a11a15d70"
+      "sha256": "c02c2acdcb6f95e904d55443031985eb7972f0e526f4bef1e381f2b4cd5f7e8a"
     },
     {
       "package": "expo-router",
-      "version": "58.0.32",
+      "version": "58.1.0",
       "file": "build/global-state/resolveNavigationDestination.js",
-      "sha256": "96d81a57979f10d2f5ed6acfd2fab768bd24e66a31fe2ea44a89db3c63aa9051",
+      "sha256": "5934b5a11d867a965794d270d3ee3b55939d76ee80f22991985d73f2c3cb24aa",
       "upstream": [
         "https://github.com/expo/expo/releases/tag/expo-router%4058.0.26"
       ]
     },
     {
       "package": "expo-router",
-      "version": "58.0.32",
+      "version": "58.1.0",
       "file": "ios/LinkPreview/LinkZoomTransition.swift",
-      "sha256": "e78d4498aac3bf64f569e702315b40207d6c7875d66ce942d88be32dba11602f"
+      "sha256": "72c3aaf331c65dd77af0d8d074ded1c81596c803666ebe75b606bf75e5f0cc28"
     },
     {
       "package": "expo-splash-screen",
-      "version": "58.0.14",
+      "version": "58.0.15",
       "file": "android/src/main/java/expo/modules/splashscreen/SplashScreenManager.kt",
       "sha256": "dcfd1377ab8e9303afbf454a8b7b25bc57dadedd93c50f41b62530a38de51a28"
     },
     {
       "package": "expo-location",
-      "version": "58.0.22",
+      "version": "58.0.24",
       "file": "android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt",
-      "sha256": "81f5b7378157ba01a979020cec464bb2dc7ed228bdd0c6ad6c6a7deb2d637dff"
+      "sha256": "82b367bae1a837bb6ab89969cc91ed09b21647a3e8014a1d78ca39293060ef26"
     },
     {
       "package": "expo-modules-jsi",
-      "version": "58.0.23",
+      "version": "58.0.24",
       "file": "apple/Sources/ExpoModulesJSI/Runtime/JavaScriptRuntimeScheduler.swift",
-      "sha256": "35562913e3fae0dd3a412e63d378369be07785ba5719cd87e60a1dbab8818a37",
+      "sha256": "7013bd42d31bc061bc4cdfe0a2c2f294cf063c0a26aa6c58a13211a63976b931",
       "upstream": [
         "https://github.com/expo/expo/pull/51577",
         "https://github.com/expo/expo/pull/51728",
@@ -735,7 +736,7 @@
     },
     {
       "package": "expo-modules-jsi",
-      "version": "58.0.23",
+      "version": "58.0.24",
       "file": "apple/Sources/ExpoModulesJSI-Cxx/include/RuntimeScheduler.h",
       "sha256": "53d73682371b574152f7bbe069bea2db22f5df7c24d85fc969f1586d1d8da956",
       "upstream": [
@@ -747,7 +748,7 @@
     },
     {
       "package": "expo-modules-jsi",
-      "version": "58.0.23",
+      "version": "58.0.24",
       "file": "apple/Sources/ExpoModulesJSI/Runtime/JavaScriptRuntimeHandle.swift",
       "sha256": "5ea1b979a737ea8a208a7aceb8bd749462c39960aba63b2653ecc517b3fc62a5",
       "upstream": [
@@ -759,7 +760,7 @@
     },
     {
       "package": "expo-modules-jsi",
-      "version": "58.0.23",
+      "version": "58.0.24",
       "file": "apple/Sources/ExpoModulesJSI/Runtime/JavaScriptCallback.swift",
       "sha256": "ff72af16e75bf2640f886c6f566b1f5611225ca3b203d4fa03e02dcf14b8c921",
       "upstream": [
@@ -771,7 +772,7 @@
     },
     {
       "package": "expo-modules-jsi",
-      "version": "58.0.23",
+      "version": "58.0.24",
       "file": "apple/Sources/ExpoModulesJSI/Runtime/Values/JavaScriptPromise.swift",
       "sha256": "10b48d546fc20d0404ac2f7cb870d57234d71250e97f4c1014f06308d57120c3",
       "upstream": [
@@ -783,7 +784,7 @@
     },
     {
       "package": "expo-modules-jsi",
-      "version": "58.0.23",
+      "version": "58.0.24",
       "file": "apple/Sources/ExpoModulesJSI/Runtime/LongLivedObjectCollection.swift",
       "sha256": "bdf65ef1e5a7f02d2210a782c2072722a4da4377189795a44900cec5c86e9be6",
       "upstream": [
@@ -795,7 +796,7 @@
     },
     {
       "package": "expo-modules-jsi",
-      "version": "58.0.23",
+      "version": "58.0.24",
       "file": "apple/Sources/ExpoModulesJSI-Cxx/include/JSIUtils.h",
       "sha256": "9e6f09e94222e97deb23cf85096315b0cc8b2a5a923984bd8153621c33ce0d0c",
       "upstream": [
@@ -808,7 +809,7 @@
     },
     {
       "package": "expo-modules-core",
-      "version": "58.1.0",
+      "version": "58.2.2",
       "file": "ios/Core/Classes/ClassRegistry.swift",
       "sha256": "41a2e23305ef6e4cd624ca27bd39674d3065a6efa4f7247077b0efcfd97cd3f9",
       "upstream": [
@@ -820,7 +821,7 @@
     },
     {
       "package": "expo-modules-core",
-      "version": "58.1.0",
+      "version": "58.2.2",
       "file": "ios/Core/Classes/ClassDefinition.swift",
       "sha256": "8cf1156b8b51f86571b6faf13b6e35e65c409e83b480f5d9c68220c1bcf3bc88",
       "upstream": [
@@ -833,7 +834,7 @@
     },
     {
       "package": "expo-modules-core",
-      "version": "58.1.0",
+      "version": "58.2.2",
       "file": "ios/JS/EXReactSchedulerDispatch.mm",
       "sha256": "7064a16e22f4394046bbe562f54e299ae7741712ed9422e1f37cf9959c373907",
       "upstream": [
@@ -845,7 +846,7 @@
     },
     {
       "package": "expo-modules-core",
-      "version": "58.1.0",
+      "version": "58.2.2",
       "file": "ios/JS/EXReactSchedulerDispatch.h",
       "sha256": "d45f43f23197d7dd1d1415bb32c15ad365410c03dbf2537a398695a7b538302f",
       "upstream": [
@@ -857,7 +858,7 @@
     },
     {
       "package": "expo-modules-core",
-      "version": "58.1.0",
+      "version": "58.2.2",
       "file": "common/cpp/JSI/JSIUtils.h",
       "sha256": "5e9cc1e5c44a591b9e4b0186d28ab80431bdf9659914d414f278a8b784ce75ef",
       "upstream": [

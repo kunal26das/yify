@@ -45,7 +45,8 @@ test('release R8 retains the reflected Expo v2 registry and module implementatio
     assert.equal(resolved.runtimeVersion, pkg.version);
     assert.equal(resolved.android.versionCode, pkg.versionCode);
     assert.ok(read('android/app/build.gradle').includes(`versionCode ${pkg.versionCode}\n        versionName "${pkg.version}"`));
-    assert.ok(read('android/app/src/main/res/values/strings.xml').includes(`name="expo_runtime_version">${pkg.version}<`));
+    assert.match(read('android/app/src/main/res/values/strings.xml'),
+        new RegExp(`<string name="expo_runtime_version"(?: translatable="false")?>${pkg.version.replaceAll('.', '\\.')}</string>`));
     assert.equal(plistString('ios/Yify/Info.plist', 'CFBundleShortVersionString'), pkg.version);
     assert.equal(plistString('ios/Yify/Info.plist', 'CFBundleVersion'), String(pkg.versionCode));
     assert.equal(plistString('ios/Yify/Supporting/Expo.plist', 'EXUpdatesRuntimeVersion'), pkg.version);

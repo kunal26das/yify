@@ -22,9 +22,9 @@
     "react": "19.3.1"
   },
   "devDependencies": {
-    "@types/node": "26.6.6",
-    "@types/react": "19.3.0",
-    "electron": "45.4.1",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "electron": "45.5.0",
     "tsx": "4.23.15",
     "typescript": "7.0.2"
   },
@@ -34,7 +34,9 @@
     "parse-duration": "2.1.11",
     "uuid": "14.0.3",
     "esbuild": "0.28.2",
-    "tar": "7.5.23",
+    "tar": "8.1.9",
+    "ws": "8.23.2",
+    "node-forge": "1.4.5",
     "joi": "18.3.2",
     "yaml": "2.9.1",
     "ajv": "8.20.0",
@@ -45,6 +47,9 @@
     "**/@expo/config-plugins/glob": "14.0.6",
     "**/@expo/config/glob": "14.0.6",
     "**/sucrase/glob": "14.0.6",
-    "**/@oclif/core/minimatch": "11.0.9"
+    "**/@oclif/core/minimatch": "11.0.13",
+    "**/mv/rimraf/glob": "15.0.5",
+    "**/@expo/eas-json/semver": "7.8.6",
+    "**/eas-cli/semver": "7.8.6"
   }
 }

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "reactNativeFirebase": "27.1.1",
-  "firebaseJavaScript": "13.1.0",
-  "androidBom": "35.0.2",
+  "reactNativeFirebase": "27.2.0",
+  "firebaseJavaScript": "13.3.0",
+  "androidBom": "35.2.0",
   "appleSdk": "13.1.1",
   "kotlin": "2.4.20",
   "androidMinSdk": 24,
