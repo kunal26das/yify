@@ -210,7 +210,7 @@ These notes amend `docs/v2/SPEC.md`. Where they disagree with the spec, these no
 - **React Native stays 0.88.2**, which Expo still recommends. `expo.install.exclude` keeps its eight entries: with it emptied, the check flags exactly those eight. react-native-worklets 0.14.0 is now measured against 0.13.3 instead of 0.13.0.
 - **Native:**
   - A clean `npx expo prebuild --platform android --clean --no-install` with JDK 17 changed nothing in `android/`.
-  - On Android only version strings move, in the expo, expo-modules-core and expo-updates `build.gradle` files. expo-modules-core 58.2.3 otherwise changes iOS sources and prebuilt archives that `buildFromSource` never uses.
+  - On Android only version strings move, in the expo, expo-modules-core, expo-updates and expo-router `build.gradle` files. expo-modules-core 58.2.3 otherwise changes iOS sources and its prebuilt Android archives, which `buildFromSource` never uses.
   - `./gradlew :app:assembleDebug -PreactNativeArchitectures=arm64-v8a` with JDK 17 passed: 2.0.0 (116), and the DEX keeps the desugared `j$/nio/file/Path` classes.
   - `version` 2.0.0 and versionCode 116 stay. The deferred API 25 cold-launch check (P9, before release step d) now covers Kit 3.2.
 - **Upstream changes worth knowing** (package diffs and changelogs):
@@ -223,7 +223,7 @@ These notes amend `docs/v2/SPEC.md`. Where they disagree with the spec, these no
 - **expo-router 58.1.1 did not touch P8-a's targets.**
   - `build/hooks/useLoaderData.js` (SHA-256 `fb9e87496b86a7250a828fa51b5cf5496d9dba2da3cddd0086fe0c2e041d2648`) and `build/loaders/resolveLoaderPath.js` (`607db5e43c241061353f8f09de660e5123468be68f7b3010408ba9527bce19ba`) are byte-identical to 58.1.0, with the digests Kit 3 recorded.
   - `build/loaders/utils.js`, `build/getRoutesCore.js`, `build/matchers.js` and `build/Route.js` are unchanged as well. 58.1.1 changes only `build/link/Link.js`, type declarations and the Android version.
-- **Server side:** expo-server 58.1.2 changes only its Node HTTP adapter, so the server still keys loader data by the concrete group, and the patch is still needed.
+- **Server side:** expo-server 58.1.2 changes only its Node HTTP adapter (`build/*/vendor/http.*`), and `@expo/router-server` 58.0.28 changes only a type declaration. The server still keys loader data by `resolveLoaderContextKey(route.page, params)`, the concrete group, so the patch is still needed.
 - **P8's entry:** P8's patch applied to the 58.1.1 `resolveLoaderPath.js` gives its recorded `after` digest (`9e2ef2dc3c900ed0084304e7c03f8bde2ae4befdc5bdcd899a847df5b58ea3b0`). At the P8 merge step its single manifest entry moves `version` to `58.1.1` and keeps both digests. The postinstall guard rejects an entry that names 58.1.0.
 
 ### Kit 3.2: auto Sheet hydration fix
