@@ -10,6 +10,7 @@ import type {
   ShowSeasonSummary,
   ShowSummary,
 } from '@/core/domain/catalog';
+import type {TitleArtwork} from '@/core/domain/api';
 import {genreForName} from '@/core/domain/catalog';
 import {MAX_TITLE_ID} from '@/core/domain/keys';
 import {slugify} from '@/core/domain/slug';
@@ -172,6 +173,13 @@ export function showSummary(show: Show): ShowSummary | null {
     updatedAt: projected.updatedAt,
     thumbnailPath: projected.thumbnailUrl ?? null,
   };
+}
+
+export function showWithArtwork(show: ShowSummary, artwork: TitleArtwork): ShowSummary {
+  const thumbnailPath = artwork.posterPath ?? artwork.backdropPath;
+  if (thumbnailPath === null) return show;
+  const title = artwork.title || show.title;
+  return {...show, title, slug: slugify(title), thumbnailPath};
 }
 
 export function showSummaries(shows: readonly Show[]): ShowSummary[] {

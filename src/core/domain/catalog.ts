@@ -132,6 +132,8 @@ export type CatalogRailId = MovieRailId | 'latest-episodes';
 export type GenreRailId = `genre-${CatalogGenre}`;
 
 export const GENRE_RAIL_SIZE = 20;
+export const MIN_SHELF_MOVIES = 5;
+export const MAX_SHELF_PAGES = 5;
 
 export function genreForName(name: string): CatalogGenre | null {
   const value = name.trim().toLowerCase();
