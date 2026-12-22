@@ -64,3 +64,20 @@ test('web proxy urls stay on the same origin', () => {
   const web = kit.load('src/core/ui/images.ts', {'./imageHost': imageHost, './media/imageOrigin': kit.load('src/core/ui/media/imageOrigin.web.ts')});
   assert.equal(web.imageUrl('/abcdefghijk.jpg', 'w780', 'proxy'), '/api/v2/img/w780/abcdefghijk.jpg');
 });
+
+test('image urls: safe absolute https artwork passes unchanged in either mode, and unsafe URLs give no image', () => {
+  const {images} = setup();
+  const cover = 'https://images.filmhost.net/assets/images/movies/the_matrix_1999/medium-cover.jpg';
+  assert.equal(images.imageUrl(cover, 'w342', 'direct'), cover);
+  assert.equal(images.imageUrl(cover, 'w92', 'proxy'), cover);
+  for (const url of [
+    'http://images.filmhost.net/assets/medium-cover.jpg',
+    'javascript:alert(1)//x.jpg',
+    'https://user:secret@images.filmhost.net/x.jpg',
+    'https://images.filmhost.net:8443/x.jpg',
+    `${cover}?w=342`,
+    'https://images.filmhost.net/poster.svg',
+  ]) {
+    assert.equal(images.imageUrl(url, 'w342', 'direct'), null, url);
+  }
+});

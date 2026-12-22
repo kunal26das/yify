@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const {test} = require('node:test');
-const {React, act, createKit, findByProp, hosts, render, texts} = require('../testing/kit.cjs');
+const {React, act, createKit, findByProp, hosts, render, spy, texts} = require('../testing/kit.cjs');
 
 test('artwork loads the TMDB size, keeps its aspect ratio and draws the hairline', () => {
   const kit = createKit();
@@ -33,4 +33,27 @@ test('decorative artwork is hidden, and a failed load shows the fallback title',
   assert.deepEqual(texts(view.root), ['The Matrix']);
   const missing = render(React.createElement(Artwork, {kind: 'poster', path: null, size: 'w342', width: 100, alt: 'Poster', fallbackLabel: 'Old Title'}));
   assert.deepEqual(texts(missing.root), ['Old Title']);
+});
+
+test('absolute catalog artwork loads as given and never counts toward the TMDB image host switch', () => {
+  const kit = createKit();
+  const host = {useImageHostMode: () => 'direct', reportImageLoad: spy(), reportImageError: spy()};
+  const {Artwork} = kit.load('src/core/ui/components/Artwork.tsx', {'../imageHost': host});
+  const cover = 'https://images.filmhost.net/assets/images/movies/the_matrix_1999/medium-cover.jpg';
+  const view = render(React.createElement(Artwork, {kind: 'poster', path: cover, size: 'w342', width: 120, alt: 'Poster for The Matrix', fallbackLabel: 'The Matrix'}));
+  const [image] = hosts(view.root, 'ExpoImage');
+  assert.equal(image.props.source.uri, cover);
+  assert.equal(image.props.recyclingKey, cover);
+  assert.equal(image.props.onLoad, undefined);
+  act(() => image.props.onError({error: 'boom'}));
+  assert.deepEqual(texts(view.root), ['The Matrix']);
+  const tmdb = render(React.createElement(Artwork, {kind: 'poster', path: '/abcdefghijk.jpg', size: 'w342', width: 120, alt: 'Poster'}));
+  const [tmdbImage] = hosts(tmdb.root, 'ExpoImage');
+  tmdbImage.props.onLoad();
+  act(() => tmdbImage.props.onError({error: 'boom'}));
+  assert.equal(host.reportImageLoad.calls.length, 1);
+  assert.equal(host.reportImageError.calls.length, 1);
+  const unsafe = render(React.createElement(Artwork, {kind: 'poster', path: 'http://images.filmhost.net/x.jpg', size: 'w342', width: 120, alt: 'Poster', fallbackLabel: 'Plain'}));
+  assert.equal(hosts(unsafe.root, 'ExpoImage').length, 0);
+  assert.deepEqual(texts(unsafe.root), ['Plain']);
 });
