@@ -24,7 +24,7 @@ import policy from '../policy/bannedStrings.cjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const FIXTURES = join(ROOT, 'src/server/fixtures/v2/');
-const CATALOG_FIXTURE_DIRS = ['src/server/sources/fixtures', 'tests/contracts/v1-goldens'];
+const CATALOG_FIXTURE_DIRS = ['src/server/sources/fixtures', 'src/server/v2catalog/snapshots', 'tests/contracts/v1-goldens'];
 const KB = 1024;
 
 const EXPECTED = [
@@ -158,11 +158,28 @@ test('fixtures carry no banned strings, upstream hosts or credentials', () => {
   }
 });
 
-test('the catalog recordings and v1 goldens may name their upstreams but carry no credential, magnet link or info hash', () => {
+test('the catalog recordings, loader snapshots and v1 goldens may name their upstreams but carry no credential, magnet link or info hash', () => {
   const files = CATALOG_FIXTURE_DIRS.flatMap((directory) => readdirSync(join(ROOT, directory)).filter((name) => name.endsWith('.json')).map((name) => `${directory}/${name}`)).sort();
   assert.deepEqual(files, [
     'src/server/sources/fixtures/loaderRecordings.json',
     'src/server/sources/fixtures/recordings.json',
+    'src/server/v2catalog/snapshots/anime.all.json',
+    'src/server/v2catalog/snapshots/anime.search.json',
+    'src/server/v2catalog/snapshots/discover.default.json',
+    'src/server/v2catalog/snapshots/discover.filtered.json',
+    'src/server/v2catalog/snapshots/discover.genre-sci-fi.json',
+    'src/server/v2catalog/snapshots/home.json',
+    'src/server/v2catalog/snapshots/releases.movie.38698.json',
+    'src/server/v2catalog/snapshots/search.empty.json',
+    'src/server/v2catalog/snapshots/search.imdb.json',
+    'src/server/v2catalog/snapshots/search.text.json',
+    'src/server/v2catalog/snapshots/season.tv.910001.0.json',
+    'src/server/v2catalog/snapshots/season.tv.910001.2.json',
+    'src/server/v2catalog/snapshots/show.tv.9100001.json',
+    'src/server/v2catalog/snapshots/show.tv.910001.json',
+    'src/server/v2catalog/snapshots/shows.1.json',
+    'src/server/v2catalog/snapshots/shows.2.json',
+    'src/server/v2catalog/snapshots/title.movie.38698.json',
     'tests/contracts/v1-goldens/goldens.json',
   ]);
   const checks = [/magnet:/i, /urn:btih:/i, /\b(?!0{40}\b)[0-9a-f]{40}\b/i, /api\.themoviedb\.org/i, /api_key/i, /\b[0-9a-f]{32}\b/i, /\beyJ[A-Za-z0-9_-]{10,}/, /bearer\s+[A-Za-z0-9._~+/-]{8,}/i];
