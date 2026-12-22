@@ -3,13 +3,15 @@ const {test} = require('node:test');
 const TestRenderer = require('react-test-renderer');
 const {React, act, createKit, findByProp, hosts, spy, texts} = require('../../../core/ui/testing/kit.cjs');
 const SEARCH = require('../../../server/fixtures/v2/search.json');
-const DISCOVER = require('../../../server/fixtures/v2/discover.movie.json');
-const GENRES = require('../../../server/fixtures/v2/genres.json');
-const HOME = require('../../../server/fixtures/v2/home.US.json');
+const LISTS = require('../../../server/fixtures/v2/lists.json');
 
 const RECENT_KEY = 'v2.search.recent';
-const HOME_KEY = ['v2', 'home', 'US'];
-const GENRES_KEY = ['v2', 'genres'];
+const MATRIX = SEARCH['page=1&limit=50&query_term=matrix&sort_by=date_added&order_by=desc'].results;
+const BY_CODE = SEARCH['page=1&limit=50&query_term=tt10838180&sort_by=date_added&order_by=desc'].results;
+const LATEST = LISTS['page=1&limit=50&sort_by=date_added&order_by=desc'].results;
+const DEFAULT_FILTERS = {genre: null, quality: null, minimumRating: 0, sort: 'date_added', order: 'desc'};
+const FILTER_PARAMS = {genre: 'action', quality: '2160p', rating: '7', sort: 'like_count', order: 'asc'};
+const FILTER_KEY = {genre: 'action', quality: '2160p', rating: 7, sort: 'like_count', order: 'asc'};
 
 function view(data, extra = {}) {
   return {
@@ -30,24 +32,15 @@ function view(data, extra = {}) {
 const LOADING = view(undefined, {fetchStatus: 'fetching'});
 
 function pages(results, total = results.length) {
-  return {pages: [{v: 2, page: 1, totalPages: 1, totalResults: total, results}], pageParams: [1]};
+  return {pages: [{v: 2, page: 1, totalPages: 1, totalResults: total, hasMore: false, results}], pageParams: [1]};
 }
 
-function matching(q, type = 'all') {
-  const needle = q.toLowerCase();
-  return SEARCH.results.filter((result) => {
-    const kind = type === 'all' || (result.kind === 'person' ? type === 'person' : result.title.type === type);
-    const name = result.kind === 'person' ? result.person.name : result.title.title;
-    return kind && name.toLowerCase().includes(needle);
-  });
+function searchKey(q, filters = {}) {
+  return ['v2', 'search', q, filters];
 }
 
-function searchKey(q, type = 'all') {
-  return ['v2', 'search', type, q];
-}
-
-function countText(count) {
-  return count === 1 ? '1 result' : `${count} results`;
+function discoverKey(filters = {}) {
+  return ['v2', 'discover', filters];
 }
 
 const ListFlat = React.forwardRef(function FlatList(props, ref) {
@@ -56,22 +49,6 @@ const ListFlat = React.forwardRef(function FlatList(props, ref) {
   const items = data.map((item, index) => React.createElement(React.Fragment, {key: keyExtractor ? keyExtractor(item, index) : String(index)}, renderItem({item, index, separators: {}})));
   return React.createElement('FlatList', {...props, ref}, part(ListHeaderComponent), data.length === 0 ? part(ListEmptyComponent) : items, part(ListFooterComponent));
 });
-
-function createServices(initial) {
-  let current = initial;
-  const listeners = new Set();
-  return {
-    get: () => current,
-    set(next) {
-      current = next;
-      for (const listener of [...listeners]) listener();
-    },
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  };
-}
 
 function createQueries() {
   let version = 0;
@@ -261,10 +238,8 @@ function setup(t, options = {}) {
   const tabs = createTabs();
   const navigation = {setParams: spy((update) => route.merge(update)), getParent: () => tabs};
   const queries = createQueries();
-  queries.set(HOME_KEY, view(HOME));
-  queries.set(GENRES_KEY, view(GENRES.genres));
   for (const [key, response] of options.queries ?? []) queries.set(key, response);
-  const services = createServices(options.services ?? []);
+  const browseDefaults = options.browseDefaults ?? DEFAULT_FILTERS;
   const track = spy();
   const openMedia = spy();
   const showSnackbar = spy();
@@ -286,9 +261,7 @@ function setup(t, options = {}) {
     '@/core/platform/telemetry/events': {track, contentId: (type, id) => `${type}:${id}`},
     '@/core/ui/components/SnackbarHost': {showSnackbar, useUndoSnackbar: () => showUndo},
     '@/features/title/public/useOpenMedia': {useOpenMedia: () => openMedia},
-    '@/features/settings/public/region': {useEffectiveRegion: () => 'US'},
-    '@/features/settings/public/streaming': {useMyServices: () => React.useSyncExternalStore(services.subscribe, services.get)},
-    '@/features/settings/public/ServicesPickerSheet': {ServicesPickerSheet: (props) => React.createElement('ServicesPickerSheet', props)},
+    '@/features/settings/public/preferences': {getPreferences: () => ({browseDefaults})},
     '@/features/library/public/diary': {useDiary: (select) => select([])},
     '../headerQuery': headerQuery,
     ...(options.web ? {
@@ -306,7 +279,6 @@ function setup(t, options = {}) {
     tabs,
     navigation,
     queries,
-    services,
     track,
     openMedia,
     showSnackbar,
@@ -365,200 +337,116 @@ function sheetOptions(root) {
   return findByProp(sheet, 'role', 'checkbox').map((node) => ({label: texts(node)[0], checked: node.props['aria-checked']}));
 }
 
-function appBarActions(root) {
-  const [bar] = root.findAll((node) => node.type === 'View' && node.props.dataSet !== undefined && 'topAppBar' in node.props.dataSet);
-  return hosts(bar, 'Pressable').map((node) => node.props['aria-label']).filter((label) => label !== undefined && label !== 'Clear search');
-}
-
 function rowNames(root) {
   const [list] = hosts(root, 'FlatList');
-  return list.props.data.map((result) => (result.kind === 'title' ? result.title.title : result.person.name));
+  return list.props.data.map((item) => item.title.title);
 }
 
-test('start mode shows recent searches and trending this week, with no chips and no list query', (t) => {
-  const s = setup(t, {recent: ['Dune', 'heat']});
+function choose(root, chip, option) {
+  tap(root, chip);
+  const [sheet] = hosts(root, 'Modal').filter((node) => node.props.visible);
+  const match = findByProp(sheet, 'role', 'checkbox').find((node) => texts(node)[0] === option);
+  assert.ok(match, `no option ${option}`);
+  act(() => match.props.onPress({}));
+}
+
+test('a plain visit browses the catalog with v1 defaults under five filter chips and recent searches', (t) => {
+  const s = setup(t, {recent: ['Dune', 'heat'], queries: [[discoverKey(), view(pages(LATEST))]]});
   const shown = texts(s.root);
   assert.ok(shown.includes('Recent searches'));
   assert.ok(shown.includes('Clear all'));
   assert.ok(shown.includes('Dune') && shown.includes('heat'));
-  assert.ok(shown.includes('Trending this week'));
-  const trending = HOME.rails.find((rail) => rail.id === 'trending').items.slice(0, 10);
-  for (const title of trending) assert.ok(shown.includes(title.title), title.title);
-  assert.equal(filterBar(s.root), null);
-  assert.deepEqual(appBarActions(s.root), []);
-  assert.deepEqual(s.queries.listKeys(), []);
+  assert.deepEqual(chipNames(s.root), ['Genre: any', 'Quality: any', 'Rating: any', 'Sort: default', 'Order: any']);
+  assert.deepEqual([...new Set(s.queries.listKeys())], [JSON.stringify(discoverKey())]);
+  assert.deepEqual(rowNames(s.root), LATEST.map((title) => title.title));
   assert.equal(s.writes().length, 0);
 });
 
-test('/search?q=dune shows the unfiltered search results and offers only Type', (t) => {
-  const dune = matching('dune');
-  const s = setup(t, {params: {q: 'dune'}, queries: [[searchKey('dune'), view(pages(dune))]]});
-  assert.deepEqual([...new Set(s.queries.listKeys())], [JSON.stringify(searchKey('dune'))]);
-  assert.deepEqual(rowNames(s.root), ['Dune', 'Dune: Part Two']);
-  assert.deepEqual(chipNames(s.root), ['Type: any']);
-  assert.deepEqual(appBarActions(s.root), []);
-  assert.equal(s.field().props.value, 'dune');
+test('/search?q=matrix searches movies with the same chips and tracks one movie search', (t) => {
+  const s = setup(t, {params: {q: 'matrix'}, recent: ['heat'], queries: [[searchKey('matrix'), view(pages(MATRIX))]]});
+  assert.deepEqual([...new Set(s.queries.listKeys())], [JSON.stringify(searchKey('matrix'))]);
+  assert.deepEqual(rowNames(s.root), ['Matrix: Generation', 'The Matrix Resurrections', 'The Living Matrix', 'A Glitch in the Matrix']);
+  assert.deepEqual(chipNames(s.root), ['Genre: any', 'Quality: any', 'Rating: any', 'Sort: default', 'Order: any']);
+  assert.equal(texts(s.root).includes('Recent searches'), false);
+  assert.equal(s.field().props.value, 'matrix');
+  assert.deepEqual(s.track.calls.map(([event]) => event), [{name: 'search', params: {query_length: 6, result_count: 4, scope: 'movie', has_filters: 0}}]);
 });
 
-test('with a query, dormant filters in the URL are ignored and only Type is offered', (t) => {
-  const s = setup(t, {
-    params: {q: 'dune', type: 'movie', genres: '878', rating_min: '7', sort: 'rating'},
-    queries: [[searchKey('dune', 'movie'), view(pages(matching('dune', 'movie')))]],
-  });
-  assert.deepEqual([...new Set(s.queries.listKeys())], [JSON.stringify(searchKey('dune', 'movie'))]);
-  assert.deepEqual(chipNames(s.root), ['Type: Movies']);
-  assert.deepEqual(appBarActions(s.root), []);
-  assert.equal(hosts(s.root, 'FlatList').length, 1);
+test('an IMDb code searches the catalog by code', (t) => {
+  const s = setup(t, {params: {q: 'tt10838180'}, queries: [[searchKey('tt10838180'), view(pages(BY_CODE))]]});
+  assert.deepEqual([...new Set(s.queries.listKeys())], [JSON.stringify(searchKey('tt10838180'))]);
+  assert.deepEqual(rowNames(s.root), ['The Matrix Resurrections']);
 });
 
-test('a one-character query keeps the start content under the Type chip and requests nothing', (t) => {
-  const s = setup(t, {params: {q: 'd'}, recent: ['Dune']});
-  assert.deepEqual(chipNames(s.root), ['Type: any']);
-  assert.ok(texts(s.root).includes('Trending this week'));
-  assert.ok(texts(s.root).includes('Recent searches'));
-  assert.deepEqual(s.queries.listKeys(), []);
+test('a one-character query keeps browsing and searches nothing', (t) => {
+  const s = setup(t, {params: {q: 'm'}, recent: ['Dune']});
+  assert.deepEqual([...new Set(s.queries.listKeys())], [JSON.stringify(discoverKey())]);
+  assert.equal(texts(s.root).includes('Recent searches'), false);
 });
 
-test('browse mode offers Type, Genre, Year, Rating and On my services, with Sort in the app bar on compact', (t) => {
-  const s = setup(t, {params: {type: 'movie'}, queries: [[['v2', 'discover', {type: 'movie'}], view(pages(DISCOVER.results))]]});
-  assert.deepEqual(chipNames(s.root), ['Type: Movies', 'Genre: any', 'Year: any', 'Rating: any', 'On my services']);
-  assert.deepEqual(appBarActions(s.root), ['Sort results, currently Most popular']);
-  assert.deepEqual([...new Set(s.queries.listKeys())], [JSON.stringify(['v2', 'discover', {type: 'movie'}])]);
-});
-
-test('on expanded windows Sort is a chip after the filters and the app bar has no sort action', (t) => {
-  const s = setup(t, {width: 1280, params: {type: 'tv', sort: 'rating', genres: '18'}});
-  assert.deepEqual(chipNames(s.root), ['Type: TV shows', 'Genre: Drama', 'Year: any', 'Rating: any', 'On my services', 'Sort results, currently Highest rated']);
-  assert.deepEqual(appBarActions(s.root), []);
-  assert.deepEqual([...new Set(s.queries.listKeys())], [JSON.stringify(['v2', 'discover', {type: 'tv', genres: [18], sort: 'rating'}])]);
-});
-
-test('active filters show as selected chips and two or more add Clear filters', (t) => {
-  const s = setup(t, {params: {type: 'movie', genres: '878'}});
-  assert.deepEqual(chipNames(s.root), ['Type: Movies', 'Genre: Science Fiction', 'Year: any', 'Rating: any', 'On my services']);
-  s.run(() => s.route.replace({type: 'movie', genres: '878', rating_min: '7'}));
-  assert.deepEqual(chipNames(s.root), ['Type: Movies', 'Genre: Science Fiction', 'Year: any', 'Rating: 7+', 'On my services', 'Clear filters']);
+test('URL filters become one catalog query, show on their chips, and two or more add Clear filters', (t) => {
+  const s = setup(t, {params: FILTER_PARAMS});
+  assert.deepEqual([...new Set(s.queries.listKeys())], [JSON.stringify(discoverKey(FILTER_KEY))]);
+  assert.deepEqual(chipNames(s.root), ['Genre: Action', 'Quality: 2160p', 'Rating: 7+', 'Sort: Likes', 'Order: Ascending', 'Clear filters']);
   tap(s.root, 'Clear filters');
-  assert.deepEqual(s.lastWrite(), {
-    q: undefined, type: 'movie', genres: undefined, providers: undefined, monetization: undefined, sort: undefined,
-    year_from: undefined, year_to: undefined, rating_min: undefined, lang: undefined,
-  });
-  assert.deepEqual(chipNames(s.root), ['Type: Movies', 'Genre: any', 'Year: any', 'Rating: any', 'On my services']);
+  assert.deepEqual(s.lastWrite(), {q: undefined, genre: undefined, quality: undefined, rating: undefined, sort: undefined, order: undefined});
+  const searching = setup(t, {params: {q: 'matrix', ...FILTER_PARAMS}});
+  assert.deepEqual([...new Set(searching.queries.listKeys())], [JSON.stringify(searchKey('matrix', FILTER_KEY))]);
+  const single = setup(t, {params: {genre: 'western'}});
+  assert.deepEqual(chipNames(single.root), ['Genre: Western', 'Quality: any', 'Rating: any', 'Sort: default', 'Order: any']);
 });
 
-test('switching Type to People clears the other filters with a short snackbar', (t) => {
-  const s = setup(t, {params: {type: 'movie', genres: '878', year_from: '1990', year_to: '1999', sort: 'rating'}});
-  tap(s.root, 'Type: Movies');
-  assert.deepEqual(openSheets(s.root), ['Type']);
-  assert.deepEqual(sheetOptions(s.root), [
-    {label: 'All', checked: false}, {label: 'Movies', checked: true}, {label: 'TV shows', checked: false}, {label: 'People', checked: false},
-  ]);
-  tap(s.root, 'People');
-  assert.deepEqual(s.lastWrite(), {
-    q: undefined, type: 'person', genres: undefined, providers: undefined, monetization: undefined, sort: undefined,
-    year_from: undefined, year_to: undefined, rating_min: undefined, lang: undefined,
-  });
-  assert.deepEqual(s.showSnackbar.calls, [[{message: 'Filters cleared for people search', duration: 'short'}]]);
-  s.tick(1000);
-  assert.deepEqual(openSheets(s.root), []);
-  assert.deepEqual(chipNames(s.root), ['Type: People']);
-  s.run(() => s.route.replace({type: 'movie'}));
-  tap(s.root, 'Type: Movies');
-  tap(s.root, 'People');
-  assert.equal(s.showSnackbar.calls.length, 1);
-});
-
-test('the Type sheet writes only the type: it keeps the query and supported genres, and All keeps browsing with the filters', (t) => {
-  const s = setup(t, {params: {q: 'dune'}});
-  tap(s.root, 'Type: any');
-  tap(s.root, 'TV shows');
-  assert.equal(s.lastWrite().q, 'dune');
-  assert.equal(s.lastWrite().type, 'tv');
-  s.run(() => s.route.replace({type: 'movie', genres: '878'}));
-  tap(s.root, 'Type: Movies');
-  tap(s.root, 'TV shows');
-  assert.equal(s.lastWrite().type, 'tv');
-  assert.equal(s.lastWrite().genres, undefined);
-  s.run(() => s.route.replace({type: 'movie', genres: '16'}));
-  tap(s.root, 'Type: Movies');
-  tap(s.root, 'TV shows');
-  assert.equal(s.lastWrite().genres, '16');
-  tap(s.root, 'Type: TV shows');
-  tap(s.root, 'All');
-  assert.deepEqual(s.route.get(), {genres: '16'});
-  assert.deepEqual(chipNames(s.root), ['Type: Movies', 'Genre: Animation', 'Year: any', 'Rating: any', 'On my services']);
-  s.run(() => s.route.replace({type: 'tv', sort: 'rating'}));
-  tap(s.root, 'Type: TV shows');
-  tap(s.root, 'All');
-  assert.deepEqual(s.route.get(), {sort: 'rating'});
-  assert.equal(filterBar(s.root), null);
-  assert.ok(texts(s.root).includes('Trending this week'));
-  assert.equal(s.showSnackbar.calls.length, 0);
-});
-
-test('the Genre, Year, Rating and Sort sheets write their params and close', (t) => {
-  const s = setup(t, {params: {type: 'movie'}});
+test('each filter sheet offers the v1 choices, writes its parameter and closes', (t) => {
+  const s = setup(t);
   tap(s.root, 'Genre: any');
   assert.deepEqual(openSheets(s.root), ['Genre']);
-  const genres = sheetOptions(s.root).map((option) => option.label);
-  assert.equal(genres[0], 'Any genre');
-  assert.ok(genres.includes('Science Fiction'));
-  assert.equal(genres.includes('Action & Adventure'), false);
-  tap(s.root, 'Science Fiction');
-  assert.equal(s.lastWrite().genres, '878');
+  assert.deepEqual(sheetOptions(s.root).map((option) => option.label), ['All', 'Action', 'Adventure', 'Animation', 'Comedy', 'Crime', 'Documentary', 'Drama', 'Fantasy', 'Horror', 'Mystery', 'Romance', 'Sci-Fi', 'Thriller', 'War', 'Western']);
+  const [sheet] = hosts(s.root, 'Modal').filter((node) => node.props.visible);
+  act(() => findByProp(sheet, 'role', 'checkbox').find((node) => texts(node)[0] === 'Action').props.onPress({}));
+  assert.equal(s.lastWrite().genre, 'action');
   s.tick(1000);
   assert.deepEqual(openSheets(s.root), []);
-
-  tap(s.root, 'Year: any');
-  assert.deepEqual(sheetOptions(s.root).map((option) => option.label), ['Any year', '2020s', '2010s', '2000s', '1990s', '1980s', 'Before 1980', 'Custom range…']);
-  tap(s.root, '1990s');
-  assert.deepEqual([s.lastWrite().year_from, s.lastWrite().year_to], ['1990', '1999']);
-  tap(s.root, 'Year: 1990s');
-  tap(s.root, 'Before 1980');
-  assert.deepEqual([s.lastWrite().year_from, s.lastWrite().year_to], [undefined, '1979']);
-  tap(s.root, 'Year: Before 1980');
-  tap(s.root, 'Custom range…');
-  const [from, to] = hosts(s.root, 'TextInput').filter((node) => node.props.role !== 'searchbox');
-  act(() => from.props.onChangeText('2015'));
-  act(() => to.props.onChangeText('20x10'));
-  tap(s.root, 'Apply');
-  assert.deepEqual([s.lastWrite().year_from, s.lastWrite().year_to], ['2010', '2015']);
-  assert.equal(chipNames(s.root)[2], 'Year: 2010–2015');
+  choose(s.root, 'Quality: any', '2160p');
+  assert.equal(s.lastWrite().quality, '2160p');
   s.tick(1000);
-
-  tap(s.root, 'Rating: any');
-  assert.deepEqual(sheetOptions(s.root).map((option) => option.label), ['Any rating', '5+', '6+', '7+', '8+']);
-  tap(s.root, '7+');
-  assert.equal(s.lastWrite().rating_min, '7');
-
+  choose(s.root, 'Rating: any', '7+');
+  assert.equal(s.lastWrite().rating, '7');
   s.tick(1000);
-  tap(s.root, 'Sort results, currently Most popular');
+  tap(s.root, 'Sort: default');
   assert.deepEqual(openSheets(s.root), ['Sort by']);
-  assert.deepEqual(sheetOptions(s.root).map((option) => option.label), ['Most popular', 'Highest rated', 'Newest first', 'Title A–Z']);
-  tap(s.root, 'Highest rated');
-  assert.equal(s.lastWrite().sort, 'rating');
-  assert.deepEqual(appBarActions(s.root), ['Sort results, currently Highest rated']);
-  assert.deepEqual(s.route.get(), {type: 'movie', genres: '878', year_from: '2010', year_to: '2015', rating_min: '7', sort: 'rating'});
+  assert.deepEqual(sheetOptions(s.root).map((option) => option.label), ['Date added', 'Title', 'Year', 'Rating', 'Downloads', 'Likes', 'Seeds', 'Peers']);
+  assert.equal(sheetOptions(s.root)[0].checked, true);
+  act(() => findByProp(hosts(s.root, 'Modal').filter((node) => node.props.visible)[0], 'role', 'checkbox').find((node) => texts(node)[0] === 'Likes').props.onPress({}));
+  assert.equal(s.lastWrite().sort, 'like_count');
+  s.tick(1000);
+  choose(s.root, 'Order: any', 'Ascending');
+  assert.deepEqual(s.lastWrite(), {q: undefined, genre: 'action', quality: '2160p', rating: '7', sort: 'like_count', order: 'asc'});
+  s.tick(1000);
+  assert.deepEqual(openSheets(s.root), []);
+  assert.deepEqual(chipNames(s.root), ['Genre: Action', 'Quality: 2160p', 'Rating: 7+', 'Sort: Likes', 'Order: Ascending', 'Clear filters']);
 });
 
-test('On my services applies the services for the region, or opens the picker when none are chosen', (t) => {
-  const s = setup(t, {params: {type: 'movie'}});
-  tap(s.root, 'On my services');
-  assert.equal(s.writes().length, 0);
-  const [picker] = hosts(s.root, 'ServicesPickerSheet');
-  assert.equal(picker.props.open, true);
-  assert.equal(picker.props.region, 'US');
-  s.run(() => s.services.set([8, 337]));
-  act(() => hosts(s.root, 'ServicesPickerSheet')[0].props.onClose());
-  assert.deepEqual([s.lastWrite().providers, s.lastWrite().monetization], ['8,337', 'stream,free,ads']);
-  assert.equal(hosts(s.root, 'ServicesPickerSheet')[0].props.open, false);
-  const [chip] = findByProp(filterBar(s.root), 'aria-label', 'On my services');
-  assert.equal(chip.props['aria-checked'], true);
-  assert.ok(s.queries.listKeys().includes(JSON.stringify(['v2', 'discover', {type: 'movie', providers: [8, 337], monetization: ['ads', 'free', 'stream'], region: 'US'}])));
-  tap(s.root, 'On my services');
-  assert.deepEqual([s.lastWrite().providers, s.lastWrite().monetization], [undefined, undefined]);
-  tap(s.root, 'On my services');
-  assert.deepEqual([s.lastWrite().providers, s.lastWrite().monetization], ['8,337', 'stream,free,ads']);
+test('saved browse defaults apply to an unfiltered visit without writing the URL, never override filters in the URL, and stay cleared once cleared', (t) => {
+  const defaults = {genre: null, quality: '1080p', minimumRating: 0, sort: 'seeds', order: 'desc'};
+  const s = setup(t, {browseDefaults: defaults});
+  assert.deepEqual(s.writes(), []);
+  assert.deepEqual([...new Set(s.queries.listKeys())].at(-1), JSON.stringify(discoverKey({quality: '1080p', sort: 'seeds'})));
+  assert.deepEqual(chipNames(s.root), ['Genre: any', 'Quality: 1080p', 'Rating: any', 'Sort: Seeds', 'Order: any', 'Clear filters']);
+  s.run(() => s.route.replace({}));
+  assert.deepEqual(s.writes(), []);
+  assert.deepEqual([...new Set(s.queries.listKeys())].at(-1), JSON.stringify(discoverKey({quality: '1080p', sort: 'seeds'})));
+  tap(s.root, 'Clear filters');
+  assert.deepEqual(s.writes(), [{q: undefined, genre: undefined, quality: undefined, rating: undefined, sort: undefined, order: undefined}]);
+  assert.deepEqual([...new Set(s.queries.listKeys())].at(-1), JSON.stringify(discoverKey()));
+  assert.deepEqual(chipNames(s.root), ['Genre: any', 'Quality: any', 'Rating: any', 'Sort: default', 'Order: any']);
+  const filtered = setup(t, {browseDefaults: defaults, params: {genre: 'comedy'}});
+  assert.deepEqual(filtered.writes(), []);
+  assert.deepEqual([...new Set(filtered.queries.listKeys())].at(-1), JSON.stringify(discoverKey({genre: 'comedy'})));
+  const searching = setup(t, {browseDefaults: defaults, params: {q: 'heat'}});
+  assert.deepEqual(searching.writes(), []);
+  assert.deepEqual([...new Set(searching.queries.listKeys())].at(-1), JSON.stringify(searchKey('heat', {quality: '1080p', sort: 'seeds'})));
+  choose(searching.root, 'Quality: 1080p', 'All');
+  assert.deepEqual(searching.lastWrite(), {q: 'heat', genre: undefined, quality: undefined, rating: undefined, sort: 'seeds', order: undefined});
 });
 
 test('live search commits 300 ms after the last keystroke from the onChangeText timer, Enter commits at once', (t) => {
@@ -603,52 +491,49 @@ test('keystrokes typed while a commit is in flight are kept when the URL echoes 
 
 test('result counts are announced once per settled query, never for placeholders or re-renders', (t) => {
   const announce = (s) => s.kit.rn.AccessibilityInfo.announceForAccessibility.calls.map(([text]) => text);
-  const s = setup(t, {params: {q: 'dune'}});
+  const s = setup(t, {params: {q: 'matrix'}});
   assert.deepEqual(announce(s), []);
-  const ready = view(pages(matching('dune')));
-  s.run(() => s.queries.set(searchKey('dune'), ready));
-  assert.deepEqual(announce(s), ['2 results']);
-  s.run(() => s.queries.set(searchKey('dune'), ready));
-  s.run(() => s.route.replace({q: 'dune'}));
+  const ready = view(pages(MATRIX));
+  s.run(() => s.queries.set(searchKey('matrix'), ready));
+  assert.deepEqual(announce(s), ['4 results']);
+  s.run(() => s.queries.set(searchKey('matrix'), ready));
+  s.run(() => s.route.replace({q: 'matrix'}));
   s.tick(5000);
-  assert.deepEqual(announce(s), ['2 results']);
-  s.run(() => s.queries.set(searchKey('dune'), view(pages(matching('dune')), {isRefetchError: false})));
-  assert.deepEqual(announce(s), ['2 results']);
-  s.run(() => s.queries.set(searchKey('keanu'), view(ready.data, {isPlaceholderData: true, fetchStatus: 'fetching'})));
-  s.run(() => s.route.replace({q: 'keanu'}));
-  assert.deepEqual(announce(s), ['2 results']);
-  s.run(() => s.queries.set(searchKey('keanu'), view(pages(matching('keanu')))));
-  assert.deepEqual(announce(s), ['2 results', '1 result']);
-  s.run(() => s.queries.set(searchKey('the'), view(pages(matching('the'), 1234))));
+  assert.deepEqual(announce(s), ['4 results']);
+  s.run(() => s.queries.set(searchKey('tt10838180'), view(ready.data, {isPlaceholderData: true, fetchStatus: 'fetching'})));
+  s.run(() => s.route.replace({q: 'tt10838180'}));
+  assert.deepEqual(announce(s), ['4 results']);
+  s.run(() => s.queries.set(searchKey('tt10838180'), view(pages(BY_CODE))));
+  assert.deepEqual(announce(s), ['4 results', '1 result']);
+  s.run(() => s.queries.set(searchKey('the'), view(pages(MATRIX, 1234))));
   s.run(() => s.route.replace({q: 'the'}));
-  assert.deepEqual(announce(s), ['2 results', '1 result', '1,234 results']);
-  s.run(() => s.route.replace({q: 'the', type: 'movie'}));
-  s.run(() => s.queries.set(searchKey('the', 'movie'), view(pages(matching('the', 'movie')))));
-  const movies = matching('the', 'movie').length;
-  assert.deepEqual(announce(s), ['2 results', '1 result', '1,234 results', countText(movies)]);
+  assert.deepEqual(announce(s), ['4 results', '1 result', '1,234 results']);
+  s.run(() => s.route.replace({q: 'the', genre: 'action'}));
+  s.run(() => s.queries.set(searchKey('the', {genre: 'action'}), view(pages(BY_CODE))));
+  assert.deepEqual(announce(s), ['4 results', '1 result', '1,234 results', '1 result']);
   assert.deepEqual(s.track.calls.map(([event]) => event), [
-    {name: 'search', params: {query_length: 4, result_count: 2, scope: 'all', has_filters: 0}},
-    {name: 'search', params: {query_length: 5, result_count: 1, scope: 'all', has_filters: 0}},
-    {name: 'search', params: {query_length: 3, result_count: 1234, scope: 'all', has_filters: 0}},
-    {name: 'search', params: {query_length: 3, result_count: movies, scope: 'movie', has_filters: 1}},
+    {name: 'search', params: {query_length: 6, result_count: 4, scope: 'movie', has_filters: 0}},
+    {name: 'search', params: {query_length: 10, result_count: 1, scope: 'movie', has_filters: 0}},
+    {name: 'search', params: {query_length: 3, result_count: 1234, scope: 'movie', has_filters: 0}},
+    {name: 'search', params: {query_length: 3, result_count: 1, scope: 'movie', has_filters: 1}},
   ]);
 });
 
 test('on web the count goes to a polite live region that is empty while a query is pending', (t) => {
-  const s = setup(t, {web: true, params: {q: 'dune'}});
+  const s = setup(t, {web: true, params: {q: 'matrix'}});
   const region = () => s.root.findAll((node) => node.type === 'View' && node.props['aria-live'] === 'polite' && node.props.dataSet !== undefined && 'srOnly' in node.props.dataSet).map((node) => texts(node).join(''));
   assert.deepEqual(region(), ['']);
-  s.run(() => s.queries.set(searchKey('dune'), view(pages(matching('dune')))));
-  assert.deepEqual(region(), ['2 results']);
-  s.run(() => s.route.replace({q: 'dun'}));
+  s.run(() => s.queries.set(searchKey('matrix'), view(pages(MATRIX))));
+  assert.deepEqual(region(), ['4 results']);
+  s.run(() => s.route.replace({q: 'matri'}));
   assert.deepEqual(region(), ['']);
-  s.run(() => s.queries.set(searchKey('dun'), view(pages(matching('dun')))));
-  assert.deepEqual(region(), ['2 results']);
+  s.run(() => s.queries.set(searchKey('matri'), view(pages(BY_CODE))));
+  assert.deepEqual(region(), ['1 result']);
   assert.equal(s.kit.rn.AccessibilityInfo.announceForAccessibility.calls.length, 0);
 });
 
 test('on web, ArrowDown from the screen field moves focus past the chips to the first result, in the capture phase', (t) => {
-  const s = setup(t, {web: true, params: {q: 'dune'}, queries: [[searchKey('dune'), view(pages(matching('dune')))]]});
+  const s = setup(t, {web: true, params: {q: 'matrix'}, queries: [[searchKey('matrix'), view(pages(MATRIX))]]});
   const wrappers = s.root.findAll((node) => node.type === 'View' && typeof node.props.onKeyDownCapture === 'function');
   assert.equal(wrappers.length, 1);
   const [wrapper] = wrappers;
@@ -659,43 +544,28 @@ test('on web, ArrowDown from the screen field moves focus past the chips to the 
   const arrow = {key: 'ArrowDown', preventDefault: spy()};
   act(() => wrapper.props.onKeyDownCapture(arrow));
   assert.equal(focused.length, 1);
-  assert.match(focused[0].props['aria-label'], /^Dune, 2021/);
+  assert.match(focused[0].props['aria-label'], /^Matrix: Generation, 2024, Movie/);
   assert.equal(arrow.preventDefault.calls.length, 1);
 
-  const android = setup(t, {params: {q: 'dune'}});
+  const android = setup(t, {params: {q: 'matrix'}});
   assert.equal(android.root.findAll((node) => typeof node.props.onKeyDownCapture === 'function' || (node.type === 'View' && typeof node.props.onKeyDown === 'function')).length, 0);
 });
 
-test('before hydration the Genre chip shows a count and trending shows skeletons; hydration brings the stored names and rows', (t) => {
+test('before hydration recent searches stay hidden and nothing is seeded; hydration shows them and applies the saved defaults', (t) => {
   const browsing = createHydration();
-  const s = setup(t, {hydration: browsing, params: {type: 'movie', genres: '878'}});
-  assert.deepEqual(chipNames(s.root).slice(0, 2), ['Type: Movies', 'Genre: 1 genre']);
-  assert.equal(texts(filterBar(s.root)).includes('Science Fiction'), false);
+  const s = setup(t, {hydration: browsing, recent: ['Dune'], browseDefaults: {...DEFAULT_FILTERS, sort: 'year'}});
+  assert.equal(texts(s.root).includes('Recent searches'), false);
+  assert.deepEqual([...new Set(s.queries.listKeys())], [JSON.stringify(discoverKey())]);
   s.run(() => browsing.finish());
-  assert.deepEqual(chipNames(s.root).slice(0, 2), ['Type: Movies', 'Genre: Science Fiction']);
-  assert.equal(texts(filterBar(s.root)).includes('Science Fiction'), true);
-
-  const trending = HOME.rails.find((rail) => rail.id === 'trending').items.slice(0, 10).map((title) => title.title);
-  assert.equal(trending.length, 10);
-  const starting = createHydration();
-  const start = setup(t, {hydration: starting});
-  const shownTrending = () => trending.filter((title) => texts(start.root).includes(title));
-  const busy = () => findByProp(start.root, 'aria-busy', true).length;
-  assert.ok(texts(start.root).includes('Trending this week'));
-  assert.equal(busy(), 2);
-  assert.deepEqual(shownTrending(), []);
-  start.run(() => starting.finish());
-  assert.equal(busy(), 0);
-  assert.deepEqual(shownTrending(), trending);
+  assert.ok(texts(s.root).includes('Recent searches'));
+  assert.deepEqual([...new Set(s.queries.listKeys())].at(-1), JSON.stringify(discoverKey({sort: 'year'})));
+  assert.deepEqual(s.writes(), []);
 });
 
-test('empty, error and offline states use the B4.3 and B4.0.3 copy', (t) => {
-  const s = setup(t, {params: {q: 'zzz'}, queries: [[searchKey('zzz'), view(pages([]))]]});
-  assert.ok(texts(s.root).includes('No results for “zzz”'));
+test('empty, error and offline states use the catalog copy', (t) => {
+  const s = setup(t, {params: {q: 'zxqvbnmlkjhg'}, queries: [[searchKey('zxqvbnmlkjhg'), view(pages([]))]]});
+  assert.ok(texts(s.root).includes('No results for “zxqvbnmlkjhg”'));
   assert.ok(texts(s.root).includes('Check the spelling or try fewer words.'));
-  s.run(() => s.queries.set(searchKey('zzz', 'person'), view(pages([]))));
-  s.run(() => s.route.replace({q: 'zzz', type: 'person'}));
-  assert.ok(texts(s.root).includes('No people found for “zzz”'));
   const failed = view(undefined, {isError: true});
   s.run(() => s.queries.set(searchKey('boom'), failed));
   s.run(() => s.route.replace({q: 'boom'}));
@@ -706,33 +576,34 @@ test('empty, error and offline states use the B4.3 and B4.0.3 copy', (t) => {
   s.run(() => s.route.replace({q: 'away'}));
   assert.ok(texts(s.root).includes("You're offline"));
   assert.ok(texts(s.root).includes('Open Library'));
-  s.run(() => s.queries.set(['v2', 'discover', {type: 'movie', genres: [878], ratingMin: 9}], view(pages([]))));
-  s.run(() => s.route.replace({type: 'movie', genres: '878', rating_min: '9'}));
-  assert.ok(texts(s.root).includes('No titles match these filters'));
-  tap(s.root, 'Clear filters');
-  assert.equal(s.lastWrite().genres, undefined);
-  assert.equal(s.lastWrite().rating_min, undefined);
+  s.run(() => s.queries.set(discoverKey({genre: 'western', rating: 9}), view(pages([]))));
+  s.run(() => s.route.replace({genre: 'western', rating: '9'}));
+  assert.ok(texts(s.root).includes('No movies match these filters'));
+  const clear = hosts(s.root, 'Pressable').filter((node) => texts(node).join('') === 'Clear filters' && node.props['aria-label'] === undefined);
+  act(() => clear.at(-1).props.onPress({}));
+  assert.equal(s.lastWrite().genre, undefined);
+  assert.equal(s.lastWrite().rating, undefined);
 });
 
 test('a failed refresh over saved results shows the short snackbar once', (t) => {
-  const s = setup(t, {params: {q: 'dune'}, queries: [[searchKey('dune'), view(pages(matching('dune')))]]});
-  s.run(() => s.queries.set(searchKey('dune'), view(pages(matching('dune')), {isRefetchError: true})));
+  const s = setup(t, {params: {q: 'matrix'}, queries: [[searchKey('matrix'), view(pages(MATRIX))]]});
+  s.run(() => s.queries.set(searchKey('matrix'), view(pages(MATRIX), {isRefetchError: true})));
   assert.deepEqual(s.showSnackbar.calls, [[{message: "Couldn't refresh. Showing saved results.", duration: 'short', key: 'search-refresh'}]]);
-  assert.deepEqual(rowNames(s.root), ['Dune', 'Dune: Part Two']);
+  assert.equal(rowNames(s.root).length, 4);
 });
 
 test('recent searches: Enter and opening a result remember the term, Clear all can be undone', (t) => {
-  const s = setup(t, {params: {q: 'dune'}, recent: ['heat'], queries: [[searchKey('dune'), view(pages(matching('dune')))]]});
-  tap(s.root, hosts(s.root, 'Pressable').find((node) => /^Dune, 2021/.test(node.props['aria-label'] ?? '')).props['aria-label']);
+  const s = setup(t, {params: {q: 'matrix'}, recent: ['heat'], queries: [[searchKey('matrix'), view(pages(MATRIX))]]});
+  tap(s.root, hosts(s.root, 'Pressable').find((node) => /^The Matrix Resurrections, 2021/.test(node.props['aria-label'] ?? '')).props['aria-label']);
   assert.equal(s.openMedia.calls.length, 1);
-  assert.equal(s.openMedia.calls[0][0].title.key, 'movie:438631');
-  assert.deepEqual(s.recent(), ['dune', 'heat']);
+  assert.equal(s.openMedia.calls[0][0].title.key, 'movie:38698');
+  assert.deepEqual(s.recent(), ['matrix', 'heat']);
   s.run(() => s.route.replace({}));
   tap(s.root, 'heat');
   assert.equal(s.lastWrite().q, 'heat');
-  assert.deepEqual(s.recent(), ['heat', 'dune']);
+  assert.deepEqual(s.recent(), ['heat', 'matrix']);
   s.run(() => s.route.replace({}));
-  tap(s.root, 'Remove dune');
+  tap(s.root, 'Remove matrix');
   assert.deepEqual(s.recent(), ['heat']);
   tap(s.root, 'Clear all');
   assert.deepEqual(s.recent(), []);
@@ -758,18 +629,6 @@ test('choosing a recent search cancels the pending live commit, so the URL and t
   assert.deepEqual(s.recent(), ['heat']);
 });
 
-test('opening a person row records the search, tracks select_content and pushes the person page', (t) => {
-  const people = matching('keanu', 'person');
-  const s = setup(t, {params: {q: 'keanu', type: 'person'}, queries: [[searchKey('keanu', 'person'), view(pages(people))]]});
-  const row = hosts(s.root, 'Pressable').find((node) => texts(node).includes('Keanu Reeves'));
-  act(() => row.props.onPress({}));
-  assert.deepEqual(s.kit.router.push.calls, [['/person/6384-keanu-reeves']]);
-  assert.deepEqual(s.track.calls.map(([event]) => event).filter((event) => event.name === 'select_content'), [
-    {name: 'select_content', params: {content_type: 'person', content_id: 'person:6384', surface: 'search'}},
-  ]);
-  assert.deepEqual(s.recent(), ['keanu']);
-});
-
 test('the screen registers its commit for the header while focused and unregisters on blur', (t) => {
   const s = setup(t, {params: {q: 'dune'}});
   assert.equal(s.headerQuery.isSearchScreenActive(), true);
@@ -786,13 +645,13 @@ test('the screen registers its commit for the header while focused and unregiste
 });
 
 test('AppState background and foreground, and outside URL changes, never navigate or write the URL', (t) => {
-  const s = setup(t, {params: {q: 'dune', type: 'movie'}, queries: [[searchKey('dune', 'movie'), view(pages(matching('dune', 'movie')))]]});
+  const s = setup(t, {params: {q: 'matrix', genre: 'action'}, queries: [[searchKey('matrix', {genre: 'action'}), view(pages(MATRIX))]]});
   s.run(() => s.kit.rn.setAppState('background'));
   s.tick(1000);
   s.run(() => s.kit.rn.setAppState('active'));
   s.tick(1000);
-  s.run(() => s.queries.set(searchKey('dune', 'movie'), view(pages(matching('dune', 'movie')))));
-  s.run(() => s.route.replace({type: 'tv', genres: '18'}));
+  s.run(() => s.queries.set(searchKey('matrix', {genre: 'action'}), view(pages(MATRIX))));
+  s.run(() => s.route.replace({genre: 'drama', sort: 'year'}));
   s.run(() => s.focus.set(false));
   s.run(() => s.kit.rn.setAppState('background'));
   s.run(() => s.kit.rn.setAppState('active'));

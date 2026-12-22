@@ -134,6 +134,7 @@ function migratePreferences(writer: Writer, snapshot: V1Snapshot): void {
     streamingServices: values.streamingServices,
     historyPaused: values.historyPaused,
     playback: values.playback,
+    browseDefaults: values.browseDefaults,
   });
   if (Object.keys(parsed).length === 0) return;
   const converted: PreferencesSectionState = convertPreferences(parsed, parseStampString(values.preferencesUpdatedAt) ?? 1);

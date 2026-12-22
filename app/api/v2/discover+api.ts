@@ -1,8 +1,8 @@
-import {discoverRoute} from '@/server/endpoints/discover';
+import {catalogListRoute} from '@/server/endpoints/catalogList';
 import {methodNotAllowed, preflight} from '@/server/http/respond';
 
 export function GET(request: Request, params: Record<string, string>) {
-  return discoverRoute(request, params);
+  return catalogListRoute(request, params);
 }
 
 export const HEAD = GET;

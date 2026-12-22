@@ -4,12 +4,12 @@ import type {ListItem, ListsState, TitleSnapshot, UserList} from '../library';
 import {LIMITS} from '../library';
 import type {Resolutions} from '../legacy/rekey';
 import {applyResolutions, listsLegacyKeys, rekeyLists} from '../legacy/rekey';
-import {asRecord, canonicalJson, compareText, readPayload, utf8Bytes} from './canonical';
+import {asRecord, canonicalJson, compareText, postersToDrop, readSectionPayload, utf8Bytes} from './canonical';
 import {clampStamp} from './clamp';
 import {decodeSnapshot, removedSnapshot} from './snapshot';
 import {isStamp, stampOr} from './stamps';
 
-export const LISTS_SCHEMA = 1;
+export const LISTS_SCHEMA = 2;
 export const LISTS_BUDGET_BYTES = 300_000;
 export const LIST_ID = /^[A-Za-z0-9_-]{1,100}$/;
 export const REMOVED_LIST_NAME = 'Removed list';
@@ -86,12 +86,42 @@ export function decodeState(value: unknown): ListsState {
 }
 
 export function decode(payload: string): ListsState | null {
-  const data = readPayload(payload, LISTS_SCHEMA);
+  const data = readSectionPayload(payload, LISTS_SCHEMA);
   return data === null ? null : decodeState(data);
 }
 
-export function encode(state: ListsState): string {
+function encodeAll(state: ListsState): string {
   return canonicalJson({clearedAt: state.clearedAt, lists: state.lists, v: LISTS_SCHEMA});
+}
+
+interface PlacedItem {
+  listId: string;
+  key: EntryKey;
+  item: ListItem;
+}
+
+export function fit(state: ListsState, budgetBytes: number = LISTS_BUDGET_BYTES): ListsState {
+  const over = utf8Bytes(encodeAll(state)) - budgetBytes;
+  if (over <= 0) return state;
+  const placed: PlacedItem[] = [];
+  for (const [listId, list] of Object.entries(state.lists)) {
+    for (const key of Object.keys(list.items) as EntryKey[]) {
+      const item = list.items[key];
+      if (item !== undefined) placed.push({listId, key, item});
+    }
+  }
+  placed.sort((a, b) => a.item.at - b.item.at || compareText(a.listId, b.listId) || compareText(a.key, b.key));
+  const dropped = postersToDrop(placed, over, (entry) => entry.item.snapshot.posterPath);
+  const lists: Record<string, UserList> = {...state.lists};
+  for (const {listId, key, item} of dropped) {
+    const list = lists[listId];
+    lists[listId] = {...list, items: {...list.items, [key]: {...item, snapshot: {...item.snapshot, posterPath: null}}}};
+  }
+  return {lists, clearedAt: state.clearedAt};
+}
+
+export function encode(state: ListsState): string {
+  return encodeAll(fit(state));
 }
 
 export function encodedBytes(state: ListsState): number {

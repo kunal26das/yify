@@ -1,9 +1,9 @@
 import type {ApiErrorCode, AvailabilityRequest, ResolveRequest, V1Candidate} from '@/core/domain/api';
+import type {CatalogQuery} from '@/core/domain/catalog';
+import {DEFAULT_CATALOG_QUERY, isCatalogGenre, isCatalogOrder, isCatalogQuality, isCatalogSort} from '@/core/domain/catalog';
 import type {MediaType, TitleKey} from '@/core/domain/keys';
-import {MAX_TMDB_ID, parseTitleKey} from '@/core/domain/keys';
-import type {OfferType, RegionCode} from '@/core/domain/providers';
-import {OFFER_TYPES} from '@/core/domain/providers';
-import type {DiscoverParams, DiscoverSort, SearchType} from '@/core/domain/search';
+import {MAX_TITLE_ID, parseTitleKey} from '@/core/domain/keys';
+import type {RegionCode} from '@/core/domain/providers';
 import {BodyTooLargeError, declaredLength, readBytes, utf8} from './body';
 
 export type RequestErrorStatus = 400 | 404 | 405 | 413;
@@ -49,15 +49,9 @@ const ID = /^[1-9]\d{0,9}$/;
 const SEASON = /^(0|[1-9]\d{0,2})$/;
 const PAGE = /^[1-9]\d{0,2}$/;
 const CONTROL = /[\u0000-\u001f\u007f]/;
-const GENRES = /^\d{1,6}(,\d{1,6}){0,4}$/;
-const PROVIDERS = /^\d{1,6}(,\d{1,6}){0,19}$/;
-const YEAR = /^(19|20|21)\d{2}$/;
-const RATING = /^(10|[0-9](\.5)?)$/;
-const LANGUAGE = /^[a-z]{2}$/;
+const MINIMUM_RATING = /^[0-9]$/;
 const IMDB_ID = /^tt\d{7,10}$/;
 const IMAGE_FILE = /^[A-Za-z0-9_-]{6,80}\.(jpg|jpeg|png)$/;
-const SORTS: readonly DiscoverSort[] = ['popular', 'rating', 'release', 'title'];
-const SEARCH_TYPES: readonly SearchType[] = ['all', 'movie', 'tv', 'person'];
 
 export function queryParams(url: URL, allowed: readonly string[]): Record<string, string> {
   const params: Record<string, string> = {};
@@ -85,7 +79,7 @@ export function mediaTypeParam(value: string | undefined): MediaType {
 }
 
 export function idParam(value: string | undefined): number {
-  if (value === undefined || !ID.test(value) || Number(value) > MAX_TMDB_ID) throw invalidRequest('id is not a valid TMDB id.');
+  if (value === undefined || !ID.test(value) || Number(value) > MAX_TITLE_ID) throw invalidRequest('id is not a valid title id.');
   return Number(value);
 }
 
@@ -106,73 +100,13 @@ export function searchQueryParam(value: string | undefined): string {
   return query;
 }
 
-export function searchTypeParam(value: string | undefined): SearchType {
-  if (value === undefined) return 'all';
-  const type = SEARCH_TYPES.find((item) => item === value);
-  if (type === undefined) throw invalidRequest('type must be all, movie, tv or person.');
-  return type;
-}
-
-function idList(value: string | undefined, pattern: RegExp, name: string): number[] {
-  if (value === undefined) return [];
-  if (!pattern.test(value)) throw invalidRequest(`${name} is not a valid id list.`);
-  const ids = value.split(',').map(Number);
-  if (ids.some((id) => id < 1) || new Set(ids).size !== ids.length) throw invalidRequest(`${name} must hold distinct positive ids.`);
-  return ids;
-}
-
-export function genresParam(value: string | undefined): number[] {
-  return idList(value, GENRES, 'genres');
-}
-
-export function providersParam(value: string | undefined): number[] {
-  return idList(value, PROVIDERS, 'providers');
-}
-
-export function monetizationParam(value: string | undefined): OfferType[] {
-  if (value === undefined) return [];
-  const items = value.split(',');
-  const offers: OfferType[] = [];
-  for (const item of items) {
-    const offer = OFFER_TYPES.find((type) => type === item);
-    if (offer === undefined || offers.includes(offer)) throw invalidRequest('monetization must list distinct offer types.');
-    offers.push(offer);
-  }
-  return offers;
-}
-
-export function sortParam(value: string | undefined): DiscoverSort {
-  if (value === undefined) return 'popular';
-  const sort = SORTS.find((item) => item === value);
-  if (sort === undefined) throw invalidRequest('sort must be popular, rating, release or title.');
-  return sort;
-}
-
-export function yearParam(value: string | undefined, name: string): number | null {
-  if (value === undefined) return null;
-  if (!YEAR.test(value)) throw invalidRequest(`${name} must be a four-digit year.`);
-  return Number(value);
-}
-
-export function ratingParam(value: string | undefined): number | null {
-  if (value === undefined) return null;
-  if (!RATING.test(value)) throw invalidRequest('rating_min must be 0 to 10 in half steps.');
-  return Number(value);
-}
-
-export function languageParam(value: string | undefined): string | null {
-  if (value === undefined) return null;
-  if (!LANGUAGE.test(value)) throw invalidRequest('lang must be two lower-case letters.');
-  return value;
-}
-
 export function imdbIdParam(value: string | undefined): string {
   if (value === undefined || !IMDB_ID.test(value)) throw invalidRequest('imdbId must look like tt0133093.');
   return value;
 }
 
 export function v1IdParam(value: string | undefined): number {
-  if (value === undefined || !ID.test(value) || Number(value) > MAX_TMDB_ID) throw invalidRequest('v1Id is not a valid id.');
+  if (value === undefined || !ID.test(value) || Number(value) > MAX_TITLE_ID) throw invalidRequest('v1Id is not a valid id.');
   return Number(value);
 }
 
@@ -187,32 +121,31 @@ export function imageFileParam(value: string | undefined): string {
   return value;
 }
 
-export const DISCOVER_PARAMS = ['type', 'page', 'genres', 'providers', 'monetization', 'region', 'sort', 'year_from', 'year_to', 'rating_min', 'lang'] as const;
+export const CATALOG_QUERY_PARAMS = ['genre', 'quality', 'rating', 'sort', 'order', 'page'] as const;
 
-export function discoverParams(url: URL): {params: DiscoverParams; page: number} {
-  const query = queryParams(url, DISCOVER_PARAMS);
-  const providers = providersParam(query.providers);
-  const monetization = monetizationParam(query.monetization);
-  const yearFrom = yearParam(query.year_from, 'year_from');
-  const yearTo = yearParam(query.year_to, 'year_to');
-  if (yearFrom !== null && yearTo !== null && yearFrom > yearTo) throw invalidRequest('year_from must not be after year_to.');
-  const region = optionalRegionParam(query.region);
-  if ((providers.length > 0 || monetization.length > 0) && region === null) {
-    throw invalidRequest('region is required with providers or monetization.');
-  }
+function choice<T extends string>(value: string | undefined, name: string, valid: (candidate: unknown) => candidate is T): T | null {
+  if (value === undefined) return null;
+  if (!valid(value)) throw invalidRequest(`${name} is not a supported value.`);
+  return value;
+}
+
+export function minimumRatingParam(value: string | undefined): number {
+  if (value === undefined) return DEFAULT_CATALOG_QUERY.minimumRating;
+  if (!MINIMUM_RATING.test(value)) throw invalidRequest('rating must be a whole number from 0 to 9.');
+  return Number(value);
+}
+
+export function catalogQueryParams(url: URL, extra: readonly string[] = []): {query: CatalogQuery; params: Record<string, string>} {
+  const params = queryParams(url, [...CATALOG_QUERY_PARAMS, ...extra]);
   return {
-    page: pageParam(query.page),
-    params: {
-      type: mediaTypeParam(query.type),
-      genres: genresParam(query.genres),
-      providers,
-      monetization,
-      region,
-      sort: sortParam(query.sort),
-      yearFrom,
-      yearTo,
-      ratingMin: ratingParam(query.rating_min),
-      language: languageParam(query.lang),
+    params,
+    query: {
+      genre: choice(params.genre, 'genre', isCatalogGenre),
+      quality: choice(params.quality, 'quality', isCatalogQuality),
+      minimumRating: minimumRatingParam(params.rating),
+      sort: choice(params.sort, 'sort', isCatalogSort) ?? DEFAULT_CATALOG_QUERY.sort,
+      order: choice(params.order, 'order', isCatalogOrder) ?? DEFAULT_CATALOG_QUERY.order,
+      page: pageParam(params.page),
     },
   };
 }
@@ -265,7 +198,7 @@ export function availabilityRequest(body: unknown): AvailabilityRequest {
 
 function v1Candidate(value: unknown): V1Candidate {
   const data = record(value);
-  if (data === null || typeof data.id !== 'number' || !Number.isSafeInteger(data.id) || data.id < 1 || data.id > MAX_TMDB_ID) {
+  if (data === null || typeof data.id !== 'number' || !Number.isSafeInteger(data.id) || data.id < 1 || data.id > MAX_TITLE_ID) {
     throw invalidRequest('v1 entries need a positive integer id.');
   }
   onlyKeys(data, ['id', 'title', 'year']);

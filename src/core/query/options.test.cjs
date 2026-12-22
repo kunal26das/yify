@@ -4,6 +4,7 @@ const {QueryClient} = require('@tanstack/react-query');
 const {loadTs} = require('../../../tests/helpers/loadTs.cjs');
 
 const originalFetch = globalThis.fetch;
+const DEFAULT_FILTERS = {genre: null, quality: null, minimumRating: 0, sort: 'date_added', order: 'desc'};
 
 function memoryKv() {
   const data = new Map();
@@ -24,8 +25,8 @@ function load() {
   return {store, options};
 }
 
-function home(region) {
-  return {v: 2, region, generatedAt: '2026-11-26T10:00:00.000Z', hero: [], rails: []};
+function home(generatedAt = '2026-12-20T10:00:00.000Z') {
+  return {v: 2, generatedAt, hero: [], rails: []};
 }
 
 function serve(handler) {
@@ -42,75 +43,87 @@ afterEach(() => {
   globalThis.fetch = originalFetch;
 });
 
-test('the stale and garbage-collection times follow the A4.3 table', () => {
+test('the stale and garbage-collection times follow the catalog table', () => {
   const {options} = load();
   const minute = 60_000;
   assert.deepEqual(options.QUERY_TIMES.home, {staleTime: 15 * minute, gcTime: 24 * 60 * minute});
   assert.deepEqual(options.QUERY_TIMES.title, {staleTime: 30 * minute, gcTime: 60 * minute});
-  assert.deepEqual(options.QUERY_TIMES.genres, {staleTime: 24 * 60 * minute, gcTime: Infinity});
+  assert.deepEqual(options.QUERY_TIMES.releases, {staleTime: 10 * minute, gcTime: 30 * minute});
+  assert.deepEqual(options.QUERY_TIMES.regions, {staleTime: 24 * 60 * minute, gcTime: Infinity});
   assert.deepEqual(options.QUERY_TIMES.find, {staleTime: Infinity, gcTime: 24 * 60 * minute});
   assert.deepEqual(options.QUERY_TIMES.geo, {staleTime: 7 * 24 * 60 * minute, gcTime: Infinity});
-  assert.deepEqual(options.titleQueryOptions('movie:603').queryKey, ['v2', 'title', 'movie:603']);
+  assert.deepEqual(options.movieQueryOptions('movie:38698').queryKey, ['v2', 'title', 'movie:38698']);
+  assert.deepEqual(options.showQueryOptions('tv:944947').queryKey, ['v2', 'title', 'tv:944947']);
+  assert.deepEqual(options.releasesQueryOptions('movie:38698').queryKey, ['v2', 'releases', 'movie:38698']);
+  assert.deepEqual(options.seasonQueryOptions('tv:944947', 0).queryKey, ['v2', 'season', 'tv:944947', 0]);
 });
 
-test('a successful home fetch saves a snapshot that later seeds the query, keeping two regions', async () => {
+test('a successful home fetch saves one snapshot that later seeds the query', async () => {
   const {store, options} = load();
-  serve((url) => home(url.searchParams.get('region')));
+  const calls = serve(() => home());
   const client = new QueryClient();
-  assert.equal(options.homeQueryOptions('IN').initialData(), undefined);
-  await client.fetchQuery(options.homeQueryOptions('IN'));
-  const saved = options.readHomeSnapshot('IN');
-  assert.equal(saved.data.region, 'IN');
-  assert.equal(options.homeQueryOptions('IN').initialDataUpdatedAt(), saved.savedAt);
-  assert.deepEqual(options.homeQueryOptions('IN').initialData(), home('IN'));
-  options.writeHomeSnapshot(home('US'), saved.savedAt + 1);
-  options.writeHomeSnapshot(home('GB'), saved.savedAt + 2);
-  assert.deepEqual([...store.data.keys()].filter((key) => key.startsWith('v2.cache.home.')).sort(), ['v2.cache.home.GB', 'v2.cache.home.US']);
-  store.data.set('v2.cache.home.US', JSON.stringify({v: 1, d: {savedAt: 1, data: {...home('US'), hero: {}}}}));
-  assert.equal(options.readHomeSnapshot('US'), null);
-  store.data.set('v2.cache.home.FR', JSON.stringify({v: 1, d: {savedAt: 1, data: home('DE')}}));
-  assert.equal(options.readHomeSnapshot('FR'), null);
+  assert.equal(options.homeQueryOptions().initialData(), undefined);
+  await client.fetchQuery(options.homeQueryOptions());
+  assert.deepEqual(calls.map((url) => `${url.pathname}${url.search}`), ['/api/v2/home']);
+  const saved = options.readHomeSnapshot();
+  assert.deepEqual(saved.data, home());
+  assert.equal(options.homeQueryOptions().initialDataUpdatedAt(), saved.savedAt);
+  assert.deepEqual(options.homeQueryOptions().initialData(), home());
+  options.writeHomeSnapshot(home('2026-12-21T10:00:00.000Z'), saved.savedAt + 1);
+  assert.deepEqual([...store.data.keys()].filter((key) => key.startsWith('v2.cache.home')), ['v2.cache.home']);
+  store.data.set('v2.cache.home', JSON.stringify({v: 1, d: {savedAt: 1, data: {...home(), hero: {}}}}));
+  assert.equal(options.readHomeSnapshot(), null);
+  store.data.set('v2.cache.home', JSON.stringify({v: 1, d: {savedAt: 1, data: {...home(), generatedAt: 5}}}));
+  assert.equal(options.readHomeSnapshot(), null);
+  store.data.set('v2.cache.home', JSON.stringify({v: 1, d: {savedAt: 1, data: {...home(), rails: [{id: 'trending', kind: 'trending', items: []}]}}}));
+  assert.deepEqual(options.readHomeSnapshot(), {savedAt: 1, data: home()});
   client.clear();
 });
 
-test('genres and regions share one reference snapshot that never looks fresher than its older list', async () => {
+test('regions keep a reference snapshot that never claims to be fresher than it is', async () => {
   const {store, options} = load();
-  const calls = serve((url) => (url.pathname.endsWith('/genres')
-    ? {v: 2, genres: [{id: 28, name: 'Action', types: ['movie']}]}
-    : {v: 2, regions: [{code: 'IN', name: 'India'}]}));
-  const seed = (snapshot) => store.data.set('v2.cache.reference', JSON.stringify({v: 1, d: snapshot}));
-  const action = [{id: 28, name: 'Action', types: ['movie']}];
+  const calls = serve(() => ({v: 2, regions: [{code: 'IN', name: 'India'}]}));
+  assert.equal(options.regionsQueryOptions().initialData(), undefined);
   const started = Date.now();
-  assert.equal(options.genresQueryOptions().initialData(), undefined);
-  await new QueryClient().fetchQuery(options.genresQueryOptions());
-  assert.ok(options.readReferenceSnapshot().savedAt >= started);
-  seed({savedAt: 1_000, genres: [{id: 12, name: 'Adventure', types: ['movie']}], regions: []});
-  await new QueryClient().fetchQuery(options.genresQueryOptions());
-  assert.ok(options.readReferenceSnapshot().savedAt >= started);
-  seed({savedAt: 1_000, genres: [], regions: [{code: 'GB', name: 'United Kingdom'}]});
-  await new QueryClient().fetchQuery(options.genresQueryOptions());
-  assert.deepEqual(options.readReferenceSnapshot(), {savedAt: 1_000, genres: action, regions: [{code: 'GB', name: 'United Kingdom'}]});
-  assert.equal(options.regionsQueryOptions().initialDataUpdatedAt(), 1_000);
   const client = new QueryClient();
   assert.deepEqual(await client.fetchQuery(options.regionsQueryOptions()), [{code: 'IN', name: 'India'}]);
-  assert.deepEqual(calls.map((url) => url.pathname), ['/api/v2/genres', '/api/v2/genres', '/api/v2/genres', '/api/v2/regions']);
-  assert.deepEqual(options.readReferenceSnapshot(), {savedAt: 1_000, genres: action, regions: [{code: 'IN', name: 'India'}]});
-  assert.deepEqual(options.regionsQueryOptions().initialData(), [{code: 'IN', name: 'India'}]);
-  seed({savedAt: Date.now() + 86_400_000, genres: [], regions: [{code: 'IN', name: 'India'}]});
-  await new QueryClient().fetchQuery(options.genresQueryOptions());
-  assert.ok(options.readReferenceSnapshot().savedAt <= Date.now());
+  assert.ok(options.readReferenceSnapshot().savedAt >= started);
+  assert.deepEqual(calls.map((url) => url.pathname), ['/api/v2/regions']);
+  store.data.set('v2.cache.reference', JSON.stringify({v: 1, d: {savedAt: 1_000, regions: [{code: 'GB', name: 'United Kingdom'}]}}));
+  assert.equal(options.regionsQueryOptions().initialDataUpdatedAt(), 1_000);
+  assert.deepEqual(options.regionsQueryOptions().initialData(), [{code: 'GB', name: 'United Kingdom'}]);
+  store.data.set('v2.cache.reference', JSON.stringify({v: 1, d: {savedAt: 1_000, regions: []}}));
+  assert.equal(options.regionsQueryOptions().initialData(), undefined);
   client.clear();
 });
 
-test('search waits for two characters and both infinite queries page until the last page', () => {
+test('search waits for two characters and both infinite queries page while the catalog says there is more', () => {
   const {options} = load();
-  assert.equal(options.searchQueryOptions(' d ', 'all').enabled, false);
-  const search = options.searchQueryOptions('  DUNE ', 'movie');
+  assert.equal(options.searchQueryOptions(' d ', DEFAULT_FILTERS).enabled, false);
+  const search = options.searchQueryOptions('  DUNE ', {...DEFAULT_FILTERS, quality: '2160p'});
   assert.equal(search.enabled, true);
-  assert.deepEqual(search.queryKey, ['v2', 'search', 'movie', 'dune']);
-  assert.equal(search.getNextPageParam({page: 1, totalPages: 3}), 2);
-  assert.equal(search.getNextPageParam({page: 3, totalPages: 3}), undefined);
-  const discover = options.discoverQueryOptions({type: 'movie', genres: [], providers: [], monetization: [], region: null, sort: 'popular', yearFrom: null, yearTo: null, ratingMin: null, language: null});
+  assert.deepEqual(search.queryKey, ['v2', 'search', 'dune', {quality: '2160p'}]);
+  assert.equal(search.getNextPageParam({page: 1, hasMore: true}), 2);
+  assert.equal(search.getNextPageParam({page: 3, hasMore: false}), undefined);
+  const discover = options.discoverQueryOptions({...DEFAULT_FILTERS, genre: 'action', sort: 'like_count', order: 'asc'});
+  assert.deepEqual(discover.queryKey, ['v2', 'discover', {genre: 'action', sort: 'like_count', order: 'asc'}]);
   assert.equal(discover.initialPageParam, 1);
-  assert.equal(discover.getNextPageParam({page: 500, totalPages: 500}), undefined);
+  assert.equal(discover.getNextPageParam({page: 4, hasMore: true}), 5);
+  assert.equal(discover.getNextPageParam({page: 500, hasMore: false}), undefined);
+  const shows = options.showsQueryOptions();
+  assert.deepEqual(shows.queryKey, ['v2', 'shows']);
+  assert.equal(shows.getNextPageParam({page: 2, hasMore: true}), 3);
+});
+
+test('catalog list queries send the v1 filters as their API parameters', async () => {
+  const {options} = load();
+  const calls = serve((url) => ({v: 2, q: url.searchParams.get('q') ?? undefined, page: 1, totalPages: 1, totalResults: 0, hasMore: false, results: []}));
+  const client = new QueryClient();
+  await client.fetchInfiniteQuery(options.discoverQueryOptions({genre: 'action', quality: '2160p', minimumRating: 7, sort: 'like_count', order: 'asc'}));
+  await client.fetchInfiniteQuery(options.searchQueryOptions('tt10838180', DEFAULT_FILTERS));
+  assert.deepEqual(calls.map((url) => `${url.pathname}${url.search}`), [
+    '/api/v2/discover?genre=action&order=asc&page=1&quality=2160p&rating=7&sort=like_count',
+    '/api/v2/search?order=desc&page=1&q=tt10838180&sort=date_added',
+  ]);
+  client.clear();
 });

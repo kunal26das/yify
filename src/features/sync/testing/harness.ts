@@ -3,6 +3,7 @@ import type {DiaryState, ListsState, RecentState, WatchlistState} from '@/core/d
 import type {PreferencesSectionState} from '@/core/domain/preferences';
 import * as diary from '@/core/domain/sync/diary';
 import * as lists from '@/core/domain/sync/lists';
+import {V1_IMPORT_VERSION} from '@/core/domain/sync/meta';
 import * as preferences from '@/core/domain/sync/preferences';
 import * as recent from '@/core/domain/sync/recent';
 import * as watchlist from '@/core/domain/sync/watchlist';
@@ -56,7 +57,7 @@ function codecAdapter<S>(name: SectionAdapter<S>['name'], budgetBytes: number, c
 }
 
 export function metaImport(request: ImportRequest): Promise<ImportOutcome> {
-  return Promise.resolve({kind: 'imported', meta: {state: {v1Import: {at: request.now, usersUpdateTime: null, journalUpdateTime: null}}, updateTime: '2026-12-01T12:00:00.000001Z'}});
+  return Promise.resolve({kind: 'imported', meta: {state: {v1Import: {at: request.now, version: V1_IMPORT_VERSION, usersUpdateTime: null, journalUpdateTime: null}}, updateTime: '2026-12-01T12:00:00.000001Z'}});
 }
 
 export function device(fake: FakeFirestore, options: DeviceOptions = {}): Device {

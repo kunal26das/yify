@@ -71,7 +71,8 @@ function libraryUi(options = {}) {
     '@/core/ui/components/SnackbarHost': snackbar,
     '@/core/query/options': {
       availabilityQueryOptions: (region, key) => ({queryKey: ['availability', region, key]}),
-      titleQueryOptions: (key) => ({queryKey: ['title', key]}),
+      movieQueryOptions: (key) => ({queryKey: ['title', key]}),
+      showQueryOptions: (key) => ({queryKey: ['title', key]}),
     },
     '@tanstack/react-query': {
       useQueries: ({queries, combine}) => {

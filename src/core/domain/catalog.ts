@@ -34,6 +34,31 @@ export type CatalogOrder = (typeof CATALOG_ORDERS)[number];
 export const MAX_MINIMUM_RATING = 9;
 export const CATALOG_PAGE_SIZE = 50;
 
+export const QUALITY_LABELS: Readonly<Record<CatalogQuality, string>> = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+  '1080p.x265': '1080p x265',
+  '2160p': '2160p',
+  '3D': '3D',
+};
+
+export const SORT_LABELS: Readonly<Record<CatalogSort, string>> = {
+  date_added: 'Date added',
+  title: 'Title',
+  year: 'Year',
+  rating: 'Rating',
+  download_count: 'Downloads',
+  like_count: 'Likes',
+  seeds: 'Seeds',
+  peers: 'Peers',
+};
+
+export const ORDER_LABELS: Readonly<Record<CatalogOrder, string>> = {
+  desc: 'Descending',
+  asc: 'Ascending',
+};
+
 export interface CatalogQuery {
   genre: CatalogGenre | null;
   quality: CatalogQuality | null;
@@ -43,6 +68,8 @@ export interface CatalogQuery {
   page: number;
 }
 
+export type CatalogFilters = Omit<CatalogQuery, 'page'>;
+
 export const DEFAULT_CATALOG_QUERY: CatalogQuery = {
   genre: null,
   quality: null,
@@ -51,6 +78,54 @@ export const DEFAULT_CATALOG_QUERY: CatalogQuery = {
   order: 'desc',
   page: 1,
 };
+
+export const DEFAULT_CATALOG_FILTERS: CatalogFilters = {
+  genre: DEFAULT_CATALOG_QUERY.genre,
+  quality: DEFAULT_CATALOG_QUERY.quality,
+  minimumRating: DEFAULT_CATALOG_QUERY.minimumRating,
+  sort: DEFAULT_CATALOG_QUERY.sort,
+  order: DEFAULT_CATALOG_QUERY.order,
+};
+
+export function isCatalogGenre(value: unknown): value is CatalogGenre {
+  return typeof value === 'string' && CATALOG_GENRES.some((genre) => genre.slug === value);
+}
+
+export function isCatalogQuality(value: unknown): value is CatalogQuality {
+  return typeof value === 'string' && (CATALOG_QUALITIES as readonly string[]).includes(value);
+}
+
+export function isCatalogSort(value: unknown): value is CatalogSort {
+  return typeof value === 'string' && (CATALOG_SORTS as readonly string[]).includes(value);
+}
+
+export function isCatalogOrder(value: unknown): value is CatalogOrder {
+  return typeof value === 'string' && (CATALOG_ORDERS as readonly string[]).includes(value);
+}
+
+export function isMinimumRating(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= MAX_MINIMUM_RATING;
+}
+
+export function decodeCatalogFilters(value: unknown): CatalogFilters | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  const {genre, quality, minimumRating, sort, order} = value as Record<string, unknown>;
+  if (!(genre === null || isCatalogGenre(genre)) || !(quality === null || isCatalogQuality(quality))) return undefined;
+  if (!isMinimumRating(minimumRating) || !isCatalogSort(sort) || !isCatalogOrder(order)) return undefined;
+  return {genre, quality, minimumRating, sort, order};
+}
+
+export function sameFilters(a: CatalogFilters, b: CatalogFilters): boolean {
+  return a.genre === b.genre && a.quality === b.quality && a.minimumRating === b.minimumRating && a.sort === b.sort && a.order === b.order;
+}
+
+export function genreName(slug: CatalogGenre): string {
+  return CATALOG_GENRES.find((genre) => genre.slug === slug)?.name ?? slug;
+}
+
+export function catalogQuery(filters: CatalogFilters, page: number = 1): CatalogQuery {
+  return {genre: filters.genre, quality: filters.quality, minimumRating: filters.minimumRating, sort: filters.sort, order: filters.order, page};
+}
 
 export type MovieRailId = 'just-added' | 'top-10' | 'uhd' | 'top-rated' | 'loved';
 export type CatalogRailId = MovieRailId | 'latest-episodes';
@@ -76,9 +151,8 @@ export interface MovieGenre {
   slug: CatalogGenre | null;
 }
 
-export interface MovieSummary extends Omit<TitleSummary, 'type' | 'genreIds' | 'genres'> {
+export interface MovieSummary extends Omit<TitleSummary, 'type'> {
   type: 'movie';
-  genres: MovieGenre[];
 }
 
 export interface CatalogHeroItem extends MovieSummary {

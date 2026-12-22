@@ -1,0 +1,1 @@
+export const TMDB_PUBLIC_KEY = '27348b00a69a63a9825b9ec3532f2246';

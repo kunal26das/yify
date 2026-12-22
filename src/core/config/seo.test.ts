@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {APP_NAME, PLUS_NAME} from './app';
 import {
-  HOME_DESCRIPTION, HOME_TITLE, isIndexableHost, pageTitle, personDocumentTitle, staticMetadata, staticPageTitle, titleDocumentTitle,
+  HOME_DESCRIPTION, HOME_TITLE, isIndexableHost, pageTitle, showDocumentTitle, staticMetadata, staticPageTitle, titleDocumentTitle,
 } from './seo';
 
 test('document titles follow the metadata table', () => {
@@ -12,7 +12,9 @@ test('document titles follow the metadata table', () => {
   assert.equal(titleDocumentTitle({type: 'movie', title: 'Untitled', year: null}), `Untitled — trailer, cast & where to watch | ${APP_NAME}`);
   assert.equal(titleDocumentTitle({type: 'tv', title: 'Dark', year: 2017}), `Dark (TV series 2017) — trailer & where to watch | ${APP_NAME}`);
   assert.equal(titleDocumentTitle({type: 'tv', title: 'Pilot', year: null}), `Pilot (TV series) — trailer & where to watch | ${APP_NAME}`);
-  assert.equal(personDocumentTitle('Keanu Reeves'), `Keanu Reeves — movies and TV shows | ${APP_NAME}`);
+  assert.equal(showDocumentTitle('Lantern Street'), `Lantern Street (TV series) — trailer & where to watch | ${APP_NAME}`);
+  assert.equal(showDocumentTitle(null), `TV show | ${APP_NAME}`);
+  assert.equal(staticPageTitle('browse'), `Browse defaults | ${APP_NAME}`);
   assert.equal(staticPageTitle('plus'), `${PLUS_NAME} | ${APP_NAME}`);
   assert.equal(staticPageTitle('home'), HOME_TITLE);
 });

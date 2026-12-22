@@ -1,19 +1,17 @@
 import {useMemo} from 'react';
 import {StyleSheet, View} from 'react-native';
-import type {HeroItem} from '@/core/domain/api';
-import type {TitleDetails} from '@/core/domain/title';
+import type {CatalogHeroItem, MovieTitle} from '@/core/domain/catalog';
 import type {MediaCardItem} from '@/core/navigation/hrefs';
 import {mediaHref} from '@/core/navigation/hrefs';
 import {Artwork} from '@/core/ui/components/Artwork';
 import {Button} from '@/core/ui/components/Button';
 import {Icon} from '@/core/ui/components/Icon';
 import {mediaCardFacts, mediaCardName} from '@/core/ui/components/MediaCard';
-import {isRatingShown} from '@/core/ui/components/RatingBadge';
+import {isRatingShown, ratingLabel, ratingText} from '@/core/ui/components/RatingBadge';
 import {Skeleton} from '@/core/ui/components/Skeleton';
 import {Heading, Text} from '@/core/ui/components/Text';
 import {Touchable} from '@/core/ui/components/Touchable';
 import {VisuallyHidden} from '@/core/ui/components/VisuallyHidden';
-import {formatRating} from '@/core/ui/format';
 import type {WindowClass} from '@/core/ui/layout/windowClass';
 import {useTheme} from '@/core/ui/theme/useTheme';
 import {useInWatchlist} from '@/features/library/public/watchlist';
@@ -27,20 +25,20 @@ export const FEATURED_IMAGE_MAX_WIDTH = 400;
 export const FEATURED_OVERVIEW_LINES = 2;
 
 export interface FeaturedTitleProps {
-  hero: HeroItem;
-  details: TitleDetails | null;
+  hero: CatalogHeroItem;
+  details: MovieTitle | null;
   windowClass: WindowClass;
   onOpen: (item: MediaCardItem) => void;
-  onPlayTrailer: (hero: HeroItem) => void;
+  onPlayTrailer: (hero: CatalogHeroItem) => void;
 }
 
-export function featuredName(hero: HeroItem): string {
+export function featuredName(hero: CatalogHeroItem): string {
   return `${HOME_COPY.featuredEyebrow}: ${mediaCardName(mediaCardFacts({kind: 'title', title: hero}))}`;
 }
 
-function MetaLine({parts, rating, votes}: {parts: readonly string[]; rating: number | null; votes: number | null}) {
+function MetaLine({parts, rating}: {parts: readonly string[]; rating: number | null}) {
   const theme = useTheme();
-  const shown = isRatingShown(rating, votes) ? rating : null;
+  const shown = isRatingShown(rating) ? rating : null;
   if (parts.length === 0 && shown === null) return null;
   return (
     <View style={[styles.meta, {columnGap: theme.space.xs}]}>
@@ -49,14 +47,14 @@ function MetaLine({parts, rating, votes}: {parts: readonly string[]; rating: num
         <>
           {parts.length > 0 ? <Text variant="bodySmall" color="onSurfaceVariant">·</Text> : null}
           <Icon name="star" size={18} filled color="ratingStar"/>
-          <Text variant="bodySmall" color="onSurfaceVariant">{formatRating(shown)}</Text>
+          <Text variant="bodySmall" color="onSurfaceVariant" aria-label={ratingLabel(shown)}>{ratingText(shown)}</Text>
         </>
       ) : null}
     </View>
   );
 }
 
-function FeaturedActions({hero, onPlayTrailer}: {hero: HeroItem; onPlayTrailer: (hero: HeroItem) => void}) {
+function FeaturedActions({hero, onPlayTrailer}: {hero: CatalogHeroItem; onPlayTrailer: (hero: CatalogHeroItem) => void}) {
   const theme = useTheme();
   const inWatchlist = useInWatchlist(hero.key);
   return (
@@ -86,7 +84,7 @@ export function FeaturedTitle({hero, details, windowClass, onOpen, onPlayTrailer
     <Artwork kind="backdrop" path={hero.backdropPath} size="w780" width="100%" alt="" decorative fallbackLabel={hero.title} priority="high"/>
   );
   const eyebrow = <Text variant="labelMedium" color="onSurfaceVariant">{HOME_COPY.featuredEyebrow}</Text>;
-  const meta = <MetaLine parts={parts} rating={hero.rating} votes={hero.voteCount}/>;
+  const meta = <MetaLine parts={parts} rating={hero.rating}/>;
 
   if (!wide) {
     return (

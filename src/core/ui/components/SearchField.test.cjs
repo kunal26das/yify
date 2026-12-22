@@ -10,7 +10,7 @@ test('the input is a labelled searchbox with search keyboard hints', () => {
   const [input] = hosts(view.root, 'TextInput');
   assert.equal(input.props.role, 'searchbox');
   assert.equal(input.props['aria-label'], SEARCH_LABEL);
-  assert.equal(SEARCH_LABEL, 'Search movies, TV shows and people');
+  assert.equal(SEARCH_LABEL, 'Search movies');
   assert.equal(input.props.placeholder, SEARCH_LABEL);
   assert.equal(input.props.inputMode, 'search');
   assert.equal(input.props.enterKeyHint, 'search');
@@ -21,6 +21,15 @@ test('the input is a labelled searchbox with search keyboard hints', () => {
   assert.equal(findByProp(view.root, 'aria-label', 'Clear search').length, 0);
   act(() => input.props.onSubmitEditing({nativeEvent: {text: 'dune'}}));
   assert.deepEqual(onSubmit.calls, [['dune']]);
+});
+
+test('a field with its own placeholder is named by that placeholder', () => {
+  const kit = createKit();
+  const {SearchField} = kit.load('src/core/ui/components/SearchField.tsx');
+  const view = render(React.createElement(SearchField, {variant: 'appBar', value: '', onChangeText: spy(), placeholder: 'Search your library'}));
+  const [input] = hosts(view.root, 'TextInput');
+  assert.equal(input.props['aria-label'], 'Search your library');
+  assert.equal(input.props.placeholder, 'Search your library');
 });
 
 test('a value shows the clear button, and Escape or the button clears the text', () => {

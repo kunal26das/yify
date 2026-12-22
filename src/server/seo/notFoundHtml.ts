@@ -1,7 +1,7 @@
 import {APP_NAME} from '@/core/config/app';
 import {brand} from '@/core/config/brand';
 
-export type PageKind = 'title' | 'person';
+export type PageKind = 'movie' | 'show';
 
 interface ErrorPage {
   documentTitle: string;
@@ -11,8 +11,8 @@ interface ErrorPage {
 }
 
 export const NOT_FOUND_COPY: Readonly<Record<PageKind, {heading: string; body: string}>> = {
-  title: {heading: "We couldn't find this title", body: 'It may have been removed from the catalog, or the link is incomplete.'},
-  person: {heading: "We couldn't find this person", body: 'They may have been removed from the catalog, or the link is incomplete.'},
+  movie: {heading: "We couldn't find this movie", body: 'This movie is no longer available in the catalog.'},
+  show: {heading: "We couldn't find this show", body: 'It may have been removed from the catalog, or the link is incomplete.'},
 };
 
 export const UNAVAILABLE_COPY = {

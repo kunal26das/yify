@@ -160,8 +160,8 @@ test('an empty watchlist explains itself and links to popular titles', () => {
   const view = env.mount(React.createElement(env.lib.WatchlistScreen));
   assert.ok(textsOf(view.root).includes('Your watchlist is empty'));
   assert.ok(textsOf(view.root).includes("Save movies and shows you want to watch. You'll see where to stream them here."));
-  pressNamed(view.root, 'Browse popular titles');
-  assert.deepEqual(env.router.push.calls.at(-1), ['/search?type=movie']);
+  pressNamed(view.root, 'Browse popular movies');
+  assert.deepEqual(env.router.push.calls.at(-1), ['/search?sort=download_count']);
 });
 
 test('watchlist quick actions remove with an undo, mark watched, and share', async () => {

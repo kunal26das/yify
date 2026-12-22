@@ -5,21 +5,21 @@ import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {
   decodeAvailabilityResponse,
-  decodeDiscoverResponse,
+  decodeCatalogHomeResponse,
+  decodeCatalogListResponse,
+  decodeCatalogSearchResponse,
   decodeFindResponse,
-  decodeGenresResponse,
-  decodeHomeResponse,
   decodeLegacyMovieResponse,
-  decodePaged,
-  decodePersonResponse,
-  decodePersonSummary,
+  decodeMovieReleasesResponse,
+  decodeMovieTitleResponse,
   decodeProvidersResponse,
   decodeRegionsResponse,
-  decodeSearchResponse,
-  decodeSeasonResponse,
-  decodeTitleResponse,
+  decodeShowResponse,
+  decodeShowSeasonResponse,
+  decodeShowsResponse,
 } from '@/core/api/decode';
 import {titleHref} from '@/core/navigation/hrefs';
+import {buildFixtures} from '@/server/testing/fixtureGenerator';
 import policy from '../policy/bannedStrings.cjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -28,36 +28,34 @@ const CATALOG_FIXTURE_DIRS = ['src/server/sources/fixtures', 'src/server/v2catal
 const KB = 1024;
 
 const EXPECTED = [
-  'availability.IN.json', 'availability.US.json', 'discover.movie.json', 'discover.tv.json', 'find.json', 'genres.json',
-  'home.IN.json', 'home.US.json', 'legacyMovie.json', 'people.popular.json', 'person.6384.json', 'providers.IN.json',
-  'providers.US.json', 'regions.json', 'search.json', 'season.tv.1399.1.json', 'title.movie.299536.json',
-  'title.movie.603.json', 'title.tv.1399.json',
+  'availability.IN.json', 'availability.US.json', 'find.json', 'home.json', 'legacyMovie.json', 'lists.json', 'providers.IN.json',
+  'providers.US.json', 'regions.json', 'releases.movie.38698.json', 'search.json', 'season.tv.910001.0.json', 'season.tv.910001.1.json',
+  'season.tv.910001.2.json', 'shows.json', 'title.movie.38698.json', 'title.tv.9100001.json', 'title.tv.910001.json',
 ];
 
 type Decoder = (body: unknown) => unknown;
 
-function records(decode: Decoder): Decoder {
-  return (body) => {
-    assert.equal(typeof body, 'object');
-    assert.ok(body !== null && !Array.isArray(body));
-    return Object.fromEntries(Object.entries(body).map(([key, value]) => [key, decode(value)]));
-  };
+interface Rule {
+  pattern: RegExp;
+  decode: Decoder;
+  maxBytes: number;
+  keyed?: boolean;
 }
 
-const RULES: readonly {pattern: RegExp; decode: Decoder; maxBytes: number}[] = [
-  {pattern: /^home\.[A-Z]{2}\.json$/, decode: decodeHomeResponse, maxBytes: 150 * KB},
-  {pattern: /^discover\.(movie|tv)\.json$/, decode: decodeDiscoverResponse, maxBytes: 60 * KB},
-  {pattern: /^people\.popular\.json$/, decode: (body) => decodePaged(body, 'people', decodePersonSummary), maxBytes: 200 * KB},
-  {pattern: /^search\.json$/, decode: decodeSearchResponse, maxBytes: 60 * KB},
-  {pattern: /^title\.(movie|tv)\.\d+\.json$/, decode: decodeTitleResponse, maxBytes: 80 * KB},
-  {pattern: /^season\.tv\.\d+\.\d+\.json$/, decode: decodeSeasonResponse, maxBytes: 300 * KB},
-  {pattern: /^person\.\d+\.json$/, decode: decodePersonResponse, maxBytes: 200 * KB},
-  {pattern: /^genres\.json$/, decode: decodeGenresResponse, maxBytes: 8 * KB},
+const RULES: readonly Rule[] = [
+  {pattern: /^home\.json$/, decode: decodeCatalogHomeResponse, maxBytes: 150 * KB},
+  {pattern: /^lists\.json$/, decode: decodeCatalogListResponse, maxBytes: 60 * KB, keyed: true},
+  {pattern: /^search\.json$/, decode: decodeCatalogSearchResponse, maxBytes: 60 * KB, keyed: true},
+  {pattern: /^shows\.json$/, decode: decodeShowsResponse, maxBytes: 80 * KB, keyed: true},
+  {pattern: /^title\.movie\.\d+\.json$/, decode: decodeMovieTitleResponse, maxBytes: 80 * KB},
+  {pattern: /^releases\.movie\.\d+\.json$/, decode: decodeMovieReleasesResponse, maxBytes: 16 * KB},
+  {pattern: /^title\.tv\.\d+\.json$/, decode: decodeShowResponse, maxBytes: 80 * KB},
+  {pattern: /^season\.tv\.\d+\.\d+\.json$/, decode: decodeShowSeasonResponse, maxBytes: 300 * KB},
   {pattern: /^regions\.json$/, decode: decodeRegionsResponse, maxBytes: 20 * KB},
   {pattern: /^providers\.[A-Z]{2}\.json$/, decode: decodeProvidersResponse, maxBytes: 80 * KB},
   {pattern: /^availability\.[A-Z]{2}\.json$/, decode: decodeAvailabilityResponse, maxBytes: 200 * KB},
-  {pattern: /^find\.json$/, decode: records(decodeFindResponse), maxBytes: 4 * KB},
-  {pattern: /^legacyMovie\.json$/, decode: records(decodeLegacyMovieResponse), maxBytes: 4 * KB},
+  {pattern: /^find\.json$/, decode: decodeFindResponse, maxBytes: 8 * KB, keyed: true},
+  {pattern: /^legacyMovie\.json$/, decode: decodeLegacyMovieResponse, maxBytes: 4 * KB, keyed: true},
 ];
 
 function fixtureFiles(): string[] {
@@ -72,88 +70,109 @@ function json(name: string): any {
   return JSON.parse(text(name));
 }
 
-test('the fixture folder holds exactly the F0.7 fixtures', () => {
+function rule(name: string): Rule {
+  const found = RULES.find((candidate) => candidate.pattern.test(name));
+  assert.ok(found, `${name} has no decoder`);
+  return found;
+}
+
+function bodies(name: string): [string, unknown][] {
+  const data = json(name);
+  if (!rule(name).keyed) return [[name, data]];
+  assert.ok(typeof data === 'object' && data !== null && !Array.isArray(data), name);
+  return Object.entries(data).map(([key, value]) => [`${name} ${key}`, value]);
+}
+
+test('the fixture folder holds exactly the generated fixtures', () => {
   assert.deepEqual(fixtureFiles(), [...EXPECTED].sort());
   assert.deepEqual(readdirSync(FIXTURES).filter((name) => !name.endsWith('.json')), []);
 });
 
+test('the committed fixtures are byte for byte what the generator builds from the recordings', async () => {
+  const files = await buildFixtures();
+  assert.deepEqual([...files.keys()], fixtureFiles());
+  for (const [name, body] of files) assert.equal(text(name), body, `${name} is stale: run node scripts/dev/generate-v2-fixtures.mjs`);
+});
+
 test('every fixture decodes with the client decoders without dropping anything', () => {
   for (const name of fixtureFiles()) {
-    const rule = RULES.find((candidate) => candidate.pattern.test(name));
-    assert.ok(rule, `${name} has no decoder`);
-    const data = json(name);
-    assert.deepStrictEqual(rule.decode(data), data, `${name} lost data while decoding`);
+    for (const [label, body] of bodies(name)) assert.deepStrictEqual(rule(name).decode(body), body, `${label} lost data while decoding`);
   }
 });
 
 test('the comparison fails when a decoder drops an item', () => {
-  const home = json('home.IN.json');
+  const home = json('home.json');
   home.rails[0].items[0].key = 'movie:0';
-  assert.notDeepStrictEqual(decodeHomeResponse(home), home);
-  const title = json('title.movie.603.json');
-  title.title.cast[0].personKey = 'person:x';
-  assert.notDeepStrictEqual(decodeTitleResponse(title), title);
+  assert.notDeepStrictEqual(decodeCatalogHomeResponse(home), home);
+  const title = json('title.movie.38698.json');
+  title.title.genres[0].slug = 'Action';
+  assert.notDeepStrictEqual(decodeMovieTitleResponse(title), title);
 });
 
-test('every fixture fits the response size cap of its endpoint', () => {
+test('every fixture response fits the size cap of its endpoint', () => {
   for (const name of fixtureFiles()) {
-    const rule = RULES.find((candidate) => candidate.pattern.test(name));
-    assert.ok(rule);
-    const bytes = Buffer.byteLength(JSON.stringify(json(name)));
-    assert.ok(bytes <= rule.maxBytes, `${name} is ${bytes} bytes, over ${rule.maxBytes}`);
+    for (const [label, body] of bodies(name)) {
+      const bytes = Buffer.byteLength(JSON.stringify(body));
+      assert.ok(bytes <= rule(name).maxBytes, `${label} is ${bytes} bytes, over ${rule(name).maxBytes}`);
+    }
   }
 });
 
 test('fixture names match their content', () => {
   for (const name of fixtureFiles()) {
-    const region = /^(?:home|providers|availability)\.([A-Z]{2})\.json$/.exec(name);
+    const region = /^(?:providers|availability)\.([A-Z]{2})\.json$/.exec(name);
     if (region) assert.equal(json(name).region, region[1], name);
-    const title = /^title\.(movie|tv)\.(\d+)\.json$/.exec(name);
-    if (title) assert.equal(json(name).title.key, `${title[1]}:${title[2]}`, name);
+    const movie = /^title\.movie\.(\d+)\.json$/.exec(name);
+    if (movie) assert.equal(json(name).title.key, `movie:${movie[1]}`, name);
+    const releases = /^releases\.movie\.(\d+)\.json$/.exec(name);
+    if (releases) assert.equal(json(name).key, `movie:${releases[1]}`, name);
+    const show = /^title\.tv\.(\d+)\.json$/.exec(name);
+    if (show) assert.equal(json(name).show.key, `tv:${show[1]}`, name);
     const season = /^season\.tv\.(\d+)\.(\d+)\.json$/.exec(name);
     if (season) {
-      assert.equal(json(name).season.key, `tv:${season[1]}`, name);
-      assert.equal(json(name).season.seasonNumber, Number(season[2]), name);
+      assert.equal(json(name).key, `tv:${season[1]}`, name);
+      assert.equal(json(name).season, Number(season[2]), name);
     }
-    const person = /^person\.(\d+)\.json$/.exec(name);
-    if (person) assert.equal(json(name).person.key, `person:${person[1]}`, name);
-    const discover = /^discover\.(movie|tv)\.json$/.exec(name);
-    if (discover) assert.ok(json(name).results.every((item: {type: string}) => item.type === discover[1]), name);
   }
+  for (const page of Object.values(json('lists.json')) as {results: {type: string}[]}[]) assert.ok(page.results.every((item) => item.type === 'movie'));
+  for (const page of Object.values(json('shows.json')) as {results: {type: string}[]}[]) assert.ok(page.results.every((item) => item.type === 'tv'));
 });
 
-test('search holds 12 movies, 6 TV shows and 4 people, including every detail fixture', () => {
-  const results: {kind: string; title?: {key: string; type: string}; person?: {key: string}}[] = json('search.json').results;
-  assert.equal(results.filter((result) => result.kind === 'title' && result.title?.type === 'movie').length, 12);
-  assert.equal(results.filter((result) => result.kind === 'title' && result.title?.type === 'tv').length, 6);
-  assert.equal(results.filter((result) => result.kind === 'person').length, 4);
-  const keys = results.map((result) => result.title?.key ?? result.person?.key);
-  for (const key of ['movie:603', 'movie:299536', 'tv:1399', 'person:6384']) assert.ok(keys.includes(key), key);
+test('search holds the text, IMDb code and empty searches, and the text search finds the detail fixture', () => {
+  const search = json('search.json') as Record<string, {q: string; results: {key: string}[]}>;
+  assert.deepEqual(Object.values(search).map((page) => page.q), ['matrix', 'tt10838180', 'zxqvbnmlkjhg']);
+  const [text, imdb, empty] = Object.values(search);
+  assert.ok(text.results.some((item) => item.key === 'movie:38698'));
+  assert.deepEqual(imdb.results.map((item) => item.key), ['movie:38698']);
+  assert.deepEqual(empty.results, []);
 });
 
-test('the mapping fixtures resolve the documented ids', () => {
+test('the mapping fixtures hold TMDB artwork by IMDb id and the v1 movie redirect', () => {
   const find = json('find.json');
-  assert.deepEqual(Object.keys(find).sort(), ['tt0133093', 'tt0944947']);
-  assert.equal(find.tt0133093.match.key, 'movie:603');
-  assert.equal(find.tt0944947.match.key, 'tv:1399');
+  assert.deepEqual(Object.keys(find).sort(), ['tt0133093', 'tt0944947', 'tt2224026', 'tt4154756']);
+  assert.equal(find.tt0133093.artwork.type, 'movie');
+  assert.equal(find.tt0944947.artwork.type, 'tv');
   const legacy = json('legacyMovie.json');
-  assert.deepEqual(Object.keys(legacy), ['8462']);
-  assert.equal(legacy['8462'].match.key, 'movie:299536');
-  assert.equal(legacy['8462'].path, titleHref('movie:299536', legacy['8462'].match.slug));
+  assert.deepEqual(Object.keys(legacy), ['38698']);
+  assert.equal(legacy['38698'].match.key, 'movie:38698');
+  assert.equal(legacy['38698'].path, titleHref('movie:38698', legacy['38698'].match.slug));
 });
 
-test('every title fixture has availability for both fixture regions', () => {
+test('the availability fixtures hold the recorded show for both fixture regions', () => {
   for (const region of ['IN', 'US']) {
     const items = json(`availability.${region}.json`).items;
-    for (const key of ['movie:603', 'movie:299536', 'tv:1399']) assert.ok(items[key], `${key} in ${region}`);
+    assert.deepEqual(Object.keys(items), ['tv:944947'], region);
+    assert.ok(items['tv:944947'], region);
   }
 });
 
-test('fixtures carry no banned strings, upstream hosts or credentials', () => {
-  const extra = [/infohash/i, /free movies/i, /watch movies/i, /watch now/i, /api\.themoviedb\.org/i, /api_key/i, /\b[0-9a-f]{32}\b/i];
+test('fixtures name only the catalog artwork hosts and release names, with no other banned string, API host or credential', () => {
+  const upstreamNames = new Set(['/\\byts\\b/i', '/yts\\.(mx|pw|lt|am|ag|to)/i', '/eztv/i']);
+  const extra = [/infohash/i, /free movies/i, /watch movies/i, /watch now/i, /api\.themoviedb\.org/i, /api_key/i, /\b[0-9a-f]{32}\b/i,
+    /\b(?!0{40}\b)[0-9a-f]{40}\b/i, /movies-api/i, /get-torrents/i];
   for (const name of fixtureFiles()) {
     const body = text(name);
-    assert.deepEqual(policy.bannedMatches(body), [], name);
+    assert.deepEqual(policy.bannedMatches(body).filter((pattern) => !upstreamNames.has(pattern)), [], name);
     for (const pattern of extra) assert.doesNotMatch(body, pattern, name);
   }
 });

@@ -1,9 +1,13 @@
 import type {Metadata} from 'expo-router/server';
-import type {MediaType} from '@/core/domain/keys';
-import type {TitleDetails} from '@/core/domain/title';
-import {getMovie, getTv} from '@/server/tmdb/titles';
-import {titleJsonLd} from './jsonLd';
-import {canonicalTitlePath, titlePageMetadata} from './metadata';
+import type {MovieTitle, ShowDetails} from '@/core/domain/catalog';
+import {fixturesEnabled} from '@/server/env';
+import {fixtureMovie, fixtureShow} from '@/server/fixtures/catalog';
+import {timer} from '@/server/http/clock';
+import {createFetchBudget} from '@/server/http/upstream';
+import {loadMovieTitle} from '@/server/v2catalog/movies';
+import {loadShow} from '@/server/v2catalog/shows';
+import {movieJsonLd} from './jsonLd';
+import {canonicalMoviePath, moviePageMetadata, showPageMetadata} from './metadata';
 import type {PageParams, PageRequest} from './page';
 import {
   isLoaderDataRequest,
@@ -11,34 +15,58 @@ import {
   loaderDataResponse,
   notFoundResponse,
   parseIdParam,
-  publicHost,
   redirectResponse,
   requestSearch,
   signalOf,
 } from './page';
 
-export interface TitlePageData {
-  title: TitleDetails;
+export const SHOW_METADATA_MS = 3000;
+
+export interface MoviePageData {
+  title: MovieTitle;
   jsonLd: string;
 }
 
-export async function titleDocument(type: MediaType, request: PageRequest, params: PageParams): Promise<TitleDetails> {
+async function loadMovie(id: number, signal: AbortSignal): Promise<MovieTitle | null> {
+  if (fixturesEnabled()) return fixtureMovie(id)?.title ?? null;
+  return (await loadMovieTitle(id, {signal, budget: createFetchBudget()})).body.title;
+}
+
+export async function movieDocument(request: PageRequest, params: PageParams): Promise<MovieTitle> {
   const parsed = parseIdParam(params);
-  if (parsed === null) throw notFoundResponse('title');
+  if (parsed === null) throw notFoundResponse('movie');
   const signal = signalOf(request);
-  const title = await loadForDocument<TitleDetails>(request, () => (type === 'movie' ? getMovie(parsed.id, null, signal) : getTv(parsed.id, null, signal)));
-  if (title === null) throw notFoundResponse('title');
-  const canonical = canonicalTitlePath(title);
-  if (`/title/${type}/${parsed.raw}` !== canonical) throw redirectResponse(`${canonical}${requestSearch(request)}`);
+  const title = await loadForDocument(request, () => loadMovie(parsed.id, signal));
+  if (title === null) throw notFoundResponse('movie');
+  const canonical = canonicalMoviePath(title);
+  if (`/title/movie/${parsed.raw}` !== canonical) throw redirectResponse(`${canonical}${requestSearch(request)}`);
   return title;
 }
 
-export async function titleLoader(type: MediaType, request: PageRequest, params: PageParams): Promise<TitlePageData | Response> {
+export async function movieLoader(request: PageRequest, params: PageParams): Promise<MoviePageData | Response> {
   if (isLoaderDataRequest(request)) return loaderDataResponse();
-  const title = await titleDocument(type, request, params);
-  return {title, jsonLd: titleJsonLd(title)};
+  const title = await movieDocument(request, params);
+  return {title, jsonLd: movieJsonLd(title)};
 }
 
-export async function titleMetadata(type: MediaType, request: PageRequest, params: PageParams): Promise<Metadata> {
-  return titlePageMetadata(await titleDocument(type, request, params), publicHost(request));
+export async function movieMetadata(request: PageRequest, params: PageParams): Promise<Metadata> {
+  return moviePageMetadata(await movieDocument(request, params));
+}
+
+async function showWithin(id: number, signal: AbortSignal): Promise<ShowDetails | null> {
+  if (fixturesEnabled()) return fixtureShow(id)?.show ?? null;
+  const deadline = timer(SHOW_METADATA_MS);
+  try {
+    return (await loadShow(id, {signal: AbortSignal.any([signal, deadline.signal]), budget: createFetchBudget()})).body.show;
+  } catch {
+    return null;
+  } finally {
+    deadline.cancel();
+  }
+}
+
+export async function showMetadata(request: PageRequest, params: PageParams): Promise<Metadata> {
+  const parsed = parseIdParam(params);
+  if (parsed === null) throw notFoundResponse('show');
+  return showPageMetadata(parsed.id, await showWithin(parsed.id, signalOf(request)));
 }

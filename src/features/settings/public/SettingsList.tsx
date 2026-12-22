@@ -1,6 +1,7 @@
 import type {ReactNode} from 'react';
 import {View} from 'react-native';
 import {APP_NAME} from '@/core/config/app';
+import type {Preferences} from '@/core/domain/preferences';
 import {STATIC_PAGE_NAMES} from '@/core/config/seo';
 import {ListItem} from '@/core/ui/components/ListItem';
 import {SectionHeader} from '@/core/ui/components/SectionHeader';
@@ -8,14 +9,17 @@ import {useTheme} from '@/core/ui/theme/useTheme';
 import {useSession} from '@/features/account/public/session';
 import {usePlus} from '@/features/monetization/public/plus';
 import {versionLine} from '../appVersion';
+import {browseSummary} from '../browseDefaults';
 import {SHOWS_IN_APP_ADS} from '../platform/capabilities';
 import {regionName, servicesCount} from '../regionNames';
+import {usePreferences} from './preferences';
 import {useEffectiveRegion} from './region';
 import {useMyServices, useRegions} from './streaming';
 
 export const SETTINGS_LIST_COPY = {
   settings: 'Settings',
   appearance: STATIC_PAGE_NAMES.appearance,
+  browse: STATIC_PAGE_NAMES.browse,
   streaming: STATIC_PAGE_NAMES.streaming,
   privacy: STATIC_PAGE_NAMES.privacy,
   account: STATIC_PAGE_NAMES.account,
@@ -37,8 +41,13 @@ function Group({title, children}: {title: string; children: ReactNode}) {
   );
 }
 
+function selectBrowseSummary(preferences: Preferences): string {
+  return browseSummary(preferences.browseDefaults);
+}
+
 export function SettingsList() {
   const session = useSession();
+  const browse = usePreferences(selectBrowseSummary);
   const plus = usePlus();
   const region = useEffectiveRegion();
   const {regions} = useRegions();
@@ -48,6 +57,7 @@ export function SettingsList() {
     <View>
       <Group title={SETTINGS_LIST_COPY.settings}>
         <ListItem headline={SETTINGS_LIST_COPY.appearance} leading={{kind: 'icon', icon: 'palette'}} trailing={{kind: 'chevron'}} href="/settings/appearance"/>
+        <ListItem headline={SETTINGS_LIST_COPY.browse} supporting={browse} leading={{kind: 'icon', icon: 'tune'}} trailing={{kind: 'chevron'}} href="/settings/browse"/>
         <ListItem
           headline={SETTINGS_LIST_COPY.streaming}
           supporting={`${regionName(regions, region)} · ${servicesCount(services.length)}`}

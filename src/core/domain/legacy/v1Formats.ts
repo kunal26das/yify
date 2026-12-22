@@ -1,3 +1,6 @@
+import {isSafeImageUrl, MAX_IMAGE_URL_LENGTH} from '../artwork';
+import type {CatalogFilters} from '../catalog';
+import {DEFAULT_CATALOG_FILTERS, isCatalogGenre, isCatalogOrder, isCatalogQuality, isCatalogSort, isMinimumRating} from '../catalog';
 import {isLocalDate} from '../dates';
 import type {ThemePreference} from '../preferences';
 
@@ -25,6 +28,7 @@ export interface V1Movie {
   imdbCode: string | null;
   title: string | null;
   year: number | null;
+  posterUrl: string | null;
 }
 
 export interface V1WatchlistMark {
@@ -60,6 +64,7 @@ export interface V1HistoryEntry {
   title: string;
   watchedAt: number;
   year: number | null;
+  imageUrl: string | null;
 }
 
 export interface V1History {
@@ -73,6 +78,7 @@ export interface V1JournalEntry {
   movieId: number;
   title: string | null;
   year: number | null;
+  posterUrl: string | null;
   watchedOn: string;
   rating: number | null;
   note: string;
@@ -91,6 +97,7 @@ export interface V1Preferences {
   streamingServices?: Record<string, number[]>;
   historyPaused?: boolean;
   trailerCaptions?: boolean;
+  browseDefaults?: CatalogFilters;
 }
 
 export interface V1PrivacyChoices {
@@ -111,6 +118,7 @@ export interface V1LocalSettings {
   streamingServices?: string;
   historyPaused?: string;
   playback?: string;
+  browseDefaults?: string;
 }
 
 function record(value: unknown): JsonRecord | null {
@@ -157,12 +165,21 @@ function year(value: unknown): number | null {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1000 && value <= 9999 ? value : null;
 }
 
+function imageUrl(value: unknown): string | null {
+  const url = text(value, MAX_IMAGE_URL_LENGTH);
+  return url !== null && isSafeImageUrl(url) ? url : null;
+}
+
+function firstImage(value: unknown): string | null {
+  return Array.isArray(value) ? value.map(imageUrl).find((url) => url !== null) ?? null : null;
+}
+
 function movie(value: unknown): V1Movie | null {
   const data = record(value);
   const id = positiveId(data?.id);
   if (data === null || id === null) return null;
   const imdbCode = typeof data.imdbCode === 'string' && IMDB_CODE.test(data.imdbCode) ? data.imdbCode : null;
-  return {id, imdbCode, title: text(data.title, 300), year: year(data.year)};
+  return {id, imdbCode, title: text(data.title, 300), year: year(data.year), posterUrl: firstImage(data.posterUrls)};
 }
 
 function movies(value: unknown): V1Movie[] {
@@ -238,7 +255,7 @@ function historyEntry(value: unknown): V1HistoryEntry | null {
   if (data === null || typeof data.key !== 'string' || data.key.length === 0 || typeof data.title !== 'string') return null;
   const watchedAt = finiteStamp(data.watchedAt);
   if (watchedAt === null) return null;
-  return {key: data.key, title: data.title, watchedAt, year: year(data.year)};
+  return {key: data.key, title: data.title, watchedAt, year: year(data.year), imageUrl: imageUrl(data.imageUrl)};
 }
 
 export function parseHistory(raw: string | undefined): V1History | null {
@@ -274,6 +291,7 @@ function journalEntry(id: string, value: unknown): V1JournalEntry | null {
     movieId,
     title: text(subject?.title, 300),
     year: year(subject?.year),
+    posterUrl: imageUrl(subject?.posterUrl),
     watchedOn: data.watchedOn,
     rating,
     note: typeof data.note === 'string' ? data.note.slice(0, 1000) : '',
@@ -322,6 +340,20 @@ function region(value: unknown): string | null | undefined {
   return typeof value === 'string' && REGION.test(value) ? value : undefined;
 }
 
+export function parseBrowseDefaults(value: unknown): CatalogFilters | undefined {
+  const data = record(value);
+  if (data === null) return undefined;
+  const {genre, quality, sort_by: sort, order_by: order} = data;
+  const rating = data.minimum_rating;
+  return {
+    genre: isCatalogGenre(genre) ? genre : null,
+    quality: isCatalogQuality(quality) ? quality : null,
+    minimumRating: isMinimumRating(rating) ? rating : DEFAULT_CATALOG_FILTERS.minimumRating,
+    sort: isCatalogSort(sort) ? sort : DEFAULT_CATALOG_FILTERS.sort,
+    order: isCatalogOrder(order) ? order : DEFAULT_CATALOG_FILTERS.order,
+  };
+}
+
 export function parseSyncedPreferences(raw: string | undefined): V1Preferences | null {
   const data = record(parseJson(raw));
   if (data === null) return null;
@@ -335,6 +367,8 @@ export function parseSyncedPreferences(raw: string | undefined): V1Preferences |
   if (typeof data.historyPaused === 'boolean') result.historyPaused = data.historyPaused;
   const playback = record(data.playback);
   if (typeof playback?.trailerCaptions === 'boolean') result.trailerCaptions = playback.trailerCaptions;
+  const browse = parseBrowseDefaults(data.browseDefaults);
+  if (browse !== undefined) result.browseDefaults = browse;
   return result;
 }
 
@@ -351,6 +385,8 @@ export function parseLocalSettings(settings: V1LocalSettings): V1Preferences {
   if (settings.historyPaused === 'true' || settings.historyPaused === 'false') result.historyPaused = settings.historyPaused === 'true';
   const playback = record(parseJson(settings.playback));
   if (typeof playback?.trailerCaptions === 'boolean') result.trailerCaptions = playback.trailerCaptions;
+  const browse = parseBrowseDefaults(parseJson(settings.browseDefaults));
+  if (browse !== undefined) result.browseDefaults = browse;
   return result;
 }
 

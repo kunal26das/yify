@@ -1,10 +1,15 @@
 import type {LegacyMovieResponse} from '@/core/domain/api';
 import {fixturesEnabled} from '@/server/env';
-import {fixtureLegacyMovie} from '@/server/fixtures/mappings';
+import {fixtureLegacyMovie} from '@/server/fixtures/catalog';
+import type {ResponseSource} from '@/server/http/respond';
 import type {FetchBudget} from '@/server/http/upstream';
-import type {Lookup} from '@/server/lookups';
-import {titlePath} from '@/server/tmdb/project';
+import {titlePath} from '@/server/v2catalog/paths';
 import {legacyMovieLookup} from './lookup';
+
+export interface Lookup<T> {
+  body: T;
+  source: ResponseSource;
+}
 
 export async function legacyMovieResponse(v1Id: number, signal: AbortSignal, budget?: FetchBudget): Promise<Lookup<LegacyMovieResponse> | null> {
   if (fixturesEnabled()) {

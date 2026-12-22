@@ -28,7 +28,7 @@ function diary(...entries: DiaryEntry[]): DiaryState {
 
 test('decode keeps valid entries, drops impossible ones and refuses a newer schema', () => {
   const payload = JSON.stringify({
-    v: 1,
+    v: 2,
     clearedAt: 0,
     entries: {
       good: entry('good', 10),
@@ -45,12 +45,13 @@ test('decode keeps valid entries, drops impossible ones and refuses a newer sche
   assert.deepEqual(Object.keys(decoded.entries).sort(), ['badRating', 'good', 'noDate']);
   assert.equal(decoded.entries.noDate.watchedOn, null);
   assert.equal(decoded.entries.badRating.rating, null);
-  assert.equal(decode(JSON.stringify({v: 2, entries: {}, clearedAt: 0})), null);
+  assert.equal(decode(JSON.stringify({v: 3, entries: {}, clearedAt: 0})), null);
+  assert.deepEqual(decode(JSON.stringify({v: 1, entries: {a: {}}, clearedAt: 5})), empty());
   assert.deepEqual(decode('{broken'), empty());
 });
 
 test('decode trims notes to the limit and stores deleted entries only as minimal tombstones', () => {
-  const payload = JSON.stringify({v: 1, clearedAt: 0, entries: {
+  const payload = JSON.stringify({v: 2, clearedAt: 0, entries: {
     long: entry('long', 10, {note: 'x'.repeat(1500)}),
     gone: entry('gone', 10, {deletedAt: 12}),
   }});

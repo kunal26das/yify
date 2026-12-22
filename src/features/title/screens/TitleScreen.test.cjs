@@ -3,11 +3,26 @@ const {afterEach, test} = require('node:test');
 const {QueryClient, QueryClientProvider} = require('@tanstack/react-query');
 const {React, act, createKit, findByProp, hosts, press, render, spy, texts} = require('../../../core/ui/testing/kit.cjs');
 
-const MOVIE = require('../../../server/fixtures/v2/title.movie.603.json').title;
-const SHOW = require('../../../server/fixtures/v2/title.tv.1399.json').title;
-const IN_603 = require('../../../server/fixtures/v2/availability.IN.json').items['movie:603'];
+const MOVIE = require('../../../server/fixtures/v2/title.movie.38698.json').title;
+const SHOW = require('../../../server/fixtures/v2/title.tv.910001.json').show;
 const {appName: APP_NAME} = require('../../../../config/brand.json');
-const IN_AVAILABILITY = {...IN_603, region: 'IN'};
+const SNAPSHOT = {title: 'The Matrix Resurrections', year: 2021, posterPath: MOVIE.posterPath, slug: 'the-matrix-resurrections'};
+const IN_AVAILABILITY = {
+  region: 'IN',
+  offers: {
+    stream: [{id: 119, name: 'Amazon Prime Video', logoPath: '/pvske1MyAoymrs5bguRfVqYiM9a.png', priority: 1}, {id: 2336, name: 'JioHotstar', logoPath: '/ledoS6EgdjTNq8F1e6wubUQer18.png', priority: 6}],
+    free: [],
+    ads: [],
+    rent: [{id: 2, name: 'Apple TV Store', logoPath: '/9ghgSC0MA082EL6HLCW3GalykFD.png', priority: 4}, {id: 192, name: 'YouTube', logoPath: '/pTnn5JwWr4p3pG8H6VrpiQo7Vs0.png', priority: 9}],
+    buy: [{id: 192, name: 'YouTube', logoPath: '/pTnn5JwWr4p3pG8H6VrpiQo7Vs0.png', priority: 9}],
+  },
+  link: 'https://www.themoviedb.org/movie/624860/watch?locale=IN',
+  attribution: 'JustWatch',
+};
+const SUMMARY = {
+  key: MOVIE.key, type: 'movie', id: MOVIE.id, slug: MOVIE.slug, title: MOVIE.title, originalTitle: MOVIE.originalTitle, year: MOVIE.year, releaseDate: null,
+  overview: MOVIE.overview, posterPath: MOVIE.posterPath, backdropPath: MOVIE.backdropPath, rating: MOVIE.rating, voteCount: null, genres: MOVIE.genres, originalLanguage: MOVIE.originalLanguage,
+};
 const originalFetch = globalThis.fetch;
 const cleanups = [];
 
@@ -17,7 +32,7 @@ afterEach(async () => {
 });
 
 function viewOf(details, overrides = {}) {
-  return {key: details === null ? 'movie:603' : details.key, details, header: details, status: 'ready', refreshFailed: false, retry: spy(), ...overrides};
+  return {key: details === null ? 'movie:38698' : details.key, details, summary: null, status: 'ready', refreshFailed: false, retry: spy(), ...overrides};
 }
 
 function availabilityOf(availability, status = 'ready') {
@@ -35,8 +50,8 @@ function setup(options = {}) {
     toggle: options.toggle ?? 'added',
     session: {account: options.account ?? null},
   };
-  const removed = {key: 'movie:603', snapshot: {title: 'The Matrix', year: 1999, posterPath: null, slug: 'the-matrix'}, addedAt: 1, updatedAt: 1};
-  const entry = {id: 'diary-1', key: 'movie:603'};
+  const removed = {key: 'movie:38698', snapshot: SNAPSHOT, addedAt: 1, updatedAt: 1};
+  const entry = {id: 'diary-1', key: 'movie:38698'};
   const calls = {
     track: spy(),
     showSnackbar: spy(),
@@ -49,6 +64,7 @@ function setup(options = {}) {
     openUrl: spy(() => Promise.resolve(true)),
     openMedia: spy(),
     recordView: spy(),
+    find: [],
   };
   const sheets = {diary: [], list: [], trailer: [], countries: [], services: []};
   const stub = (name, sink) => {
@@ -60,12 +76,20 @@ function setup(options = {}) {
   };
   const reanimated = kit.mocks['react-native-reanimated'];
   const screenHooks = options.realQueries ? {} : {
-    '../hooks/useTitle': {useTitle: () => state.view},
+    '../hooks/useTitle': {useMovie: () => state.view, useShow: () => state.view},
     '../public/useAvailability': {useAvailability: () => state.availability},
   };
+  const artwork = kit.load('src/features/title/public/showArtwork.ts', {
+    '@tanstack/react-query': {useQueries: ({queries, combine}) => {
+      for (const query of queries) calls.find.push(query.queryKey.at(-1));
+      return combine(queries.map(() => ({data: options.artwork === undefined ? undefined : {v: 2, artwork: options.artwork}})));
+    }},
+    '@/core/query/options': {findQueryOptions: (imdbId) => ({queryKey: ['v2', 'find', imdbId]})},
+  });
   const mod = kit.load('src/features/title/screens/TitleScreen.tsx', {
     'react-native-reanimated': {...reanimated, default: reanimated.default, useAnimatedScrollHandler: () => undefined},
     ...screenHooks,
+    '../public/showArtwork': artwork,
     '../hooks/useRecordView': {useRecordView: calls.recordView},
     '../public/useOpenMedia': {useOpenMedia: () => calls.openMedia},
     '@/core/platform/telemetry/events': {track: calls.track, contentId: (type, id) => `${type}:${id}`},
@@ -88,7 +112,10 @@ function setup(options = {}) {
     '@/features/settings/public/CountryPickerSheet': {CountryPickerSheet: stub('CountryPickerSheet', sheets.countries)},
     '@/features/settings/public/ServicesPickerSheet': {ServicesPickerSheet: stub('ServicesPickerSheet', sheets.services)},
   });
-  const element = () => React.createElement(mod.TitleScreen, {titleKey: options.titleKey ?? state.view.key, initialData: null});
+  const titleKey = options.titleKey ?? state.view.key;
+  const element = () => (titleKey.startsWith('tv:')
+    ? React.createElement(mod.ShowScreen, {titleKey})
+    : React.createElement(mod.MovieScreen, {titleKey, initialData: null}));
   return {kit, mod, state, calls, sheets, removed, entry, element};
 }
 
@@ -115,19 +142,21 @@ function snackbars(calls) {
   return calls.showSnackbar.calls.map(([request]) => request);
 }
 
-test('the page shows the title as the single H1, the meta line, actions, Where to watch, Cast, More like this and Details', () => {
+test('the movie page shows the title as the single H1, the YTS meta line and genres, actions, Where to watch, Overview, Cast, More like this, Images and Details', () => {
   const {element} = setup({web: true, availability: availabilityOf(IN_AVAILABILITY), view: viewOf(MOVIE)});
   const view = render(element());
-  assert.deepEqual(headings(view.root, 1), ['The Matrix']);
+  assert.deepEqual(headings(view.root, 1), ['The Matrix Resurrections']);
   const shown = texts(view.root);
-  assert.ok(shown.includes('1999 · 2h 16m · R'));
-  const sections = headings(view.root, 2);
-  assert.deepEqual(sections, ['Where to watch', 'Overview', 'Cast', 'More like this', 'Images', 'Details']);
+  assert.ok(shown.includes('2021 · 2h 28m · TV-PG'));
+  assert.ok(shown.includes('5.6/10'));
+  assert.deepEqual(headings(view.root, 2), ['Where to watch', 'Overview', 'Cast', 'More like this', 'Images', 'Details']);
   assert.deepEqual(headings(view.root, 3), ['Stream', 'Rent', 'Buy']);
   assert.ok(shown.includes('Play trailer'));
   for (const label of ['Watchlist', 'Mark watched', 'Add to list', 'Share']) byLabel(view.root, label);
-  assert.ok(shown.includes('Directors: '));
-  assert.equal(findByProp(view.root, 'href', '/person/9340-lana-wachowski').length, 1);
+  assert.deepEqual(findByProp(view.root, 'href', '/search?genre=action').length > 0, true);
+  assert.deepEqual(findByProp(view.root, 'href', '/search?genre=sci-fi').length > 0, true);
+  for (const gone of ['Directors: ', 'Director: ', 'Open on TMDB']) assert.equal(shown.includes(gone), false, gone);
+  assert.equal(view.root.findAll((node) => typeof node.props.href === 'string' && /^\/person|themoviedb\.org\/(movie|tv)\/\d+$/.test(node.props.href)).length, 0);
 });
 
 test('Where to watch lists Your services first, then Stream, Rent and Buy, without repeating a provider from Your services', () => {
@@ -140,9 +169,7 @@ test('Where to watch lists Your services first, then Stream, Rent and Buy, witho
     'Amazon Prime Video, Stream',
     'Apple TV Store, Rent',
     'JioHotstar, Stream',
-    'Amazon Prime Video with Ads, Stream',
     'YouTube, Rent',
-    'Amazon Video, Rent',
     'YouTube, Buy',
   ]);
   assert.ok(texts(region).includes('Amazon Prime Video · Stream'));
@@ -165,7 +192,7 @@ test('the first signed-out watchlist add shows the sign-in hint once; the next a
   press(byLabel(view.root, 'Watchlist'));
   press(byLabel(view.root, 'Watchlist'));
   assert.equal(calls.toggleWatchlist.calls.length, 2);
-  assert.deepEqual(calls.toggleWatchlist.calls[0], ['movie:603', {title: 'The Matrix', year: 1999, posterPath: MOVIE.posterPath, slug: 'the-matrix'}]);
+  assert.deepEqual(calls.toggleWatchlist.calls[0], ['movie:38698', SNAPSHOT]);
   const [hint, added] = snackbars(calls);
   assert.equal(hint.message, 'Saved on this device. Sign in to sync.');
   assert.equal(hint.duration, 'long');
@@ -174,7 +201,7 @@ test('the first signed-out watchlist add shows the sign-in hint once; the next a
   assert.deepEqual(kit.router.push.calls, [['/you']]);
   assert.deepEqual(added, {message: 'Added to Watchlist', duration: 'short'});
   assert.deepEqual(calls.track.calls.map(([event]) => event.name), ['watchlist_add', 'watchlist_add']);
-  assert.deepEqual(calls.track.calls[0][0].params, {content_type: 'movie', content_id: 'movie:603', surface: 'other'});
+  assert.deepEqual(calls.track.calls[0][0].params, {content_type: 'movie', content_id: 'movie:38698', surface: 'other'});
 });
 
 test('a signed-in add never shows the hint, and a full watchlist says so', () => {
@@ -193,7 +220,7 @@ test('removing from the watchlist offers Undo that restores the same entry', () 
   const toggle = byLabel(view.root, 'On watchlist');
   assert.equal(toggle.props['aria-checked'], true);
   press(toggle);
-  assert.deepEqual(calls.removeFromWatchlist.calls, [['movie:603']]);
+  assert.deepEqual(calls.removeFromWatchlist.calls, [['movie:38698']]);
   assert.equal(calls.toggleWatchlist.calls.length, 0);
   const [[message, undo]] = calls.undo.calls;
   assert.equal(message, 'Removed from Watchlist');
@@ -207,7 +234,8 @@ test('Mark watched logs today with no rating and offers Add details, which opens
   const view = render(element());
   press(byLabel(view.root, 'Mark watched'));
   const [[input]] = calls.logWatch.calls;
-  assert.equal(input.key, 'movie:603');
+  assert.equal(input.key, 'movie:38698');
+  assert.deepEqual(input.snapshot, SNAPSHOT);
   assert.match(input.watchedOn, /^\d{4}-\d{2}-\d{2}$/);
   assert.deepEqual({rating: input.rating, note: input.note, rewatch: input.rewatch}, {rating: null, note: '', rewatch: false});
   const [snack] = snackbars(calls);
@@ -222,7 +250,7 @@ test('Mark watched logs today with no rating and offers Add details, which opens
 });
 
 test('an already watched title opens its latest entry instead of logging again, and Log with details starts a rewatch', () => {
-  const latest = {id: 'diary-9', key: 'movie:603'};
+  const latest = {id: 'diary-9', key: 'movie:38698'};
   const {element, calls, sheets} = setup({watched: {watched: true, latest, count: 1}, view: viewOf(MOVIE)});
   const view = render(element());
   const toggle = byLabel(view.root, 'Watched');
@@ -239,8 +267,8 @@ test('Share tracks only a completed share, and a copied link confirms with a sna
   const shared = setup({view: viewOf(MOVIE)});
   press(byLabel(render(shared.element()).root, 'Share'));
   await act(async () => undefined);
-  assert.deepEqual(shared.calls.shareLink.calls, [[{title: 'The Matrix', message: `The Matrix (1999) on ${APP_NAME}`, url: 'https://yify.expo.app/title/movie/603-the-matrix'}]]);
-  assert.deepEqual(shared.calls.track.calls.map(([event]) => event.params), [{method: 'system_sheet', content_type: 'movie', item_id: 'movie:603'}]);
+  assert.deepEqual(shared.calls.shareLink.calls, [[{title: 'The Matrix Resurrections', message: `The Matrix Resurrections (2021) on ${APP_NAME}`, url: 'https://yify.expo.app/title/movie/38698-the-matrix-resurrections'}]]);
+  assert.deepEqual(shared.calls.track.calls.map(([event]) => event.params), [{method: 'system_sheet', content_type: 'movie', item_id: 'movie:38698'}]);
   const dismissed = setup({shareOutcome: 'dismissed', view: viewOf(MOVIE)});
   press(byLabel(render(dismissed.element()).root, 'Share'));
   await act(async () => undefined);
@@ -252,38 +280,57 @@ test('Share tracks only a completed share, and a copied link confirms with a sna
   assert.equal(copied.calls.track.calls[0][0].params.method, 'copy_link');
 });
 
-test('Play opens the trailer frame for the title surface, and a title without a trailer has no Play button', () => {
+test('Play opens the YTS trailer for the title surface, and a movie without a trailer has no Play button', () => {
   const {element, sheets} = setup({view: viewOf(MOVIE)});
   const view = render(element());
   const play = hosts(view.root, 'Pressable').find((node) => texts(node).includes('Play trailer'));
   assert.equal(sheets.trailer.at(-1).open, false);
   press(play);
   const frame = sheets.trailer.at(-1);
-  assert.deepEqual({open: frame.open, key: frame.video.key, surface: frame.surface, titleKey: frame.titleKey}, {open: true, key: 'FVI84Dfx2-I', surface: 'title', titleKey: 'movie:603'});
+  assert.deepEqual({open: frame.open, key: frame.video.key, surface: frame.surface, titleKey: frame.titleKey}, {open: true, key: 'nNpvWBuTfrc', surface: 'title', titleKey: 'movie:38698'});
   const none = setup({view: viewOf({...MOVIE, trailer: null})});
   const bare = render(none.element());
   assert.equal(hosts(bare.root, 'Pressable').some((node) => texts(node).includes('Play trailer')), false);
   assert.equal(none.sheets.trailer.length, 0);
 });
 
-test('person links track select_content and navigate to the person page', () => {
-  const {element, calls, kit} = setup({view: viewOf(MOVIE)});
-  const view = render(element());
-  press(byLabel(view.root, 'Keanu Reeves, Neo'));
-  assert.deepEqual(kit.router.push.calls, [['/person/6384-keanu-reeves']]);
-  assert.deepEqual(calls.track.calls[0][0], {name: 'select_content', params: {content_type: 'person', content_id: 'person:6384', surface: 'other'}});
-});
-
-test('a show adds the Created by line and a season rail with Specials last', () => {
-  const {element} = setup({web: true, view: viewOf(SHOW)});
+test('cast cards show the YTS cast with characters and open nothing', () => {
+  const {element, calls, kit} = setup({web: true, view: viewOf(MOVIE)});
   const view = render(element());
   const shown = texts(view.root);
-  assert.ok(shown.includes('Created by: '));
+  assert.ok(shown.includes('Keanu Reeves'));
+  assert.ok(shown.includes('Neo / Thomas Anderson'));
+  const interactive = view.root.findAll((node) => typeof node.type === 'string' && (typeof node.props.href === 'string' || node.props.role === 'button' || node.props.role === 'link'));
+  assert.equal(interactive.some((node) => texts(node).includes('Keanu Reeves')), false);
+  assert.equal(kit.router.push.calls.length, 0);
+  assert.equal(calls.track.calls.length, 0);
+});
+
+test('a show page names the show, lists seasons newest first with Other releases last, and has no movie-only sections', () => {
+  const {element, calls} = setup({web: true, view: viewOf(SHOW)});
+  const view = render(element());
+  assert.deepEqual(headings(view.root, 1), ['Lantern Street']);
+  const shown = texts(view.root);
+  assert.ok(shown.includes('2 seasons · Latest: S02E02'));
   assert.ok(headings(view.root).includes('Seasons'));
-  const seasons = view.root.findAll((node) => typeof node.type === 'string' && typeof node.props.href === 'string' && node.props.href.startsWith('/title/tv/1399-game-of-thrones/season/')).map((node) => node.props.href);
-  assert.equal(seasons.length, 9);
-  assert.equal(seasons[0], '/title/tv/1399-game-of-thrones/season/1');
-  assert.equal(seasons.at(-1), '/title/tv/1399-game-of-thrones/season/0');
+  for (const gone of ['Cast', 'More like this', 'Images', 'Details', 'Overview']) assert.equal(headings(view.root).includes(gone), false, gone);
+  assert.equal(hosts(view.root, 'Pressable').some((node) => texts(node).includes('Play trailer')), false);
+  const seasons = view.root.findAll((node) => typeof node.type === 'string' && typeof node.props.href === 'string' && node.props.href.startsWith('/title/tv/910001/season/')).map((node) => node.props.href);
+  assert.deepEqual(seasons, ['/title/tv/910001/season/2', '/title/tv/910001/season/1', '/title/tv/910001/season/0']);
+  assert.ok(shown.includes('Other releases'));
+  assert.deepEqual(calls.find, ['tt0910001']);
+});
+
+test('a show takes its name, poster, overview and rating from the TMDB find lookup when it has one', () => {
+  const artwork = {title: 'Lantern Street (2024)', overview: 'Neighbours keep the lamps lit.', posterPath: '/lantern.jpg', backdropPath: '/lantern-wide.jpg', rating: 7.4};
+  const {element, calls} = setup({web: true, artwork, view: viewOf(SHOW)});
+  const view = render(element());
+  assert.deepEqual(headings(view.root, 1), ['Lantern Street (2024)']);
+  assert.ok(headings(view.root, 2).includes('Overview'));
+  assert.ok(texts(view.root).some((text) => text.includes('Neighbours keep the lamps lit.')));
+  assert.ok(texts(view.root).includes('7.4/10'));
+  assert.equal(findByProp(view.root, 'aria-label', 'Poster for Lantern Street (2024)').length, 1);
+  assert.deepEqual(calls.recordView.calls.at(-1)[1].posterPath, '/lantern.jpg');
 });
 
 test('loading keeps the bar and shows busy skeletons; not found, error and offline get their own pages', () => {
@@ -295,10 +342,15 @@ test('loading keeps the bar and shows busy skeletons; not found, error and offli
   assert.equal(findByProp(busy.root, 'aria-label', 'Navigate up').length, 1);
   const missing = setup({view: viewOf(null, {status: 'not_found'})});
   const notFound = render(missing.element());
-  assert.ok(texts(notFound.root).includes('Title not found'));
+  assert.ok(texts(notFound.root).includes("We couldn't find this movie"));
+  assert.ok(texts(notFound.root).includes('This movie is no longer available in the catalog.'));
   const home = hosts(notFound.root, 'Pressable').find((node) => texts(node).includes('Go to Home'));
   press(home);
   assert.deepEqual(missing.kit.router.push.calls, [['/']]);
+  const show = setup({titleKey: 'tv:910001', view: viewOf(null, {key: 'tv:910001', status: 'not_found'})});
+  const goneShow = texts(render(show.element()).root);
+  assert.ok(goneShow.includes("We couldn't find this show"));
+  assert.ok(goneShow.includes('This show is no longer available in the catalog.'));
   const failed = setup({view: viewOf(null, {status: 'error'})});
   const error = render(failed.element());
   assert.ok(texts(error.root).includes("Couldn't load this title"));
@@ -309,42 +361,42 @@ test('loading keeps the bar and shows busy skeletons; not found, error and offli
   assert.ok(texts(away.root).includes('Open Library'));
 });
 
-test('while details load, a cached summary already renders the H1, the year and the poster (A10 item 12)', () => {
-  const summary = {key: MOVIE.key, type: 'movie', id: 603, slug: MOVIE.slug, title: MOVIE.title, originalTitle: MOVIE.originalTitle, year: MOVIE.year, releaseDate: MOVIE.releaseDate, overview: MOVIE.overview, posterPath: MOVIE.posterPath, backdropPath: MOVIE.backdropPath, rating: MOVIE.rating, voteCount: MOVIE.voteCount, genreIds: [], originalLanguage: MOVIE.originalLanguage};
-  const {element} = setup({web: true, view: viewOf(null, {status: 'loading', header: summary})});
+test('while details load, a cached summary already renders the H1, the year and the poster', () => {
+  const {element} = setup({web: true, view: viewOf(null, {status: 'loading', summary: SUMMARY})});
   const view = render(element());
-  assert.deepEqual(headings(view.root, 1), ['The Matrix']);
-  assert.ok(texts(view.root).some((text) => text.includes('1999')));
-  assert.equal(findByProp(view.root, 'aria-label', 'Poster for The Matrix').length, 1);
+  assert.deepEqual(headings(view.root, 1), ['The Matrix Resurrections']);
+  assert.ok(texts(view.root).some((text) => text.includes('2021')));
+  assert.equal(findByProp(view.root, 'aria-label', 'Poster for The Matrix Resurrections').length, 1);
   assert.equal(texts(view.root).includes('Loading title'), false);
 });
 
 test('the page hands its key and current header to useRecordView, from the cached summary to the details', () => {
-  const summary = {key: MOVIE.key, type: 'movie', id: 603, slug: MOVIE.slug, title: MOVIE.title, originalTitle: MOVIE.originalTitle, year: MOVIE.year, releaseDate: MOVIE.releaseDate, overview: MOVIE.overview, posterPath: MOVIE.posterPath, backdropPath: MOVIE.backdropPath, rating: MOVIE.rating, voteCount: MOVIE.voteCount, genreIds: [], originalLanguage: MOVIE.originalLanguage};
-  const {element, calls, state} = setup({view: viewOf(null, {status: 'loading', header: summary})});
+  const {element, calls, state} = setup({view: viewOf(null, {status: 'loading', summary: SUMMARY})});
   const view = render(element());
   assert.ok(calls.recordView.calls.length > 0);
-  assert.ok(calls.recordView.calls.every(([key, header]) => key === 'movie:603' && header === summary));
+  assert.ok(calls.recordView.calls.every(([key, header]) => key === 'movie:38698' && header === SUMMARY));
   const loaded = calls.recordView.calls.length;
   state.view = viewOf(MOVIE);
   view.update(element());
   assert.ok(calls.recordView.calls.length > loaded);
-  assert.ok(calls.recordView.calls.slice(loaded).every(([key, header]) => key === 'movie:603' && header === MOVIE));
+  assert.ok(calls.recordView.calls.slice(loaded).every(([key, header]) => key === 'movie:38698' && header === MOVIE));
 });
 
-test('state pages title the bar, so the bar carries the H1 on compact and medium web and the state itself is an H2', () => {
+test('the not-found page says so once, as the single H1, with no repeated title in the bar', () => {
   const missing = setup({web: true, view: viewOf(null, {status: 'not_found'})});
   const view = render(missing.element());
   const [bar] = hosts(view.root, 'View').filter((node) => node.props.dataSet?.topAppBar !== undefined);
   assert.ok(bar, 'no top app bar');
-  assert.deepEqual(headings(bar, 1), ['Title not found']);
-  assert.ok(headings(view.root, 2).includes('Title not found'));
+  assert.deepEqual(headings(bar), []);
+  assert.deepEqual(headings(view.root, 1), ["We couldn't find this movie"]);
+  assert.equal(texts(view.root).filter((text) => text === "We couldn't find this movie").length, 1);
+  assert.equal(texts(view.root).some((text) => /Title not found/.test(text)), false);
 });
 
 test('a failed background refresh keeps the page and shows a short snackbar', () => {
   const {element, calls} = setup({view: viewOf(MOVIE, {refreshFailed: true})});
   const view = render(element());
-  assert.ok(headings(view.root).includes('The Matrix'));
+  assert.ok(headings(view.root).includes('The Matrix Resurrections'));
   assert.deepEqual(snackbars(calls), [{message: "Couldn't refresh. Showing saved results.", duration: 'short', key: 'title-refresh'}]);
 });
 
@@ -356,13 +408,6 @@ test('a failed availability load shows the inline streaming error, and Retry ask
   press(retry);
   assert.equal(state.availability.retry.calls.length, 1);
   assert.equal(state.view.retry.calls.length, 0);
-});
-
-test('Where to watch ignores availability inside the title details and waits for the availability batch', () => {
-  const {element} = setup({view: viewOf({...MOVIE, availability: IN_AVAILABILITY})});
-  const view = render(element());
-  assert.ok(texts(view.root).includes('Loading streaming options'));
-  assert.equal(headings(view.root, 3).length, 0);
 });
 
 test('a title the availability batch has no entry for says it is not available instead of loading forever', () => {
@@ -381,16 +426,16 @@ async function settle() {
   });
 }
 
-test('the page asks for the title without a region and gets Where to watch from one batched availability request', async () => {
+test('the movie page asks for the YTS title and gets Where to watch from one batched availability request', async () => {
   const requests = [];
   globalThis.fetch = (input, init) => {
     const url = new URL(String(input));
     requests.push({method: init?.method ?? 'GET', path: url.pathname, search: url.search, body: init?.body ?? null});
-    if (url.pathname === '/api/v2/title/movie/603') return json({v: 2, title: MOVIE});
-    if (url.pathname === '/api/v2/availability') return json({v: 2, region: 'IN', items: {'movie:603': IN_AVAILABILITY}, failed: []});
+    if (url.pathname === '/api/v2/title/movie/38698') return json({v: 2, title: MOVIE});
+    if (url.pathname === '/api/v2/availability') return json({v: 2, region: 'IN', items: {'movie:38698': IN_AVAILABILITY}, failed: []});
     return json({error: {code: 'not_found', message: 'Not found.'}}, 404);
   };
-  const {element} = setup({realQueries: true, titleKey: 'movie:603'});
+  const {element} = setup({realQueries: true, titleKey: 'movie:38698'});
   const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
   const view = render(React.createElement(QueryClientProvider, {client}, element()));
   cleanups.push(async () => {
@@ -402,10 +447,11 @@ test('the page asks for the title without a region and gets Where to watch from 
   const sorted = [...requests].sort((a, b) => a.path.localeCompare(b.path));
   assert.deepEqual(sorted.map((request) => [request.method, request.path, request.search]), [
     ['POST', '/api/v2/availability', ''],
-    ['GET', '/api/v2/title/movie/603', ''],
+    ['GET', '/api/v2/title/movie/38698', ''],
   ]);
-  assert.equal(sorted[0].body, '{"keys":["movie:603"],"region":"IN"}');
-  assert.ok(texts(view.root).includes('1999 · 2h 16m · R'));
+  assert.equal(sorted[0].body, '{"keys":["movie:38698"],"region":"IN"}');
+  assert.ok(texts(view.root).includes('2021 · 2h 28m · TV-PG'));
+  assert.equal(requests.some((request) => request.path.includes('/releases')), false);
   const [region] = findByProp(view.root, 'role', 'region').filter((node) => texts(node).includes('Where to watch'));
   assert.deepEqual(headings(region), ['Where to watch', 'Stream', 'Rent', 'Buy']);
 });
@@ -416,5 +462,5 @@ test('expanded windows place Details and More like this in a side column', () =>
   const sections = headings(view.root);
   assert.ok(sections.indexOf('Details') > sections.indexOf('Images'));
   assert.ok(sections.indexOf('More like this') > sections.indexOf('Details'));
-  assert.equal(findByProp(view.root, 'role', 'list').some((node) => findByProp(node, 'role', 'listitem').length === 6), true);
+  assert.equal(findByProp(view.root, 'role', 'list').some((node) => findByProp(node, 'role', 'listitem').length === MOVIE.recommendations.length), true);
 });

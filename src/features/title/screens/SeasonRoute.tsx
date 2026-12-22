@@ -3,10 +3,8 @@ import type {JSX} from 'react';
 import {useState} from 'react';
 import {ScrollView, StyleSheet, View} from 'react-native';
 import {pageTitle} from '@/core/config/seo';
-import {localToday} from '@/core/domain/dates';
 import type {TitleKey} from '@/core/domain/keys';
 import {seasonHref, titleHref} from '@/core/navigation/hrefs';
-import {Artwork} from '@/core/ui/components/Artwork';
 import {Chip} from '@/core/ui/components/Chip';
 import {railGutter} from '@/core/ui/components/Rail';
 import {ScreenScaffold} from '@/core/ui/components/ScreenScaffold';
@@ -17,30 +15,19 @@ import {Touchable} from '@/core/ui/components/Touchable';
 import {VisuallyHidden} from '@/core/ui/components/VisuallyHidden';
 import {useWindowClass} from '@/core/ui/layout/useWindowClass';
 import {useTheme} from '@/core/ui/theme/useTheme';
-import {EPISODE_STILL_WIDTH, EpisodeRow} from '../components/EpisodeRow';
+import {EpisodeRow} from '../components/EpisodeRow';
 import {ErrorPage, NotFoundPage, OfflinePage} from '../components/PageStates';
 import {SeasonPickerSheet} from '../components/SeasonPickerSheet';
 import {useSeason} from '../hooks/useSeason';
-import {useTitle} from '../hooks/useTitle';
-import {ExpandableText} from '../public/ExpandableText';
-import {
-  OVERVIEW_LINES,
-  overviewLimit,
-  parseSeasonNumber,
-  routeTitleKey,
-  SEASON_COPY,
-  seasonLabel,
-  seasonSummaryLine,
-  slugFromRouteId,
-} from '../titleModel';
+import {useShow} from '../hooks/useTitle';
+import {showName, useShowArtwork} from '../public/showArtwork';
+import {parseSeasonNumber, routeTitleKey, SEASON_COPY, seasonLabel, seasonSummaryLine} from '../titleModel';
 
-export const SEASON_POSTER_WIDTH = 96;
 const SKELETON_EPISODES = 4;
 
 interface SeasonScreenProps {
   titleKey: TitleKey;
   seasonNumber: number;
-  routeSlug: string;
 }
 
 export function seasonChipLabel(label: string): string {
@@ -54,11 +41,10 @@ function EpisodeSkeletons() {
       <VisuallyHidden>{SEASON_COPY.loading}</VisuallyHidden>
       {Array.from({length: SKELETON_EPISODES}, (_, index) => (
         <View key={index} style={[styles.row, {gap: theme.space.lg}]}>
-          <Skeleton shape="rect" width={EPISODE_STILL_WIDTH} aspectRatio={16 / 9} radius="small"/>
+          <Skeleton shape="rect" width={72} height={28} radius="small"/>
           <View style={[styles.grow, {gap: theme.space.xs}]}>
-            <Skeleton shape="text" width="70%" height={18}/>
-            <Skeleton shape="text" width="45%" height={14}/>
-            <Skeleton shape="text" width="100%" lines={2}/>
+            <Skeleton shape="text" width="80%" height={16}/>
+            <Skeleton shape="text" width="50%" height={14}/>
           </View>
         </View>
       ))}
@@ -66,83 +52,73 @@ function EpisodeSkeletons() {
   );
 }
 
-function SeasonScreen({titleKey, seasonNumber, routeSlug}: SeasonScreenProps) {
+function SeasonScreen({titleKey, seasonNumber}: SeasonScreenProps) {
   const theme = useTheme();
   const router = useRouter();
   const windowClass = useWindowClass() ?? 'compact';
-  const show = useTitle(titleKey);
+  const show = useShow(titleKey);
   const view = useSeason(titleKey, seasonNumber);
+  const artwork = useShowArtwork(show.details === null ? [] : [show.details.imdbId]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const label = seasonLabel(seasonNumber);
 
-  if (view.status === 'not_found') return <NotFoundPage title={SEASON_COPY.notFound}/>;
+  if (view.status === 'not_found') return <NotFoundPage title={SEASON_COPY.notFound} body={SEASON_COPY.notFoundBody}/>;
   if (view.status === 'error') return <ErrorPage title={SEASON_COPY.error} onRetry={view.retry}/>;
   if (view.status === 'offline') return <OfflinePage/>;
 
-  const showName = show.header?.title ?? null;
-  const slug = show.header?.slug ?? routeSlug;
-  const seasons = show.details?.type === 'tv' ? show.details.seasons : [];
-  const season = view.season;
-  const today = localToday();
+  const details = show.details;
+  const name = details === null ? null : showName(details, artwork.get(details.imdbId) ?? null);
+  const seasons = details?.seasons ?? [];
+  const episodes = view.episodes;
   const gutter = railGutter(theme.layout.gutter[windowClass]);
 
   const choose = (next: number) => {
     setPickerOpen(false);
-    if (next !== seasonNumber) router.replace(seasonHref(titleKey, slug, next));
+    if (next !== seasonNumber) router.replace(seasonHref(titleKey, next));
   };
 
   return (
     <ScreenScaffold
       title={label}
-      documentTitle={pageTitle(showName === null ? label : `${label} — ${showName}`)}
+      documentTitle={pageTitle(name === null ? label : `${label} — ${name}`)}
       width="reading"
       topBar={<TopAppBar variant="small" title={label} back/>}
     >
       <ScrollView contentContainerStyle={{paddingBottom: theme.space.huge}}>
         <View style={[gutter, {gap: theme.space.md, paddingTop: theme.space.xs}]}>
-          {showName === null ? (
+          {name === null ? (
             <Skeleton shape="text" width={160} height={20}/>
           ) : (
-            <Touchable href={titleHref(titleKey, slug)} role="link" shape="extraSmall" contentColor="primary" style={[styles.showLink, {minHeight: theme.layout.minTouchTarget}]}>
-              <Text variant="bodyMedium" color="primary" style={styles.underline}>{showName}</Text>
+            <Touchable href={titleHref(titleKey, details?.slug ?? '')} role="link" shape="extraSmall" contentColor="primary" style={[styles.showLink, {minHeight: theme.layout.minTouchTarget}]}>
+              <Text variant="bodyMedium" color="primary" style={styles.underline}>{name}</Text>
             </Touchable>
           )}
-          <View style={[styles.row, {gap: theme.space.lg}]}>
-            {season === null ? (
-              <Skeleton shape="rect" width={SEASON_POSTER_WIDTH} aspectRatio={2 / 3}/>
+          <View style={[styles.row, styles.center, {gap: theme.space.lg}]}>
+            {episodes === null ? (
+              <Skeleton shape="text" width={120} height={16}/>
             ) : (
-              <Artwork kind="poster" path={season.posterPath} size="w185" width={SEASON_POSTER_WIDTH} alt={`Poster for ${label}`} fallbackLabel={label}/>
+              <Text variant="bodyMedium" color="onSurfaceVariant">{seasonSummaryLine(episodes)}</Text>
             )}
-            <View style={[styles.grow, styles.start, {gap: theme.space.sm}]}>
-              {season === null ? (
-                <Skeleton shape="text" width="60%" height={16}/>
-              ) : (
-                <Text variant="bodyMedium" color="onSurfaceVariant">{seasonSummaryLine(season)}</Text>
-              )}
-              <Chip
-                kind="dropdown"
-                label={label}
-                expanded={pickerOpen}
-                disabled={seasons.length === 0}
-                accessibilityLabel={seasonChipLabel(label)}
-                onPress={() => setPickerOpen(true)}
-              />
-            </View>
+            <Chip
+              kind="dropdown"
+              label={label}
+              expanded={pickerOpen}
+              disabled={seasons.length === 0}
+              accessibilityLabel={seasonChipLabel(label)}
+              onPress={() => setPickerOpen(true)}
+            />
           </View>
-          {season !== null && season.overview.trim() !== '' ? (
-            <ExpandableText text={season.overview} lines={OVERVIEW_LINES} limit={overviewLimit(windowClass, OVERVIEW_LINES)} variant="bodyMedium"/>
-          ) : null}
         </View>
         <View style={[gutter, {paddingTop: theme.space.md}]}>
-          {season === null ? (
+          {episodes === null ? (
             <EpisodeSkeletons/>
-          ) : season.episodes.length === 0 ? (
+          ) : episodes.length === 0 ? (
             <Text variant="bodyMedium" color="onSurfaceVariant">{SEASON_COPY.empty}</Text>
           ) : (
             <View role="list">
-              {season.episodes.map((episode) => (
+              {episodes.map((episode) => (
                 <View role="listitem" key={episode.id}>
-                  <EpisodeRow episode={episode} today={today}/>
+                  <EpisodeRow episode={episode}/>
                 </View>
               ))}
             </View>
@@ -158,14 +134,14 @@ export function SeasonRoute(): JSX.Element {
   const params = useLocalSearchParams<{id?: string; season?: string}>();
   const key = routeTitleKey('tv', params.id);
   const seasonNumber = parseSeasonNumber(params.season);
-  if (key === null || seasonNumber === null) return <NotFoundPage title={SEASON_COPY.notFound}/>;
-  return <SeasonScreen key={`${key}:${seasonNumber}`} titleKey={key} seasonNumber={seasonNumber} routeSlug={slugFromRouteId(params.id)}/>;
+  if (key === null || seasonNumber === null) return <NotFoundPage title={SEASON_COPY.notFound} body={SEASON_COPY.notFoundBody}/>;
+  return <SeasonScreen key={`${key}:${seasonNumber}`} titleKey={key} seasonNumber={seasonNumber}/>;
 }
 
 const styles = StyleSheet.create({
   row: {flexDirection: 'row', alignItems: 'flex-start'},
+  center: {alignItems: 'center', flexWrap: 'wrap'},
   grow: {flex: 1, minWidth: 0},
-  start: {alignItems: 'flex-start'},
   showLink: {justifyContent: 'center', alignSelf: 'flex-start'},
   underline: {textDecorationLine: 'underline'},
 });

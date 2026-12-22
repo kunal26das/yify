@@ -1,5 +1,6 @@
-import type {EntryKey, LegacyKey} from '../keys';
-import {LEGACY_KEY_PATTERN} from '../keys';
+import type {EntryKey, TitleKey} from '../keys';
+import {MAX_TITLE_ID} from '../keys';
+import {showNumberFromDigits} from '../legacyUrls';
 import type {DiaryEntry, DiaryState, ListItem, ListsState, RecentEntry, RecentState, TitleSnapshot, UserList, WatchlistEntry, WatchlistState} from '../library';
 import type {Consent, PreferencesSectionState} from '../preferences';
 import {DEFAULT_PREFERENCES} from '../preferences';
@@ -16,6 +17,7 @@ export interface LegacyIndexEntry {
   imdbCode?: string;
   title?: string;
   year?: number;
+  posterUrl?: string;
 }
 
 export type LegacyIndex = ReadonlyMap<number, LegacyIndexEntry>;
@@ -31,7 +33,14 @@ const MOVIE_HISTORY = /^movie:([1-9]\d{0,15})$/;
 const SHOW_HISTORY = /^show:(?:tt)?(\d{1,10})$/;
 const WATCHLIST_ORDER_BASE = 1000;
 
-function addIndex(index: Map<number, LegacyIndexEntry>, id: number, data: {imdbCode?: string | null; title?: string | null; year?: number | null}): void {
+interface IndexData {
+  imdbCode?: string | null;
+  title?: string | null;
+  year?: number | null;
+  posterUrl?: string | null;
+}
+
+function addIndex(index: Map<number, LegacyIndexEntry>, id: number, data: IndexData): void {
   const current = index.get(id) ?? {};
   const next: LegacyIndexEntry = {...current};
   if (next.imdbCode === undefined && typeof data.imdbCode === 'string' && IMDB_CODE.test(data.imdbCode)) next.imdbCode = data.imdbCode;
@@ -39,6 +48,7 @@ function addIndex(index: Map<number, LegacyIndexEntry>, id: number, data: {imdbC
     next.title = data.title.trim();
     if (typeof data.year === 'number') next.year = data.year;
   }
+  if (next.posterUrl === undefined && typeof data.posterUrl === 'string') next.posterUrl = data.posterUrl;
   index.set(id, next);
 }
 
@@ -47,43 +57,42 @@ export function buildLegacyIndex(sources: LegacySources): LegacyIndex {
   for (const item of sources.watchlist ?? []) addIndex(index, item.id, item);
   const journalEntries = (sources.journals ?? []).flatMap((journal) => Object.values(journal.entries))
     .sort((a, b) => compareText(a.id, b.id));
-  for (const entry of journalEntries) addIndex(index, entry.movieId, {title: entry.title, year: entry.year});
+  for (const entry of journalEntries) addIndex(index, entry.movieId, {title: entry.title, year: entry.year, posterUrl: entry.posterUrl});
   for (const history of sources.histories ?? []) {
     for (const entry of history.entries) {
       const match = MOVIE_HISTORY.exec(entry.key);
-      if (match !== null) addIndex(index, Number(match[1]), {title: entry.title, year: entry.year});
+      if (match !== null) addIndex(index, Number(match[1]), {title: entry.title, year: entry.year, posterUrl: entry.imageUrl});
     }
   }
   return index;
 }
 
-export function legacyKeyFor(v1Id: number, index: LegacyIndex): LegacyKey {
-  const code = index.get(v1Id)?.imdbCode;
-  return code !== undefined ? (`imdb:${code}` as LegacyKey) : `v1:${v1Id}`;
+function validV1Id(id: number): boolean {
+  return Number.isSafeInteger(id) && id > 0 && id <= MAX_TITLE_ID;
 }
 
-export function showLegacyKey(digits: string): LegacyKey | null {
-  const key = `imdb:tt${digits.padStart(7, '0')}`;
-  return LEGACY_KEY_PATTERN.test(key) ? (key as LegacyKey) : null;
+export function movieKeyFor(v1Id: number): TitleKey {
+  return `movie:${v1Id}`;
 }
 
-export function historyLegacyKey(key: string, index: LegacyIndex): LegacyKey | null {
+export function showKeyFor(digits: string): TitleKey | null {
+  const number = showNumberFromDigits(digits);
+  return number === null ? null : `tv:${number}`;
+}
+
+export function historyKey(key: string): TitleKey | null {
   const movie = MOVIE_HISTORY.exec(key);
   if (movie !== null) {
     const id = Number(movie[1]);
-    return Number.isSafeInteger(id) && id <= 2147483647 ? legacyKeyFor(id, index) : null;
+    return validV1Id(id) ? movieKeyFor(id) : null;
   }
   const show = SHOW_HISTORY.exec(key);
-  return show === null ? null : showLegacyKey(show[1]);
+  return show === null ? null : showKeyFor(show[1]);
 }
 
 export function snapshotFor(v1Id: number, index: LegacyIndex): TitleSnapshot {
   const entry = index.get(v1Id);
-  return legacySnapshot(entry?.title, entry?.year);
-}
-
-function validV1Id(id: number): boolean {
-  return Number.isSafeInteger(id) && id > 0 && id <= 2147483647;
+  return legacySnapshot(entry?.title, entry?.year, entry?.posterUrl ?? null);
 }
 
 export function convertWatchlist(source: V1Watchlist, index: LegacyIndex): WatchlistState {
@@ -92,21 +101,22 @@ export function convertWatchlist(source: V1Watchlist, index: LegacyIndex): Watch
     if (!validV1Id(item.id)) return;
     const mark = source.marks[String(item.id)];
     const addedAt = mark !== undefined && mark.at > 0 ? mark.at : WATCHLIST_ORDER_BASE + (source.items.length - position);
-    const key = legacyKeyFor(item.id, index);
-    const entry: WatchlistEntry = {addedAt, snapshot: legacySnapshot(index.get(item.id)?.title ?? item.title, index.get(item.id)?.year ?? item.year)};
+    const key = movieKeyFor(item.id);
+    const indexed = index.get(item.id);
+    const entry: WatchlistEntry = {addedAt, snapshot: legacySnapshot(indexed?.title ?? item.title, indexed?.year ?? item.year, item.posterUrl ?? indexed?.posterUrl ?? null)};
     state = mergeWatchlist(state, {entries: {[key]: entry}, removed: {}});
   });
   for (const [id, mark] of Object.entries(source.marks)) {
     const v1Id = Number(id);
     if (!mark.deleted || !validV1Id(v1Id)) continue;
-    state = mergeWatchlist(state, {entries: {}, removed: {[legacyKeyFor(v1Id, index)]: mark.at}});
+    state = mergeWatchlist(state, {entries: {}, removed: {[movieKeyFor(v1Id)]: mark.at}});
   }
   return state;
 }
 
 function journalSnapshot(entry: V1JournalEntry, index: LegacyIndex): TitleSnapshot {
   const indexed = index.get(entry.movieId);
-  return legacySnapshot(indexed?.title ?? entry.title, indexed?.year ?? entry.year);
+  return legacySnapshot(indexed?.title ?? entry.title, indexed?.year ?? entry.year, entry.posterUrl ?? indexed?.posterUrl ?? null);
 }
 
 export function convertJournal(journal: V1Journal, index: LegacyIndex): DiaryState {
@@ -116,7 +126,7 @@ export function convertJournal(journal: V1Journal, index: LegacyIndex): DiarySta
   const firstByKey = new Set<string>();
   const rewatches = new Set<string>();
   for (const entry of live) {
-    const key = legacyKeyFor(entry.movieId, index);
+    const key = movieKeyFor(entry.movieId);
     if (firstByKey.has(key)) rewatches.add(entry.id);
     else firstByKey.add(key);
   }
@@ -124,7 +134,7 @@ export function convertJournal(journal: V1Journal, index: LegacyIndex): DiarySta
     if (!validV1Id(entry.movieId)) continue;
     const base: DiaryEntry = {
       id: entry.id,
-      key: legacyKeyFor(entry.movieId, index),
+      key: movieKeyFor(entry.movieId),
       snapshot: journalSnapshot(entry, index),
       watchedOn: entry.watchedOn,
       rating: entry.rating === null ? null : (entry.rating as DiaryEntry['rating']),
@@ -155,7 +165,7 @@ export function convertWatchedMarks(library: V1Library, journalIds: ReadonlySet<
     const entryId = `${WATCHED_MARK_PREFIX}${v1Id}`;
     entries[entryId] = {
       id: entryId,
-      key: legacyKeyFor(v1Id, index),
+      key: movieKeyFor(v1Id),
       snapshot: snapshotFor(v1Id, index),
       watchedOn: null,
       rating: null,
@@ -177,7 +187,7 @@ export function convertCollections(library: V1Library, index: LegacyIndex): List
       for (const [movieId, mark] of Object.entries(library.memberships[id] ?? {})) {
         const v1Id = Number(movieId);
         if (!validV1Id(v1Id)) continue;
-        const key = legacyKeyFor(v1Id, index);
+        const key = movieKeyFor(v1Id);
         const next: ListItem = {at: mark.at, value: mark.value, snapshot: snapshotFor(v1Id, index)};
         const previous = items[key];
         if (previous === undefined || next.at > previous.at || (next.at === previous.at && !next.value)) items[key] = next;
@@ -210,15 +220,18 @@ export function convertAccountLibrary(journal: V1Journal | null, library: V1Libr
 export function convertHistory(history: V1History, index: LegacyIndex): RecentState {
   let state: RecentState = {entries: {}, removed: {}, clearedAt: history.clearedAt};
   for (const entry of history.entries) {
-    const key = historyLegacyKey(entry.key, index);
+    const key = historyKey(entry.key);
     if (key === null) continue;
     const movie = MOVIE_HISTORY.exec(entry.key);
     const indexed = movie === null ? undefined : index.get(Number(movie[1]));
-    const recent: RecentEntry = {viewedAt: entry.watchedAt, snapshot: legacySnapshot(indexed?.title ?? entry.title, indexed?.year ?? entry.year)};
+    const recent: RecentEntry = {
+      viewedAt: entry.watchedAt,
+      snapshot: legacySnapshot(indexed?.title ?? entry.title, indexed?.year ?? entry.year, entry.imageUrl ?? indexed?.posterUrl ?? null),
+    };
     state = mergeRecent(state, {entries: {[key]: recent}, removed: {}, clearedAt: 0});
   }
   for (const [legacy, at] of Object.entries(history.removed)) {
-    const key = historyLegacyKey(legacy, index);
+    const key = historyKey(legacy);
     if (key !== null) state = mergeRecent(state, {entries: {}, removed: {[key]: at}, clearedAt: 0});
   }
   return state;
@@ -245,6 +258,10 @@ export function convertPreferences(preferences: V1Preferences, stamp: number): P
   if (preferences.trailerCaptions !== undefined) {
     state.values.trailerCaptions = preferences.trailerCaptions;
     state.stamps.trailerCaptions = stamp;
+  }
+  if (preferences.browseDefaults !== undefined) {
+    state.values.browseDefaults = {...preferences.browseDefaults};
+    state.stamps.browseDefaults = stamp;
   }
   return state;
 }

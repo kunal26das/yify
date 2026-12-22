@@ -11,7 +11,7 @@ import type {
   ShowSummary,
 } from '@/core/domain/catalog';
 import {genreForName} from '@/core/domain/catalog';
-import {MAX_TMDB_ID} from '@/core/domain/keys';
+import {MAX_TITLE_ID} from '@/core/domain/keys';
 import {slugify} from '@/core/domain/slug';
 import type {Video} from '@/core/domain/title';
 import {projectCastMember, projectEpisode, projectMovie, projectMovieDetails, projectShow, projectTorrent} from '@/server/catalog/projections';
@@ -24,7 +24,7 @@ export const SUMMARY_OVERVIEW_MAX = 300;
 const IMDB_TITLE = /^tt\d{7,10}$/;
 
 function titleId(value: number): number | null {
-  return Number.isSafeInteger(value) && value >= 1 && value <= MAX_TMDB_ID ? value : null;
+  return Number.isSafeInteger(value) && value >= 1 && value <= MAX_TITLE_ID ? value : null;
 }
 
 function yearOf(value: number): number | null {

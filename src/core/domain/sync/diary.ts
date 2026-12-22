@@ -5,12 +5,12 @@ import type {DiaryEntry, DiaryState, HalfStars} from '../library';
 import {LIMITS} from '../library';
 import type {Resolutions} from '../legacy/rekey';
 import {applyResolutions, diaryLegacyKeys, rekeyDiary} from '../legacy/rekey';
-import {asRecord, canonicalJson, compareText, readPayload, utf8Bytes} from './canonical';
+import {asRecord, canonicalJson, compareText, postersToDrop, readSectionPayload, utf8Bytes} from './canonical';
 import {clampStamp} from './clamp';
 import {decodeSnapshot, removedSnapshot} from './snapshot';
 import {isStamp, maxOf, stampOr} from './stamps';
 
-export const DIARY_SCHEMA = 1;
+export const DIARY_SCHEMA = 2;
 export const DIARY_BUDGET_BYTES = 800_000;
 export const DIARY_ID = /^[A-Za-z0-9_-]{1,100}$/;
 export const WATCHED_MARK_PREFIX = 'w1_';
@@ -93,12 +93,28 @@ export function decodeState(value: unknown): DiaryState {
 }
 
 export function decode(payload: string): DiaryState | null {
-  const data = readPayload(payload, DIARY_SCHEMA);
+  const data = readSectionPayload(payload, DIARY_SCHEMA);
   return data === null ? null : decodeState(data);
 }
 
-export function encode(state: DiaryState): string {
+function encodeAll(state: DiaryState): string {
   return canonicalJson({clearedAt: state.clearedAt, entries: state.entries, v: DIARY_SCHEMA});
+}
+
+export function fit(state: DiaryState, budgetBytes: number = DIARY_BUDGET_BYTES): DiaryState {
+  const over = utf8Bytes(encodeAll(state)) - budgetBytes;
+  if (over <= 0) return state;
+  const oldestFirst = Object.values(state.entries).sort((a, b) => a.updatedAt - b.updatedAt || compareText(a.id, b.id));
+  const dropped = new Set([...postersToDrop(oldestFirst, over, (entry) => entry.snapshot.posterPath)].map((entry) => entry.id));
+  const entries: Record<string, DiaryEntry> = {};
+  for (const [id, entry] of Object.entries(state.entries)) {
+    entries[id] = dropped.has(id) ? {...entry, snapshot: {...entry.snapshot, posterPath: null}} : entry;
+  }
+  return {entries, clearedAt: state.clearedAt};
+}
+
+export function encode(state: DiaryState): string {
+  return encodeAll(fit(state));
 }
 
 export function encodedBytes(state: DiaryState): number {

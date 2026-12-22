@@ -19,7 +19,7 @@ export interface SearchFieldProps {
   placeholder?: string;
 }
 
-export const SEARCH_LABEL = 'Search movies, TV shows and people';
+export const SEARCH_LABEL = 'Search movies';
 export const SEARCH_SHORTCUT = '/';
 
 const HEIGHT = {appBar: 56, header: 44} as const;
@@ -71,7 +71,7 @@ export function SearchField({value, onChangeText, onSubmit, onFocus, variant, au
         selectionColor={theme.colors.primary}
         cursorColor={theme.colors.onSurface}
         role="searchbox"
-        aria-label={SEARCH_LABEL}
+        aria-label={placeholder}
         inputMode="search"
         enterKeyHint="search"
         returnKeyType="search"

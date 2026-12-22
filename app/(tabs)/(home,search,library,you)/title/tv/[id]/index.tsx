@@ -1,5 +1,5 @@
-import {TitleRoute} from '@/features/title/screens/TitleRoute';
+import {ShowRoute} from '@/features/title/screens/ShowRoute';
 
 export default function TvRoute() {
-  return <TitleRoute type="tv"/>;
+  return <ShowRoute/>;
 }

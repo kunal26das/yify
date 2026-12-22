@@ -1,31 +1,18 @@
-import type {OfferType} from '@/core/domain/providers';
-import {OFFER_TYPES} from '@/core/domain/providers';
-import type {DiscoverSort, SearchType, SearchUrlState} from '@/core/domain/search';
-import {DEFAULT_SEARCH_URL_STATE, searchPath} from '@/core/domain/search';
+import type {CatalogGenre, CatalogOrder, CatalogQuality, CatalogSort} from '@/core/domain/catalog';
+import {isCatalogGenre, isCatalogOrder, isCatalogQuality, isCatalogSort, MAX_MINIMUM_RATING} from '@/core/domain/catalog';
+import type {SearchUrlState} from '@/core/domain/search';
+import {searchPath} from '@/core/domain/search';
 import type {UrlCodec, UrlParams} from './urlState';
 
 export type {SearchUrlState};
 
 export type SearchUrlInput = {readonly [K in keyof SearchUrlState]?: unknown};
 
-export const SEARCH_URL_KEYS = ['q', 'type', 'genres', 'providers', 'monetization', 'sort', 'year_from', 'year_to', 'rating_min', 'lang'] as const;
+export const SEARCH_URL_KEYS = ['q', 'genre', 'quality', 'rating', 'sort', 'order'] as const;
 
 const MAX_QUERY_LENGTH = 100;
-const MAX_GENRES = 5;
-const MAX_PROVIDERS = 20;
-const MAX_LIST_ID = 999999;
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/g;
-const LIST_ID = /^\d{1,6}$/;
-const YEAR = /^(19|20|21)\d{2}$/;
-const RATING = /^(10|[0-9](\.5)?)$/;
-const LANGUAGE = /^[a-z]{2}$/;
-
-const SEARCH_TYPES: Readonly<Record<SearchType, true>> = {all: true, movie: true, tv: true, person: true};
-const DISCOVER_SORTS: Readonly<Record<DiscoverSort, true>> = {popular: true, rating: true, release: true, title: true};
-
-function isMember<T extends string>(members: Readonly<Record<T, true>>, value: unknown): value is T {
-  return typeof value === 'string' && Object.hasOwn(members, value);
-}
+const RATING = /^[1-9]$/;
 
 function isLoneSurrogate(character: string): boolean {
   const code = character.charCodeAt(0);
@@ -38,53 +25,34 @@ function cleanQuery(value: unknown): string {
   return characters.slice(0, MAX_QUERY_LENGTH).join('');
 }
 
-function cleanIds(value: unknown, max: number): number[] {
-  if (!Array.isArray(value)) return [];
-  const ids: number[] = [];
-  for (const id of value) {
-    if (ids.length === max) break;
-    if (typeof id !== 'number' || !Number.isSafeInteger(id) || id < 1 || id > MAX_LIST_ID || ids.includes(id)) continue;
-    ids.push(id);
-  }
-  return ids;
+function cleanGenre(value: unknown): CatalogGenre | null {
+  return isCatalogGenre(value) ? value : null;
 }
 
-function cleanOffers(value: unknown): OfferType[] {
-  if (!Array.isArray(value)) return [];
-  const offers: OfferType[] = [];
-  for (const offer of value) {
-    if (OFFER_TYPES.includes(offer) && !offers.includes(offer)) offers.push(offer);
-  }
-  return offers;
-}
-
-function cleanYear(value: unknown): number | null {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 1900 && value <= 2199 ? value : null;
+function cleanQuality(value: unknown): CatalogQuality | null {
+  return isCatalogQuality(value) ? value : null;
 }
 
 function cleanRating(value: unknown): number | null {
-  return typeof value === 'number' && value > 0 && value <= 10 && Number.isInteger(value * 2) ? value : null;
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_MINIMUM_RATING ? value : null;
 }
 
-function cleanLanguage(value: unknown): string | null {
-  return typeof value === 'string' && LANGUAGE.test(value) ? value : null;
+function cleanSort(value: unknown): CatalogSort | null {
+  return isCatalogSort(value) ? value : null;
+}
+
+function cleanOrder(value: unknown): CatalogOrder | null {
+  return isCatalogOrder(value) ? value : null;
 }
 
 export function normalizeSearchUrlState(input: SearchUrlInput): SearchUrlState {
-  const yearFrom = cleanYear(input.yearFrom);
-  const yearTo = cleanYear(input.yearTo);
-  const reversed = yearFrom !== null && yearTo !== null && yearFrom > yearTo;
   return {
     q: cleanQuery(input.q),
-    type: isMember(SEARCH_TYPES, input.type) ? input.type : DEFAULT_SEARCH_URL_STATE.type,
-    genres: cleanIds(input.genres, MAX_GENRES),
-    providers: cleanIds(input.providers, MAX_PROVIDERS),
-    monetization: cleanOffers(input.monetization),
-    sort: isMember(DISCOVER_SORTS, input.sort) ? input.sort : DEFAULT_SEARCH_URL_STATE.sort,
-    yearFrom: reversed ? null : yearFrom,
-    yearTo: reversed ? null : yearTo,
-    ratingMin: cleanRating(input.ratingMin),
-    language: cleanLanguage(input.language),
+    genre: cleanGenre(input.genre),
+    quality: cleanQuality(input.quality),
+    rating: cleanRating(input.rating),
+    sort: cleanSort(input.sort),
+    order: cleanOrder(input.order),
   };
 }
 
@@ -92,27 +60,15 @@ function firstValue(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value) ?? '';
 }
 
-function listParts(value: string | string[] | undefined): string[] {
-  const text = Array.isArray(value) ? value.join(',') : value ?? '';
-  return text.split(',').map((part) => part.trim()).filter((part) => part.length > 0);
-}
-
-function matching(value: string, pattern: RegExp): number | null {
-  return pattern.test(value) ? Number(value) : null;
-}
-
 function parseSearchUrl(params: UrlParams): SearchUrlState {
+  const rating = firstValue(params.rating);
   return normalizeSearchUrlState({
     q: firstValue(params.q),
-    type: firstValue(params.type),
-    genres: listParts(params.genres).filter((part) => LIST_ID.test(part)).map(Number),
-    providers: listParts(params.providers).filter((part) => LIST_ID.test(part)).map(Number),
-    monetization: listParts(params.monetization),
+    genre: firstValue(params.genre),
+    quality: firstValue(params.quality),
+    rating: RATING.test(rating) ? Number(rating) : null,
     sort: firstValue(params.sort),
-    yearFrom: matching(firstValue(params.year_from), YEAR),
-    yearTo: matching(firstValue(params.year_to), YEAR),
-    ratingMin: matching(firstValue(params.rating_min), RATING),
-    language: firstValue(params.lang),
+    order: firstValue(params.order),
   });
 }
 

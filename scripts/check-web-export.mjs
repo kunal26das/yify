@@ -13,10 +13,17 @@ const APP_NAME = readJson('config/brand.json').appName;
 
 export const SITE_ORIGIN = 'https://yify.expo.app';
 export const PREVIEW_HOST = 'yify--v2.expo.app';
-export const HTML_ROUTES = ['/', '/search', '/library', '/you', '/plus', '/title/movie/603-the-matrix', '/title/tv/1399-game-of-thrones', '/person/6384-keanu-reeves'];
+const FIXTURE_MOVIE = readJson('src/server/fixtures/v2/title.movie.38698.json').title;
+const FIXTURE_SHOW = readJson('src/server/fixtures/v2/title.tv.910001.json').show;
+export const MOVIE_PATH = `/title/movie/${FIXTURE_MOVIE.id}-${FIXTURE_MOVIE.slug}`;
+export const SHOW_PATH = `/title/tv/${FIXTURE_SHOW.id}`;
+export const SEASON_PATH = `${SHOW_PATH}/season/2`;
+export const SHOW_TITLE = `${FIXTURE_SHOW.title} (TV series) — trailer & where to watch | ${APP_NAME}`;
+export const HTML_ROUTES = ['/', '/search', '/library', '/you', '/plus', '/settings/browse', MOVIE_PATH, SHOW_PATH];
 export const CLIENT_MARKERS = ['api.themoviedb.org', 'TMDB_API_KEY', 'YIFY_API_FIXTURES', 'RNGoogleMobileAds'];
+export const TMDB_KEY_FILE = 'src/server/tmdb/key.ts';
 export const LEGAL_PAGES = new Set(['privacy.html', 'privacy/index.html']);
-export const MANIFEST_HTML_ROUTES = ['/', '/search', '/plus', '/title/movie/[id]', '/title/tv/[id]', '/person/[id]'];
+export const MANIFEST_HTML_ROUTES = ['/', '/search', '/library', '/you', '/plus', '/settings/browse', '/title/movie/[id]', '/title/tv/[id]', '/title/tv/[id]/season/[season]'];
 export const MANIFEST_API_ROUTES = [
   '/sitemap.xml',
   '/sitemaps/[name]',
@@ -27,14 +34,14 @@ export const MANIFEST_API_ROUTES = [
   '/api/v2/home',
   '/api/v2/discover',
   '/api/v2/search',
-  '/api/v2/genres',
+  '/api/v2/shows',
   '/api/v2/providers',
   '/api/v2/regions',
   '/api/v2/geo',
   '/api/v2/health',
   '/api/v2/title/[type]/[id]',
+  '/api/v2/title/[type]/[id]/releases',
   '/api/v2/title/[type]/[id]/season/[season]',
-  '/api/v2/person/[id]',
   '/api/v2/availability',
   '/api/v2/resolve',
   '/api/v2/find/[imdbId]',
@@ -43,67 +50,75 @@ export const MANIFEST_API_ROUTES = [
   '/__/auth/[...path]',
   '/__/firebase/[...path]',
 ];
+export const REMOVED_ROUTES = ['/person/[id]', '/api/v2/genres', '/api/v2/person/[id]'];
 export const SSR_PAGES = [
   {
-    path: '/title/movie/603-the-matrix',
-    loader: '/_expo/loaders/title/movie/603',
+    path: MOVIE_PATH,
+    loader: `/_expo/loaders/title/movie/${FIXTURE_MOVIE.id}`,
     schemaType: 'Movie',
-    name: 'The Matrix',
-    title: `The Matrix (1999) — trailer, cast & where to watch | ${APP_NAME}`,
+    name: FIXTURE_MOVIE.title,
+    synopsis: FIXTURE_MOVIE.overview,
+    title: `${FIXTURE_MOVIE.title} (${FIXTURE_MOVIE.year}) — trailer, cast & where to watch | ${APP_NAME}`,
     ogType: 'video.movie',
-    image: /^https:\/\/image\.tmdb\.org\/t\/p\/w1280\/[A-Za-z0-9_-]+\.jpg$/,
-  },
-  {
-    path: '/title/tv/1399-game-of-thrones',
-    loader: '/_expo/loaders/title/tv/1399',
-    schemaType: 'TVSeries',
-    name: 'Game of Thrones',
-    title: `Game of Thrones (TV series 2011) — trailer & where to watch | ${APP_NAME}`,
-    ogType: 'video.tv_show',
-    image: /^https:\/\/image\.tmdb\.org\/t\/p\/w1280\/[A-Za-z0-9_-]+\.jpg$/,
-  },
-  {
-    path: '/person/6384-keanu-reeves',
-    loader: '/_expo/loaders/person/6384',
-    schemaType: 'Person',
-    name: 'Keanu Reeves',
-    title: `Keanu Reeves — movies and TV shows | ${APP_NAME}`,
-    ogType: 'profile',
-    image: /^https:\/\/image\.tmdb\.org\/t\/p\/h632\/[A-Za-z0-9_-]+\.jpg$/,
+    image: FIXTURE_MOVIE.posterLargePath,
   },
 ];
+export const RELEASE_VALUES = [...new Set(readJson('src/server/fixtures/v2/releases.movie.38698.json').releases.map((release) => release.size))];
+export const RELEASE_WORDS = /\b(?:seeds|peers|bluray|magnet|torrent)\b|urn:btih/i;
 export const STATIC_PAGES = [
   {path: '/', title: `${APP_NAME} — find where to watch movies and TV`, indexable: true},
   {path: '/search', title: `Search | ${APP_NAME}`, indexable: false},
   {path: '/plus', title: `${APP_NAME} Plus | ${APP_NAME}`, indexable: false},
 ];
+export const NOINDEX_PAGES = [
+  {path: SHOW_PATH, title: SHOW_TITLE, canonical: `${SITE_ORIGIN}${SHOW_PATH}`},
+  {path: `${SHOW_PATH}-${FIXTURE_SHOW.slug}`, title: SHOW_TITLE, canonical: `${SITE_ORIGIN}${SHOW_PATH}`},
+  {path: SEASON_PATH, title: null, canonical: null},
+  {path: `${SHOW_PATH}/season/0`, title: null, canonical: null},
+];
 export const CANONICAL_REDIRECTS = [
-  {path: '/title/movie/603', location: '/title/movie/603-the-matrix'},
-  {path: '/title/movie/603-matrix?ref=share', location: '/title/movie/603-the-matrix?ref=share'},
-  {path: '/title/tv/1399', location: '/title/tv/1399-game-of-thrones'},
-  {path: '/person/6384', location: '/person/6384-keanu-reeves'},
+  {path: `/title/movie/${FIXTURE_MOVIE.id}`, location: MOVIE_PATH},
+  {path: `/title/movie/${FIXTURE_MOVIE.id}-matrix?ref=share`, location: `${MOVIE_PATH}?ref=share`},
 ];
 export const NOT_FOUND_PATHS = [
-  {path: '/title/movie/999999999', noindex: true},
+  {path: '/title/movie/999999', noindex: true, text: 'This movie is no longer available in the catalog.'},
   {path: '/title/tv/abc', noindex: true},
-  {path: '/person/0', noindex: true},
+  {path: '/person/6384-keanu-reeves', noindex: false},
   {path: '/no-such-page', noindex: false},
 ];
-export const MISSING_LOADER_PATH = '/_expo/loaders/title/movie/999999999';
+export const MISSING_LOADER_PATH = '/_expo/loaders/title/movie/999999';
 export const LEGAL_FILES = ['/privacy.html', '/terms.html', '/delete-account.html', '/support.html'];
 export const LEGAL_REDIRECTS = ['/privacy', '/privacy/', '/terms/', '/delete-account/', '/support/'];
 export const GUIDE_PAGE = {paths: ['/guide', '/guide/', '/guide.html'], title: `How ${APP_NAME} works · ${APP_NAME}`, canonical: `${SITE_ORIGIN}/guide.html`, widths: [1280, 390]};
+export const STATIC_SITEMAP_URLS = ['/', '/guide.html', '/privacy.html', '/terms.html', '/support.html'].map((path) => `${SITE_ORIGIN}${path}`);
+export const RETIRED_SITEMAPS = ['/sitemaps/movie-1.xml', '/sitemaps/tv-1.xml', '/sitemaps/person-1.xml'];
+export const LEGACY_REDIRECT_ROWS = [
+  {path: `/movie/${FIXTURE_MOVIE.id}`, location: MOVIE_PATH, status: 200},
+  {path: '/movie/999999', location: '/title/movie/999999', status: 404},
+  {path: '/show/0069658', location: '/title/tv/69658', status: 200},
+  {path: `/show/0${FIXTURE_SHOW.id}`, location: SHOW_PATH, status: 200},
+  {path: '/movies?genre=action&quality=2160p&minimum_rating=7&sort_by=like_count&order_by=asc', location: '/search?genre=action&quality=2160p&rating=7&sort=like_count&order=asc', status: 200},
+  {path: '/movies?query=the%20matrix&genre=sci-fi&minimum_rating=7.4&sort_by=rating&quality=1080p&focus=search', location: '/search?q=the%20matrix&genre=sci-fi&quality=1080p&rating=7&sort=rating', status: 200},
+  {path: '/shows', location: '/', status: 200},
+];
 export const CLIENT_LEGACY_ROWS = [
-  {path: '/movie/8462', destination: '/title/movie/299536-avengers-infinity-war', text: 'Avengers: Infinity War'},
-  {path: '/show/944947', destination: '/title/tv/1399-game-of-thrones', text: 'Game of Thrones'},
-  {path: '/movies?query=the%20matrix&genre=sci-fi&minimum_rating=7.4&sort_by=rating&quality=1080p', destination: '/search?q=the%20matrix&type=movie&genres=878&sort=rating&rating_min=7'},
-  {path: '/shows', destination: '/search?type=tv'},
   {path: '/movie/abc', destination: '/movie/abc', text: `This link is from an older version of ${APP_NAME}`},
+  {path: '/show/abc', destination: '/show/abc', text: `This link is from an older version of ${APP_NAME}`},
 ];
 export const QUERY_KEPT_REDIRECTS = {'/journal': '?tab=insights', '/upgrade': '?source=website'};
 export const LOADER_DATA_ACCEPT = 'application/json';
 export const API_CLIENT_ACCEPT = 'application/json, text/plain, */*';
-export const UNTITLED_ROUTE_PATHS = ['/title/tv/1399-game-of-thrones/season/1', '/movie/8462', '/show/944947', '/movies', '/shows', '/no-such-page'];
+export const UNTITLED_ROUTE_PATHS = [SEASON_PATH, '/movie/abc', '/show/abc', '/no-such-page'];
+export const BROWSER_PAGES = [
+  {path: '/', title: STATIC_PAGES[0].title, jsonLd: 0},
+  {path: '/search', title: STATIC_PAGES[1].title, jsonLd: 0},
+  {path: MOVIE_PATH, title: SSR_PAGES[0].title, jsonLd: 1, name: FIXTURE_MOVIE.title},
+  {path: SHOW_PATH, title: SHOW_TITLE, jsonLd: 0, name: FIXTURE_SHOW.title},
+  {path: SEASON_PATH, title: `Season 2 — ${FIXTURE_SHOW.title} | ${APP_NAME}`, jsonLd: 0, name: 'Season 2'},
+  {path: '/library', title: `Watchlist | ${APP_NAME}`, jsonLd: 0},
+  {path: '/you', title: `You | ${APP_NAME}`, jsonLd: 0},
+];
+export const BROWSER_WIDTHS = [1280, 390];
 export const SERVER_BUDGET_BYTES = 5_000_000;
 export const SERVER_INTEGRATION_CEILING_BYTES = 10_000_000;
 export const SERVER_BUDGET_DECISION = 'D10';
@@ -281,6 +296,11 @@ export function missingRoutes(manifest) {
     html: MANIFEST_HTML_ROUTES.filter((route) => !html.has(route)),
     api: MANIFEST_API_ROUTES.filter((route) => !api.has(route)),
   };
+}
+
+export function removedRoutes(manifest) {
+  const present = new Set([...(manifest.htmlRoutes ?? []), ...(manifest.apiRoutes ?? [])].map((route) => routePattern(route.page)));
+  return REMOVED_ROUTES.filter((route) => present.has(route));
 }
 
 export function pageCacheControl(manifest, path) {
@@ -568,9 +588,21 @@ export function themeFrameFailures(frames, theme, surface, settleMs = THEME_SETT
   return failures;
 }
 
-export function titleDetailPath(path, region = 'US') {
+export function titleDetailPath(path) {
   const match = /^\/title\/(movie|tv)\/(\d{1,10})(?:-[a-z0-9-]*)?$/.exec(path ?? '');
-  return match === null ? null : `/api/v2/title/${match[1]}/${match[2]}?region=${region}`;
+  return match === null ? null : `/api/v2/title/${match[1]}/${match[2]}`;
+}
+
+export function tmdbPublicKey(source = readFileSync(join(ROOT, TMDB_KEY_FILE), 'utf8')) {
+  const match = /TMDB_PUBLIC_KEY = '([0-9a-f]{32})'/.exec(source);
+  if (match === null) throw new Error(`${TMDB_KEY_FILE}: no TMDB_PUBLIC_KEY constant to scan the client files for`);
+  return match[1];
+}
+
+export function releaseLeaks(html) {
+  const found = RELEASE_VALUES.filter((value) => html.includes(value));
+  const word = RELEASE_WORDS.exec(html);
+  return word === null ? found : [...found, word[0]];
 }
 
 export function clientNavigationVerdict(frames, name, detailAvailable) {
@@ -641,6 +673,7 @@ function checkManifest(context) {
   const {html, api} = missingRoutes(context.manifest);
   for (const route of html) context.failures.push(`routes.json: htmlRoutes has no ${route}`);
   for (const route of api) context.failures.push(`routes.json: apiRoutes has no ${route}`);
+  for (const route of removedRoutes(context.manifest)) context.failures.push(`routes.json: still serves the removed route ${route}`);
   if (context.manifest.rendering?.mode !== 'ssr') context.failures.push(`routes.json: rendering mode is ${context.manifest.rendering?.mode ?? 'absent'}, expected ssr`);
   context.rows.push({check: 'route manifest', path: 'routes.json', status: '-', detail: `${context.manifest.htmlRoutes?.length ?? 0} html, ${context.manifest.apiRoutes?.length ?? 0} api`});
 }
@@ -679,10 +712,12 @@ async function checkSsrPages(context) {
     if (documentTitle(html) !== page.title) fail(`<title> is "${documentTitle(html)}", expected "${page.title}"`);
     const canonicals = linkHrefs(html, 'canonical');
     if (canonicals.length !== 1 || canonicals[0] !== canonical) fail(`canonical links ${JSON.stringify(canonicals)}, expected ["${canonical}"]`);
-    if (!page.image.test(metaContent(html, 'og:image') ?? '')) fail(`og:image is ${metaContent(html, 'og:image') ?? 'absent'}`);
+    if (metaContent(html, 'og:image') !== page.image) fail(`og:image is ${metaContent(html, 'og:image') ?? 'absent'}, expected the poster ${page.image}`);
     if (metaContent(html, 'og:type') !== page.ogType) fail(`og:type is ${metaContent(html, 'og:type') ?? 'absent'}, expected ${page.ogType}`);
     if (metaContent(html, 'og:url') !== canonical) fail(`og:url is ${metaContent(html, 'og:url') ?? 'absent'}`);
     if (metaContent(html, 'twitter:card') !== 'summary_large_image') fail('twitter:card is not summary_large_image');
+    if (!/noindex/i.test(metaContent(html, 'robots') ?? '')) fail(`robots meta is ${metaContent(html, 'robots') ?? 'absent'}, expected noindex`);
+    if (!/noindex/i.test(response.headers.get('x-robots-tag') ?? '')) fail(`X-Robots-Tag is ${response.headers.get('x-robots-tag') ?? 'absent'}, expected noindex`);
     const description = metaContent(html, 'description') ?? '';
     if (description.length === 0 || description.length > 156) fail(`description has ${description.length} characters`);
     let blocks = [];
@@ -695,8 +730,14 @@ async function checkSsrPages(context) {
     if (blocks.length !== 1) fail(`expected one JSON-LD block, found ${blocks.length}`);
     if (data['@context'] !== 'https://schema.org' || data['@type'] !== page.schemaType) fail(`JSON-LD is ${data['@type'] ?? 'untyped'}, expected ${page.schemaType}`);
     if (data.name !== page.name || data.url !== canonical) fail(`JSON-LD name or url is wrong (${data.name}, ${data.url})`);
+    if (data.image !== page.image) fail(`JSON-LD image is ${data.image ?? 'absent'}, expected the poster`);
+    if (data.description !== page.synopsis) fail('JSON-LD description is not the synopsis');
     if ('aggregateRating' in data) fail('JSON-LD carries aggregateRating');
-    if (!visibleText(html).includes(page.name)) fail(`the body text does not contain "${page.name}"`);
+    const text = visibleText(html);
+    if (!text.includes(page.name)) fail(`the body text does not contain "${page.name}"`);
+    if (!text.includes(page.synopsis)) fail('the body text does not contain the synopsis');
+    const leaks = releaseLeaks(html);
+    if (leaks.length > 0) fail(`the HTML carries release values: ${leaks.join(', ')}`);
     if (!/<a\b[^>]*href="\/"[^>]*aria-current="page"/.test(html)) fail('the HTML does not render inside the Home tab (no current Home tab link)');
     const keys = loaderDataKeys(html);
     if (keys === null || keys.length !== 1) fail(`expected one loader data entry, found ${keys?.length ?? 0}`);
@@ -706,8 +747,9 @@ async function checkSsrPages(context) {
     await head.arrayBuffer();
     if (expectedCache === null || !expectedCache.includes('s-maxage')) fail('routes.json has no HTML cache pageHeaders entry for this path');
     if (head.headers.get('cache-control') !== expectedCache) fail(`HEAD Cache-Control is ${head.headers.get('cache-control')}, expected ${expectedCache}`);
+    if (!/noindex/i.test(head.headers.get('x-robots-tag') ?? '')) fail('HEAD has no X-Robots-Tag: noindex');
     checkHeaders(context, page.path, response);
-    context.rows.push({check: `SSR ${page.schemaType}`, path: page.path, status: response.status, detail: `${blocks.length} JSON-LD, loader key ${keys?.[0] ?? 'none'}, HEAD ${head.status}`});
+    context.rows.push({check: `SSR ${page.schemaType}`, path: page.path, status: response.status, detail: `${blocks.length} JSON-LD, og:image poster, noindex, loader key ${keys?.[0] ?? 'none'}, HEAD ${head.status}`});
     await checkSsrAccept(context, page, canonical);
   }
 }
@@ -729,8 +771,8 @@ async function checkSsrAccept(context, page, canonical) {
     if (response.status !== 200) fail(`expected HTTP 200, received ${response.status}`);
     if (documentTitle(html) !== page.title) fail(`<title> is "${documentTitle(html)}", expected "${page.title}"`);
     if (JSON.stringify(linkHrefs(html, 'canonical')) !== JSON.stringify([canonical])) fail(`canonical links ${JSON.stringify(linkHrefs(html, 'canonical'))}`);
-    if (!page.image.test(metaContent(html, 'og:image') ?? '')) fail(`og:image is ${metaContent(html, 'og:image') ?? 'absent'}`);
-    if (isNoindex(html, response.headers)) fail('the document is noindex');
+    if (metaContent(html, 'og:image') !== page.image) fail(`og:image is ${metaContent(html, 'og:image') ?? 'absent'}`);
+    if (!isNoindex(html, response.headers)) fail('the document is not noindex');
     if (accept === API_CLIENT_ACCEPT) {
       if (blocks.length !== 1 || blocks[0]['@type'] !== page.schemaType) fail(`expected one ${page.schemaType} JSON-LD block, found ${blocks.length}`);
       if (!visibleText(html).includes(page.name)) fail(`the body text does not contain "${page.name}"`);
@@ -740,7 +782,7 @@ async function checkSsrAccept(context, page, canonical) {
 }
 
 async function checkDocumentErrors(context) {
-  for (const {path, noindex} of NOT_FOUND_PATHS) {
+  for (const {path, noindex, text} of NOT_FOUND_PATHS) {
     for (const accept of [null, API_CLIENT_ACCEPT, LOADER_DATA_ACCEPT]) {
       const label = accept === null ? path : `${path} with Accept: ${accept}`;
       const response = await context.fetchPage(path, accept === null ? {} : {headers: {accept}});
@@ -748,6 +790,7 @@ async function checkDocumentErrors(context) {
       if (response.status !== 404) context.failures.push(`${label}: expected HTTP 404, received ${response.status}`);
       if (!(response.headers.get('content-type') ?? '').includes('text/html') || !/<html/i.test(html)) context.failures.push(`${label}: the 404 has no HTML body`);
       if (noindex && !isNoindex(html, response.headers)) context.failures.push(`${label}: the 404 is not noindex`);
+      if (text !== undefined && !visibleText(html).includes(text)) context.failures.push(`${label}: the 404 does not say "${text}"`);
       checkHeaders(context, label, response);
       context.rows.push({check: 'not found', path: accept === null ? path : `${path} [${accept}]`, status: response.status, detail: documentTitle(html) ?? '(no title)'});
     }
@@ -773,6 +816,23 @@ async function checkDocumentErrors(context) {
   }
 }
 
+async function checkNoindexPages(context) {
+  for (const page of NOINDEX_PAGES) {
+    const response = await context.fetchPage(page.path);
+    const html = await response.text();
+    const fail = (message) => context.failures.push(`${page.path}: ${message}`);
+    if (response.status !== 200) fail(`expected HTTP 200 without a redirect, received ${response.status} ${response.headers.get('location') ?? ''}`);
+    if (!/noindex/i.test(response.headers.get('x-robots-tag') ?? '')) fail(`X-Robots-Tag is ${response.headers.get('x-robots-tag') ?? 'absent'}, expected noindex`);
+    if (page.title !== null && documentTitle(html) !== page.title) fail(`<title> is "${documentTitle(html)}", expected "${page.title}"`);
+    if (page.title !== null && !/noindex/i.test(metaContent(html, 'robots') ?? '')) fail(`robots meta is ${metaContent(html, 'robots') ?? 'absent'}, expected noindex`);
+    if (page.canonical !== null && JSON.stringify(linkHrefs(html, 'canonical')) !== JSON.stringify([page.canonical])) fail(`canonical links ${JSON.stringify(linkHrefs(html, 'canonical'))}, expected ["${page.canonical}"]`);
+    if (safeJsonLdBlocks(html).length > 0) fail('the page carries JSON-LD; show pages are metadata only');
+    if ((loaderDataKeys(html) ?? []).length > 0) fail(`the page embeds loader data (${loaderDataKeys(html).join(', ')}); show pages are metadata only`);
+    checkHeaders(context, page.path, response);
+    context.rows.push({check: 'noindex page', path: page.path, status: response.status, detail: `X-Robots-Tag ${response.headers.get('x-robots-tag') ?? 'absent'}, ${documentTitle(html) ?? '(no title)'}`});
+  }
+}
+
 async function checkFiles(context) {
   const robots = await context.fetchPage('/robots.txt');
   const robotsText = await robots.text();
@@ -783,9 +843,8 @@ async function checkFiles(context) {
   const index = await context.fetchPage('/sitemap.xml');
   const indexXml = await index.text();
   const sitemaps = [...indexXml.matchAll(/<sitemap><loc>([^<]+)<\/loc><\/sitemap>/g)].map((match) => decodeEntities(match[1]));
-  if (index.status !== 200 || !indexXml.includes(`<sitemapindex xmlns="${SITEMAP_NS}">`) || sitemaps.length === 0) {
-    context.failures.push(`/sitemap.xml: not a sitemapindex (${index.status})`);
-  }
+  if (index.status !== 200 || !indexXml.includes(`<sitemapindex xmlns="${SITEMAP_NS}">`)) context.failures.push(`/sitemap.xml: not a sitemapindex (${index.status})`);
+  if (JSON.stringify(sitemaps) !== JSON.stringify([`${SITE_ORIGIN}/sitemaps/static.xml`])) context.failures.push(`/sitemap.xml: lists ${JSON.stringify(sitemaps)}, expected only ${SITE_ORIGIN}/sitemaps/static.xml`);
   let urls = 0;
   for (const loc of sitemaps) {
     if (!loc.startsWith(`${SITE_ORIGIN}/sitemaps/`)) context.failures.push(`/sitemap.xml: ${loc} is not a production sitemap URL`);
@@ -796,9 +855,15 @@ async function checkFiles(context) {
     urls += locs.length;
     if (response.status !== 200 || !xml.includes(`<urlset xmlns="${SITEMAP_NS}">`) || locs.length === 0) context.failures.push(`${target.pathname}: not a non-empty urlset (${response.status})`);
     if (locs.some((url) => !url.startsWith(`${SITE_ORIGIN}/`))) context.failures.push(`${target.pathname}: lists a URL outside ${SITE_ORIGIN}`);
-    if (target.pathname === '/sitemaps/movie-1.xml' && !locs.some((url) => url.startsWith(`${SITE_ORIGIN}/title/movie/`))) context.failures.push('/sitemaps/movie-1.xml: no title URLs');
+    if (locs.some((url) => new URL(url).pathname.startsWith('/title/'))) context.failures.push(`${target.pathname}: lists title pages, which are noindex`);
+    if (target.pathname === '/sitemaps/static.xml' && JSON.stringify(locs) !== JSON.stringify(STATIC_SITEMAP_URLS)) context.failures.push(`${target.pathname}: lists ${JSON.stringify(locs)}, expected ${JSON.stringify(STATIC_SITEMAP_URLS)}`);
   }
-  context.rows.push({check: 'sitemaps', path: '/sitemap.xml', status: index.status, detail: `${sitemaps.length} files, ${urls} URLs`});
+  for (const path of RETIRED_SITEMAPS) {
+    const response = await context.fetchPage(path);
+    await response.arrayBuffer();
+    if (response.status !== 404) context.failures.push(`${path}: expected 404 for a retired catalog sitemap, received ${response.status}`);
+  }
+  context.rows.push({check: 'sitemaps', path: '/sitemap.xml', status: index.status, detail: `${sitemaps.length} file, ${urls} static URLs, ${RETIRED_SITEMAPS.length} retired names answer 404`});
   const publisher = adsPublisherId();
   const appAds = await context.fetchPage('/app-ads.txt');
   const appAdsText = await appAds.text();
@@ -841,11 +906,13 @@ async function checkGuide(context) {
 }
 
 async function checkHosts(context) {
+  const home = await context.fetchPage('/');
+  if (isNoindex(await home.text(), home.headers)) context.failures.push('/: production HTML is noindex');
+  const named = await context.fetchPage('/', {headers: {'x-forwarded-host': 'yify.expo.app'}});
+  if (isNoindex(await named.text(), named.headers)) context.failures.push('/: X-Forwarded-Host yify.expo.app is noindex');
   const path = SSR_PAGES[0].path;
   const production = await context.fetchPage(path);
-  if (isNoindex(await production.text(), production.headers)) context.failures.push(`${path}: production HTML is noindex`);
-  const named = await context.fetchPage(path, {headers: {'x-forwarded-host': 'yify.expo.app'}});
-  if (isNoindex(await named.text(), named.headers)) context.failures.push(`${path}: X-Forwarded-Host yify.expo.app is noindex`);
+  if (!isNoindex(await production.text(), production.headers)) context.failures.push(`${path}: production HTML is indexable; movie pages are noindex on every host`);
   for (const target of [path, '/']) {
     const preview = await context.fetchPage(target, {headers: {'x-forwarded-host': PREVIEW_HOST}});
     const html = await preview.text();
@@ -853,7 +920,7 @@ async function checkHosts(context) {
       context.failures.push(`${target}: X-Forwarded-Host ${PREVIEW_HOST} is not noindex, nofollow`);
     }
   }
-  context.rows.push({check: 'hosts', path, status: production.status, detail: `indexable on ${SITE_ORIGIN}, noindex on ${PREVIEW_HOST}`});
+  context.rows.push({check: 'hosts', path: '/', status: home.status, detail: `Home indexable on ${SITE_ORIGIN}; ${path} noindex everywhere; noindex, nofollow on ${PREVIEW_HOST}`});
 }
 
 async function checkLegacyRows(context) {
@@ -872,12 +939,20 @@ async function checkLegacyRows(context) {
     }
     context.rows.push({check: 'legacy redirect', path: `${source}${query}`, status: result.response.status, detail: reached});
   }
-  for (const row of CLIENT_LEGACY_ROWS) {
+  for (const row of LEGACY_REDIRECT_ROWS) {
     const result = await context.follow(row.path, 1);
     const first = result.hops[0];
+    if (first === undefined || first.status !== 301) context.failures.push(`${row.path}: expected a 301, received ${first?.status ?? result.response.status}`);
+    else if (!sameDestination(first.location ?? '', row.location)) context.failures.push(`${row.path}: 301 to ${first.location}, expected ${row.location}`);
+    if (first !== undefined && hasGroupSegments(first.location)) context.failures.push(`${row.path}: Location ${first.location} carries group segments`);
+    if (result.response.status !== row.status) context.failures.push(`${row.path}: the redirect target answered ${result.response.status}, expected ${row.status}`);
+    context.rows.push({check: 'legacy 301', path: row.path, status: first?.status ?? result.response.status, detail: `${first?.location ?? 'no redirect'} > ${result.response.status}`});
+  }
+  for (const row of CLIENT_LEGACY_ROWS) {
+    const result = await context.follow(row.path, 1);
+    if (result.hops.length > 0) context.failures.push(`${row.path}: expected the client resolver, received ${result.hops[0].status} to ${result.hops[0].location}`);
     if (result.response.status !== 200) context.failures.push(`${row.path}: expected 200, received ${result.response.status}`);
-    if (first !== undefined && !sameDestination(first.location ?? '', row.destination)) context.failures.push(`${row.path}: 301 to ${first.location}, expected ${row.destination}`);
-    context.rows.push({check: 'legacy page', path: row.path, status: result.response.status, detail: first === undefined ? 'client resolver' : first.location});
+    context.rows.push({check: 'legacy page', path: row.path, status: result.response.status, detail: 'client resolver'});
   }
 }
 
@@ -969,8 +1044,8 @@ async function checkHealth(context) {
   } catch {
     context.failures.push('/api/v2/health: the body is not JSON');
   }
-  if (response.status !== 200 || body?.v !== 2 || body?.ok !== true || body?.tmdbKey !== 'fixtures') {
-    context.failures.push(`/api/v2/health: expected 200 {v: 2, ok: true, tmdbKey: "fixtures"}, received ${response.status} ${text}`);
+  if (response.status !== 200 || JSON.stringify(body) !== JSON.stringify({v: 2, ok: true, upstream: 'ok'})) {
+    context.failures.push(`/api/v2/health: expected 200 {"v":2,"ok":true,"upstream":"ok"}, received ${response.status} ${text}`);
   }
   checkHeaders(context, '/api/v2/health', response);
   context.rows.push({check: 'health', path: '/api/v2/health', status: response.status, detail: text.slice(0, 80)});
@@ -985,6 +1060,7 @@ function checkRedirectLocations(context) {
 
 function checkClientFiles(dist, failures, notes) {
   const client = join(dist, 'client');
+  const key = tmdbPublicKey();
   let scanned = 0;
   const exempted = new Set();
   for (const file of filesUnder(client).filter((path) => TEXT_FILE.test(path))) {
@@ -1003,6 +1079,7 @@ function checkClientFiles(dist, failures, notes) {
         if (text.includes(marker)) failures.push(`dist/client/${path}: contains the server-only marker ${marker}`);
       }
     }
+    if (text.includes(key)) failures.push(`dist/client/${path}: contains the TMDB key from ${TMDB_KEY_FILE}`);
   }
   if (scanned === 0) failures.push('dist/client: no client files to scan');
   for (const path of LEGAL_PAGES) {
@@ -1287,42 +1364,54 @@ function reportConsole(context, label, tab) {
 }
 
 async function browserColdLoads(context, devTools, shots) {
-  const pages = [...STATIC_PAGES.slice(0, 2).map((page) => ({path: page.path, title: page.title, jsonLd: 0})), ...SSR_PAGES.map((page) => ({path: page.path, title: page.title, jsonLd: 1, name: page.name}))];
-  for (const page of pages) {
-    const tab = await openTab(devTools, context.origin);
-    try {
-      await tab.navigate(page.path);
-      await tab.waitUntil(HYDRATED, 20_000, `${page.path} hydration`);
-      await delay(1500);
-      const state = await tab.evaluate(PAGE_STATE);
-      const loaders = loaderRequests(tab);
-      if (loaders.length > 0) context.failures.push(`${page.path}: the cold load requested loader data (${loaders.join(', ')})`);
-      if (state.mains !== 1) context.failures.push(`${page.path}: ${state.mains} elements carry id="main" after hydration`);
-      if (state.title !== page.title) context.failures.push(`${page.path}: document.title is "${state.title}" after hydration`);
-      if (state.jsonLd !== page.jsonLd) context.failures.push(`${page.path}: ${state.jsonLd} JSON-LD scripts after hydration, expected ${page.jsonLd}`);
-      if (page.name && !state.text.includes(page.name)) context.failures.push(`${page.path}: the hydrated screen does not show "${page.name}"`);
-      reportConsole(context, page.path, tab);
-      await tab.screenshot(shotPath(shots, `cold${page.path === '/' ? '-home' : page.path.replaceAll('/', '-')}`));
-      context.rows.push({check: 'browser cold load', path: page.path, status: 'hydrated', detail: `${loaders.length} loader requests, ${tab.log.blocked.length} external requests blocked`});
-    } finally {
-      await tab.close();
+  for (const width of BROWSER_WIDTHS) {
+    for (const page of BROWSER_PAGES) {
+      const label = `${page.path} at ${width} px`;
+      const tab = await openTab(devTools, context.origin, {width, height: width < 600 ? 844 : 800});
+      try {
+        await tab.navigate(page.path);
+        await tab.waitUntil(HYDRATED, 20_000, `${label} hydration`);
+        await delay(1500);
+        const state = await tab.evaluate(PAGE_STATE);
+        const loaders = loaderRequests(tab);
+        if (loaders.length > 0) context.failures.push(`${label}: the cold load requested loader data (${loaders.join(', ')})`);
+        if (state.mains !== 1) context.failures.push(`${label}: ${state.mains} elements carry id="main" after hydration`);
+        if (state.title !== page.title) context.failures.push(`${label}: document.title is "${state.title}" after hydration, expected "${page.title}"`);
+        if (state.jsonLd !== page.jsonLd) context.failures.push(`${label}: ${state.jsonLd} JSON-LD scripts after hydration, expected ${page.jsonLd}`);
+        if (page.name && !state.text.includes(page.name)) context.failures.push(`${label}: the hydrated screen does not show "${page.name}"`);
+        reportConsole(context, label, tab);
+        await tab.screenshot(shotPath(shots, `cold-${width}${page.path === '/' ? '-home' : page.path.replaceAll('/', '-')}`));
+        context.rows.push({check: 'browser cold load', path: `${page.path} @ ${width}px`, status: 'hydrated', detail: `${loaders.length} loader requests, ${tab.log.blocked.length} external requests blocked`});
+      } finally {
+        await tab.close();
+      }
     }
   }
 }
 
 async function homeTitles(origin) {
-  const titles = new Set();
-  for (const region of ['US', 'IN']) {
-    const response = await request(origin, `/api/v2/home?region=${region}`);
-    if (response.status !== 200) continue;
-    const body = await response.json();
-    for (const rail of body.rails ?? []) for (const item of rail.items ?? []) titles.add(item.title);
+  const response = await request(origin, '/api/v2/home');
+  if (response.status !== 200) {
+    await response.arrayBuffer();
+    return [];
   }
-  return [...titles];
+  const body = await response.json();
+  const titles = [];
+  for (const item of (body.rails ?? []).flatMap((rail) => rail.items ?? [])) {
+    if (item.type !== 'movie' || titles.includes(item.title)) continue;
+    const detail = await request(origin, `/api/v2/title/movie/${item.id}`);
+    await detail.arrayBuffer();
+    if (detail.status === 200) titles.push(item.title);
+  }
+  return titles;
 }
 
 async function browserClientNavigation(context, devTools, shots) {
   const titles = await homeTitles(context.origin);
+  if (titles.length === 0) {
+    context.failures.push('client navigation: no Home rail movie has a title detail in the export');
+    return;
+  }
   const tab = await openTab(devTools, context.origin);
   try {
     await tab.navigate('/');
@@ -1428,6 +1517,7 @@ async function browserLightTheme(context, devTools, shots) {
 async function browserLegacy(context, devTools, shots) {
   const rows = [
     ...CLIENT_LEGACY_ROWS,
+    ...LEGACY_REDIRECT_ROWS.map((row) => ({path: row.path, destination: row.location})),
     ...readJson('config/legacy-redirects.json')
       .filter((entry) => entry.destination.startsWith('/'))
       .map((entry) => ({path: `${entry.source}${QUERY_KEPT_REDIRECTS[entry.source] ?? ''}`, destination: `${entry.destination}${QUERY_KEPT_REDIRECTS[entry.source] ?? ''}`})),
@@ -1507,6 +1597,7 @@ export async function checkWebExport(distDirectory, {browser = null, profile = n
     await checkHtmlRoutes(context);
     await checkSsrPages(context);
     await checkDocumentErrors(context);
+    await checkNoindexPages(context);
     await checkFiles(context);
     await checkGuide(context);
     await checkHosts(context);

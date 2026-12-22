@@ -2,17 +2,18 @@ import {useQuery} from '@tanstack/react-query';
 import {useState} from 'react';
 import {ApiError} from '@/core/api/errors';
 import {getSummary} from '@/core/api/summaryCache';
+import type {MovieTitle, ShowDetails} from '@/core/domain/catalog';
 import type {TitleKey} from '@/core/domain/keys';
-import type {TitleDetails, TitleSummary} from '@/core/domain/title';
-import {titleQueryOptions} from '../public/titleQuery';
+import type {TitleSummary} from '@/core/domain/title';
+import {movieQueryOptions, showQueryOptions} from '../public/titleQuery';
 
 export type LoadStatus = 'loading' | 'ready' | 'not_found' | 'error' | 'offline';
 export type SectionStatus = 'loading' | 'ready' | 'error';
 
-export interface TitleView {
+export interface DetailsView<T> {
   key: TitleKey;
-  details: TitleDetails | null;
-  header: TitleSummary | null;
+  details: T | null;
+  summary: TitleSummary | null;
   status: LoadStatus;
   refreshFailed: boolean;
   retry(): void;
@@ -35,27 +36,48 @@ export function loadStatus(query: QueryShape): LoadStatus {
   return query.isPaused ? 'offline' : 'loading';
 }
 
-export function useTitle(key: TitleKey, initialData: TitleDetails | null = null): TitleView {
-  const seed = initialData !== null && initialData.key === key ? initialData : null;
-  const query = useQuery({
-    ...titleQueryOptions(key),
-    initialData: seed ?? undefined,
-    placeholderData: (previous: TitleDetails | undefined) => (previous !== undefined && previous.key === key ? previous : seed ?? undefined),
-  });
+interface DetailsQuery<T> {
+  data: T | undefined;
+  isPlaceholderData: boolean;
+  isError: boolean;
+  isPaused: boolean;
+  isRefetchError: boolean;
+  error: unknown;
+  refetch(): unknown;
+}
+
+function useKept<T extends {key: TitleKey}>(key: TitleKey, query: DetailsQuery<T>, seed: T | null): DetailsView<T> {
   const fresh = query.data !== undefined && !query.isPlaceholderData ? query.data : null;
-  const [kept, setKept] = useState<TitleDetails | null>(fresh);
+  const [kept, setKept] = useState<T | null>(fresh);
   if (fresh !== null && fresh !== kept) setKept(fresh);
   const fallback = kept !== null && kept.key === key ? kept : seed;
   const details = query.data ?? fallback;
-  const status = details !== null ? 'ready' : loadStatus(query);
   return {
     key,
     details,
-    header: details ?? getSummary(key),
-    status,
+    summary: getSummary(key),
+    status: details !== null ? 'ready' : loadStatus(query),
     refreshFailed: query.isRefetchError,
     retry: () => {
       void query.refetch();
     },
   };
+}
+
+export function useMovie(key: TitleKey, initialData: MovieTitle | null = null): DetailsView<MovieTitle> {
+  const seed = initialData !== null && initialData.key === key ? initialData : null;
+  const query = useQuery({
+    ...movieQueryOptions(key),
+    initialData: seed ?? undefined,
+    placeholderData: (previous: MovieTitle | undefined) => (previous !== undefined && previous.key === key ? previous : seed ?? undefined),
+  });
+  return useKept(key, query, seed);
+}
+
+export function useShow(key: TitleKey): DetailsView<ShowDetails> {
+  const query = useQuery({
+    ...showQueryOptions(key),
+    placeholderData: (previous: ShowDetails | undefined) => (previous !== undefined && previous.key === key ? previous : undefined),
+  });
+  return useKept(key, query, null);
 }

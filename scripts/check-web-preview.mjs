@@ -4,10 +4,9 @@ import {TELEMETRY_HOSTS} from './check-web-export.mjs';
 
 const APP_NAME = JSON.parse(readFileSync(new URL('../config/brand.json', import.meta.url), 'utf8')).appName;
 
-export const PREVIEW_TITLE_PATH = '/title/movie/603-the-matrix';
-export const PREVIEW_API_PATH = '/api/v2/title/movie/603?region=US';
-export const PREVIEW_LOADER_PATH = '/_expo/loaders/title/movie/603';
-const TMDB_KEY_SOURCES = new Set(['fixtures', 'env']);
+export const PREVIEW_TITLE_PATH = '/title/movie/38698-the-matrix-resurrections';
+export const PREVIEW_API_PATH = '/api/v2/title/movie/38698';
+export const PREVIEW_LOADER_PATH = '/_expo/loaders/title/movie/38698';
 
 export function isPreviewRequestAllowed(requestUrl, previewUrl, assetOrigins = []) {
   try {
@@ -62,10 +61,10 @@ export async function checkWebPreview(previewUrl, {timeoutMs = 30_000} = {}) {
   }
 
   const health = await json('/api/v2/health');
-  if (health?.v !== 2 || health.ok !== true || !TMDB_KEY_SOURCES.has(health.tmdbKey)) {
-    throw new Error('/api/v2/health: expected {v: 2, ok: true} with tmdbKey "fixtures" or "env"');
+  if (health?.v !== 2 || health.ok !== true || health.upstream !== 'ok') {
+    throw new Error('/api/v2/health: expected {v: 2, ok: true, upstream: "ok"}');
   }
-  checks.push({path: '/api/v2/health', status: 200, tmdbKey: health.tmdbKey});
+  checks.push({path: '/api/v2/health', status: 200});
 
   const home = await (await fetchChecked('/', 'text/html')).text();
   if (!home.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.startsWith(APP_NAME)) {
@@ -74,20 +73,24 @@ export async function checkWebPreview(previewUrl, {timeoutMs = 30_000} = {}) {
   if (!/<div[^>]*\bid="root"/.test(home)) throw new Error('/: the HTML has no root element');
   checks.push({path: '/', status: 200});
 
-  const title = await (await fetchChecked(PREVIEW_TITLE_PATH, 'text/html')).text();
+  const titleResponse = await fetchChecked(PREVIEW_TITLE_PATH, 'text/html');
+  const title = await titleResponse.text();
   if (!/<script type="application\/ld\+json">/.test(title) || !/<link rel="canonical"/.test(title)) {
     throw new Error(`${PREVIEW_TITLE_PATH}: no JSON-LD or canonical link; serve the server export, not a static fallback`);
+  }
+  if (!/<meta name="robots" content="[^"]*noindex/.test(title) || !/noindex/i.test(titleResponse.headers.get('x-robots-tag') ?? '')) {
+    throw new Error(`${PREVIEW_TITLE_PATH}: movie pages must be noindex in the robots meta and the X-Robots-Tag header`);
   }
   checks.push({path: PREVIEW_TITLE_PATH, status: 200});
 
   const api = await json(PREVIEW_API_PATH);
-  if (api?.v !== 2 || api.title?.key !== 'movie:603') throw new Error('/api/v2/title/movie/603: invalid title response shape');
-  checks.push({path: '/api/v2/title/movie/603', status: 200});
+  if (api?.v !== 2 || api.title?.key !== 'movie:38698') throw new Error(`${PREVIEW_API_PATH}: invalid title response shape`);
+  checks.push({path: PREVIEW_API_PATH, status: 200});
 
   if (await json(PREVIEW_LOADER_PATH) !== null) throw new Error(`${PREVIEW_LOADER_PATH}: loader-data requests must answer null`);
   checks.push({path: PREVIEW_LOADER_PATH, status: 200});
 
-  return {baseUrl: base.href, tmdbKey: health.tmdbKey, checks};
+  return {baseUrl: base.href, checks};
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

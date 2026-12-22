@@ -9,13 +9,12 @@ process.env.YIFY_API_FIXTURES = '1';
 const SHARED = 'app/(tabs)/(home,search,library,you)';
 const {tokens} = loadTs('src/core/ui/theme/tokens.ts');
 const {themeBootScript} = loadTs('src/core/ui/document/bootScript.ts');
-const movie603 = require('../../src/server/fixtures/v2/title.movie.603.json').title;
-const person6384 = require('../../src/server/fixtures/v2/person.6384.json').person;
+const movie38698 = require('../../src/server/fixtures/v2/title.movie.38698.json').title;
 
 function documentContext() {
   return {
     htmlAttributes: {'data-route': 'title'},
-    headNodes: [React.createElement('title', {key: 'title'}, 'The Matrix (1999)'), React.createElement('link', {key: 'canonical', rel: 'canonical', href: 'https://yify.expo.app/title/movie/603-the-matrix'})],
+    headNodes: [React.createElement('title', {key: 'title'}, 'The Matrix Resurrections (2021)'), React.createElement('link', {key: 'canonical', rel: 'canonical', href: 'https://yify.expo.app/title/movie/38698-the-matrix-resurrections'})],
     bodyAttributes: {'data-body': ''},
     bodyNodes: [React.createElement('script', {key: 'boot', id: 'loader-data'})],
   };
@@ -146,56 +145,66 @@ function loadTwin(file, {hydrated, loaderData}) {
   const useLoaderData = spy(() => loaderData);
   const routeProps = [];
   const route = (name) => function RouteStub(props) {
-    routeProps.push(props);
+    routeProps.push({name, props});
     return React.createElement(name, props);
   };
   const twin = kit.load(`${SHARED}/${file}`, {
     'expo-router': {...kit.mocks['expo-router'], useLoaderData},
     '../layout/useWindowClass': {useHydrated: () => hydrated},
     '@/core/ui/document/JsonLdScript': kit.load('src/core/ui/document/JsonLdScript.web.tsx'),
-    '@/features/title/screens/TitleRoute': {TitleRoute: route('TitleRoute')},
-    '@/features/person/screens/PersonRoute': {PersonRoute: route('PersonRoute')},
+    '@/features/title/screens/MovieRoute': {MovieRoute: route('MovieRoute')},
+    '@/features/title/screens/ShowRoute': {ShowRoute: route('ShowRoute')},
   });
   const view = render(React.createElement(twin.default));
   return {twin, view, useLoaderData, routeProps};
 }
 
-test('a document render hydrates the title query from the loader and writes JSON-LD into the body', () => {
+test('a movie document render hydrates the movie query from the loader and writes JSON-LD into the body', () => {
   const jsonLd = '{"@type":"Movie","name":"\\u003c/script>"}';
-  const {view, useLoaderData, routeProps} = loadTwin('title/movie/[id].web.tsx', {hydrated: false, loaderData: {title: movie603, jsonLd}});
+  const {view, useLoaderData, routeProps} = loadTwin('title/movie/[id].web.tsx', {hydrated: false, loaderData: {title: movie38698, jsonLd}});
   assert.equal(useLoaderData.calls.length > 0, true);
-  assert.deepEqual(routeProps.at(-1), {type: 'movie', initialData: movie603});
+  assert.deepEqual(routeProps.at(-1), {name: 'MovieRoute', props: {initialData: movie38698}});
   const [script] = hosts(view.root, 'script');
   assert.equal(script.props.type, 'application/ld+json');
   assert.equal(script.props.dangerouslySetInnerHTML.__html, jsonLd);
-  const person = loadTwin('person/[id].web.tsx', {hydrated: false, loaderData: {person: person6384, jsonLd: '{"@type":"Person"}'}});
-  assert.deepEqual(person.routeProps.at(-1), {initialData: person6384});
-  assert.equal(hosts(person.view.root, 'script').length, 1);
 });
 
-test('loader data of null never reaches the screen as initialData', () => {
-  const {view, routeProps} = loadTwin('title/tv/[id]/index.web.tsx', {hydrated: false, loaderData: null});
-  assert.deepEqual(routeProps.at(-1), {type: 'tv', initialData: null});
+test('loader data of null never reaches the movie screen as initialData', () => {
+  const {view, routeProps} = loadTwin('title/movie/[id].web.tsx', {hydrated: false, loaderData: null});
+  assert.deepEqual(routeProps.at(-1), {name: 'MovieRoute', props: {initialData: null}});
   assert.equal(hosts(view.root, 'script').length, 0);
 });
 
-test('in-app navigation renders the screen at once and never reads loader data', () => {
-  for (const [file, name] of [['title/movie/[id].web.tsx', 'movie'], ['title/tv/[id]/index.web.tsx', 'tv'], ['person/[id].web.tsx', 'person']]) {
-    const {view, useLoaderData, routeProps} = loadTwin(file, {hydrated: true, loaderData: {title: movie603, jsonLd: '{}'}});
-    assert.equal(useLoaderData.calls.length, 0, name);
-    assert.equal(routeProps.at(-1).initialData, undefined, name);
-    assert.equal(hosts(view.root, 'script').length, 0, name);
+test('the show twin renders the show screen with metadata only: no loader, no loader data and no JSON-LD', () => {
+  for (const hydrated of [false, true]) {
+    const {twin, view, useLoaderData, routeProps} = loadTwin('title/tv/[id]/index.web.tsx', {hydrated, loaderData: {title: movie38698, jsonLd: '{}'}});
+    assert.equal(twin.loader, undefined);
+    assert.equal(typeof twin.generateMetadata, 'function');
+    assert.equal(useLoaderData.calls.length, 0);
+    assert.deepEqual(routeProps.at(-1), {name: 'ShowRoute', props: {}});
+    assert.equal(hosts(view.root, 'script').length, 0);
   }
 });
 
-test('the twin loader and metadata delegate to src/server/seo through a dynamic import', async () => {
+test('in-app navigation renders the movie screen at once and never reads loader data', () => {
+  const {view, useLoaderData, routeProps} = loadTwin('title/movie/[id].web.tsx', {hydrated: true, loaderData: {title: movie38698, jsonLd: '{}'}});
+  assert.equal(useLoaderData.calls.length, 0);
+  assert.equal(routeProps.at(-1).props.initialData, undefined);
+  assert.equal(hosts(view.root, 'script').length, 0);
+});
+
+test('the twin loader and metadata delegate to src/server/seo through a dynamic import, and both pages are noindex', async () => {
   const {twin} = loadTwin('title/movie/[id].web.tsx', {hydrated: true, loaderData: null});
-  const data = await twin.loader(new Request('https://yify.expo.app/_expo/loaders/title/movie/603', {headers: {accept: 'application/json'}}), {id: '603'});
+  const data = await twin.loader(new Request('https://yify.expo.app/_expo/loaders/title/movie/38698', {headers: {accept: 'application/json'}}), {id: '38698'});
   assert.ok(data instanceof Response);
   assert.equal(await data.json(), null);
-  const metadata = await twin.generateMetadata(new Request('https://yify.expo.app/title/movie/603-the-matrix'), {id: '603-the-matrix'});
-  assert.equal(metadata.alternates.canonical, 'https://yify.expo.app/title/movie/603-the-matrix');
-  const person = loadTwin('person/[id].web.tsx', {hydrated: true, loaderData: null}).twin;
-  const document = await person.loader(new Request('https://yify.expo.app/person/6384-keanu-reeves'), {id: '6384-keanu-reeves'});
-  assert.equal(document.person.key, 'person:6384');
+  const document = await twin.loader(new Request('https://yify.expo.app/title/movie/38698-the-matrix-resurrections'), {id: '38698-the-matrix-resurrections'});
+  assert.equal(document.title.key, 'movie:38698');
+  const metadata = await twin.generateMetadata(new Request('https://yify.expo.app/title/movie/38698-the-matrix-resurrections'), {id: '38698-the-matrix-resurrections'});
+  assert.equal(metadata.alternates.canonical, 'https://yify.expo.app/title/movie/38698-the-matrix-resurrections');
+  assert.deepEqual(metadata.robots, {index: false, follow: false});
+  const show = loadTwin('title/tv/[id]/index.web.tsx', {hydrated: true, loaderData: null}).twin;
+  const showHead = await show.generateMetadata(new Request('https://yify.expo.app/title/tv/910001'), {id: '910001'});
+  assert.equal(showHead.alternates.canonical, 'https://yify.expo.app/title/tv/910001');
+  assert.deepEqual(showHead.robots, {index: false, follow: false});
 });

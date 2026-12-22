@@ -70,7 +70,7 @@ test('a clear suppresses older lists and items while later edits survive', () =>
 });
 
 test('decoding cleans names, rejects bad keys and ids and never pollutes prototypes', () => {
-  const payload = '{"v":1,"clearedAt":0,"lists":{"__proto__":{"name":"bad","updatedAt":4,"removedAt":0},'
+  const payload = '{"v":2,"clearedAt":0,"lists":{"__proto__":{"name":"bad","updatedAt":4,"removedAt":0},'
     + '"good":{"id":"good","name":"  Weekend   picks  ","createdAt":4,"updatedAt":4,"removedAt":0,"items":{"movie:1":{"at":5,"value":true,"snapshot":{"title":"One"}},"bad":{"at":5,"value":true}}},'
     + `"long":{"name":"${'x'.repeat(61)}","updatedAt":4},"bad id":{"name":"x","updatedAt":4}}}`;
   const parsed = decode(payload);
@@ -85,7 +85,7 @@ test('decoding cleans names, rejects bad keys and ids and never pollutes prototy
 
 test('list ids that match inherited property names keep their own records', () => {
   for (const id of ['toString', 'valueOf', 'hasOwnProperty']) {
-    const parsed = decode(JSON.stringify({v: 1, clearedAt: 0, lists: {[id]: {name: 'Weekend', createdAt: 10, updatedAt: 10, removedAt: 0, items: {'movie:42': item(11)}}}}));
+    const parsed = decode(JSON.stringify({v: 2, clearedAt: 0, lists: {[id]: {name: 'Weekend', createdAt: 10, updatedAt: 10, removedAt: 0, items: {'movie:42': item(11)}}}}));
     assert.ok(parsed);
     assert.equal(contains(parsed, id, 'movie:42'), true);
     assert.equal(encode(merge(empty(), parsed)), encode(parsed));

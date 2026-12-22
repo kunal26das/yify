@@ -7,7 +7,7 @@ const {loadTs} = load('../../../tests/helpers/loadTs.cjs');
 const {QueryClient} = load('@tanstack/react-query');
 
 const originalFetch = globalThis.fetch;
-const SNAPSHOT_PREFIX = 'v2.cache.home.';
+const SNAPSHOT_KEY = 'v2.cache.home';
 const clients: {clear(): void}[] = [];
 
 function queryClient(retry = true) {
@@ -44,32 +44,32 @@ function loadOptions() {
 }
 
 function title(id: number, name: string) {
+  const slug = name.toLowerCase().replace(/\W+/g, '-');
   return {
     key: `movie:${id}`,
     type: 'movie',
     id,
-    slug: name.toLowerCase().replace(/\W+/g, '-'),
+    slug,
     title: name,
     originalTitle: name,
     year: 2026,
-    releaseDate: '2026-11-20',
+    releaseDate: null,
     overview: `${name} overview`,
-    posterPath: '/poster12345.jpg',
-    backdropPath: '/backdrop1234.jpg',
+    posterPath: `https://images.filmhost.net/assets/images/movies/${slug}/medium-cover.jpg`,
+    backdropPath: `https://images.filmhost.net/assets/images/movies/${slug}/background.jpg`,
     rating: 7.9,
-    voteCount: 900,
-    genreIds: [28],
+    voteCount: null,
+    genres: [{name: 'Action', slug: 'action'}],
     originalLanguage: 'en',
   };
 }
 
-function home(region: string, featured = 'Blade Runner 2099') {
+function home(featured = 'Blade Runner 2099') {
   return {
     v: 2,
-    region,
     generatedAt: '2026-12-15T10:00:00.000Z',
     hero: [{...title(1, featured), trailer: null}],
-    rails: [{id: 'trending', kind: 'ranked', items: [title(2, 'The Odyssey'), title(3, 'Steps')]}],
+    rails: [{id: 'top-10', kind: 'ranked', items: [title(2, 'The Odyssey'), title(3, 'Steps')]}],
   };
 }
 
@@ -84,7 +84,7 @@ function serve(respond: (url: URL) => Response) {
 }
 
 function savedKeys(kv: MemoryKv): string[] {
-  return [...kv.data.keys()].filter((key) => key.startsWith(SNAPSHOT_PREFIX)).sort();
+  return [...kv.data.keys()].filter((key) => key.startsWith('v2.cache.home')).sort();
 }
 
 afterEach(() => {
@@ -92,71 +92,64 @@ afterEach(() => {
   for (const client of clients.splice(0)) client.clear();
 });
 
-test('a successful home fetch writes v2.cache.home.<REGION> and the next cold start reads it back', async () => {
+test('a successful home fetch writes v2.cache.home and the next cold start reads it back', async () => {
   const {kv, options} = loadOptions();
-  const calls = serve((url) => Response.json(home(url.searchParams.get('region') ?? 'US')));
-  assert.equal(options.readHomeSnapshot('IN'), null);
-  assert.equal(options.homeQueryOptions('IN').initialData(), undefined);
+  const calls = serve(() => Response.json(home()));
+  assert.equal(options.readHomeSnapshot(), null);
+  assert.equal(options.homeQueryOptions().initialData(), undefined);
   const before = Date.now();
-  const fetched = await queryClient().fetchQuery(options.homeQueryOptions('IN'));
-  assert.deepEqual(calls.map((url) => `${url.pathname}?${url.searchParams}`), ['/api/v2/home?region=IN']);
-  assert.deepEqual(savedKeys(kv), ['v2.cache.home.IN']);
-  const envelope = JSON.parse(kv.data.get('v2.cache.home.IN') ?? '{}');
+  const fetched = await queryClient().fetchQuery(options.homeQueryOptions());
+  assert.deepEqual(calls.map((url) => `${url.pathname}${url.search}`), ['/api/v2/home']);
+  assert.deepEqual(savedKeys(kv), [SNAPSHOT_KEY]);
+  const envelope = JSON.parse(kv.data.get(SNAPSHOT_KEY) ?? '{}');
   assert.equal(envelope.v, 1);
   assert.ok(envelope.d.savedAt >= before && envelope.d.savedAt <= Date.now());
-  const snapshot = options.readHomeSnapshot('IN');
+  const snapshot = options.readHomeSnapshot();
   assert.deepEqual(snapshot.data, fetched);
   assert.equal(snapshot.data.hero[0].title, 'Blade Runner 2099');
-  const cold = options.homeQueryOptions('IN');
+  const cold = options.homeQueryOptions();
   assert.deepEqual(cold.initialData(), fetched);
   assert.equal(cold.initialDataUpdatedAt(), snapshot.savedAt);
 });
 
-test('only the two most recently saved regions are kept', () => {
+test('a newer save replaces the one snapshot', () => {
   const {kv, options} = loadOptions();
-  assert.equal(options.HOME_SNAPSHOT_REGIONS, 2);
-  options.writeHomeSnapshot(home('IN'), 1_000);
-  options.writeHomeSnapshot(home('US'), 2_000);
-  assert.deepEqual(savedKeys(kv), ['v2.cache.home.IN', 'v2.cache.home.US']);
-  options.writeHomeSnapshot(home('GB'), 3_000);
-  assert.deepEqual(savedKeys(kv), ['v2.cache.home.GB', 'v2.cache.home.US']);
-  assert.equal(options.readHomeSnapshot('IN'), null);
-  options.writeHomeSnapshot(home('IN', 'Steps'), 4_000);
-  assert.deepEqual(savedKeys(kv), ['v2.cache.home.GB', 'v2.cache.home.IN']);
-  assert.equal(options.readHomeSnapshot('IN').data.hero[0].title, 'Steps');
-  assert.equal(options.readHomeSnapshot('IN').savedAt, 4_000);
-  assert.equal(options.readHomeSnapshot('US'), null);
+  options.writeHomeSnapshot(home(), 1_000);
+  options.writeHomeSnapshot(home('Steps'), 4_000);
+  assert.deepEqual(savedKeys(kv), [SNAPSHOT_KEY]);
+  assert.equal(options.readHomeSnapshot().data.hero[0].title, 'Steps');
+  assert.equal(options.readHomeSnapshot().savedAt, 4_000);
 });
 
 test('the snapshot seeds the query with initialDataUpdatedAt, which Home reads as saved data until a fetch succeeds', async () => {
   const {options} = loadOptions();
   const savedAt = Date.now() - 3 * 60 * 60 * 1000;
-  options.writeHomeSnapshot(home('IN'), savedAt);
+  options.writeHomeSnapshot(home(), savedAt);
   const client = queryClient(false);
-  const seeded = client.getQueryCache().build(client, options.homeQueryOptions('IN'));
+  const seeded = client.getQueryCache().build(client, options.homeQueryOptions());
   assert.equal(seeded.state.status, 'success');
   assert.equal(seeded.state.dataUpdatedAt, savedAt);
   assert.equal(seeded.state.dataUpdateCount, 0);
   assert.equal(seeded.state.data.hero[0].title, 'Blade Runner 2099');
   assert.equal(seeded.isStaleByTime(options.QUERY_TIMES.home.staleTime), true);
-  serve(() => Response.json(home('IN', 'The Odyssey')));
-  await client.fetchQuery(options.homeQueryOptions('IN'));
+  serve(() => Response.json(home('The Odyssey')));
+  await client.fetchQuery(options.homeQueryOptions());
   assert.equal(seeded.state.dataUpdateCount, 1);
   assert.equal(seeded.state.data.hero[0].title, 'The Odyssey');
-  assert.ok(options.readHomeSnapshot('IN').savedAt > savedAt);
+  assert.ok(options.readHomeSnapshot().savedAt > savedAt);
 });
 
 test('a failed refresh keeps the last good snapshot and unreadable snapshots are ignored', async () => {
   const {kv, options} = loadOptions();
-  options.writeHomeSnapshot(home('IN'), 5_000);
+  options.writeHomeSnapshot(home(), 5_000);
   serve(() => new Response('{"error":{"code":"upstream"}}', {status: 503, headers: {'content-type': 'application/json'}}));
-  await assert.rejects(queryClient(false).fetchQuery({...options.homeQueryOptions('IN'), staleTime: 0}));
-  assert.equal(options.readHomeSnapshot('IN').savedAt, 5_000);
-  kv.data.set('v2.cache.home.US', '{not json');
-  assert.equal(options.readHomeSnapshot('US'), null);
-  kv.data.set('v2.cache.home.US', JSON.stringify({v: 99, d: {savedAt: 1, data: home('US')}}));
-  assert.equal(options.readHomeSnapshot('US'), null);
-  kv.data.set('v2.cache.home.US', JSON.stringify({v: 1, d: {savedAt: 1, data: home('IN')}}));
-  assert.equal(options.readHomeSnapshot('US'), null);
-  assert.equal(options.homeQueryOptions('US').initialData(), undefined);
+  await assert.rejects(queryClient(false).fetchQuery({...options.homeQueryOptions(), staleTime: 0}));
+  assert.equal(options.readHomeSnapshot().savedAt, 5_000);
+  kv.data.set(SNAPSHOT_KEY, '{not json');
+  assert.equal(options.readHomeSnapshot(), null);
+  kv.data.set(SNAPSHOT_KEY, JSON.stringify({v: 99, d: {savedAt: 1, data: home()}}));
+  assert.equal(options.readHomeSnapshot(), null);
+  kv.data.set(SNAPSHOT_KEY, JSON.stringify({v: 1, d: {savedAt: 1, data: {...home(), v: 1}}}));
+  assert.equal(options.readHomeSnapshot(), null);
+  assert.equal(options.homeQueryOptions().initialData(), undefined);
 });

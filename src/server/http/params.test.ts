@@ -2,17 +2,15 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {
   availabilityRequest,
-  discoverParams,
-  genresParam,
+  catalogQueryParams,
   idParam,
   imageFileParam,
   imageSizeParam,
   imdbIdParam,
   MAX_BODY_BYTES,
-  monetizationParam,
+  minimumRatingParam,
   pageParam,
   queryParams,
-  ratingParam,
   readJsonBody,
   regionParam,
   RequestError,
@@ -27,9 +25,11 @@ function rejects(work: () => unknown, status: number): void {
 }
 
 test('unknown and duplicated query parameters are rejected', () => {
-  assert.deepEqual(queryParams(new URL('https://x/api/v2/home?region=IN'), ['region']), {region: 'IN'});
-  rejects(() => queryParams(new URL('https://x/api/v2/home?region=IN&debug=1'), ['region']), 400);
-  rejects(() => queryParams(new URL('https://x/api/v2/home?region=IN&region=US'), ['region']), 400);
+  assert.deepEqual(queryParams(new URL('https://x/api/v2/providers?region=IN'), ['region']), {region: 'IN'});
+  assert.deepEqual(queryParams(new URL('https://x/api/v2/home'), []), {});
+  rejects(() => queryParams(new URL('https://x/api/v2/home?region=IN'), []), 400);
+  rejects(() => queryParams(new URL('https://x/api/v2/providers?region=IN&debug=1'), ['region']), 400);
+  rejects(() => queryParams(new URL('https://x/api/v2/providers?region=IN&region=US'), ['region']), 400);
 });
 
 test('path and query values follow the validation table', () => {
@@ -45,12 +45,9 @@ test('path and query values follow the validation table', () => {
   for (const value of ['0', '501', '1.5']) rejects(() => pageParam(value), 400);
   assert.equal(searchQueryParam('  Dune   Part   Two '), 'Dune Part Two');
   for (const value of [undefined, '   ', 'a'.repeat(101), 'bad\u0007']) rejects(() => searchQueryParam(value), 400);
-  assert.deepEqual(genresParam('28,12'), [28, 12]);
-  for (const value of ['28,28', '1,2,3,4,5,6', 'x', '0']) rejects(() => genresParam(value), 400);
-  assert.deepEqual(monetizationParam('stream,free'), ['stream', 'free']);
-  for (const value of ['stream,stream', 'flatrate', '']) rejects(() => monetizationParam(value), 400);
-  assert.equal(ratingParam('7.5'), 7.5);
-  for (const value of ['7.2', '11', '10.5']) rejects(() => ratingParam(value), 400);
+  assert.equal(minimumRatingParam(undefined), 0);
+  assert.equal(minimumRatingParam('7'), 7);
+  for (const value of ['7.5', '10', '-1', 'x']) rejects(() => minimumRatingParam(value), 400);
   assert.equal(imdbIdParam('tt0133093'), 'tt0133093');
   rejects(() => imdbIdParam('tt12'), 400);
   assert.equal(v1IdParam('8462'), 8462);
@@ -60,15 +57,14 @@ test('path and query values follow the validation table', () => {
   rejects(() => imageFileParam('logo.svg'), 400);
 });
 
-test('discover checks the year range and needs a region with service filters', () => {
-  const parsed = discoverParams(new URL('https://x/api/v2/discover?type=tv&page=2&genres=18&providers=8,119&region=IN&sort=release&year_from=1990&year_to=1999&rating_min=7&lang=hi'));
-  assert.equal(parsed.page, 2);
-  assert.deepEqual(parsed.params, {type: 'tv', genres: [18], providers: [8, 119], monetization: [], region: 'IN', sort: 'release',
-    yearFrom: 1990, yearTo: 1999, ratingMin: 7, language: 'hi'});
-  rejects(() => discoverParams(new URL('https://x/api/v2/discover?type=movie&year_from=2000&year_to=1999')), 400);
-  rejects(() => discoverParams(new URL('https://x/api/v2/discover?type=movie&providers=8')), 400);
-  rejects(() => discoverParams(new URL('https://x/api/v2/discover?type=anime')), 400);
-  rejects(() => discoverParams(new URL('https://x/api/v2/discover?type=movie&sort=seeds')), 400);
+test('catalog queries take the v1 filters and default to newest first', () => {
+  const parsed = catalogQueryParams(new URL('https://x/api/v2/discover?genre=action&quality=2160p&rating=7&sort=like_count&order=asc&page=2'));
+  assert.deepEqual(parsed.query, {genre: 'action', quality: '2160p', minimumRating: 7, sort: 'like_count', order: 'asc', page: 2});
+  assert.deepEqual(catalogQueryParams(new URL('https://x/api/v2/discover')).query, {genre: null, quality: null, minimumRating: 0, sort: 'date_added', order: 'desc', page: 1});
+  assert.deepEqual(catalogQueryParams(new URL('https://x/api/v2/search?q=matrix'), ['q']).params, {q: 'matrix'});
+  for (const query of ['genre=anime', 'genre=Action', 'quality=4k', 'rating=7.5', 'sort=popularity', 'order=up', 'page=0', 'type=movie', 'region=US', 'genres=28', 'year_from=1990']) {
+    rejects(() => catalogQueryParams(new URL(`https://x/api/v2/discover?${query}`)), 400);
+  }
 });
 
 function jsonRequest(body: string, type = 'application/json'): Request {
@@ -185,9 +181,9 @@ test('an aborted body read rejects with the abort reason, cancels the body and n
 });
 
 test('availability and resolve bodies are validated and capped', () => {
-  assert.deepEqual(availabilityRequest({region: 'IN', keys: ['movie:603', 'tv:1399']}), {region: 'IN', keys: ['movie:603', 'tv:1399']});
+  assert.deepEqual(availabilityRequest({region: 'IN', keys: ['movie:38698', 'tv:944947']}), {region: 'IN', keys: ['movie:38698', 'tv:944947']});
   rejects(() => availabilityRequest({region: 'IN', keys: []}), 400);
-  rejects(() => availabilityRequest({region: 'IN', keys: ['movie:603', 'movie:603']}), 400);
+  rejects(() => availabilityRequest({region: 'IN', keys: ['movie:38698', 'movie:38698']}), 400);
   rejects(() => availabilityRequest({region: 'IN', keys: ['imdb:tt0133093']}), 400);
   rejects(() => availabilityRequest({region: 'IN', keys: ['movie:1'], extra: true}), 400);
   rejects(() => availabilityRequest({region: 'IN', keys: Array.from({length: 41}, (_, index) => `movie:${index + 1}`)}), 413);

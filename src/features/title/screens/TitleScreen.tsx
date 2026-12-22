@@ -5,18 +5,18 @@ import {StyleSheet, useWindowDimensions, View} from 'react-native';
 import Animated, {useAnimatedScrollHandler, useSharedValue} from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {pageTitle, titleDocumentTitle} from '@/core/config/seo';
+import type {MovieGenre, MovieTitle, ShowSeasonSummary} from '@/core/domain/catalog';
 import {localToday} from '@/core/domain/dates';
 import type {MediaType, TitleKey} from '@/core/domain/keys';
-import {parseTitleKey, personKey} from '@/core/domain/keys';
-import type {TitleDetails} from '@/core/domain/title';
-import {personHref, shareUrl, titleHref} from '@/core/navigation/hrefs';
-import {openUrl} from '@/core/platform/openUrl';
+import {parseTitleKey} from '@/core/domain/keys';
+import type {TitleSummary, Video} from '@/core/domain/title';
+import {shareUrl, titleHref} from '@/core/navigation/hrefs';
 import {shareLink} from '@/core/platform/share';
 import {contentId, track} from '@/core/platform/telemetry/events';
 import {ActionSheet} from '@/core/ui/components/ActionSheet';
 import type {ActionSheetAction} from '@/core/ui/components/ActionSheet';
 import {Rail, railGutter} from '@/core/ui/components/Rail';
-import type {RailPersonItem} from '@/core/ui/components/Rail';
+import type {RailItem, RailPersonItem} from '@/core/ui/components/Rail';
 import {ScreenScaffold} from '@/core/ui/components/ScreenScaffold';
 import {SectionHeader} from '@/core/ui/components/SectionHeader';
 import {showSnackbar, useUndoSnackbar} from '@/core/ui/components/SnackbarHost';
@@ -30,7 +30,6 @@ import {logWatch, useWatched} from '@/features/library/public/diary';
 import {DiarySheet} from '@/features/library/public/DiarySheet';
 import {removeFromWatchlist, restoreWatchlistEntry, toggleWatchlist, useInWatchlist} from '@/features/library/public/watchlist';
 import {TrailerFrame} from '@/features/player/public/TrailerFrame';
-import {CreditLinks} from '../components/CreditLinks';
 import {DetailsList} from '../components/DetailsList';
 import {ImageViewer} from '../components/ImageViewer';
 import {ErrorPage, NotFoundPage, OfflinePage} from '../components/PageStates';
@@ -40,32 +39,43 @@ import {TitleActions} from '../components/TitleActions';
 import {backdropHeight, TitleHeader} from '../components/TitleHeader';
 import {WhereToWatch} from '../components/WhereToWatch';
 import {useRecordView} from '../hooks/useRecordView';
-import type {TitleView} from '../hooks/useTitle';
-import {useTitle} from '../hooks/useTitle';
+import type {DetailsView} from '../hooks/useTitle';
+import {useMovie, useShow} from '../hooks/useTitle';
 import {BAR_HIDDEN_WHEN_EXPANDED, CAN_COPY_LINK, copyLink} from '../platform/titlePlatform';
 import {ExpandableText} from '../public/ExpandableText';
+import {showTitleSummary, useShowArtwork} from '../public/showArtwork';
 import {useAvailability} from '../public/useAvailability';
 import {useOpenMedia} from '../public/useOpenMedia';
 import {isSignInHintShown, markSignInHintShown} from '../stores/titleUi';
-import type {PersonLink} from '../titleModel';
+import type {DetailRow, TitleImage} from '../titleModel';
 import {
   castItems,
-  creditLine,
-  detailRows,
+  movieDetailRows,
+  movieMeta,
   OVERVIEW_LINES,
   overviewLimit,
   shareMessage,
-  similarItems,
+  showMeta,
   snapshotOf,
   stillItems,
   TITLE_COPY,
   titleImages,
-  tmdbUrl,
 } from '../titleModel';
 
-export interface TitleScreenProps {
-  titleKey: TitleKey;
-  initialData: TitleDetails | null;
+export interface TitlePageModel {
+  key: TitleKey;
+  header: TitleSummary | null;
+  loading: boolean;
+  meta: string;
+  genres: readonly MovieGenre[] | null | undefined;
+  trailer: Video | null;
+  overview: string;
+  cast: RailPersonItem[] | null;
+  seasons: readonly ShowSeasonSummary[] | null;
+  images: TitleImage[];
+  facts: DetailRow[] | null;
+  similar: MovieTitle['recommendations'] | null;
+  refreshFailed: boolean;
 }
 
 interface DiaryRequest {
@@ -74,7 +84,6 @@ interface DiaryRequest {
 }
 
 export const TITLE_BODY_MAX_WIDTH = 1080;
-const PERSON_SURFACE = 'other';
 const WATCHLIST_SURFACE = 'other';
 
 function Overview({text, windowClass}: {text: string; windowClass: WindowClass}) {
@@ -88,20 +97,18 @@ function Overview({text, windowClass}: {text: string; windowClass: WindowClass})
   );
 }
 
-function Cast({details, windowClass, onOpenPerson}: {details: TitleDetails | null; windowClass: WindowClass; onOpenPerson: (person: PersonLink) => void}) {
+function Cast({items}: {items: RailPersonItem[] | null}) {
   const theme = useTheme();
-  const credits = details === null ? null : creditLine(details);
-  const items = details === null ? [] : castItems(details);
-  if (details !== null && items.length === 0 && credits === null) return null;
-  const openRailPerson = (item: RailPersonItem) => {
-    if (item.personId !== null) onOpenPerson({key: personKey(item.personId), id: item.personId, slug: item.slug, name: item.name});
-  };
+  if (items !== null && items.length === 0) return null;
   return (
     <View style={[styles.section, {gap: theme.space.xs}]}>
-      {credits === null ? null : <CreditLinks label={credits.label} people={credits.people} windowClass={windowClass} onOpenPerson={onOpenPerson}/>}
-      <Rail title={TITLE_COPY.cast} variant="person" items={items} status={details === null ? 'loading' : 'ready'} surface="other" onOpenPerson={openRailPerson}/>
+      <Rail title={TITLE_COPY.cast} variant="person" items={items ?? []} status={items === null ? 'loading' : 'ready'} surface="other"/>
     </View>
   );
+}
+
+function similarRail(similar: TitlePageModel['similar']): RailItem[] {
+  return (similar ?? []).map((title) => ({kind: 'media', media: {kind: 'title', title}}));
 }
 
 function useRefreshFailedSnackbar(failed: boolean): void {
@@ -110,8 +117,8 @@ function useRefreshFailedSnackbar(failed: boolean): void {
   }, [failed]);
 }
 
-function TitlePage({view}: {view: TitleView}) {
-  const {key, details, header} = view;
+function TitlePage({model}: {model: TitlePageModel}) {
+  const {key, header} = model;
   const parsed = parseTitleKey(key);
   const type: MediaType = parsed?.type ?? 'movie';
   const id = parsed?.id ?? 0;
@@ -137,21 +144,15 @@ function TitlePage({view}: {view: TitleView}) {
   const [menuOpen, setMenuOpen] = useState(false);
   const showUndo = useUndoSnackbar();
   useRecordView(key, header);
-  useRefreshFailedSnackbar(view.refreshFailed);
+  useRefreshFailedSnackbar(model.refreshFailed);
 
   const name = header?.title ?? TITLE_COPY.fallbackTitle;
   const documentTitle = header === null ? pageTitle(name) : titleDocumentTitle({type, title: header.title, year: header.year});
   const slug = header?.slug ?? '';
   const link = shareUrl(titleHref(key, slug));
-  const trailer = details?.trailer ?? null;
-  const images = header === null ? [] : titleImages(header);
+  const trailer = model.trailer;
+  const images = model.images;
   const target = header === null ? null : {key, snapshot: snapshotOf(header)};
-  const showMore = BAR_HIDDEN_WHEN_EXPANDED && expanded;
-
-  const openPerson = (person: PersonLink) => {
-    track({name: 'select_content', params: {content_type: 'person', content_id: contentId('person', person.id), surface: PERSON_SURFACE}});
-    router.push(personHref(person.key, person.slug));
-  };
 
   const onToggleWatchlist = () => {
     if (header === null) return;
@@ -213,15 +214,13 @@ function TitlePage({view}: {view: TitleView}) {
     showSnackbar({message: TITLE_COPY.linkCopied, duration: 'short'});
   };
 
-  const overflow: ActionSheetAction[] = [
-    {icon: 'open_in_new', label: TITLE_COPY.openOnTmdb, onPress: () => void openUrl(tmdbUrl(type, id))},
-    ...(CAN_COPY_LINK ? [{icon: 'link' as const, label: TITLE_COPY.copyLink, onPress: () => void onCopyLink()}] : []),
-  ];
+  const overflow: ActionSheetAction[] = CAN_COPY_LINK ? [{icon: 'link', label: TITLE_COPY.copyLink, onPress: () => void onCopyLink()}] : [];
+  const showMore = BAR_HIDDEN_WHEN_EXPANDED && expanded && overflow.length > 0;
 
   const actions = (
     <TitleActions
       windowClass={windowClass}
-      loading={details === null}
+      loading={model.loading}
       hasTrailer={trailer !== null}
       inWatchlist={inWatchlist}
       watched={watched.watched}
@@ -238,13 +237,16 @@ function TitlePage({view}: {view: TitleView}) {
   const where = (
     <WhereToWatch type={type} id={id} availability={availability.availability} status={availability.status} onRetry={availability.retry}/>
   );
-  const overview = <Overview text={details?.overview ?? header?.overview ?? ''} windowClass={windowClass}/>;
-  const cast = <Cast details={details} windowClass={windowClass} onOpenPerson={openPerson}/>;
-  const seasons = details?.type === 'tv' ? <SeasonRail titleKey={key} slug={details.slug} seasons={details.seasons} windowClass={windowClass}/> : null;
+  const overview = <Overview text={model.overview} windowClass={windowClass}/>;
+  const cast = type === 'movie' ? <Cast items={model.cast}/> : null;
+  const seasons = model.seasons === null ? null : <SeasonRail titleKey={key} seasons={model.seasons} windowClass={windowClass}/>;
   const gallery = images.length > 0 ? (
     <Rail title={TITLE_COPY.images} variant="still" items={stillItems(images)} status="ready" surface="other" onOpenStill={setViewer}/>
   ) : null;
-  const facts = details === null ? null : <DetailsList rows={detailRows(details)} windowClass={windowClass}/>;
+  const facts = model.facts === null ? null : <DetailsList rows={model.facts} windowClass={windowClass}/>;
+  const similar = type === 'movie' ? (
+    <Rail title={TITLE_COPY.moreLikeThis} items={similarRail(model.similar)} status={model.similar === null ? 'loading' : 'ready'} surface="similar" onOpen={openMedia}/>
+  ) : null;
 
   const body = expanded ? (
     <View style={[styles.columns, {maxWidth: TITLE_BODY_MAX_WIDTH, rowGap: theme.space.xxl}]}>
@@ -258,7 +260,7 @@ function TitlePage({view}: {view: TitleView}) {
       </View>
       <View style={[styles.aside, {maxWidth: theme.layout.maxContentWidth.titleAside, gap: theme.space.xxl}]}>
         {facts}
-        {details === null ? null : <SimilarList titles={details.recommendations} windowClass={windowClass} onOpen={openMedia}/>}
+        {model.similar === null ? null : <SimilarList titles={model.similar} windowClass={windowClass} onOpen={openMedia}/>}
       </View>
     </View>
   ) : (
@@ -270,7 +272,7 @@ function TitlePage({view}: {view: TitleView}) {
       {overview}
       {cast}
       {seasons}
-      <Rail title={TITLE_COPY.moreLikeThis} items={details === null ? [] : similarItems(details)} status={details === null ? 'loading' : 'ready'} surface="similar" onOpen={openMedia}/>
+      {similar}
       {gallery}
       {facts}
     </View>
@@ -283,7 +285,7 @@ function TitlePage({view}: {view: TitleView}) {
         scrollEventThrottle={16}
         contentContainerStyle={{paddingTop: insets.top, paddingBottom: theme.space.huge}}
       >
-        <TitleHeader header={header} details={details} windowClass={windowClass} contentWidth={expanded ? TITLE_BODY_MAX_WIDTH : undefined} onBackdropLayout={setBackdrop}/>
+        <TitleHeader header={header} meta={model.meta} genres={model.genres} windowClass={windowClass} contentWidth={expanded ? TITLE_BODY_MAX_WIDTH : undefined} onBackdropLayout={setBackdrop}/>
         <View style={{paddingTop: theme.space.md}}>{body}</View>
       </Animated.ScrollView>
       <View style={styles.bar} dataSet={{topAppBar: ''}}>
@@ -304,12 +306,67 @@ function TitlePage({view}: {view: TitleView}) {
   );
 }
 
-export function TitleScreen({titleKey, initialData}: TitleScreenProps): JSX.Element {
-  const view = useTitle(titleKey, initialData);
-  if (view.status === 'not_found') return <NotFoundPage title={TITLE_COPY.notFoundTitle}/>;
+function movieModel(view: DetailsView<MovieTitle>): TitlePageModel {
+  const movie = view.details;
+  const header = movie ?? view.summary;
+  return {
+    key: view.key,
+    header,
+    loading: movie === null,
+    meta: header === null ? '' : movieMeta(header, movie),
+    genres: movie === null ? null : movie.genres,
+    trailer: movie?.trailer ?? null,
+    overview: movie?.overview ?? header?.overview ?? '',
+    cast: movie === null ? null : castItems(movie),
+    seasons: null,
+    images: movie === null ? [] : titleImages(movie),
+    facts: movie === null ? null : movieDetailRows(movie),
+    similar: movie === null ? null : movie.recommendations,
+    refreshFailed: view.refreshFailed,
+  };
+}
+
+export interface MovieScreenProps {
+  titleKey: TitleKey;
+  initialData: MovieTitle | null;
+}
+
+export function MovieScreen({titleKey, initialData}: MovieScreenProps): JSX.Element {
+  const view = useMovie(titleKey, initialData);
+  if (view.status === 'not_found') return <NotFoundPage title={TITLE_COPY.movieNotFoundTitle} body={TITLE_COPY.movieNotFoundBody}/>;
   if (view.status === 'error') return <ErrorPage title={TITLE_COPY.pageError} onRetry={view.retry}/>;
-  if (view.status === 'offline' && view.header === null) return <OfflinePage/>;
-  return <TitlePage view={view}/>;
+  if (view.status === 'offline' && view.details === null && view.summary === null) return <OfflinePage/>;
+  return <TitlePage model={movieModel(view)}/>;
+}
+
+export function ShowScreen({titleKey}: {titleKey: TitleKey}): JSX.Element {
+  const view = useShow(titleKey);
+  const show = view.details;
+  const artworks = useShowArtwork(show === null ? [] : [show.imdbId]);
+  if (view.status === 'not_found') return <NotFoundPage title={TITLE_COPY.showNotFoundTitle} body={TITLE_COPY.showNotFoundBody}/>;
+  if (view.status === 'error') return <ErrorPage title={TITLE_COPY.pageError} onRetry={view.retry}/>;
+  if (view.status === 'offline' && show === null && view.summary === null) return <OfflinePage/>;
+  const artwork = show === null ? null : artworks.get(show.imdbId) ?? null;
+  const header = show === null ? view.summary : showTitleSummary(show, artwork);
+  return (
+    <TitlePage
+      model={{
+        key: titleKey,
+        header,
+        loading: show === null,
+        meta: show === null ? '' : showMeta(show),
+        genres: undefined,
+        trailer: null,
+        overview: header?.overview ?? '',
+        cast: null,
+        seasons: show === null ? null : show.seasons,
+        images: [],
+        facts: null,
+        similar: null,
+        refreshFailed: view.refreshFailed,
+      }}
+    />
+  );
 }
 
 const styles = StyleSheet.create({

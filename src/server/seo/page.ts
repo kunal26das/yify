@@ -1,7 +1,7 @@
 import type {ImmutableRequest} from 'expo-router/server';
 import {INDEXABLE_HOST} from '@/core/config/seo';
-import {MAX_TMDB_ID} from '@/core/domain/keys';
-import {UpstreamError} from '@/server/tmdb/client';
+import {MAX_TITLE_ID} from '@/core/domain/keys';
+import {UpstreamError} from '@/server/http/upstream';
 import type {PageKind} from './notFoundHtml';
 import {notFoundHtml, unavailableHtml} from './notFoundHtml';
 import {notFoundHeaders, REDIRECT_CACHE_CONTROL, unavailableHeaders} from './securityHeaders';
@@ -32,7 +32,7 @@ export function parseIdParam(params: PageParams): PageId | null {
   const match = ID_PARAM.exec(raw);
   if (match === null) return null;
   const id = Number(match[1]);
-  return id > 0 && id <= MAX_TMDB_ID ? {id, raw} : null;
+  return id > 0 && id <= MAX_TITLE_ID ? {id, raw} : null;
 }
 
 export function signalOf(request: PageRequest): AbortSignal {

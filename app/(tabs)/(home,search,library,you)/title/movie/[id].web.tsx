@@ -3,27 +3,27 @@ import type {ImmutableRequest} from 'expo-router/server';
 import {Suspense} from 'react';
 import {documentLoaderData, useDocumentRender} from '@/core/ui/document/documentRender';
 import {JsonLdScript} from '@/core/ui/document/JsonLdScript';
-import {TitleRoute} from '@/features/title/screens/TitleRoute';
+import {MovieRoute as MovieScreenRoute} from '@/features/title/screens/MovieRoute';
 
 type Params = Record<string, string | string[]>;
 
 export async function loader(request: ImmutableRequest | undefined, params: Params) {
-  const {titleLoader} = await import('@/server/seo/titlePage');
-  return titleLoader('movie', request, params);
+  const {movieLoader} = await import('@/server/seo/titlePage');
+  return movieLoader(request, params);
 }
 
 export async function generateMetadata(request: ImmutableRequest | undefined, params: Params) {
-  const {titleMetadata} = await import('@/server/seo/titlePage');
-  return titleMetadata('movie', request, params);
+  const {movieMetadata} = await import('@/server/seo/titlePage');
+  return movieMetadata(request, params);
 }
 
 function MovieDocument() {
   const data = documentLoaderData(useLoaderData<typeof loader>());
-  return <><TitleRoute type="movie" initialData={data?.title ?? null}/><JsonLdScript json={data?.jsonLd ?? null}/></>;
+  return <><MovieScreenRoute initialData={data?.title ?? null}/><JsonLdScript json={data?.jsonLd ?? null}/></>;
 }
 
 export default function MovieRoute() {
   const fromDocument = useDocumentRender();
-  const page = <TitleRoute type="movie"/>;
+  const page = <MovieScreenRoute/>;
   return fromDocument ? <Suspense fallback={page}><MovieDocument/></Suspense> : page;
 }

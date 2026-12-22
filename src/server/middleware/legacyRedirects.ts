@@ -1,13 +1,14 @@
 import type {ImmutableRequest} from 'expo-router/server';
-import {imdbFromShowDigits, legacyMoviesToSearch, legacyShowsToSearch} from '@/core/domain/legacyUrls';
 import type {LegacyParams} from '@/core/domain/legacyUrls';
+import {legacyMovieId, legacyMoviesToSearch, showNumberFromDigits} from '@/core/domain/legacyUrls';
 import {searchPath} from '@/core/domain/search';
+import {fixturesEnabled} from '@/server/env';
+import {fixtureMovie} from '@/server/fixtures/catalog';
 import {createAdmission} from '@/server/http/admission';
 import {timer} from '@/server/http/clock';
 import {createFetchBudget} from '@/server/http/upstream';
-import {legacyMovieResponse} from '@/server/legacy/movieResponse';
-import {findLookup} from '@/server/lookups';
-import {titlePath} from '@/server/tmdb/project';
+import {movieDetails} from '@/server/v2catalog/movies';
+import {movieSummary} from '@/server/v2catalog/project';
 
 export const LOOKUP_BUDGET_MS = 5000;
 
@@ -25,9 +26,8 @@ const EXACT_PATHS: readonly string[] = ['/movies', '/shows', ...Object.keys(APP_
 
 export const LEGACY_REDIRECT_PATTERNS: readonly string[] = [...EXACT_PATHS.flatMap((path) => [path, `${path}/`]), '/movie/[id]', '/show/[imdbId]'];
 
-const V1_ID = /^\/movie\/([1-9]\d{0,9})$/;
+const MOVIE = /^\/movie\/([^/]+)$/;
 const SHOW = /^\/show\/([^/]+)$/;
-const MAX_V1_ID = 2_147_483_647;
 
 type Request = ImmutableRequest | globalThis.Request;
 
@@ -44,14 +44,13 @@ function legacyParams(url: URL): LegacyParams {
 async function withinBudget<T>(request: Request, work: (signal: AbortSignal) => Promise<T | null>): Promise<T | null> {
   const permit = createAdmission().acquire(request, 'json', 1);
   if (!permit.allowed) return null;
-  const caller = request.signal;
   const budget = timer(LOOKUP_BUDGET_MS);
-  const signal = AbortSignal.any([budget.signal, caller]);
+  const signal = AbortSignal.any([budget.signal, request.signal]);
   const stopped = new Promise<null>((resolve) => {
     if (signal.aborted) resolve(null);
     signal.addEventListener('abort', () => resolve(null), {once: true});
   });
-  const lookup = work(signal);
+  const lookup = work(signal).catch(() => null);
   lookup.then(() => permit.release(), () => permit.release());
   try {
     return await Promise.race([lookup, stopped]);
@@ -60,19 +59,17 @@ async function withinBudget<T>(request: Request, work: (signal: AbortSignal) => 
   }
 }
 
-async function lookupRedirect(request: Request, path: string): Promise<Response | undefined> {
-  const v1 = V1_ID.exec(path);
-  if (v1 !== null) {
-    const v1Id = Number(v1[1]);
-    if (v1Id > MAX_V1_ID) return undefined;
-    const found = await withinBudget(request, (signal) => legacyMovieResponse(v1Id, signal, createFetchBudget()));
-    return found === null ? undefined : redirect(found.body.path);
-  }
-  const show = SHOW.exec(path);
-  const imdbId = show === null ? null : imdbFromShowDigits(show[1]);
-  if (imdbId === null) return undefined;
-  const found = await withinBudget(request, (signal) => findLookup(imdbId, signal, createFetchBudget()));
-  return found === null ? undefined : redirect(titlePath(found.body.match.key, found.body.match.slug));
+async function movieSlug(request: Request, id: number): Promise<string | null> {
+  if (fixturesEnabled()) return fixtureMovie(id)?.title.slug ?? null;
+  return withinBudget(request, async (signal) => {
+    const details = await movieDetails(id, {signal, budget: createFetchBudget()});
+    return movieSummary(details.value)?.slug || null;
+  });
+}
+
+async function movieRedirect(request: Request, id: number): Promise<Response> {
+  const slug = await movieSlug(request, id);
+  return redirect(slug === null ? `/title/movie/${id}` : `/title/movie/${id}-${slug}`);
 }
 
 export async function legacyRedirect(request: Request): Promise<Response | undefined> {
@@ -80,9 +77,14 @@ export async function legacyRedirect(request: Request): Promise<Response | undef
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, '') || '/';
     if (path === '/movies') return redirect(searchPath(legacyMoviesToSearch(legacyParams(url))));
-    if (path === '/shows') return redirect(searchPath(legacyShowsToSearch()));
+    if (path === '/shows') return redirect('/');
     if (Object.hasOwn(APP_REDIRECTS, path)) return redirect(`${APP_REDIRECTS[path]}${url.search}`);
-    return await lookupRedirect(request, path);
+    const movie = MOVIE.exec(path);
+    const movieId = movie === null ? null : legacyMovieId(movie[1]);
+    if (movieId !== null) return await movieRedirect(request, movieId);
+    const show = SHOW.exec(path);
+    const showNumber = show === null ? null : showNumberFromDigits(show[1]);
+    return showNumber === null ? undefined : redirect(`/title/tv/${showNumber}`);
   } catch {
     return undefined;
   }

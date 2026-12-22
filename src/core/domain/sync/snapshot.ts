@@ -1,7 +1,7 @@
+import {isImageRef} from '../artwork';
 import type {TitleSnapshot} from '../library';
 import {asRecord} from './canonical';
 
-export const POSTER_PATH = /^\/[A-Za-z0-9_-]{6,80}\.(?:jpg|jpeg|png|svg)$/;
 export const SNAPSHOT_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const MAX_TITLE_LENGTH = 300;
 export const MAX_SLUG_LENGTH = 200;
@@ -19,7 +19,7 @@ function cleanYear(value: unknown): number | null {
 }
 
 export function cleanPosterPath(value: unknown): string | null {
-  return typeof value === 'string' && POSTER_PATH.test(value) ? value : null;
+  return typeof value === 'string' && isImageRef(value) ? value : null;
 }
 
 function cleanSlug(value: unknown): string {
@@ -38,9 +38,9 @@ export function cleanSnapshot(snapshot: TitleSnapshot): TitleSnapshot {
   return decodeSnapshot(snapshot) ?? {title: UNAVAILABLE_TITLE, year: cleanYear(snapshot.year), posterPath: null, slug: ''};
 }
 
-export function legacySnapshot(title: string | null | undefined, year: number | null | undefined): TitleSnapshot {
+export function legacySnapshot(title: string | null | undefined, year: number | null | undefined, posterUrl: string | null = null): TitleSnapshot {
   const cleaned = typeof title === 'string' ? cleanTitle(title) : '';
-  return {title: cleaned.length > 0 ? cleaned : UNAVAILABLE_TITLE, year: cleanYear(year), posterPath: null, slug: ''};
+  return {title: cleaned.length > 0 ? cleaned : UNAVAILABLE_TITLE, year: cleanYear(year), posterPath: cleanPosterPath(posterUrl), slug: ''};
 }
 
 export function removedSnapshot(): TitleSnapshot {

@@ -12,7 +12,7 @@ import {reportServerEvent} from './report';
 import type {FetchBudget} from './upstream';
 import {createFetchBudget, UpstreamError} from './upstream';
 
-export type RouteName = 'home' | 'discover' | 'search' | 'title' | 'season' | 'person' | 'genres' | 'regions'
+export type RouteName = 'home' | 'list' | 'search' | 'title' | 'releases' | 'season' | 'shows' | 'regions'
   | 'providers' | 'availability' | 'find' | 'legacy-movie' | 'resolve' | 'geo' | 'health' | 'img';
 
 export type ResponseSource = 'upstream' | 'memory' | 'last-good' | 'fixture';

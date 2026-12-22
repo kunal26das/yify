@@ -2,9 +2,9 @@ import {existsSync, readFileSync} from 'node:fs';
 import {join, normalize, relative, sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {brotliCompressSync, constants} from 'node:zlib';
-import {request, serveExport} from './check-web-export.mjs';
+import {MOVIE_PATH, request, serveExport} from './check-web-export.mjs';
 
-export const BUDGET_ROUTES = ['/', '/search', '/title/movie/603-the-matrix'];
+export const BUDGET_ROUTES = ['/', '/search', MOVIE_PATH];
 export const ROUTE_BUDGET_BYTES = 750_000;
 export const FONT_BUDGET_BYTES = 120_000;
 

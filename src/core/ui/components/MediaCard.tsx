@@ -19,7 +19,7 @@ import {Touchable} from './Touchable';
 
 export type {MediaCardItem};
 
-export type CardSurface = 'home' | 'search' | 'library' | 'person' | 'similar' | 'other';
+export type CardSurface = 'home' | 'search' | 'library' | 'similar' | 'other';
 
 export interface MediaCardProps {
   item: MediaCardItem;

@@ -309,7 +309,7 @@ test('a network failure shows the offline status and runs again when the connect
 
 test('a newer payload version makes that section read-only while the others sync', async () => {
   const fake = createFakeFirestore(START);
-  fake.put(`users/${UID}/sections/lists`, {payload: {stringValue: '{"clearedAt":0,"lists":{},"v":2}'}, schema: {integerValue: '1'}});
+  fake.put(`users/${UID}/sections/lists`, {payload: {stringValue: '{"clearedAt":0,"lists":{},"v":3}'}, schema: {integerValue: '1'}});
   const phone = device(fake);
   phone.lists.set(() => ({lists: {l_1: {id: 'l_1', name: 'Mine', createdAt: START, updatedAt: START, removedAt: 0, items: {}}}, clearedAt: 0}));
   addWatch(phone, 'movie:6');
@@ -317,7 +317,7 @@ test('a newer payload version makes that section read-only while the others sync
   const status = phone.engine.status();
   assert.equal(status.state === 'error' && status.failure, 'newer-schema');
   assert.deepEqual(status.state === 'error' && status.sections, ['lists']);
-  assert.equal(fake.payload(`users/${UID}/sections/lists`), '{"clearedAt":0,"lists":{},"v":2}');
+  assert.equal(fake.payload(`users/${UID}/sections/lists`), '{"clearedAt":0,"lists":{},"v":3}');
   assert.ok(fake.payload(`users/${UID}/sections/watchlist`));
 });
 

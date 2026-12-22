@@ -1,10 +1,9 @@
 import type {MediaType} from '@/core/domain/keys';
-import type {SearchType} from '@/core/domain/search';
 import {analyticsInstanceId, logAnalyticsEvent, logAnalyticsScreen, setAnalyticsUserProperties} from './analytics';
 
-export type ScreenName = 'home' | 'search' | 'title_movie' | 'title_tv' | 'person' | 'library' | 'you' | 'plus' | 'settings';
-export type CardSurface = 'home' | 'search' | 'library' | 'person' | 'similar' | 'other';
-export type ContentType = MediaType | 'person';
+export type ScreenName = 'home' | 'search' | 'title_movie' | 'title_tv' | 'library' | 'you' | 'plus' | 'settings';
+export type CardSurface = 'home' | 'search' | 'library' | 'similar' | 'other';
+export type ContentType = MediaType;
 export type ContentId = `${ContentType}:${number}`;
 export type Flag = 0 | 1;
 export type PaywallPlacementParam = 'you_card' | 'plus_route' | 'list_limit' | 'insights' | 'ad_free_row' | 'accent_theme';
@@ -19,7 +18,7 @@ export type SettingName = 'region' | 'theme' | 'accent' | 'services' | 'analytic
 export type AnalyticsEvent =
   | {name: 'screen_view'; params: {screen_name: ScreenName; screen_class: ScreenName}}
   | {name: 'select_content'; params: {content_type: ContentType; content_id: ContentId; surface: CardSurface | 'deep_link'}}
-  | {name: 'search'; params: {query_length: number; result_count: number; scope: SearchType; has_filters: Flag}}
+  | {name: 'search'; params: {query_length: number; result_count: number; scope: 'movie'; has_filters: Flag}}
   | {name: 'trailer_start'; params: {content_type: MediaType; content_id: ContentId; surface: 'title' | 'home'}}
   | {name: 'watchlist_add'; params: {content_type: MediaType; content_id: ContentId; surface: CardSurface}}
   | {name: 'watchlist_remove'; params: {content_type: MediaType; content_id: ContentId}}

@@ -31,25 +31,70 @@ test('route patterns drop group segments, index routes and queries', async () =>
   assert.equal(routePattern('/sitemap.xml'), '/sitemap.xml');
 });
 
-test('the route manifest check names every missing HTML and API route', async () => {
-  const {MANIFEST_API_ROUTES, MANIFEST_HTML_ROUTES, missingRoutes} = await checker;
+test('the route manifest check names every missing HTML and API route and every removed route still served', async () => {
+  const {MANIFEST_API_ROUTES, MANIFEST_HTML_ROUTES, REMOVED_ROUTES, missingRoutes, removedRoutes} = await checker;
   const complete = {
     htmlRoutes: [
       {page: '/(tabs)/(home)/index'},
       {page: '/(tabs)/(search)/search'},
+      {page: '/(tabs)/(library)/library/index'},
+      {page: '/(tabs)/(you)/you'},
       {page: '/(tabs)/(you)/plus'},
+      {page: '/(tabs)/(you)/settings/browse'},
       {page: '/(tabs)/(home)/title/movie/[id]'},
       {page: '/(tabs)/(library)/title/tv/[id]/index'},
-      {page: '/(tabs)/(you)/person/[id]'},
+      {page: '/(tabs)/(search)/title/tv/[id]/season/[season]'},
     ],
     apiRoutes: MANIFEST_API_ROUTES.map((page) => ({page})),
   };
   assert.deepEqual(missingRoutes(complete), {html: [], api: []});
-  assert.equal(MANIFEST_HTML_ROUTES.length, 6);
-  assert.equal(MANIFEST_API_ROUTES.filter((route) => route.startsWith('/api/v2/')).length, 16);
+  assert.deepEqual(removedRoutes(complete), []);
+  assert.equal(MANIFEST_HTML_ROUTES.length, 9);
+  assert.deepEqual(MANIFEST_API_ROUTES.filter((route) => route.startsWith('/api/v2/')), [
+    '/api/v2/home', '/api/v2/discover', '/api/v2/search', '/api/v2/shows', '/api/v2/providers', '/api/v2/regions', '/api/v2/geo', '/api/v2/health',
+    '/api/v2/title/[type]/[id]', '/api/v2/title/[type]/[id]/releases', '/api/v2/title/[type]/[id]/season/[season]',
+    '/api/v2/availability', '/api/v2/resolve', '/api/v2/find/[imdbId]', '/api/v2/legacy/movie/[v1Id]', '/api/v2/img/[size]/[file]',
+  ]);
+  assert.deepEqual(REMOVED_ROUTES, ['/person/[id]', '/api/v2/genres', '/api/v2/person/[id]']);
+  const stale = {htmlRoutes: [...complete.htmlRoutes, {page: '/(tabs)/(home)/person/[id]'}], apiRoutes: [...complete.apiRoutes, {page: '/api/v2/genres'}]};
+  assert.deepEqual(removedRoutes(stale), ['/person/[id]', '/api/v2/genres']);
   const partial = {htmlRoutes: complete.htmlRoutes.slice(1), apiRoutes: complete.apiRoutes.filter((route) => route.page !== '/sitemap.xml')};
   assert.deepEqual(missingRoutes(partial), {html: ['/'], api: ['/sitemap.xml']});
   assert.deepEqual(missingRoutes({}).html, MANIFEST_HTML_ROUTES);
+});
+
+test('the page expectations come from the committed fixtures: a noindex movie page with its poster, metadata-only show pages and static sitemaps', async () => {
+  const {BROWSER_PAGES, BROWSER_WIDTHS, CANONICAL_REDIRECTS, NOINDEX_PAGES, NOT_FOUND_PATHS, SSR_PAGES, STATIC_SITEMAP_URLS, UNTITLED_ROUTE_PATHS} = await checker;
+  const movie = require('../../src/server/fixtures/v2/title.movie.38698.json').title;
+  assert.deepEqual(SSR_PAGES.map((page) => [page.path, page.loader, page.schemaType, page.name, page.image]), [[
+    '/title/movie/38698-the-matrix-resurrections', '/_expo/loaders/title/movie/38698', 'Movie', 'The Matrix Resurrections', movie.posterLargePath,
+  ]]);
+  assert.equal(SSR_PAGES[0].title, 'The Matrix Resurrections (2021) — trailer, cast & where to watch | Yify');
+  assert.equal(SSR_PAGES[0].synopsis, movie.overview);
+  assert.deepEqual(NOINDEX_PAGES.map((page) => page.path), ['/title/tv/910001', '/title/tv/910001-lantern-street', '/title/tv/910001/season/2', '/title/tv/910001/season/0']);
+  assert.deepEqual(CANONICAL_REDIRECTS, [
+    {path: '/title/movie/38698', location: '/title/movie/38698-the-matrix-resurrections'},
+    {path: '/title/movie/38698-matrix?ref=share', location: '/title/movie/38698-the-matrix-resurrections?ref=share'},
+  ]);
+  assert.equal(NOT_FOUND_PATHS[0].text, 'This movie is no longer available in the catalog.');
+  assert.deepEqual(STATIC_SITEMAP_URLS, ['/', '/guide.html', '/privacy.html', '/terms.html', '/support.html'].map((path) => `https://yify.expo.app${path}`));
+  assert.deepEqual(BROWSER_WIDTHS, [1280, 390]);
+  assert.deepEqual(BROWSER_PAGES.map((page) => page.path), ['/', '/search', '/title/movie/38698-the-matrix-resurrections', '/title/tv/910001', '/title/tv/910001/season/2', '/library', '/you']);
+  assert.deepEqual(UNTITLED_ROUTE_PATHS, ['/title/tv/910001/season/2', '/movie/abc', '/show/abc', '/no-such-page']);
+});
+
+test('the legacy rows answer the v1 paths with one 301 each, and malformed ids reach the client resolver', async () => {
+  const {CLIENT_LEGACY_ROWS, LEGACY_REDIRECT_ROWS} = await checker;
+  assert.deepEqual(LEGACY_REDIRECT_ROWS.map((row) => [row.path, row.location, row.status]), [
+    ['/movie/38698', '/title/movie/38698-the-matrix-resurrections', 200],
+    ['/movie/999999', '/title/movie/999999', 404],
+    ['/show/0069658', '/title/tv/69658', 200],
+    ['/show/0910001', '/title/tv/910001', 200],
+    ['/movies?genre=action&quality=2160p&minimum_rating=7&sort_by=like_count&order_by=asc', '/search?genre=action&quality=2160p&rating=7&sort=like_count&order=asc', 200],
+    ['/movies?query=the%20matrix&genre=sci-fi&minimum_rating=7.4&sort_by=rating&quality=1080p&focus=search', '/search?q=the%20matrix&genre=sci-fi&quality=1080p&rating=7&sort=rating', 200],
+    ['/shows', '/', 200],
+  ]);
+  assert.deepEqual(CLIENT_LEGACY_ROWS.map((row) => row.path), ['/movie/abc', '/show/abc']);
 });
 
 test('page cache headers come from the manifest entry that matches the request path', async () => {
@@ -128,6 +173,15 @@ test('the theme boot colours are read from the server HTML', async () => {
   assert.equal(bootColors('<script>(function(c){})({"prefsKey":"v2.prefs","light":1});</script>'), null);
 });
 
+test('release values in a page are found by size and by release words', async () => {
+  const {RELEASE_VALUES, releaseLeaks} = await checker;
+  assert.deepEqual(RELEASE_VALUES, ['1.33 GB', '2.73 GB', '6.6 GB']);
+  assert.deepEqual(releaseLeaks('<main>The Matrix Resurrections 5.6/10</main>'), []);
+  assert.deepEqual(releaseLeaks('<main>1080p 2.73 GB</main>'), ['2.73 GB']);
+  assert.deepEqual(releaseLeaks('<main>100 seeds</main>'), ['seeds']);
+  assert.deepEqual(releaseLeaks('<a href="magnet:?xt=urn:btih:0">'), ['magnet']);
+});
+
 test('percentiles take the nearest rank', async () => {
   const {percentile} = await checker;
   assert.equal(percentile([5, 1, 3, 2, 4], 0.5), 3);
@@ -172,7 +226,7 @@ test('the repository fixtures yield fingerprints for the large fixture files, th
   const {FIXTURE_DIRECTORIES, fixtureFingerprints} = await checker;
   assert.deepEqual(FIXTURE_DIRECTORIES, ['src/server/fixtures/v2', 'src/server/sources/fixtures']);
   const fingerprints = fixtureFingerprints();
-  assert.ok(fingerprints.length >= 30);
+  assert.ok(fingerprints.length >= 20, String(fingerprints.length));
   assert.ok(fingerprints.every((value) => /^[A-Za-z0-9 ,.:;!?()-]{24,}$/.test(value)));
   const recordings = fixtureFingerprints(join(__dirname, '../../src/server/sources/fixtures'));
   assert.ok(recordings.length >= 1);
@@ -427,8 +481,8 @@ test('client navigation needs the title in the first frame of the new screen and
   const home = {screens: 1, header: 'Home'};
   const title = {screens: 2, header: NAME};
   const missing = {screens: 2, header: 'Title not found | Title not found'};
-  assert.equal(titleDetailPath('/title/tv/171802-blade-runner-2099'), '/api/v2/title/tv/171802?region=US');
-  assert.equal(titleDetailPath('/title/movie/603', 'IN'), '/api/v2/title/movie/603?region=IN');
+  assert.equal(titleDetailPath('/title/tv/171802-blade-runner-2099'), '/api/v2/title/tv/171802');
+  assert.equal(titleDetailPath('/title/movie/38698'), '/api/v2/title/movie/38698');
   assert.equal(titleDetailPath('/title/tv/1399-game-of-thrones/season/1'), null);
   assert.equal(titleDetailPath('/person/6384-keanu-reeves'), null);
   assert.deepEqual(clientNavigationVerdict([home, home, title, title], NAME, true), {first: 2, failures: [], notes: []});
@@ -465,9 +519,13 @@ test('the guide check needs the guide itself within one redirect, not Home or an
   assert.deepEqual(guideFailures('/guide.html', {status: 200, contentType: '', html: guide}), ['/guide.html: expected the guide as a 200 HTML page within one redirect, received 200 without a content type']);
 });
 
-test('the client scan bans the ads SDK and the server-only markers', async () => {
-  const {CLIENT_MARKERS, LEGAL_PAGES, NAV_WIDTHS} = await checker;
+test('the client scan bans the ads SDK, the server-only markers and the TMDB key read from its one server file', async () => {
+  const {CLIENT_MARKERS, LEGAL_PAGES, NAV_WIDTHS, TMDB_KEY_FILE, tmdbPublicKey} = await checker;
   assert.deepEqual(CLIENT_MARKERS, ['api.themoviedb.org', 'TMDB_API_KEY', 'YIFY_API_FIXTURES', 'RNGoogleMobileAds']);
+  assert.equal(TMDB_KEY_FILE, 'src/server/tmdb/key.ts');
+  assert.match(tmdbPublicKey(), /^[0-9a-f]{32}$/);
+  assert.equal(tmdbPublicKey("export const TMDB_PUBLIC_KEY = '0123456789abcdef0123456789abcdef';\n"), '0123456789abcdef0123456789abcdef');
+  assert.throws(() => tmdbPublicKey('export const OTHER = 1;'), /src\/server\/tmdb\/key\.ts: no TMDB_PUBLIC_KEY constant/);
   assert.deepEqual([...LEGAL_PAGES], ['privacy.html', 'privacy/index.html']);
   assert.deepEqual(NAV_WIDTHS.map(({width, nav}) => `${width}:${nav}`), ['360:bar', '700:rail', '1280:header']);
 });

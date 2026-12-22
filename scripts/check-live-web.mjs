@@ -7,13 +7,23 @@ const {HTML_CACHE} = require('../config/webHeaders.cjs');
 const APP_NAME = require('../config/brand.json').appName;
 
 export const ADS_PUBLISHER_ID = 'pub-2292299294214510';
-export const LIVE_TITLE = {redirect: '/title/movie/603', path: '/title/movie/603-the-matrix', loader: '/_expo/loaders/title/movie/603'};
+export const LIVE_CATALOG_MOVIE = '8462';
+export const LIVE_TITLE = {
+  redirect: `/title/movie/${LIVE_CATALOG_MOVIE}`,
+  path: `/title/movie/${LIVE_CATALOG_MOVIE}-avengers-infinity-war`,
+  loader: `/_expo/loaders/title/movie/${LIVE_CATALOG_MOVIE}`,
+};
+export const LIVE_HEALTH = {v: 2, ok: true, upstream: 'ok'};
+export const LIVE_LEGACY_REDIRECTS = [
+  {path: '/show/0069658', location: '/title/tv/69658'},
+  {path: '/movies?genre=action&quality=2160p&minimum_rating=7&sort_by=like_count&order_by=asc', location: '/search?genre=action&quality=2160p&rating=7&sort=like_count&order=asc'},
+];
+export const LIVE_SHOW_PATH = '/title/tv/69658';
 export const LIVE_LEGAL_FILES = ['/privacy.html', '/terms.html', '/delete-account.html', '/support.html'];
 export const LIVE_LEGAL_REDIRECTS = ['/privacy', '/privacy/', '/terms/', '/delete-account/', '/support/'];
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const LINK_FIELDS = ['"hash"', '"url"', '"magnetUrl"', 'magnet:', 'urn:btih:'];
 const PUBLIC_CATALOG_CACHE = 'public, max-age=60, s-maxage=300';
-export const LIVE_CATALOG_MOVIE = '8462';
 const REQUEST_TIMEOUT_MS = 30_000;
 
 function liveOrigin(value) {
@@ -42,6 +52,10 @@ function isNoindexNofollow(html) {
   return /noindex/.test(robots) && /nofollow/.test(robots);
 }
 
+function hasNoindexHeader(headers) {
+  return /noindex/i.test(headers.get('x-robots-tag') ?? '');
+}
+
 function parseJson(text) {
   try {
     return JSON.parse(text);
@@ -50,7 +64,7 @@ function parseJson(text) {
   }
 }
 
-export async function checkLiveWeb(origin, {preview = false, tmdbKey = 'env', legacy = 'ok'} = {}) {
+export async function checkLiveWeb(origin, {preview = false} = {}) {
   const base = liveOrigin(origin);
   const failures = [];
   const passed = [];
@@ -85,10 +99,15 @@ export async function checkLiveWeb(origin, {preview = false, tmdbKey = 'env', le
   } catch {
     healthBody = null;
   }
-  expect(health, health.status === 200 && healthBody?.tmdbKey === tmdbKey && healthBody?.legacy === legacy, `is 200 with tmdbKey "${tmdbKey}" and legacy "${legacy}"`);
+  expect(health, health.status === 200 && JSON.stringify(healthBody) === JSON.stringify(LIVE_HEALTH), `is 200 with ${JSON.stringify(LIVE_HEALTH)}`);
 
   const home = await load('/');
   expect(home, home.status === 200 && (home.headers.get('content-type') ?? '').includes('text/html') && (documentTitle(home.text) ?? '').startsWith(APP_NAME), `is 200 HTML whose <title> starts with ${APP_NAME}`);
+  if (preview) {
+    expect(home, isNoindexNofollow(home.text), 'is noindex,nofollow on the preview alias');
+  } else {
+    expect(home, !isNoindex(home.text, home.headers), 'has no noindex in production');
+  }
 
   const moved = await load(LIVE_TITLE.redirect);
   expect(moved, moved.status === 301 && moved.headers.get('location') === LIVE_TITLE.path, `answers 301 with the relative Location ${LIVE_TITLE.path}`);
@@ -98,11 +117,7 @@ export async function checkLiveWeb(origin, {preview = false, tmdbKey = 'env', le
   expect(title, linkHrefs(title.text, 'canonical').includes(canonical), 'has the canonical link');
   expect(title, hasMovieJsonLd(title.text), 'has the Movie JSON-LD');
   expect(title, title.headers.get('cache-control') === HTML_CACHE, `has Cache-Control ${HTML_CACHE}`);
-  if (preview) {
-    expect(title, isNoindexNofollow(title.text), 'is noindex,nofollow on the preview alias');
-  } else {
-    expect(title, !isNoindex(title.text, title.headers), 'has no noindex in production');
-  }
+  expect(title, /noindex/i.test(metaContent(title.text, 'robots') ?? '') && hasNoindexHeader(title.headers), 'is noindex in the robots meta and the X-Robots-Tag header');
   const apiClient = await load(LIVE_TITLE.path, {headers: {accept: API_CLIENT_ACCEPT}});
   expect(apiClient, apiClient.status === 200 && linkHrefs(apiClient.text, 'canonical').includes(canonical) && hasMovieJsonLd(apiClient.text), `is the full document (canonical link and Movie JSON-LD) with Accept: ${API_CLIENT_ACCEPT}`);
   if (preview) {
@@ -111,7 +126,7 @@ export async function checkLiveWeb(origin, {preview = false, tmdbKey = 'env', le
     await load(acceptProbe, {headers: {accept: LOADER_DATA_ACCEPT}});
     const afterAccept = await load(acceptProbe);
     expect(afterAccept, afterAccept.status === 200 && hasMovieJsonLd(afterAccept.text), `still has the Movie JSON-LD right after an Accept: ${LOADER_DATA_ACCEPT} request for the same URL, so the edge cache never serves the loader-less HTML to every client`);
-    const hostProbe = `${LIVE_TITLE.path}?host-probe=${nonce}`;
+    const hostProbe = `/?host-probe=${nonce}`;
     const forwarded = await load(hostProbe, {headers: {'x-forwarded-host': 'yify.expo.app'}});
     expect(forwarded, forwarded.status === 200 && !isNoindex(forwarded.text, forwarded.headers), 'is indexable with X-Forwarded-Host: yify.expo.app');
     const afterHost = await load(hostProbe);
@@ -123,8 +138,14 @@ export async function checkLiveWeb(origin, {preview = false, tmdbKey = 'env', le
   const loader = await load(LIVE_TITLE.loader, {headers: {accept: LOADER_DATA_ACCEPT}});
   expect(loader, loader.status === 200 && loader.text.trim() === 'null' && (loader.headers.get('cache-control') ?? '').includes('no-store'), 'is 200 null with Cache-Control no-store');
 
-  const legacyMovie = await load('/movie/8462');
-  expect(legacyMovie, legacyMovie.status === 301 && (legacyMovie.headers.get('location') ?? '').startsWith('/title/movie/'), 'answers 301 to a /title/movie/ URL');
+  const legacyMovie = await load(`/movie/${LIVE_CATALOG_MOVIE}`);
+  expect(legacyMovie, legacyMovie.status === 301 && [LIVE_TITLE.path, LIVE_TITLE.redirect].includes(legacyMovie.headers.get('location')), `answers 301 to ${LIVE_TITLE.path}, or ${LIVE_TITLE.redirect} when the lookup misses its budget`);
+  for (const row of LIVE_LEGACY_REDIRECTS) {
+    const redirected = await load(row.path);
+    expect(redirected, redirected.status === 301 && redirected.headers.get('location') === row.location, `answers 301 with the relative Location ${row.location}`);
+  }
+  const show = await load(LIVE_SHOW_PATH);
+  expect(show, show.status === 200 && hasNoindexHeader(show.headers), 'is 200 with X-Robots-Tag noindex');
 
   const catalog = await load('/api/catalog/movies?v=2&page=1');
   const catalogBody = parseJson(catalog.text);

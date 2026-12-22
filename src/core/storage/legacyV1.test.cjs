@@ -31,7 +31,7 @@ const V1_DEVICE = {
   'settings:playback': '{"trailerCaptions":true}',
   'settings:notifications': '{}',
   'settings:confirmWatchlistRemoval': 'true',
-  'settings:browseDefaults': '{}',
+  'settings:browseDefaults': '{"sort_by":"seeds"}',
   'settings:notify': '{}',
   'watchlist:items': '[]',
   'watchlist:funnel_saved_milestones_v1': '[1]',
@@ -91,6 +91,7 @@ test('the v1 snapshot reads every source and enumerates account-scoped keys', ()
     streamingServices: '{"IN":["tmdb:8"]}',
     historyPaused: 'false',
     playback: '{"trailerCaptions":true}',
+    browseDefaults: '{"sort_by":"seeds"}',
     watchlistItems: '[]',
     watchlistMarks: '{"version":2}',
     library: '{"version":1}',
@@ -111,7 +112,7 @@ test('the v1 snapshot reads every source and enumerates account-scoped keys', ()
   assert.deepEqual(readV1Snapshot(memoryStore({'journal:account:': '{}'})), {values: {}, journals: [], libraryAccounts: [], deletedJournals: [], deletedAccounts: []});
 });
 
-test('phase A frees only removed-feature and cache keys', () => {
+test('phase A frees only removed-feature and cache keys and keeps the imported browse defaults as backup', () => {
   const {removeRetiredV1Keys} = load();
   const store = memoryStore(V1_DEVICE);
   removeRetiredV1Keys(store);
@@ -127,6 +128,7 @@ test('phase A frees only removed-feature and cache keys', () => {
     'privacy:choices',
     'purchases:ads_removed:v2:uidA',
     'search:search.recents',
+    'settings:browseDefaults',
     'settings:historyPaused',
     'settings:playback',
     'settings:streamingServices',

@@ -10,6 +10,7 @@ export const V1_KEYS = {
   streamingServices: 'settings:streamingServices',
   historyPaused: 'settings:historyPaused',
   playback: 'settings:playback',
+  browseDefaults: 'settings:browseDefaults',
   watchlistItems: 'watchlist:items',
   watchlistMarks: 'sync:watchlistMarks',
   library: 'library:state',
@@ -51,7 +52,6 @@ export interface V1EntitlementCache {
 const RETIRED_V1_KEYS: readonly string[] = [
   'settings:notifications',
   'settings:confirmWatchlistRemoval',
-  'settings:browseDefaults',
   'settings:notify',
   'watchlist:funnel_saved_milestones_v1',
   'library:mutationBlocked',

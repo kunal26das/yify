@@ -5,7 +5,7 @@ import type {TitleSnapshot} from '@/core/domain/library';
 import type {Codec} from './json';
 import {readValue, writeValue} from './json';
 import type {KeyValueStore} from './kv';
-import {CODECS, KEY_PREFIXES, KEYS} from './keys';
+import {CATALOG_EPOCH, CODECS, KEY_PREFIXES, KEYS} from './keys';
 
 function memoryStore(initial: Record<string, string> = {}): KeyValueStore & {data: Map<string, string>} {
   const data = new Map(Object.entries(initial));
@@ -33,12 +33,15 @@ function decodeData<T>(codec: Codec<T>, data: unknown): T | null {
   return readValue(memoryStore({'v2.probe': JSON.stringify({v: codec.version, d: data})}), 'v2.probe', codec);
 }
 
-const matrix: TitleSnapshot = {title: 'The Matrix', year: 1999, posterPath: '/matrix.jpg', slug: 'the-matrix'};
+const matrix: TitleSnapshot = {title: 'The Matrix', year: 1999, posterPath: 'https://images.filmhost.net/assets/images/movies/the_matrix_1999/medium-cover.jpg', slug: 'the-matrix'};
 const legacy: TitleSnapshot = {title: 'Title unavailable', year: null, posterPath: null, slug: ''};
 
 const prefs: PreferencesSectionState = {
-  values: {theme: 'light', accent: 'accent2', region: 'IN', services: {IN: [8, 119], US: [9]}, recentPaused: true, trailerCaptions: true},
-  stamps: {theme: 10, accent: 11, region: 12, services: 13, recentPaused: 14, trailerCaptions: 15},
+  values: {
+    theme: 'light', accent: 'accent2', region: 'IN', services: {IN: [8, 119], US: [9]}, recentPaused: true, trailerCaptions: true,
+    browseDefaults: {genre: 'action', quality: '1080p', minimumRating: 6, sort: 'year', order: 'asc'},
+  },
+  stamps: {theme: 10, accent: 11, region: 12, services: 13, recentPaused: 14, trailerCaptions: 15, browseDefaults: 16},
 };
 
 test('the key catalogue names every A5.2 key exactly', () => {
@@ -55,10 +58,10 @@ test('the key catalogue names every A5.2 key exactly', () => {
     syncState: KEYS.syncState('uid123'),
     stash: KEYS.stash('uid123'),
     migration: KEYS.migration,
-    homeCache: KEYS.homeCache('IN'),
+    homeCache: KEYS.homeCache,
     referenceCache: KEYS.referenceCache,
+    catalogEpoch: KEYS.catalogEpoch,
     imageHost: KEYS.imageHost,
-    homeUi: KEYS.homeUi,
     titleUi: KEYS.titleUi,
     libraryUi: KEYS.libraryUi,
     plusEntitlement: KEYS.plusEntitlement,
@@ -76,10 +79,10 @@ test('the key catalogue names every A5.2 key exactly', () => {
     syncState: 'v2.sync.uid123',
     stash: 'v2.stash.uid123',
     migration: 'v2.migration',
-    homeCache: 'v2.cache.home.IN',
+    homeCache: 'v2.cache.home',
     referenceCache: 'v2.cache.reference',
+    catalogEpoch: 'v2.catalog.epoch',
     imageHost: 'v2.image.host',
-    homeUi: 'v2.ui.home',
     titleUi: 'v2.ui.title',
     libraryUi: 'v2.ui.library',
     plusEntitlement: 'plus.entitlement.v1',
@@ -90,23 +93,22 @@ test('the key catalogue names every A5.2 key exactly', () => {
 test('scoped keys share their prefixes and reject empty or malformed scopes', () => {
   assert.ok(KEYS.syncState('a').startsWith(KEY_PREFIXES.syncState));
   assert.ok(KEYS.stash('a').startsWith(KEY_PREFIXES.stash));
-  assert.ok(KEYS.homeCache('US').startsWith(KEY_PREFIXES.homeCache));
-  assert.ok(KEYS.homeCache('US').startsWith(KEY_PREFIXES.cache));
+  assert.ok(KEYS.homeCache.startsWith(KEY_PREFIXES.cache));
   assert.ok(KEYS.referenceCache.startsWith(KEY_PREFIXES.cache));
   assert.throws(() => KEYS.syncState(''), RangeError);
   assert.throws(() => KEYS.stash(''), RangeError);
-  for (const region of ['', 'in', 'IND', 'I1']) assert.throws(() => KEYS.homeCache(region), RangeError, region);
 });
 
 test('only the caches use the evictable prefix and every envelope key is a v2 key', () => {
   const fixed = Object.values(KEYS).filter((value): value is string => typeof value === 'string');
   assert.equal(new Set(fixed).size, fixed.length);
   const cached = fixed.filter((key) => key.startsWith(KEY_PREFIXES.cache));
-  assert.deepEqual(cached, ['v2.cache.reference']);
+  assert.deepEqual(cached, ['v2.cache.home', 'v2.cache.reference']);
+  assert.equal(KEYS.catalogEpoch.startsWith(KEY_PREFIXES.cache), false);
   for (const name of Object.keys(CODECS) as (keyof typeof CODECS)[]) {
     assert.equal(CODECS[name].version, 1, name);
     const key = KEYS[name];
-    const resolved = typeof key === 'function' ? key(name === 'homeCache' ? 'IN' : 'uid123') : key;
+    const resolved = typeof key === 'function' ? key('uid123') : key;
     assert.ok(resolved.startsWith('v2.'), name);
   }
   for (const raw of [KEYS.plusEntitlement, KEYS.adsLastShownAt]) {
@@ -120,12 +122,12 @@ test('valid values round-trip through every codec unchanged', () => {
     ['consent', CODECS.consent as Codec<never>, {analytics: true, youtube: false, noticeVersion: 'v3', decidedAt: '2026-11-26T10:00:00.000Z'}],
     ['detectedRegion', CODECS.detectedRegion as Codec<never>, {code: 'IN', source: 'geo', at: 1764150000000}],
     ['recentSearches', CODECS.recentSearches as Codec<never>, {terms: ['dune', 'The Matrix']}],
-    ['watchlist', CODECS.watchlist as Codec<never>, {rev: 3, state: {entries: {'movie:603': {addedAt: 5, snapshot: matrix}, 'v1:8462': {addedAt: 4, snapshot: legacy}}, removed: {'tv:1399': 9}}}],
+    ['watchlist', CODECS.watchlist as Codec<never>, {rev: 3, state: {entries: {'movie:603': {addedAt: 5, snapshot: matrix}, 'tv:944947': {addedAt: 4, snapshot: legacy}}, removed: {'tv:1399': 9}}}],
     ['diary', CODECS.diary as Codec<never>, {rev: 1, state: {clearedAt: 0, entries: {d_1: {
       id: 'd_1', key: 'movie:603', snapshot: matrix, watchedOn: '2026-11-20', rating: 9, note: 'Again', rewatch: true,
       createdAt: 10, updatedAt: 11, deletedAt: 0,
     }, w1_8462: {
-      id: 'w1_8462', key: 'imdb:tt0133093', snapshot: legacy, watchedOn: null, rating: null, note: '', rewatch: false,
+      id: 'w1_8462', key: 'movie:8462', snapshot: legacy, watchedOn: null, rating: null, note: '', rewatch: false,
       createdAt: 5, updatedAt: 5, deletedAt: 0,
     }}}}],
     ['lists', CODECS.lists as Codec<never>, {rev: 2, state: {clearedAt: 1, lists: {l_1: {
@@ -158,10 +160,10 @@ test('valid values round-trip through every codec unchanged', () => {
       v1CleanupAt: 300,
       noticeShown: false,
     }],
-    ['homeCache', CODECS.homeCache as Codec<never>, {savedAt: 5, data: {v: 2, region: 'IN', generatedAt: '2026-11-26T10:00:00Z', hero: [], rails: []}}],
-    ['referenceCache', CODECS.referenceCache as Codec<never>, {savedAt: 5, genres: [{id: 28, name: 'Action', types: ['movie']}], regions: [{code: 'IN', name: 'India'}]}],
+    ['homeCache', CODECS.homeCache as Codec<never>, {savedAt: 5, data: {v: 2, generatedAt: '2026-11-26T10:00:00Z', hero: [], rails: []}}],
+    ['referenceCache', CODECS.referenceCache as Codec<never>, {savedAt: 5, regions: [{code: 'IN', name: 'India'}]}],
+    ['catalogEpoch', CODECS.catalogEpoch as Codec<never>, CATALOG_EPOCH],
     ['imageHost', CODECS.imageHost as Codec<never>, {mode: 'proxy', until: 1764150000000}],
-    ['homeUi', CODECS.homeUi as Codec<never>, {popular: 'tv'}],
     ['titleUi', CODECS.titleUi as Codec<never>, {signInHintShown: true}],
     ['libraryUi', CODECS.libraryUi as Codec<never>, {signInRowHidden: false}],
   ];
@@ -171,13 +173,21 @@ test('valid values round-trip through every codec unchanged', () => {
 
 test('preferences decode field by field and an invalid field falls back to its default with stamp 0', () => {
   const decoded = decodeData(CODECS.prefs, {
-    values: {theme: 'sepia', accent: 'rust', region: 'india', services: {IN: [8, 8, -1, 'x', 119], in: [1], US: 'all', GB: []}, recentPaused: 'yes', trailerCaptions: true},
-    stamps: {theme: 5, accent: 6, region: 7, services: 8, recentPaused: 9, trailerCaptions: -1},
+    values: {
+      theme: 'sepia', accent: 'rust', region: 'india', services: {IN: [8, 8, -1, 'x', 119], in: [1], US: 'all', GB: []}, recentPaused: 'yes', trailerCaptions: true,
+      browseDefaults: {genre: 'anime', quality: null, minimumRating: 0, sort: 'date_added', order: 'desc'},
+    },
+    stamps: {theme: 5, accent: 6, region: 7, services: 8, recentPaused: 9, trailerCaptions: -1, browseDefaults: 10},
   });
   assert.deepEqual(decoded, {
-    values: {theme: 'dark', accent: 'default', region: null, services: {IN: [8, 119]}, recentPaused: false, trailerCaptions: true},
-    stamps: {theme: 0, accent: 0, region: 0, services: 8, recentPaused: 0, trailerCaptions: 0},
+    values: {
+      theme: 'dark', accent: 'default', region: null, services: {IN: [8, 119]}, recentPaused: false, trailerCaptions: true,
+      browseDefaults: {genre: null, quality: null, minimumRating: 0, sort: 'date_added', order: 'desc'},
+    },
+    stamps: {theme: 0, accent: 0, region: 0, services: 8, recentPaused: 0, trailerCaptions: 0, browseDefaults: 0},
   });
+  const browse = decodeData(CODECS.prefs, {values: {browseDefaults: {genre: 'sci-fi', quality: '2160p', minimumRating: 7, sort: 'seeds', order: 'asc'}}, stamps: {browseDefaults: 3}});
+  assert.deepEqual([browse?.values.browseDefaults, browse?.stamps.browseDefaults], [{genre: 'sci-fi', quality: '2160p', minimumRating: 7, sort: 'seeds', order: 'asc'}, 3]);
   assert.deepEqual(decodeData(CODECS.prefs, {}), decodeData(CODECS.prefs, {values: null, stamps: []}));
   assert.equal(decodeData(CODECS.prefs, 'dark'), null);
   const tooMany = Object.fromEntries(Array.from({length: 251}, (_, index) => [`${String.fromCharCode(65 + Math.floor(index / 26))}${String.fromCharCode(65 + (index % 26))}`, [1]]));
@@ -200,7 +210,8 @@ test('consent, detected region, owner, image host and UI flags reject invalid re
   assert.deepEqual(decodeData(CODECS.libraryOwner, {uid: null, settled: true}), {uid: null, settled: true});
   assert.equal(decodeData(CODECS.imageHost, {mode: 'cdn', until: 1}), null);
   assert.equal(decodeData(CODECS.imageHost, {mode: 'direct', until: 1.5}), null);
-  assert.equal(decodeData(CODECS.homeUi, {popular: 'anime'}), null);
+  assert.equal(decodeData(CODECS.catalogEpoch, -1), null);
+  assert.equal(decodeData(CODECS.catalogEpoch, '2'), null);
   assert.equal(decodeData(CODECS.titleUi, {signInHintShown: 1}), null);
   assert.equal(decodeData(CODECS.libraryUi, {}), null);
 });
@@ -221,7 +232,7 @@ test('library sections drop invalid records and keep the valid ones', () => {
       'tv:1399': {addedAt: -1, snapshot: matrix},
       'tv:1400': {addedAt: 1, snapshot: {title: 'Untitled', year: '1999', posterPath: 3, slug: null, extra: 'dropped'}},
       'tv:1401': {addedAt: 1, snapshot: {...matrix, title: null}},
-      'imdb:tt0944947': {addedAt: 1},
+      'tv:944947': {addedAt: 1},
     },
     removed: {'movie:604': 4, 'movie:605': 'yesterday'},
   }});
@@ -330,19 +341,19 @@ test('migration records validate the phase and every resolution', () => {
 });
 
 test('home caches keep a v2 home response and reject anything else whole', () => {
-  const data = {v: 2, region: 'IN', generatedAt: '2026-11-26T10:00:00Z', hero: [], rails: []};
+  const data = {v: 2, generatedAt: '2026-11-26T10:00:00Z', hero: [], rails: []};
   assert.deepEqual(decodeData(CODECS.homeCache, {savedAt: 5, data}), {savedAt: 5, data});
   assert.equal(decodeData(CODECS.homeCache, {savedAt: 5, data: {...data, v: 1}}), null);
-  assert.equal(decodeData(CODECS.homeCache, {savedAt: 5, data: {...data, region: 'india'}}), null);
+  assert.equal(decodeData(CODECS.homeCache, {savedAt: 5, data: {...data, generatedAt: 5}}), null);
   assert.equal(decodeData(CODECS.homeCache, {savedAt: 5, data: {...data, rails: null}}), null);
   assert.equal(decodeData(CODECS.homeCache, {data}), null);
 });
 
-test('reference caches drop malformed genres and regions', () => {
+test('reference caches drop malformed regions', () => {
   assert.deepEqual(decodeData(CODECS.referenceCache, {
     savedAt: 1,
-    genres: [{id: 28, name: 'Action', types: ['movie', 'movie', 'anime']}, {id: 0, name: 'None', types: []}, {id: 18, name: 'Drama'}],
+    genres: [{id: 28, name: 'Action', types: ['movie']}],
     regions: [{code: 'IN', name: 'India'}, {code: 'IND', name: 'India'}, 'US'],
-  }), {savedAt: 1, genres: [{id: 28, name: 'Action', types: ['movie']}], regions: [{code: 'IN', name: 'India'}]});
+  }), {savedAt: 1, regions: [{code: 'IN', name: 'India'}]});
   assert.equal(decodeData(CODECS.referenceCache, {savedAt: 1, genres: []}), null);
 });

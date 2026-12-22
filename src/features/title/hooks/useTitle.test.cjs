@@ -2,8 +2,9 @@ const assert = require('node:assert/strict');
 const {test} = require('node:test');
 const {React, createKit, render, spy} = require('../../../core/ui/testing/kit.cjs');
 
-const PERSON = require('../../../server/fixtures/v2/person.6384.json');
-const MOVIE = require('../../../server/fixtures/v2/title.movie.603.json').title;
+const SEARCH = require('../../../server/fixtures/v2/search.json')['page=1&limit=50&query_term=matrix&sort_by=date_added&order_by=desc'];
+const MOVIE = require('../../../server/fixtures/v2/title.movie.38698.json').title;
+const SHOW = require('../../../server/fixtures/v2/title.tv.910001.json').show;
 
 function query(overrides = {}) {
   return {data: undefined, isPlaceholderData: false, isError: false, isPaused: false, error: null, isRefetchError: false, refetch: spy(), ...overrides};
@@ -15,7 +16,7 @@ function setup() {
   const errors = kit.load('src/core/api/errors.ts');
   const decode = kit.load('src/core/api/decode.ts', {'./summaryCache': cache, './errors': errors});
   const state = {query: query(), options: null};
-  const {useTitle} = kit.load('src/features/title/hooks/useTitle.ts', {
+  const {useMovie, useShow} = kit.load('src/features/title/hooks/useTitle.ts', {
     '@tanstack/react-query': {
       useQuery: (options) => {
         state.options = options;
@@ -24,37 +25,46 @@ function setup() {
     },
     '@/core/api/errors': errors,
     '@/core/api/summaryCache': cache,
-    '../public/titleQuery': {titleQueryOptions: (key) => ({queryKey: ['title', key]})},
+    '../public/titleQuery': {
+      movieQueryOptions: (key) => ({queryKey: ['v2', 'title', key]}),
+      showQueryOptions: (key) => ({queryKey: ['v2', 'title', key]}),
+    },
   });
   const seen = [];
-  function Probe({titleKey, initialData}) {
-    seen.push(useTitle(titleKey, initialData));
+  function MovieProbe({titleKey, initialData}) {
+    seen.push(useMovie(titleKey, initialData));
     return null;
   }
-  const mount = (titleKey, initialData = null) => render(React.createElement(Probe, {titleKey, initialData}));
+  function ShowProbe({titleKey}) {
+    seen.push(useShow(titleKey));
+    return null;
+  }
+  const mount = (titleKey, initialData = null) => render(React.createElement(titleKey.startsWith('tv:') ? ShowProbe : MovieProbe, {titleKey, initialData}));
   return {errors, decode, state, seen, mount};
 }
 
-test('a title opened from a rail has its header from the summary cache on the first render, before details arrive (A10 item 12)', () => {
+test('a movie opened from search has its summary from the cache on the first render, before details arrive', () => {
   const {decode, seen, mount} = setup();
-  decode.decodePersonResponse(PERSON);
-  mount('movie:603');
+  decode.decodeCatalogSearchResponse(SEARCH);
+  mount('movie:38698');
   const [first] = seen;
+  const listed = SEARCH.results.find((result) => result.key === 'movie:38698');
   assert.equal(first.status, 'loading');
   assert.equal(first.details, null);
-  assert.equal(first.header?.title, 'The Matrix');
-  assert.equal(first.header?.year, 1999);
-  assert.equal(first.header?.posterPath, '/dXNAPwY7VrqMAo51EKhhCJfaGb5.jpg');
+  assert.equal(first.summary?.title, 'The Matrix Resurrections');
+  assert.equal(first.summary?.year, 2021);
+  assert.equal(first.summary?.posterPath, listed.posterPath);
 });
 
-test('without a remembered summary there is no header until details arrive, and then the details are the header', () => {
+test('without a remembered summary there is nothing to show until details arrive, and then the movie is ready', () => {
   const {state, seen, mount} = setup();
-  mount('movie:603');
-  assert.equal(seen[0].header, null);
+  mount('movie:38698');
+  assert.equal(seen[0].summary, null);
+  assert.equal(seen[0].details, null);
   state.query = query({data: MOVIE});
-  mount('movie:603');
+  mount('movie:38698');
   assert.equal(seen.at(-1).status, 'ready');
-  assert.equal(seen.at(-1).header, MOVIE);
+  assert.equal(seen.at(-1).details, MOVIE);
 });
 
 test('a 404 is not found, other failures are errors, and a paused query is offline', () => {
@@ -66,19 +76,33 @@ test('a 404 is not found, other failures are errors, and a paused query is offli
   mount('movie:2');
   assert.equal(seen.at(-1).status, 'error');
   state.query = query({isPaused: true});
-  mount('movie:3');
+  mount('tv:3');
   assert.equal(seen.at(-1).status, 'offline');
 });
 
-test('server-rendered details seed the title query, which carries no region, whatever region availability they hold', () => {
+test('server-rendered details seed the movie query for the same id only', () => {
   const {state, seen, mount} = setup();
-  mount('movie:603', {...MOVIE, availability: {...MOVIE.availability, region: ''}});
-  assert.deepEqual(state.options.queryKey, ['title', 'movie:603']);
-  assert.equal(state.options.initialData.key, 'movie:603');
-  assert.equal(state.options.initialData.availability.region, '');
+  mount('movie:38698', MOVIE);
+  assert.deepEqual(state.options.queryKey, ['v2', 'title', 'movie:38698']);
+  assert.equal(state.options.initialData.key, 'movie:38698');
   assert.equal(seen.at(-1).status, 'ready');
-  assert.equal(seen.at(-1).details.key, 'movie:603');
-  assert.equal(Object.hasOwn(seen.at(-1), 'availabilityStatus'), false);
-  mount('movie:604', MOVIE);
+  assert.equal(seen.at(-1).details.key, 'movie:38698');
+  mount('movie:38699', MOVIE);
   assert.equal(state.options.initialData, undefined);
+  assert.equal(seen.at(-1).details, null);
+});
+
+test('a show loads from its own query without seed data, and a failed refresh keeps the show with retry', () => {
+  const {state, seen, mount} = setup();
+  state.query = query({data: SHOW, isRefetchError: true});
+  mount('tv:910001');
+  assert.deepEqual(state.options.queryKey, ['v2', 'title', 'tv:910001']);
+  assert.equal(state.options.initialData, undefined);
+  assert.equal(seen.at(-1).status, 'ready');
+  assert.equal(seen.at(-1).details.title, 'Lantern Street');
+  assert.equal(seen.at(-1).refreshFailed, true);
+  seen.at(-1).retry();
+  assert.equal(state.query.refetch.calls.length, 1);
+  assert.equal(state.options.placeholderData({...SHOW, key: 'tv:9100001'}), undefined);
+  assert.equal(state.options.placeholderData(SHOW), SHOW);
 });

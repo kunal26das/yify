@@ -1,7 +1,5 @@
-import {personKey} from '@/core/domain/keys';
 import type {Provider} from '@/core/domain/providers';
 import type {MediaCardItem} from '@/core/navigation/hrefs';
-import {personHref} from '@/core/navigation/hrefs';
 import {useId, useRef, useState} from 'react';
 import type {FlatListProps, LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, ViewStyle} from 'react-native';
 import {FlatList, StyleSheet, View} from 'react-native';
@@ -24,7 +22,7 @@ import {Text} from './Text';
 import {Touchable} from './Touchable';
 import {VisuallyHidden} from './VisuallyHidden';
 
-export type RailPersonItem = {kind: 'person'; personId: number | null; slug: string; name: string; role: string; profilePath: string | null};
+export type RailPersonItem = {kind: 'person'; name: string; role: string; profilePath: string | null};
 export type RailStillItem = {kind: 'still'; path: string; index: number};
 export type RailItem =
   | {kind: 'media'; media: MediaCardItem; watched?: boolean; provider?: Provider | null}
@@ -42,7 +40,6 @@ export interface RailProps {
   surface: CardSurface;
   onOpen?: (item: MediaCardItem) => void;
   emptyText?: string;
-  onOpenPerson?: (item: RailPersonItem) => void;
   onOpenStill?: (index: number) => void;
 }
 
@@ -61,32 +58,19 @@ export function railGutter(gutter: number, endInset = 0): ViewStyle {
 
 export function railItemKey(item: RailItem): string {
   if (item.kind === 'media') return itemKey(item.media);
-  if (item.kind === 'person') return item.personId === null ? `cast:${item.name}:${item.role}` : `person:${item.personId}:${item.role}`;
+  if (item.kind === 'person') return `cast:${item.name}:${item.role}`;
   return `still:${item.index}`;
 }
 
-function PersonCard({item, onOpen}: {item: RailPersonItem; onOpen?: (item: RailPersonItem) => void}) {
+function PersonCard({item}: {item: RailPersonItem}) {
   const theme = useTheme();
   const mode = useImageHostMode();
-  const style = [styles.person, {width: PERSON.width, gap: theme.space.xs, paddingVertical: theme.space.xs}];
-  const content = (
-    <>
+  return (
+    <View style={[styles.person, {width: PERSON.width, gap: theme.space.xs, paddingVertical: theme.space.xs}]}>
       <Avatar name={item.name} photoUrl={imageUrl(item.profilePath, 'w185', mode)} size={PERSON.avatar} decorative/>
       <Text variant="titleSmall" align="center" numberOfLines={2}>{item.name}</Text>
       {item.role ? <Text variant="bodySmall" color="onSurfaceVariant" align="center" numberOfLines={2}>{item.role}</Text> : null}
-    </>
-  );
-  if (item.personId === null) return <View style={style}>{content}</View>;
-  return (
-    <Touchable
-      href={personHref(personKey(item.personId), item.slug)}
-      onPress={onOpen ? () => onOpen(item) : undefined}
-      aria-label={item.role ? `${item.name}, ${item.role}` : item.name}
-      shape="medium"
-      style={style}
-    >
-      {content}
-    </Touchable>
+    </View>
   );
 }
 
@@ -104,7 +88,7 @@ function StillCard({item, total, onOpen}: {item: RailStillItem; total: number; o
   );
 }
 
-export function Rail({title, subtitle, variant = 'poster', items, status, onRetry, seeAll, surface, onOpen, emptyText, onOpenPerson, onOpenStill}: RailProps) {
+export function Rail({title, subtitle, variant = 'poster', items, status, onRetry, seeAll, surface, onOpen, emptyText, onOpenStill}: RailProps) {
   const theme = useTheme();
   const windowClass = useWindowClass() ?? 'compact';
   const headerId = useId();
@@ -142,7 +126,7 @@ export function Rail({title, subtitle, variant = 'poster', items, status, onRetr
           onOpen={(media) => onOpen?.(media)}
         />
       ) : item.kind === 'person' ? (
-        <PersonCard item={item} onOpen={onOpenPerson}/>
+        <PersonCard item={item}/>
       ) : (
         <StillCard item={item} total={items.length} onOpen={onOpenStill}/>
       )}

@@ -10,7 +10,6 @@ test('route segments map to the C5.5 screen names', () => {
     [['(tabs)', '(home)', 'title', 'movie', '[id]'], 'title_movie'],
     [['(tabs)', '(library)', 'title', 'tv', '[id]'], 'title_tv'],
     [['(tabs)', '(search)', 'title', 'tv', '[id]', 'season', '[season]'], 'title_tv'],
-    [['(tabs)', '(you)', 'person', '[id]'], 'person'],
     [['(tabs)', '(library)', 'library'], 'library'],
     [['(tabs)', '(library)', 'library', 'watched'], 'library'],
     [['(tabs)', '(library)', 'list', '[id]'], 'library'],

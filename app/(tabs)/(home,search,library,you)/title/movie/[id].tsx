@@ -1,5 +1,5 @@
-import {TitleRoute} from '@/features/title/screens/TitleRoute';
+import {MovieRoute as MovieScreenRoute} from '@/features/title/screens/MovieRoute';
 
 export default function MovieRoute() {
-  return <TitleRoute type="movie"/>;
+  return <MovieScreenRoute/>;
 }

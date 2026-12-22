@@ -15,7 +15,6 @@ export default function TabStackLayout() {
     <Stack screenOptions={{headerShown: false, animation: reduceMotion ? 'none' : 'default'}}>
       <Stack.Screen name="title/movie/[id]" dangerouslySingular={singularById}/>
       <Stack.Screen name="title/tv/[id]/index" dangerouslySingular={singularById}/>
-      <Stack.Screen name="person/[id]" dangerouslySingular={singularById}/>
     </Stack>
   );
 }

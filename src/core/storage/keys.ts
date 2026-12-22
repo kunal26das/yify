@@ -1,6 +1,8 @@
-import type {HomeResponse, ResolvedTitle} from '@/core/domain/api';
+import type {ResolvedTitle} from '@/core/domain/api';
+import type {CatalogHomeResponse} from '@/core/domain/catalog';
+import {decodeCatalogFilters} from '@/core/domain/catalog';
 import {isLocalDate} from '@/core/domain/dates';
-import type {EntryKey, LegacyKey, MediaType} from '@/core/domain/keys';
+import type {EntryKey, LegacyKey} from '@/core/domain/keys';
 import {isEntryKey, isLegacyKey, parseTitleKey} from '@/core/domain/keys';
 import type {
   DiaryEntry,
@@ -20,7 +22,6 @@ import type {Accent, Consent, Preferences, PreferencesSectionState, ThemePrefere
 import {DEFAULT_PREFERENCES} from '@/core/domain/preferences';
 import type {MyServices, Region, RegionCode} from '@/core/domain/providers';
 import type {SectionName} from '@/core/domain/sync/types';
-import type {Genre} from '@/core/domain/title';
 import type {Codec} from './json';
 
 export interface Revisioned<S> {
@@ -91,12 +92,11 @@ export interface MigrationState {
 
 export interface HomeCache {
   savedAt: number;
-  data: HomeResponse;
+  data: CatalogHomeResponse;
 }
 
 export interface ReferenceCache {
   savedAt: number;
-  genres: Genre[];
   regions: Region[];
 }
 
@@ -105,10 +105,6 @@ export type ImageHostMode = 'direct' | 'proxy';
 export interface ImageHostState {
   mode: ImageHostMode;
   until: number;
-}
-
-export interface HomeUiState {
-  popular: MediaType;
 }
 
 export interface TitleUiState {
@@ -131,7 +127,6 @@ const MAX_PROVIDER_ID = 999999;
 
 const THEMES: Members<ThemePreference> = {system: true, light: true, dark: true};
 const ACCENTS: Members<Accent> = {default: true, accent1: true, accent2: true, accent3: true};
-const MEDIA_TYPES: Members<MediaType> = {movie: true, tv: true};
 const REGION_SOURCES: Members<DetectedRegion['source']> = {locale: true, geo: true};
 const LOCAL_MIGRATION: Members<LocalMigrationStatus> = {pending: true, done: true, none: true};
 const IMAGE_HOST_MODES: Members<ImageHostMode> = {direct: true, proxy: true};
@@ -334,6 +329,7 @@ const PREFERENCE_DECODERS: PreferenceDecoders = {
   services: decodeServices,
   recentPaused: (value) => (typeof value === 'boolean' ? value : undefined),
   trailerCaptions: (value) => (typeof value === 'boolean' ? value : undefined),
+  browseDefaults: decodeCatalogFilters,
 };
 
 const PREFERENCE_FIELDS = Object.keys(PREFERENCE_DECODERS) as (keyof Preferences)[];
@@ -341,7 +337,7 @@ const PREFERENCE_FIELDS = Object.keys(PREFERENCE_DECODERS) as (keyof Preferences
 function emptyPreferences(): PreferencesSectionState {
   return {
     values: {...DEFAULT_PREFERENCES, services: {}},
-    stamps: {theme: 0, accent: 0, region: 0, services: 0, recentPaused: 0, trailerCaptions: 0},
+    stamps: {theme: 0, accent: 0, region: 0, services: 0, recentPaused: 0, trailerCaptions: 0, browseDefaults: 0},
   };
 }
 
@@ -497,13 +493,6 @@ function decodeMigrationState(value: unknown): MigrationState | null {
   };
 }
 
-function decodeGenre(value: unknown): Genre | null {
-  const data = asRecord(value);
-  if (data === null || !isPositiveId(data.id) || typeof data.name !== 'string' || !Array.isArray(data.types)) return null;
-  const types = [...new Set(data.types.filter((type): type is MediaType => isMember(MEDIA_TYPES, type)))];
-  return {id: data.id, name: data.name, types};
-}
-
 function decodeRegion(value: unknown): Region | null {
   const data = asRecord(value);
   if (data === null || !isRegionCode(data.code) || typeof data.name !== 'string') return null;
@@ -512,17 +501,20 @@ function decodeRegion(value: unknown): Region | null {
 
 function decodeReferenceCache(value: unknown): ReferenceCache | null {
   const data = asRecord(value);
-  if (data === null || !isStamp(data.savedAt) || !Array.isArray(data.genres) || !Array.isArray(data.regions)) return null;
-  return {savedAt: data.savedAt, genres: decodeList(data.genres, decodeGenre), regions: decodeList(data.regions, decodeRegion)};
+  if (data === null || !isStamp(data.savedAt) || !Array.isArray(data.regions)) return null;
+  return {savedAt: data.savedAt, regions: decodeList(data.regions, decodeRegion)};
 }
 
 function decodeHomeCache(value: unknown): HomeCache | null {
   const data = asRecord(value);
   const home = asRecord(data?.data);
   if (data === null || home === null || !isStamp(data.savedAt)) return null;
-  if (home.v !== 2 || !isRegionCode(home.region) || typeof home.generatedAt !== 'string') return null;
-  if (!Array.isArray(home.hero) || !Array.isArray(home.rails)) return null;
-  return {savedAt: data.savedAt, data: home as unknown as HomeResponse};
+  if (home.v !== 2 || typeof home.generatedAt !== 'string' || !Array.isArray(home.hero) || !Array.isArray(home.rails)) return null;
+  return {savedAt: data.savedAt, data: home as unknown as CatalogHomeResponse};
+}
+
+function decodeCatalogEpoch(value: unknown): number | null {
+  return isStamp(value) ? value : null;
 }
 
 function decodeImageHost(value: unknown): ImageHostState | null {
@@ -530,11 +522,6 @@ function decodeImageHost(value: unknown): ImageHostState | null {
   if (data === null) return null;
   const {mode, until} = data;
   return isMember(IMAGE_HOST_MODES, mode) && isStamp(until) ? {mode, until} : null;
-}
-
-function decodeHomeUi(value: unknown): HomeUiState | null {
-  const popular = asRecord(value)?.popular;
-  return isMember(MEDIA_TYPES, popular) ? {popular} : null;
 }
 
 function decodeTitleUi(value: unknown): TitleUiState | null {
@@ -567,10 +554,12 @@ function scopedKey(prefix: string, scope: string, what: string): string {
 
 export const KEY_PREFIXES = {
   cache: 'v2.cache.',
-  homeCache: 'v2.cache.home.',
+  library: 'v2.library.',
   syncState: 'v2.sync.',
   stash: 'v2.stash.',
 } as const;
+
+export const CATALOG_EPOCH = 2;
 
 export const KEYS = {
   prefs: 'v2.prefs',
@@ -585,13 +574,10 @@ export const KEYS = {
   syncState: (uid: string): string => scopedKey(KEY_PREFIXES.syncState, uid, 'uid'),
   stash: (uid: string): string => scopedKey(KEY_PREFIXES.stash, uid, 'uid'),
   migration: 'v2.migration',
-  homeCache: (region: RegionCode): string => {
-    if (!isRegionCode(region)) throw new RangeError(`Invalid home cache region: ${region}`);
-    return KEY_PREFIXES.homeCache + region;
-  },
+  homeCache: 'v2.cache.home',
   referenceCache: 'v2.cache.reference',
+  catalogEpoch: 'v2.catalog.epoch',
   imageHost: 'v2.image.host',
-  homeUi: 'v2.ui.home',
   titleUi: 'v2.ui.title',
   libraryUi: 'v2.ui.library',
   plusEntitlement: 'plus.entitlement.v1',
@@ -614,7 +600,7 @@ export const CODECS = {
   homeCache: codec(decodeHomeCache),
   referenceCache: codec(decodeReferenceCache),
   imageHost: codec(decodeImageHost),
-  homeUi: codec(decodeHomeUi),
+  catalogEpoch: codec(decodeCatalogEpoch),
   titleUi: codec(decodeTitleUi),
   libraryUi: codec(decodeLibraryUi),
 } as const;

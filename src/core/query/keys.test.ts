@@ -1,29 +1,29 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import type {DiscoverParams} from '@/core/domain/search';
-import {canonicalDiscover, queryKeys} from './keys';
+import type {CatalogFilters} from '@/core/domain/catalog';
+import {DEFAULT_CATALOG_FILTERS} from '@/core/domain/catalog';
+import {canonicalFilters, queryKeys} from './keys';
 
-const DEFAULTS: DiscoverParams = {
-  type: 'tv', genres: [], providers: [], monetization: [], region: null, sort: 'popular', yearFrom: null, yearTo: null, ratingMin: null, language: null,
-};
+const FILTERS: CatalogFilters = {genre: 'action', quality: '2160p', minimumRating: 7, sort: 'like_count', order: 'asc'};
 
-test('discover keys drop defaults and sort lists, so equal filters share one key', () => {
-  assert.deepEqual(canonicalDiscover(DEFAULTS), {type: 'tv'});
-  assert.deepEqual(canonicalDiscover({...DEFAULTS, region: 'IN'}), {type: 'tv'});
-  const a = canonicalDiscover({...DEFAULTS, genres: [18, 10759], providers: [8, 119], monetization: ['free', 'ads'], region: 'IN', sort: 'release', yearFrom: 2000, yearTo: 2010, ratingMin: 7, language: 'hi'});
-  const b = canonicalDiscover({...DEFAULTS, genres: [10759, 18, 18], providers: [119, 8], monetization: ['ads', 'free'], region: 'IN', sort: 'release', yearFrom: 2000, yearTo: 2010, ratingMin: 7, language: 'hi'});
-  assert.deepEqual(a, b);
-  assert.deepEqual(a, {type: 'tv', genres: [18, 10759], providers: [8, 119], monetization: ['ads', 'free'], region: 'IN', sort: 'release', yearFrom: 2000, yearTo: 2010, ratingMin: 7, language: 'hi'});
+test('catalog keys drop default filters, so equal filters share one key', () => {
+  assert.deepEqual(canonicalFilters(DEFAULT_CATALOG_FILTERS), {});
+  assert.deepEqual(canonicalFilters({...DEFAULT_CATALOG_FILTERS, sort: 'date_added', order: 'desc', minimumRating: 0}), {});
+  assert.deepEqual(canonicalFilters(FILTERS), {genre: 'action', quality: '2160p', rating: 7, sort: 'like_count', order: 'asc'});
+  assert.deepEqual(canonicalFilters({...DEFAULT_CATALOG_FILTERS, genre: 'sci-fi'}), {genre: 'sci-fi'});
 });
 
 test('query keys are versioned and normalise search text', () => {
-  assert.deepEqual(queryKeys.home('IN'), ['v2', 'home', 'IN']);
-  assert.deepEqual(queryKeys.search('  The   MATRIX ', 'all'), ['v2', 'search', 'all', 'the matrix']);
-  assert.deepEqual(queryKeys.title('movie:603'), ['v2', 'title', 'movie:603']);
-  assert.deepEqual(queryKeys.season('tv:1399', 1), ['v2', 'season', 'tv:1399', 1]);
-  assert.deepEqual(queryKeys.person('person:6384'), ['v2', 'person', 'person:6384']);
-  assert.deepEqual(queryKeys.availability('IN', 'tv:1399'), ['v2', 'availability', 'IN', 'tv:1399']);
-  assert.deepEqual(queryKeys.legacyMovie(8462), ['v2', 'legacy-movie', 8462]);
-  assert.deepEqual([queryKeys.genres(), queryKeys.regions(), queryKeys.geo()], [['v2', 'genres'], ['v2', 'regions'], ['v2', 'geo']]);
-  assert.deepEqual(queryKeys.discover(DEFAULTS), ['v2', 'discover', {type: 'tv'}]);
+  assert.deepEqual(queryKeys.home(), ['v2', 'home']);
+  assert.deepEqual(queryKeys.search('  The   MATRIX ', DEFAULT_CATALOG_FILTERS), ['v2', 'search', 'the matrix', {}]);
+  assert.deepEqual(queryKeys.search('dune', FILTERS), ['v2', 'search', 'dune', canonicalFilters(FILTERS)]);
+  assert.deepEqual(queryKeys.discover(DEFAULT_CATALOG_FILTERS), ['v2', 'discover', {}]);
+  assert.deepEqual(queryKeys.title('movie:38698'), ['v2', 'title', 'movie:38698']);
+  assert.deepEqual(queryKeys.releases('movie:38698'), ['v2', 'releases', 'movie:38698']);
+  assert.deepEqual(queryKeys.season('tv:944947', 1), ['v2', 'season', 'tv:944947', 1]);
+  assert.deepEqual(queryKeys.shows(), ['v2', 'shows']);
+  assert.deepEqual(queryKeys.availability('IN', 'tv:944947'), ['v2', 'availability', 'IN', 'tv:944947']);
+  assert.deepEqual(queryKeys.find('tt0944947'), ['v2', 'find', 'tt0944947']);
+  assert.deepEqual(queryKeys.legacyMovie(38698), ['v2', 'legacy-movie', 38698]);
+  assert.deepEqual([queryKeys.regions(), queryKeys.providers('US'), queryKeys.geo()], [['v2', 'regions'], ['v2', 'providers', 'US'], ['v2', 'geo']]);
 });

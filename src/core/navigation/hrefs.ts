@@ -1,6 +1,6 @@
 import {SITE_ORIGIN} from '@/core/config/app';
-import type {EntryKey, MediaType, PersonKey, TitleKey} from '@/core/domain/keys';
-import {MAX_TMDB_ID, parseTitleKey} from '@/core/domain/keys';
+import type {EntryKey, MediaType, TitleKey} from '@/core/domain/keys';
+import {parseTitleKey} from '@/core/domain/keys';
 import type {TitleSnapshot} from '@/core/domain/library';
 import type {SearchUrlState} from '@/core/domain/search';
 import {searchPath} from '@/core/domain/search';
@@ -16,7 +16,6 @@ export type MediaTarget =
   | {kind: 'title'; key: TitleKey; type: MediaType; id: number; slug: string; title: string; posterPath: string | null}
   | {kind: 'legacy'; title: string};
 
-const PERSON_KEY = /^person:([1-9]\d{0,9})$/;
 const LIST_ID = /^[A-Za-z0-9_-]{1,100}$/;
 const MAX_SEASON = 999;
 
@@ -33,20 +32,14 @@ function titleParts(key: TitleKey): {type: MediaType; id: number} {
 
 export function titleHref(key: TitleKey, slug: string): string {
   const {type, id} = titleParts(key);
-  return `/title/${type}/${pathSegment(id, slug)}`;
+  return type === 'movie' ? `/title/movie/${pathSegment(id, slug)}` : `/title/tv/${id}`;
 }
 
-export function seasonHref(key: TitleKey, slug: string, season: number): string {
+export function seasonHref(key: TitleKey, season: number): string {
   const {type, id} = titleParts(key);
   if (type !== 'tv') throw new RangeError(`Seasons belong to TV titles: ${key}`);
   if (!Number.isInteger(season) || season < 0 || season > MAX_SEASON) throw new RangeError(`Invalid season: ${season}`);
-  return `/title/tv/${pathSegment(id, slug)}/season/${season}`;
-}
-
-export function personHref(key: PersonKey, slug: string): string {
-  const match = PERSON_KEY.exec(key);
-  if (match === null || Number(match[1]) > MAX_TMDB_ID) throw new RangeError(`Invalid person key: ${key}`);
-  return `/person/${pathSegment(Number(match[1]), slug)}`;
+  return `/title/tv/${id}/season/${season}`;
 }
 
 export function listHref(id: string): string {

@@ -4,12 +4,12 @@ import type {LibraryEntry, WatchlistEntry, WatchlistState} from '../library';
 import {LIMITS} from '../library';
 import type {Resolutions} from '../legacy/rekey';
 import {applyResolutions, rekeyWatchlist, watchlistLegacyKeys} from '../legacy/rekey';
-import {asRecord, canonicalJson, compareText, readPayload} from './canonical';
+import {asRecord, canonicalJson, compareText, postersToDrop, readSectionPayload, utf8Bytes} from './canonical';
 import {clampStamp, clampStamps} from './clamp';
 import {decodeSnapshot} from './snapshot';
 import {isStamp, maxOf} from './stamps';
 
-export const WATCHLIST_SCHEMA = 1;
+export const WATCHLIST_SCHEMA = 2;
 export const WATCHLIST_BUDGET_BYTES = 400_000;
 
 export function empty(): WatchlistState {
@@ -39,12 +39,29 @@ export function decodeState(value: unknown): WatchlistState {
 }
 
 export function decode(payload: string): WatchlistState | null {
-  const data = readPayload(payload, WATCHLIST_SCHEMA);
+  const data = readSectionPayload(payload, WATCHLIST_SCHEMA);
   return data === null ? null : decodeState(data);
 }
 
-export function encode(state: WatchlistState): string {
+function encodeAll(state: WatchlistState): string {
   return canonicalJson({entries: state.entries, removed: state.removed, v: WATCHLIST_SCHEMA});
+}
+
+export function fit(state: WatchlistState, budgetBytes: number = WATCHLIST_BUDGET_BYTES): WatchlistState {
+  const over = utf8Bytes(encodeAll(state)) - budgetBytes;
+  if (over <= 0) return state;
+  const oldestFirst = liveEntries(state).reverse();
+  const dropped = new Set([...postersToDrop(oldestFirst, over, (entry) => entry.snapshot.posterPath)].map((entry) => entry.key));
+  const entries: Partial<Record<EntryKey, WatchlistEntry>> = {};
+  for (const key of Object.keys(state.entries) as EntryKey[]) {
+    const entry = state.entries[key];
+    if (entry !== undefined) entries[key] = dropped.has(key) ? {...entry, snapshot: {...entry.snapshot, posterPath: null}} : entry;
+  }
+  return {entries, removed: state.removed};
+}
+
+export function encode(state: WatchlistState): string {
+  return encodeAll(fit(state));
 }
 
 function newerEntry(a: WatchlistEntry | undefined, b: WatchlistEntry | undefined): WatchlistEntry | undefined {

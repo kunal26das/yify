@@ -1,113 +1,93 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {DEFAULT_CATALOG_FILTERS} from '@/core/domain/catalog';
 import type {SearchUrlState} from '@/core/domain/search';
 import {DEFAULT_SEARCH_URL_STATE} from '@/core/domain/search';
-import type {Genre} from '@/core/domain/title';
 import {
   activeFilterCount,
-  customYearRange,
-  discoverParamsFor,
+  effectiveFilters,
   genreLabel,
-  parseYearInput,
+  hasFilters,
+  hasQuery,
+  orderLabel,
+  ORDER_OPTIONS,
+  QUALITY_OPTIONS,
+  qualityLabel,
+  RATING_OPTIONS,
   ratingLabel,
   searchMode,
-  typeChipValue,
-  withServices,
-  withType,
-  withYears,
-  yearLabel,
+  seededState,
+  sortLabel,
+  SORT_OPTIONS,
+  withGenre,
+  withoutFilters,
+  withOrder,
+  withQuality,
+  withQuery,
+  withRating,
+  withSort,
 } from './searchState';
 
 function state(partial: Partial<SearchUrlState> = {}): SearchUrlState {
   return {...DEFAULT_SEARCH_URL_STATE, ...partial};
 }
 
-const GENRES: Genre[] = [
-  {id: 878, name: 'Science Fiction', types: ['movie']},
-  {id: 18, name: 'Drama', types: ['movie', 'tv']},
-  {id: 10765, name: 'Sci-Fi & Fantasy', types: ['tv']},
-];
-
-test('mode follows the URL: a query searches, a type or filter browses, otherwise start', () => {
-  assert.equal(searchMode(state()), 'start');
-  assert.equal(searchMode(state({q: '   '})), 'start');
+test('a query searches and everything else browses the catalog', () => {
+  assert.equal(searchMode(state()), 'browse');
+  assert.equal(searchMode(state({q: '   '})), 'browse');
+  assert.equal(searchMode(state({genre: 'action', sort: 'rating'})), 'browse');
   assert.equal(searchMode(state({q: 'd'})), 'search');
-  assert.equal(searchMode(state({q: 'dune', type: 'movie', genres: [878]})), 'search');
-  assert.equal(searchMode(state({type: 'movie'})), 'browse');
-  assert.equal(searchMode(state({type: 'tv'})), 'browse');
-  assert.equal(searchMode(state({ratingMin: 7})), 'browse');
-  assert.equal(searchMode(state({sort: 'rating'})), 'start');
-  assert.equal(searchMode(state({type: 'person'})), 'start');
-  assert.equal(searchMode(state({type: 'person', genres: [878]})), 'start');
+  assert.equal(searchMode(state({q: 'tt10838180', quality: '2160p'})), 'search');
+  assert.equal(hasQuery(state({q: ' dune '})), true);
 });
 
-test('active filters count genre, year, rating, services and language once each', () => {
+test('every set filter counts once, sort and order included', () => {
   assert.equal(activeFilterCount(state()), 0);
-  assert.equal(activeFilterCount(state({sort: 'rating', type: 'tv'})), 0);
-  assert.equal(activeFilterCount(state({genres: [878, 18], yearTo: 1979})), 2);
-  assert.equal(activeFilterCount(state({genres: [878], yearFrom: 1990, yearTo: 1999, ratingMin: 7, providers: [8], monetization: ['stream'], language: 'fr'})), 5);
+  assert.equal(activeFilterCount(state({genre: 'drama'})), 1);
+  assert.equal(activeFilterCount(state({genre: 'drama', quality: '720p', rating: 6, sort: 'year', order: 'asc'})), 5);
+  assert.equal(hasFilters(state({q: 'dune'})), false);
+  assert.equal(hasFilters(state({order: 'asc'})), true);
 });
 
-test('switching to People keeps only the query and reports whether filters were cleared', () => {
-  assert.deepEqual(withType(state({type: 'movie', genres: [878], sort: 'rating'}), 'person'), {state: state({type: 'person'}), clearedFilters: true});
-  assert.deepEqual(withType(state({q: 'keanu', type: 'tv', sort: 'release'}), 'person'), {state: state({q: 'keanu', type: 'person'}), clearedFilters: false});
-  assert.deepEqual(withType(state({q: 'dune', ratingMin: 7}), 'person').clearedFilters, true);
+test('URL filters become the catalog filters, with v1 defaults for anything unset', () => {
+  assert.deepEqual(effectiveFilters(state()), DEFAULT_CATALOG_FILTERS);
+  assert.deepEqual(effectiveFilters(state({genre: 'action', quality: '2160p', rating: 7, sort: 'like_count', order: 'asc'})), {
+    genre: 'action', quality: '2160p', minimumRating: 7, sort: 'like_count', order: 'asc',
+  });
+  assert.deepEqual(effectiveFilters(state({rating: 3})), {...DEFAULT_CATALOG_FILTERS, minimumRating: 3});
 });
 
-test('All writes only the type, so browse keeps its filters, and every type keeps only the genres it supports', () => {
-  const browsing = state({type: 'movie', genres: [878], ratingMin: 7, sort: 'rating'});
-  assert.deepEqual(withType(browsing, 'all', GENRES), {state: state({genres: [878], ratingMin: 7, sort: 'rating'}), clearedFilters: false});
-  assert.equal(searchMode(withType(browsing, 'all', GENRES).state), 'browse');
-  assert.deepEqual(withType(state({type: 'tv', genres: [10765, 18], yearTo: 1979}), 'all', GENRES).state, state({genres: [18], yearTo: 1979}));
-  assert.deepEqual(withType(state({type: 'tv'}), 'all', GENRES).state, state());
-  assert.equal(searchMode(withType(state({type: 'tv', genres: [10765]}), 'all', GENRES).state), 'start');
-  assert.deepEqual(withType(state({q: 'dune', type: 'movie'}), 'all').state, state({q: 'dune'}));
-  assert.deepEqual(withType(state({q: 'dune', type: 'tv', genres: [10765, 18]}), 'all', GENRES).state, state({q: 'dune', genres: [18]}));
-  assert.deepEqual(withType(state({type: 'movie', genres: [878, 18]}), 'tv', GENRES).state.genres, [18]);
-  assert.deepEqual(withType(state({type: 'tv', genres: [10765]}), 'movie', GENRES).state.genres, []);
-  assert.deepEqual(withType(state({type: 'movie', genres: [878]}), 'tv').state.genres, [878]);
+test('filter updates keep the query and clearing keeps only the query', () => {
+  const base = state({q: 'dune', genre: 'sci-fi'});
+  assert.deepEqual(withQuery(base, 'heat'), {...base, q: 'heat'});
+  assert.deepEqual(withGenre(base, null), {...base, genre: null});
+  assert.deepEqual(withQuality(base, '1080p.x265'), {...base, quality: '1080p.x265'});
+  assert.deepEqual(withRating(base, 8), {...base, rating: 8});
+  assert.deepEqual(withRating(base, 0), {...base, rating: null});
+  assert.deepEqual(withSort(base, 'peers'), {...base, sort: 'peers'});
+  assert.deepEqual(withOrder(base, 'asc'), {...base, order: 'asc'});
+  assert.deepEqual(withoutFilters(state({q: 'dune', genre: 'war', quality: '3D', rating: 2, sort: 'title', order: 'asc'})), state({q: 'dune'}));
 });
 
-test('years: presets, open ranges, reversed ranges and custom input', () => {
-  assert.equal(yearLabel(null, null), null);
-  assert.equal(yearLabel(1990, 1999), '1990s');
-  assert.equal(yearLabel(null, 1979), 'Before 1980');
-  assert.equal(yearLabel(2015, 2015), '2015');
-  assert.equal(yearLabel(2010, 2015), '2010–2015');
-  assert.equal(yearLabel(2001, null), 'From 2001');
-  assert.equal(yearLabel(null, 1950), 'Until 1950');
-  assert.deepEqual([withYears(state(), 2015, 2010).yearFrom, withYears(state(), 2015, 2010).yearTo], [2010, 2015]);
-  assert.equal(parseYearInput(' 2015 '), 2015);
-  assert.equal(parseYearInput('1899'), null);
-  assert.equal(parseYearInput('2200'), null);
-  assert.equal(parseYearInput('20x5'), null);
-  assert.equal(parseYearInput('15'), null);
-  assert.deepEqual(customYearRange('2015', '2010'), {from: 2010, to: 2015});
-  assert.deepEqual(customYearRange('', '1975'), {from: null, to: 1975});
-  assert.deepEqual(customYearRange('2001', ''), {from: 2001, to: null});
-  assert.equal(customYearRange('', '  '), null);
-  assert.equal(customYearRange('2015', '20x0'), null);
+test('saved browse defaults seed an unfiltered visit and never override filters in the URL', () => {
+  const defaults = {genre: 'horror' as const, quality: '1080p' as const, minimumRating: 5, sort: 'seeds' as const, order: 'desc' as const};
+  assert.deepEqual(seededState(state({q: 'night'}), defaults), {q: 'night', genre: 'horror', quality: '1080p', rating: 5, sort: 'seeds', order: null});
+  assert.deepEqual(seededState(state({genre: 'comedy'}), defaults), state({genre: 'comedy'}));
+  assert.deepEqual(seededState(state(), DEFAULT_CATALOG_FILTERS), state());
+  assert.deepEqual(seededState(state(), {...DEFAULT_CATALOG_FILTERS, order: 'asc'}), state({order: 'asc'}));
 });
 
-test('chip values: Type reads Movies in browse by default, genres fall back to a count before names load', () => {
-  assert.equal(typeChipValue(state(), 'search'), null);
-  assert.equal(typeChipValue(state({ratingMin: 7}), 'browse'), 'Movies');
-  assert.equal(typeChipValue(state({type: 'tv'}), 'browse'), 'TV shows');
-  assert.equal(typeChipValue(state({type: 'person'}), 'start'), 'People');
-  assert.equal(genreLabel([], GENRES), null);
-  assert.equal(genreLabel([878], GENRES), 'Science Fiction');
-  assert.equal(genreLabel([878, 18], GENRES), 'Science Fiction, Drama');
-  assert.equal(genreLabel([878], []), '1 genre');
-  assert.equal(genreLabel([878, 18], []), '2 genres');
-  assert.equal(ratingLabel(null), null);
+test('the filter sheets offer v1 choices with v1 labels', () => {
+  assert.deepEqual(QUALITY_OPTIONS.map((option) => option.label), ['480p', '720p', '1080p', '1080p x265', '2160p', '3D']);
+  assert.deepEqual(SORT_OPTIONS.map((option) => option.label), ['Date added', 'Title', 'Year', 'Rating', 'Downloads', 'Likes', 'Seeds', 'Peers']);
+  assert.deepEqual(ORDER_OPTIONS.map((option) => option.label), ['Descending', 'Ascending']);
+  assert.deepEqual(RATING_OPTIONS, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  assert.equal(genreLabel('sci-fi'), 'Sci-Fi');
+  assert.equal(genreLabel(null), null);
+  assert.equal(qualityLabel('1080p.x265'), '1080p x265');
+  assert.equal(qualityLabel(null), null);
   assert.equal(ratingLabel(7), '7+');
-  assert.equal(ratingLabel(7.5), '7.5+');
-});
-
-test('discover params send the region only when services filter the results', () => {
-  assert.equal(discoverParamsFor(state({type: 'tv'}), 'US').region, null);
-  assert.equal(discoverParamsFor(state({ratingMin: 7}), 'US').type, 'movie');
-  const services = withServices(state({type: 'movie'}), [8, 337]);
-  assert.deepEqual([services.providers, services.monetization], [[8, 337], ['stream', 'free', 'ads']]);
-  assert.equal(discoverParamsFor(services, 'IN').region, 'IN');
+  assert.equal(ratingLabel(null), null);
+  assert.equal(sortLabel('download_count'), 'Downloads');
+  assert.equal(orderLabel('asc'), 'Ascending');
 });

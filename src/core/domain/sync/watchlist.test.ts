@@ -4,7 +4,8 @@ import type {ResolvedTitle} from '../api';
 import type {EntryKey, LegacyKey} from '../keys';
 import type {TitleSnapshot, WatchlistState} from '../library';
 import {LIMITS} from '../library';
-import {clamp, decode, empty, encode, liveEntries, merge, normalize, prune} from './watchlist';
+import {utf8Bytes} from './canonical';
+import {clamp, decode, empty, encode, liveEntries, merge, normalize, prune, WATCHLIST_BUDGET_BYTES} from './watchlist';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -28,25 +29,32 @@ test('decode survives absent, malformed and non-object payloads', () => {
 });
 
 test('decode refuses a payload from a newer schema so the section turns read-only', () => {
-  assert.equal(decode('{"entries":{},"removed":{},"v":2}'), null);
+  assert.equal(decode('{"entries":{},"removed":{},"v":3}'), null);
 });
 
-test('decode drops invalid keys, stamps and snapshots and never keeps a full image URL', () => {
+test('a version 1 payload from before the catalog switch reads as empty', () => {
+  assert.deepEqual(decode(JSON.stringify({v: 1, entries: {'imdb:tt0133093': {addedAt: 4, snapshot: {title: 'The Matrix', year: 1999, posterPath: null, slug: ''}}}, removed: {}})), empty());
+  assert.deepEqual(decode('{"entries":{},"removed":{}}'), empty());
+});
+
+test('decode drops invalid keys, stamps and snapshots and keeps only safe image URLs', () => {
   const payload = JSON.stringify({
-    v: 1,
+    v: 2,
     entries: {
       'movie:603': {addedAt: 5, snapshot: {title: 'The Matrix', year: 1999, posterPath: '/f89U3ADr1oiB1s9GkdPOEpXUk5H.jpg', slug: 'the-matrix'}},
       'movie:0': {addedAt: 5, snapshot: {title: 'Zero'}},
       'v1:12': {addedAt: 'soon', snapshot: {title: 'Bad stamp'}},
       'imdb:tt0133093': {addedAt: 4, snapshot: {title: 'Proxy art', posterPath: 'https://img.example.invalid/poster.jpg'}},
+      'movie:38698': {addedAt: 4, snapshot: {title: 'Resurrections', posterPath: 'https://images.filmhost.net/assets/images/movies/x/medium-cover.jpg'}},
       'tv:1399': {addedAt: 3},
     },
     removed: {'movie:7': 9, 'movie:8': 'x'},
   }).replace('"entries":{', '"entries":{"__proto__":{"addedAt":1,"snapshot":{"title":"Hostile"}},');
   const decoded = decode(payload);
   assert.ok(decoded);
-  assert.deepEqual(Object.keys(decoded.entries).sort(), ['imdb:tt0133093', 'movie:603']);
+  assert.deepEqual(Object.keys(decoded.entries).sort(), ['imdb:tt0133093', 'movie:38698', 'movie:603']);
   assert.equal(decoded.entries['imdb:tt0133093']?.snapshot.posterPath, null);
+  assert.equal(decoded.entries['movie:38698']?.snapshot.posterPath, 'https://images.filmhost.net/assets/images/movies/x/medium-cover.jpg');
   assert.deepEqual(decoded.removed, {'movie:7': 9});
   assert.equal(({} as Record<string, unknown>).addedAt, undefined);
 });
@@ -150,4 +158,61 @@ test('normalize rekeys a legacy entry to its resolved title and keeps the earlie
     removed: {},
   });
   assert.deepEqual(normalize(after, new Map([[legacy, resolved]])), after);
+});
+
+function liveShaped(count: number, firstId = 30_000): WatchlistState {
+  const result: WatchlistState = {entries: {}, removed: {}};
+  for (let index = 0; index < count; index += 1) {
+    const year = 1990 + (index % 35);
+    const slug = `a-fairly-typical-feature-film-title-${index}-${year}`;
+    result.entries[`movie:${firstId + index}`] = {
+      addedAt: 1_760_000_000_000 + index * 60_000,
+      snapshot: {
+        title: `A Fairly Typical Feature Film Title ${index}`,
+        year,
+        posterPath: `https://images.filmhost.net/assets/images/movies/${slug.replaceAll('-', '_')}/medium-cover.jpg`,
+        slug,
+      },
+    };
+  }
+  return result;
+}
+
+test('2,000 live-shaped entries fit the 400,000-byte budget by dropping the oldest posters first', () => {
+  const full = liveShaped(LIMITS.watchlist);
+  assert.ok(utf8Bytes(JSON.stringify(full)) > WATCHLIST_BUDGET_BYTES);
+  const payload = encode(full);
+  assert.ok(utf8Bytes(payload) <= WATCHLIST_BUDGET_BYTES, `${utf8Bytes(payload)} bytes`);
+  assert.ok(utf8Bytes(payload) > WATCHLIST_BUDGET_BYTES - 1_000);
+  const decoded = decode(payload);
+  assert.ok(decoded);
+  const ordered = liveEntries(decoded);
+  assert.equal(ordered.length, LIMITS.watchlist);
+  const withPoster = ordered.map((entry) => entry.snapshot.posterPath !== null);
+  const firstDropped = withPoster.indexOf(false);
+  assert.ok(firstDropped > 0);
+  assert.deepEqual(withPoster.slice(firstDropped), withPoster.slice(firstDropped).map(() => false));
+  assert.equal(decoded.entries['movie:31999']?.snapshot.posterPath, full.entries['movie:31999']?.snapshot.posterPath);
+  assert.equal(decoded.entries['movie:30000']?.snapshot.posterPath, null);
+  assert.deepEqual(decoded.entries['movie:30000']?.snapshot.title, full.entries['movie:30000']?.snapshot.title);
+  assert.equal(encode(full), payload);
+});
+
+test('two devices that sync through budget-trimmed payloads converge on the same state', () => {
+  const shared = liveShaped(1_900);
+  const phone: WatchlistState = merge(shared, liveShaped(60, 40_000));
+  const laptop: WatchlistState = merge(shared, {entries: liveShaped(80, 50_000).entries, removed: {'movie:30005': 1_900_000_000_000}});
+  const fromPhone = decode(encode(phone));
+  assert.ok(fromPhone);
+  const laptopAfter = merge(laptop, fromPhone);
+  const fromLaptop = decode(encode(laptopAfter));
+  assert.ok(fromLaptop);
+  const phoneAfter = merge(phone, fromLaptop);
+  assert.equal(encode(phoneAfter), encode(laptopAfter));
+  const again = decode(encode(phoneAfter));
+  assert.ok(again);
+  assert.equal(encode(merge(laptopAfter, again)), encode(laptopAfter));
+  assert.ok(utf8Bytes(encode(phoneAfter)) <= WATCHLIST_BUDGET_BYTES);
+  assert.equal(phoneAfter.entries['movie:30005'], undefined);
+  assert.equal(liveEntries(phoneAfter).length, 1_900 - 1 + 60 + 80);
 });

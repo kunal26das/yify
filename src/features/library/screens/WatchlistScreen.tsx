@@ -148,7 +148,7 @@ export function WatchlistScreen() {
       icon="bookmark"
       title="Your watchlist is empty"
       body="Save movies and shows you want to watch. You'll see where to stream them here."
-      primary={{label: 'Browse popular titles', href: searchHref({type: 'movie', sort: 'popular'})}}
+      primary={{label: 'Browse popular movies', href: searchHref({sort: 'download_count'})}}
     />
   );
 

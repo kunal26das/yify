@@ -1,42 +1,29 @@
 import type {ResolvedTitle} from '@/core/domain/api';
 import type {Cached} from '@/server/http/lastGood';
-import {cached} from '@/server/http/lastGood';
 import type {FetchBudget} from '@/server/http/upstream';
 import {isUpstreamError, UpstreamError} from '@/server/http/upstream';
-import {findMatch} from '@/server/tmdb/find';
-import {LEGACY_TTL, legacyFetch} from './yts/client';
-import {YtsRejectedError, ytsRecord} from './yts/dto';
+import {movieDetails} from '@/server/v2catalog/movies';
+import {imdbTitleId, movieTitle} from '@/server/v2catalog/project';
 
 export const LEGACY_OUTAGE_RETRY_SECONDS = 60;
-
-const IMDB_TITLE = /^tt\d{7,10}$/;
 
 export interface LegacyLookup {
   imdbId: string;
   match: Cached<ResolvedTitle>;
 }
 
-export async function legacyImdbId(v1Id: number, signal: AbortSignal, budget?: FetchBudget): Promise<string | null> {
+export async function legacyMovieLookup(v1Id: number, signal: AbortSignal, budget?: FetchBudget): Promise<LegacyLookup | null> {
   try {
-    const found = await cached(`legacy-imdb:${v1Id}`, LEGACY_TTL.lookup, async (loadSignal) => {
-      const {envelope} = await legacyFetch('movie_details.json', {movie_id: String(v1Id)}, loadSignal, budget);
-      const movie = envelope.data.movie;
-      const code = ytsRecord(movie) ? movie.imdb_code : null;
-      if (typeof code !== 'string' || !IMDB_TITLE.test(code)) throw new UpstreamError('not_found', 200, null);
-      return {value: code, bytes: code.length};
-    }, signal);
-    return found.value;
+    const details = await movieDetails(v1Id, {signal, budget});
+    const title = movieTitle(details.value, []);
+    const imdbId = imdbTitleId(details.value.imdbCode);
+    if (title === null || imdbId === null) return null;
+    const match: ResolvedTitle = {key: title.key, slug: title.slug, title: title.title, year: title.year, posterPath: title.posterPath, imdbId};
+    return {imdbId, match: {value: match, source: details.source}};
   } catch (error) {
     if (signal.aborted) throw error;
-    if (isUpstreamError(error, 'not_found') || error instanceof YtsRejectedError) return null;
+    if (isUpstreamError(error, 'not_found')) return null;
     if (isUpstreamError(error, 'timeout')) throw error;
     throw new UpstreamError('unavailable', isUpstreamError(error) ? error.status : null, LEGACY_OUTAGE_RETRY_SECONDS);
   }
-}
-
-export async function legacyMovieLookup(v1Id: number, signal: AbortSignal, budget?: FetchBudget): Promise<LegacyLookup | null> {
-  const imdbId = await legacyImdbId(v1Id, signal, budget);
-  if (imdbId === null) return null;
-  const match = await findMatch(imdbId, signal, budget);
-  return match === null ? null : {imdbId, match};
 }

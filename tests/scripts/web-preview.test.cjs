@@ -9,15 +9,15 @@ const checker = import('../../scripts/check-web-preview.mjs');
 const SCRIPT = join(__dirname, '../../scripts/check-web-preview.mjs');
 
 const HOME = '<!DOCTYPE html><html><head><title>Yify — find where to watch movies and TV</title></head><body><div id="root"></div></body></html>';
-const TITLE = '<!DOCTYPE html><html><head><title>The Matrix | Yify</title><link rel="canonical" href="https://yify.expo.app/title/movie/603-the-matrix"/></head><body><div id="root"></div><script type="application/ld+json">{"@type":"Movie"}</script></body></html>';
+const TITLE = '<!DOCTYPE html><html><head><title>The Matrix Resurrections | Yify</title><meta name="robots" content="noindex, nofollow"/><link rel="canonical" href="https://yify.expo.app/title/movie/38698-the-matrix-resurrections"/></head><body><div id="root"></div><script type="application/ld+json">{"@type":"Movie"}</script></body></html>';
 
 function serverExport(overrides = {}) {
   return {
-    '/api/v2/health': () => ({type: 'application/json', body: JSON.stringify({v: 2, ok: true, upstream: 'ok', legacy: 'ok', tmdbKey: 'fixtures'})}),
+    '/api/v2/health': () => ({type: 'application/json', body: JSON.stringify({v: 2, ok: true, upstream: 'ok'})}),
     '/': () => ({type: 'text/html; charset=utf-8', body: HOME}),
-    '/title/movie/603-the-matrix': () => ({type: 'text/html', body: TITLE}),
-    '/api/v2/title/movie/603': () => ({type: 'application/json', body: JSON.stringify({v: 2, title: {key: 'movie:603'}})}),
-    '/_expo/loaders/title/movie/603': () => ({type: 'application/json', body: 'null'}),
+    '/title/movie/38698-the-matrix-resurrections': () => ({type: 'text/html', body: TITLE, headers: {'x-robots-tag': 'noindex'}}),
+    '/api/v2/title/movie/38698': () => ({type: 'application/json', body: JSON.stringify({v: 2, title: {key: 'movie:38698'}})}),
+    '/_expo/loaders/title/movie/38698': () => ({type: 'application/json', body: 'null'}),
     ...overrides,
   };
 }
@@ -63,9 +63,10 @@ test('a server export at the origin root passes every preview check', async (t) 
   const server = await serve(t, serverExport());
   const result = await checkWebPreview(server.url);
   assert.equal(result.baseUrl, server.url);
-  assert.equal(result.tmdbKey, 'fixtures');
-  assert.deepEqual(result.checks.map((check) => check.path), ['/api/v2/health', '/', '/title/movie/603-the-matrix', '/api/v2/title/movie/603', '/_expo/loaders/title/movie/603']);
-  assert.ok(server.requests.includes('/api/v2/title/movie/603?region=US'));
+  assert.equal('tmdbKey' in result, false);
+  assert.deepEqual(result.checks.map((check) => check.path), ['/api/v2/health', '/', '/title/movie/38698-the-matrix-resurrections', '/api/v2/title/movie/38698', '/_expo/loaders/title/movie/38698']);
+  assert.ok(server.requests.includes('/api/v2/title/movie/38698'));
+  assert.ok(server.requests.every((path) => !path.includes('region=')));
 });
 
 test('a static server with an SPA fallback fails before any browser navigation', async (t) => {
@@ -83,17 +84,27 @@ test('a static server without API routes reports the missing health route', asyn
 
 test('a client-rendered title page without JSON-LD is not a server export', async (t) => {
   const {checkWebPreview} = await checker;
-  const server = await serve(t, serverExport({'/title/movie/603-the-matrix': () => ({type: 'text/html', body: HOME})}));
+  const server = await serve(t, serverExport({'/title/movie/38698-the-matrix-resurrections': () => ({type: 'text/html', body: HOME})}));
   await assert.rejects(checkWebPreview(server.url), /no JSON-LD or canonical link; serve the server export/);
+});
+
+test('an indexable movie page fails: movie pages are noindex in the meta and the header', async (t) => {
+  const {checkWebPreview} = await checker;
+  const header = await serve(t, serverExport({'/title/movie/38698-the-matrix-resurrections': () => ({type: 'text/html', body: TITLE})}));
+  await assert.rejects(checkWebPreview(header.url), /movie pages must be noindex in the robots meta and the X-Robots-Tag header/);
+  const meta = await serve(t, serverExport({'/title/movie/38698-the-matrix-resurrections': () => ({type: 'text/html', body: TITLE.replace('noindex, nofollow', 'index, follow'), headers: {'x-robots-tag': 'noindex'}})}));
+  await assert.rejects(checkWebPreview(meta.url), /movie pages must be noindex/);
 });
 
 test('health, title data and loader data must keep their v2 shapes', async (t) => {
   const {checkWebPreview} = await checker;
   const legacy = await serve(t, serverExport({'/api/v2/health': () => ({type: 'application/json', body: '{"ok":true}'})}));
-  await assert.rejects(checkWebPreview(legacy.url), /\/api\/v2\/health: expected \{v: 2, ok: true\}/);
-  const title = await serve(t, serverExport({'/api/v2/title/movie/603': () => ({type: 'application/json', body: '{"v":2,"title":{"key":"movie:604"}}'})}));
+  await assert.rejects(checkWebPreview(legacy.url), /\/api\/v2\/health: expected \{v: 2, ok: true, upstream: "ok"\}/);
+  const tmdbEra = await serve(t, serverExport({'/api/v2/health': () => ({type: 'application/json', body: '{"v":2,"ok":true,"tmdbKey":"fixtures"}'})}));
+  await assert.rejects(checkWebPreview(tmdbEra.url), /\/api\/v2\/health: expected \{v: 2, ok: true, upstream: "ok"\}/);
+  const title = await serve(t, serverExport({'/api/v2/title/movie/38698': () => ({type: 'application/json', body: '{"v":2,"title":{"key":"movie:603"}}'})}));
   await assert.rejects(checkWebPreview(title.url), /invalid title response shape/);
-  const loader = await serve(t, serverExport({'/_expo/loaders/title/movie/603': () => ({type: 'application/json', body: '{"title":{}}'})}));
+  const loader = await serve(t, serverExport({'/_expo/loaders/title/movie/38698': () => ({type: 'application/json', body: '{"title":{}}'})}));
   await assert.rejects(checkWebPreview(loader.url), /loader-data requests must answer null/);
   const broken = await serve(t, serverExport({'/api/v2/health': () => ({type: 'application/json', body: '{'})}));
   await assert.rejects(checkWebPreview(broken.url), /\/api\/v2\/health: invalid JSON/);
