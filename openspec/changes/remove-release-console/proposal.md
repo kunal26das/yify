@@ -6,7 +6,7 @@ Google Play publishing has ended, and on 2026-12-22 the owner asked to remove th
 
 ## What Changes
 
-- Install EAS CLI 27.11.0 from `tools/eas-cli`, a standalone manifest outside the Yarn workspaces with its own lockfile, carrying only the console overrides that still match a package under EAS CLI. Point `scripts/eas.sh` and the Hosting deployment at it, port the EAS project archive compatibility test, and add a CI job that installs it frozen, runs that test and checks the locked version through `scripts/eas.sh`.
+- Install EAS CLI 27.11.0 from `tools/eas-cli`, a standalone manifest outside the Yarn workspaces with its own lockfile, carrying only the console overrides that still match a package under EAS CLI. Point `scripts/eas.sh` and the Hosting deployment at it, port the console's EAS dependency compatibility tests, and add a CI job that installs it frozen, runs those tests and checks the locked version through `scripts/eas.sh`.
 - Retarget Dependabot, the clean reinstall, the lockfile automation, the exact-pin checker, the dependency watch and the pin-review record from `release/` to `tools/eas-cli`, with the same merge eligibility.
 - **BREAKING** for maintainers: remove the release console (`release/`, `yarn release`, its CI job and tsconfig exclude), the one-off 1.8.14 OTA workflow and its controller, the production AAB verification workflow with its candidate file and verifier, `scripts/play-upload.sh`, the `submit:android` and `submit:android:play` scripts and the eas.json submit profiles.
 - Update the living docs to say that the web ships by pushing to `main` or with `yarn deploy:hosting:prod`, that there is no store publishing, and when an OTA can reach installed apps.

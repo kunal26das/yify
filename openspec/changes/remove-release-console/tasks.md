@@ -4,14 +4,14 @@
 
 - [x] 1.1 Create `tools/eas-cli` with only `eas-cli` 27.11.0 and the 19 console overrides that match a package under it; its lockfile is `release/yarn.lock` pruned by an offline install, all 449 entries are identical to entries there, a frozen install from scratch leaves it unchanged, and each kept override matches a package in the new tree.
 - [x] 1.2 Point `scripts/eas.sh` and the Hosting deployment at `tools/eas-cli`, keeping the `EXPO_TOKEN` order and the Sentry wrapper; `EXPO_TOKEN=dummy bash scripts/eas.sh --version` reports `eas-cli/27.11.0` and `--help` lists the commands.
-- [x] 1.3 Port the EAS project archive test to `tools/eas-cli/archive.test.mjs`; it passes, with the read-only directory archived as mode 0755.
-- [x] 1.4 Add the "Test locked EAS CLI" CI job (frozen install, archive test, locked version through `scripts/eas.sh`); every workflow parses and the Hosting test asserts the new install directory.
+- [x] 1.3 Port the console's EAS compatibility tests to `tools/eas-cli/*.test.mjs`, adding tests where the console relied on review alone, so every consumer an override moves outside its declared range is exercised or shown to load it only from code this repository does not run; all 31 tests pass, and the archive keeps the read-only directory as mode 0755.
+- [x] 1.4 Add the "Test locked EAS CLI" CI job (frozen install, compatibility tests, locked version through `scripts/eas.sh`); every workflow parses and the Hosting test asserts the new install directory.
 
 ## 2. Dependency automation
 
 - [x] 2.1 Replace Dependabot's `/release` entry with `/tools/eas-cli` (monthly, one minor and patch group, security group); the Dependabot configuration tests pass.
 - [x] 2.2 Retarget the clean reinstall, lockfile automation, refresh, main CI, dependency watch and exact-pin checks to the `eas-cli` scope and `tools/eas-cli/package.json`; their tests pass, including a clean reinstall that removes only the tool's installation and a rejected `release` scope.
-- [x] 2.3 Move the `eas-cli/minimatch` pin review to `tools/eas-cli/package.json` and record the kept and dropped overrides and the uncarried tests in the pin review; the dependency watch tests pass with the real policy.
+- [x] 2.3 Move the `eas-cli/minimatch` pin review to `tools/eas-cli/package.json` and record the kept and dropped overrides and each override's tests in the pin review; the dependency watch tests pass with the real policy.
 
 ## 3. Removal
 

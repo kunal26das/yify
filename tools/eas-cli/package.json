@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "test": "node --test archive.test.mjs"
+    "test": "node --test '*.test.mjs'"
   },
   "dependencies": {
     "eas-cli": "27.11.0"

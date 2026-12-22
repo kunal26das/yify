@@ -66,7 +66,7 @@ Compatibility aliases must also pin their npm target exactly, such as `"babel7":
 
 `expo install`, `yarn add`, and `npm install` all write a caret range by default, and Dependabot PRs may carry one in. **Strip the range immediately after any command that touches `package.json`**, then re-run the install so the lockfile matches. Never leave a range in a commit.
 
-The `resolutions` in `tools/eas-cli/package.json` are security overrides that force a transitive dep above a vulnerable version. They are exact pins like everything else, so **a new CVE floor there is a manual bump** — `yarn install` will no longer drift upward on its own.
+The `resolutions` in `tools/eas-cli/package.json` are security overrides that force a transitive dep above a vulnerable version. They are exact pins like everything else, so **a new CVE floor there is a manual bump** — `yarn install` will no longer drift upward on its own. `yarn --cwd tools/eas-cli test` checks every consumer each override forces, and `docs/dependency-pin-review.md` maps each override to its tests; a new or changed override needs tests for the consumers it forces.
 
 Expect `yarn install` in `tools/eas-cli/` to print `warning Resolution field "x@N" is incompatible with requested version "x@M"` for several of them. That is yarn noting a forced resolution does not satisfy some dependent's declared range — which is the entire point of the override, and is exactly what these pins are for. Yarn only emits this check for exact resolution values, so the warnings appeared when the carets were converted; they are cosmetic and the resolved tree is unchanged. **Do not silence them by reintroducing `^`.**
 

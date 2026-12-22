@@ -163,4 +163,26 @@ The new lockfile is the console lockfile pruned by an offline install. Its 449 e
 
 The watcher's `eas-cli/minimatch` record moves to `tools/eas-cli/package.json` with the same candidates, consumer and reason: EAS CLI 27.11.0 still loads minimatch through `__importDefault` for provisioning-profile validation, and the installed copy under it is 5.1.9.
 
-Only the project archive test moves with it, as `tools/eas-cli/archive.test.mjs`. It runs in the "Test locked EAS CLI" CI job and in Dependabot's clean reinstall of this directory, which both also check that `scripts/eas.sh` runs the locked version. The console's other EAS compatibility tests, for the EAS configuration, submission, credentials, custom-step and build-job schemas, Nano ID names, the diff renderer, Xcode identifiers, provisioning-profile matching, bunyan log rotation and ws frames, ran in its TypeScript harness and are not carried over. A future change to EAS CLI or to one of these overrides needs those consumers reviewed again.
+The console's EAS compatibility tests move with it as plain JavaScript files in `tools/eas-cli`, which call the installed EAS CLI and the packages it loads. `yarn test` there runs every `*.test.mjs` file in the "Test locked EAS CLI" CI job and in Dependabot's clean reinstall of this directory, which both also check that `scripts/eas.sh` runs the locked version. Every consumer that an override moves outside its declared range is exercised by one of them, including the iOS-only paths, or shown to load the overridden package only from code that this repository does not run:
+
+| Override | Consumers moved outside their declared range | Test in `tools/eas-cli` |
+| --- | --- | --- |
+| tar 8.1.9 | EAS CLI | `archive.test.mjs`: project archives |
+| uuid 14.0.3 | EAS CLI, xcode 3.0.1, `@expo/steps`, `@expo/bunyan` and `@expo/rudder-sdk-node` | `archive.test.mjs`, whose archive and metadata names come from EAS CLI's `v4()`; `projects.test.mjs`: Xcode project identifiers; `configuration.test.mjs`: custom-step script names; `logs.test.mjs`: analytics log record and event identifiers |
+| nanoid 6.0.2 | EAS CLI | `credentials.test.mjs`: App Store API key names |
+| node-forge 1.4.5 | EAS CLI | `credentials.test.mjs`: provisioning-profile validation, which also covers the `eas-cli/minimatch` pin |
+| joi 18.3.2 | EAS CLI, `@expo/eas-json`, `@expo/steps` and `@expo/eas-build-job` | `configuration.test.mjs`: the committed profiles and the build-profile, submission, credentials, custom-step and build-job schemas |
+| `**/@expo/eas-json/semver` and `**/eas-cli/semver` 7.8.6 | `@expo/eas-json` and EAS CLI | `configuration.test.mjs`: build-profile tool versions and the committed `cli.version` constraint |
+| diff 9.0.0 | EAS CLI and ts-node | `projects.test.mjs`: fingerprint diff; `commands.test.mjs`: ts-node, under the help plugin's older `@oclif/core`, loads diff only in its REPL |
+| `**/@expo/config-plugins/glob` 14.0.6 | config-plugins 55.0.7, 55.0.12 and 10.1.2 | `projects.test.mjs`: Xcode project, scheme, Info.plist, entitlements and Android activity lookup, with CocoaPods paths ignored |
+| `**/@expo/config/glob` 14.0.6 | `@expo/config` 55.0.10 and 11.0.13 | `projects.test.mjs`: native project detection |
+| `**/sucrase/glob` 14.0.6 | sucrase 3.35.0 | `projects.test.mjs`: only sucrase's command line loads glob, and EAS's fallback for iOS entitlements evaluates a TypeScript app config through sucrase |
+| `**/mv/rimraf/glob` 15.0.5 | rimraf 2.4.5 under bunyan's mv | `logs.test.mjs`: log rotation removes a path literally |
+| ws 8.23.2 | EAS CLI | `logs.test.mjs`: realtime log frames |
+| protobufjs 8.8.1 | Centrifuge 5.7.1 | `logs.test.mjs`: EAS loads Centrifuge's JSON client, and protobufjs is never loaded |
+| `**/@oclif/core/minimatch` 11.0.13 | `@oclif/core` 4.14.0 under EAS CLI and under its autocomplete plugin | `commands.test.mjs`: both copies load EAS's core plugins |
+| ts-deepmerge 8.0.0 | EAS CLI | `commands.test.mjs`: only `eas new` imports it |
+
+yaml 2.9.1, ajv 8.20.0 and `eas-cli/minimatch` 5.1.9 are the exact versions EAS CLI 27.11.0 declares, and the other declared ranges, `^2.9.1` in `@expo/steps` and `^8.0.0` in ajv-formats, admit them, so they move no consumer.
+
+ts-deepmerge 8 exports only a named `merge`, and EAS CLI's one import of it reads a default export, so the app config that `eas new` writes gets no merge function. `eas new` also fails with tar 8, and this repository does not run it. The test fails if any other EAS module imports ts-deepmerge, or if its default export returns.

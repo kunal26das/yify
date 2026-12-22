@@ -181,7 +181,7 @@ jobs:
         run: yarn install --frozen-lockfile --non-interactive
         working-directory: tools/eas-cli
 
-      - name: Test project archives
+      - name: Test EAS CLI dependency compatibility
         run: yarn test
         working-directory: tools/eas-cli
 
@@ -260,7 +260,7 @@ jobs:
           yarn export:web
           node scripts/check-web-export.mjs dist --static
 
-      - name: Test freshly resolved EAS CLI project archives
+      - name: Test freshly resolved EAS CLI dependency compatibility
         if: env.DEPENDENCY_SCOPE == 'eas-cli'
         run: yarn --cwd tools/eas-cli test
 

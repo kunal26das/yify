@@ -7,7 +7,7 @@ Application updates join the first group they match. `expo-sdk` holds Expo and i
 ## Pull request flow
 
 1. Dependabot proposes exact manifest pins and lockfile changes.
-2. Root and EAS CLI updates get a clean reinstall in their own scope. The root job checks types, tests, Expo compatibility and both web exports; the EAS CLI job runs its project archive test and checks that `scripts/eas.sh` runs the installed version.
+2. Root and EAS CLI updates get a clean reinstall in their own scope. The root job checks types, tests, Expo compatibility and both web exports; the EAS CLI job runs its dependency compatibility tests and checks that `scripts/eas.sh` runs the installed version.
 3. A separate `workflow_run` workflow, defined on `main`, verifies the original signed Dependabot commit and the successful reinstall, then commits the regenerated lockfile if it changed. It can write only `yarn.lock` for the application or `tools/eas-cli/yarn.lock` for EAS CLI. Artifact provenance, source commit, workflow attempt and the current branch head must all match.
 4. The trusted workflow approves the actual `pull_request` CI run for the verified lockfile commit using a separate GitHub App. These checks appear on the PR and satisfy branch protection. For eligible EAS CLI and application updates, the publisher waits up to 15 minutes for that exact run, then verifies its completed attempt and current PR head before applying the merge rule. Live verification found that approved bot runs did not trigger a second maintenance workflow, so merge completion does not depend on that event. Manually dispatched test workflows do not satisfy GitHub's PR requirements and cannot authorize an automatic merge. EAS CLI patch, minor and major updates qualify for automatic merging after all required checks pass. Application updates qualify only under the reviewed JavaScript policy below; other application and GitHub Actions updates require review. A major version label alone does not block a tested EAS CLI update. Manual fixes keep ordinary CI running but disable automatic lockfile writes and merges.
 
@@ -63,7 +63,7 @@ the Worklets transform and ESLint parser. The application already uses Babel 8 a
 the older tooling copies are required by upstream APIs. These proposals need coordinated
 compatibility work, not another workflow approval or a merge that bypasses failed checks.
 
-React Native, Worklets and compiler major updates can require coordinated changes across native builds, server rendering and test tooling. Their integration includes guarded compatibility patches and a new native runtime; passing a dependency-only check cannot replace those release checks. EAS CLI updates remain independently checked by a frozen Node 24 install, the project archive test and the installed version, together with the application checks.
+React Native, Worklets and compiler major updates can require coordinated changes across native builds, server rendering and test tooling. Their integration includes guarded compatibility patches and a new native runtime; passing a dependency-only check cannot replace those release checks. EAS CLI updates remain independently checked by a frozen Node 24 install, the dependency compatibility tests in `tools/eas-cli` and the installed version, together with the application checks.
 
 ## Activation
 
