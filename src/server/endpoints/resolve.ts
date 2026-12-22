@@ -1,33 +1,31 @@
-import type {ResolveRequest, ResolveResponse, V1Candidate} from '@/core/domain/api';
+import type {ResolvedTitle, ResolveRequest, ResolveResponse, V1Candidate} from '@/core/domain/api';
+import {DEFAULT_CATALOG_QUERY} from '@/core/domain/catalog';
 import {fixturesEnabled} from '@/server/env';
-import {fixtureFind, fixtureLegacyMovie} from '@/server/fixtures/mappings';
+import {fixtureLegacyMovie, fixtureSearch} from '@/server/fixtures/catalog';
 import type {CachedSource} from '@/server/http/lastGood';
 import {combineSources} from '@/server/http/lastGood';
-import {resolveRequest, queryParams} from '@/server/http/params';
-import {createGate, runPool, startCutoff} from '@/server/http/pool';
+import {queryParams, resolveRequest} from '@/server/http/params';
+import {runPool, startCutoff} from '@/server/http/pool';
 import {KB, withApi} from '@/server/http/respond';
 import type {FetchBudget} from '@/server/http/upstream';
 import {hasBudget} from '@/server/http/upstream';
 import {legacyMovieLookup} from '@/server/legacy/lookup';
-import {findMatch} from '@/server/tmdb/find';
-import {searchTerm, uniqueTitleMatch} from '@/server/tmdb/match';
-import {resolvedTitle} from '@/server/tmdb/project';
-import {searchList} from '@/server/tmdb/requests';
+import {loadCatalogSearch} from '@/server/v2catalog/movies';
 
 export const RESOLVE_CUTOFF_MS = 20_000;
-export const RESOLVE_TMDB_CONCURRENCY = 6;
-export const RESOLVE_LEGACY_CONCURRENCY = 4;
+export const RESOLVE_CONCURRENCY = 4;
 export const RESOLVE_IDS_PER_TOKEN = 10;
 
-type TmdbItem = {kind: 'imdb'; id: string} | {kind: 'title'; candidate: V1Candidate & {title: string; year: number}};
+type ResolveItem = {kind: 'imdb'; id: string} | {kind: 'v1'; candidate: V1Candidate};
 
 export interface Resolved {
   body: ResolveResponse;
   source: CachedSource;
 }
 
-function titled(candidate: V1Candidate): candidate is V1Candidate & {title: string; year: number} {
-  return candidate.title !== null && candidate.title.trim() !== '' && candidate.year !== null;
+function imdbMatch(imdbId: string, results: readonly {key: ResolvedTitle['key']; slug: string; title: string; year: number | null; posterPath: string | null}[]): ResolvedTitle | null {
+  const first = results.length === 1 ? results[0] : undefined;
+  return first === undefined ? null : {key: first.key, slug: first.slug, title: first.title, year: first.year, posterPath: first.posterPath, imdbId};
 }
 
 export async function resolveIds(request: ResolveRequest, signal: AbortSignal, budget?: FetchBudget): Promise<Resolved> {
@@ -37,45 +35,25 @@ export async function resolveIds(request: ResolveRequest, signal: AbortSignal, b
   const doneV1 = new Set<number>();
   const cutoff = startCutoff(RESOLVE_CUTOFF_MS);
   const stop = () => cutoff.signal.aborted || signal.aborted || !hasBudget(budget);
-  const settleV1 = (id: number, value: ResolveResponse['v1'][string]) => {
-    if (cutoff.signal.aborted) return;
-    body.v1[String(id)] = value;
-    doneV1.add(id);
-  };
-  const legacyGate = createGate(RESOLVE_LEGACY_CONCURRENCY);
-  const legacy = async (candidate: V1Candidate) => {
-    await legacyGate(async () => {
-      if (stop()) return;
-      const found = await legacyMovieLookup(candidate.id, signal, budget);
-      if (found !== null) sources.push(found.match.source);
-      settleV1(candidate.id, found === null ? null : found.match.value);
-    });
-  };
-  const unmatched: V1Candidate[] = [];
-  const tmdbItems: TmdbItem[] = [
-    ...request.imdb.map((id): TmdbItem => ({kind: 'imdb', id})),
-    ...request.v1.filter(titled).map((candidate): TmdbItem => ({kind: 'title', candidate})),
+  const items: ResolveItem[] = [
+    ...request.imdb.map((id): ResolveItem => ({kind: 'imdb', id})),
+    ...request.v1.map((candidate): ResolveItem => ({kind: 'v1', candidate})),
   ];
-  const tmdbPhase = runPool(tmdbItems, {limit: RESOLVE_TMDB_CONCURRENCY, stop}, async (item) => {
+  const work = runPool(items, {limit: RESOLVE_CONCURRENCY, stop}, async (item) => {
     if (item.kind === 'imdb') {
-      const match = await findMatch(item.id, signal, budget);
+      const found = await loadCatalogSearch(item.id, DEFAULT_CATALOG_QUERY, {signal, budget});
       if (cutoff.signal.aborted) return;
-      if (match !== null) sources.push(match.source);
-      body.imdb[item.id] = match === null ? null : match.value;
+      sources.push(found.source);
+      body.imdb[item.id] = imdbMatch(item.id, found.body.results);
       doneImdb.add(item.id);
       return;
     }
-    const results = await searchList('movie', searchTerm(item.candidate.title), 1)(signal, budget);
-    sources.push(results.source);
-    const match = uniqueTitleMatch(results.value.results, item.candidate.title, item.candidate.year);
-    if (match === null) unmatched.push(item.candidate);
-    else settleV1(item.candidate.id, resolvedTitle(match, null));
+    const found = await legacyMovieLookup(item.candidate.id, signal, budget);
+    if (cutoff.signal.aborted) return;
+    if (found !== null) sources.push(found.match.source);
+    body.v1[String(item.candidate.id)] = found === null ? null : found.match.value;
+    doneV1.add(item.candidate.id);
   });
-  const untitled = request.v1.filter((candidate) => !titled(candidate));
-  const work = Promise.all([
-    tmdbPhase.then(() => runPool(unmatched, {limit: RESOLVE_LEGACY_CONCURRENCY, stop}, legacy)),
-    runPool(untitled, {limit: RESOLVE_LEGACY_CONCURRENCY, stop}, legacy),
-  ]);
   try {
     await Promise.race([work, cutoff.reached]);
   } finally {
@@ -90,10 +68,8 @@ export async function resolveIds(request: ResolveRequest, signal: AbortSignal, b
 
 function fixtureResolve(request: ResolveRequest): ResolveResponse {
   const body: ResolveResponse = {v: 2, imdb: {}, v1: {}, failed: {imdb: [], v1: []}};
-  for (const id of request.imdb) body.imdb[id] = fixtureFind(id)?.match ?? null;
-  for (const candidate of request.v1) {
-    body.v1[String(candidate.id)] = fixtureLegacyMovie(candidate.id)?.match ?? null;
-  }
+  for (const id of request.imdb) body.imdb[id] = imdbMatch(id, fixtureSearch(id, DEFAULT_CATALOG_QUERY).results);
+  for (const candidate of request.v1) body.v1[String(candidate.id)] = fixtureLegacyMovie(candidate.id)?.match ?? null;
   return body;
 }
 

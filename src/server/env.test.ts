@@ -11,8 +11,6 @@ import {
   subscriberRevenueCatApiKey,
   subscriberRevenueCatProductIds,
   tmdbApiBaseUrl,
-  tmdbApiKey,
-  tmdbKeySource,
 } from './env';
 import {getServerState} from './http/state';
 
@@ -21,29 +19,40 @@ test('server state lives once on globalThis', () => {
   assert.equal(Reflect.get(globalThis, '__yifyServer'), getServerState());
 });
 
-test('the environment has safe defaults and no committed TMDB credential', () => {
+test('the environment has safe defaults and reads no TMDB credential', () => {
   const saved = {...process.env};
   try {
     delete process.env.YIFY_API_FIXTURES;
-    delete process.env.TMDB_API_KEY;
     delete process.env.TMDB_API_BASE_URL;
     delete process.env.FIREBASE_AUTH_HOST;
     delete process.env.YIFY_LEGACY_API_BASE_URL;
     assert.equal(fixturesEnabled(), false);
-    assert.equal(tmdbApiKey(), null);
-    assert.equal(tmdbKeySource(), null);
     assert.equal(tmdbApiBaseUrl(), 'https://api.themoviedb.org/3');
     assert.equal(firebaseAuthHost(), 'yify-2da67.firebaseapp.com');
     assert.equal(legacyApiBaseOverride(), null);
-    process.env.TMDB_API_KEY = 'x';
     process.env.TMDB_API_BASE_URL = 'http://localhost:9999/3/';
-    assert.equal(tmdbKeySource(), 'env');
     assert.equal(tmdbApiBaseUrl(), 'http://localhost:9999/3');
     process.env.YIFY_API_FIXTURES = '1';
-    assert.equal(tmdbKeySource(), 'fixtures');
+    assert.equal(fixturesEnabled(), true);
   } finally {
     process.env = saved;
   }
+});
+
+test('no server module reads a TMDB key from the environment', async () => {
+  const {readFileSync, readdirSync, statSync} = await import('node:fs');
+  const {join} = await import('node:path');
+  const root = new URL('./', import.meta.url).pathname;
+  const sources: string[] = [];
+  const walk = (directory: string) => {
+    for (const name of readdirSync(directory)) {
+      const path = join(directory, name);
+      if (statSync(path).isDirectory()) walk(path);
+      else if (/\.ts$/.test(name) && !/\.test\.ts$/.test(name)) sources.push(path);
+    }
+  };
+  walk(root);
+  for (const path of sources) assert.doesNotMatch(readFileSync(path, 'utf8'), /TMDB_API_KEY|TMDB_KEY\b/, path);
 });
 
 test('the legacy upstream override accepts loopback origins only', () => {

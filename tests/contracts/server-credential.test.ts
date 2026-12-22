@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readdirSync, readFileSync} from 'node:fs';
+import {existsSync, readdirSync, readFileSync, statSync} from 'node:fs';
 import {join} from 'node:path';
 import {afterEach, beforeEach, test} from 'node:test';
 import {fileURLToPath, pathToFileURL} from 'node:url';
@@ -10,11 +10,12 @@ import {legacyRedirect} from '@/server/middleware/legacyRedirects';
 import {resetServerState} from '@/server/testing/fetchStub';
 import {caseRequest, ROUTE_CASES} from '@/server/testing/routeCases';
 import type {Override, Upstreams} from '@/server/testing/upstreams';
-import {stubUpstreams, TEST_CREDENTIAL} from '@/server/testing/upstreams';
+import {stubUpstreams} from '@/server/testing/upstreams';
+import {TMDB_PUBLIC_KEY} from '@/server/tmdb/key';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const ORIGIN = 'https://yify.expo.app';
-const TOKEN = `eyJ${TEST_CREDENTIAL}`;
+const ENVIRONMENT_SENTINEL = 'p1-sentinel-environment-credential';
 const FIXTURE_DIRS = ['src/server/tmdb/fixtures', 'src/server/legacy/yts/fixtures', 'src/server/fixtures/v2', 'src/server/sources/fixtures'];
 const CONSOLE_METHODS = ['log', 'info', 'warn', 'error', 'debug'] as const;
 
@@ -48,6 +49,7 @@ afterEach(() => {
   upstreams = null;
   restoreConsole();
   resetServerState();
+  delete process.env.TMDB_API_KEY;
 });
 
 function upstream(tmdb: Override = () => null): void {
@@ -71,8 +73,8 @@ async function exerciseEverything(): Promise<void> {
     const module = await import(pathToFileURL(join(ROOT, 'app/api/v2', routeCase.adapter)).href) as Record<string, Handler>;
     await record(await module[routeCase.method](caseRequest(ORIGIN, routeCase, {'X-Forwarded-Host': 'yify.expo.app', 'eas-colo': 'BOM'}), {...routeCase.params}));
   }
-  await record(await handleCatalogRequest(new Request(`${ORIGIN}/api/catalog/movie?id=8462&v=2`), 'movie'));
-  for (const path of ['/movie/8462', '/show/944947']) {
+  await record(await handleCatalogRequest(new Request(`${ORIGIN}/api/catalog/movie?id=38698&v=2`), 'movie'));
+  for (const path of ['/movie/38698', '/show/0944947']) {
     const response = await legacyRedirect(new Request(`${ORIGIN}${path}`));
     if (response !== undefined) await record(response);
   }
@@ -92,23 +94,26 @@ function assertNowhere(secret: string, label: string): void {
   }
 }
 
-test('a healthy run never puts the API key in a response, header, log line, cache key or cache value', async () => {
+test('a healthy run sends the public TMDB key only to TMDB and never puts it in a response, header, log line, cache key or cache value', async () => {
   upstream();
   await exerciseEverything();
-  assert.ok(upstreams !== null && upstreams.urls.some((url) => url.includes(`api_key=${TEST_CREDENTIAL}`)), 'the key must reach TMDB');
+  const tmdb = upstreams?.urls.filter((url) => new URL(url).hostname === 'api.themoviedb.org') ?? [];
+  assert.ok(tmdb.length > 0 && tmdb.every((url) => new URL(url).searchParams.get('api_key') === TMDB_PUBLIC_KEY), 'the key must reach TMDB');
+  assert.deepEqual(upstreams?.urls.filter((url) => new URL(url).hostname !== 'api.themoviedb.org' && url.includes(TMDB_PUBLIC_KEY)), []);
   assert.ok(observed.texts.length > ROUTE_CASES.length * 3);
   assert.ok(getServerState().cache.size > 20);
-  assertNowhere(TEST_CREDENTIAL, 'api_key');
+  assertNowhere(TMDB_PUBLIC_KEY, 'api_key');
 });
 
-test('a v4 token travels only in the Authorization header and leaks nowhere either', async () => {
+test('a TMDB key in the environment is ignored: it is never sent and leaks nowhere', async () => {
   upstream();
-  process.env.TMDB_API_KEY = TOKEN;
+  process.env.TMDB_API_KEY = ENVIRONMENT_SENTINEL;
   await exerciseEverything();
   const tmdb = upstreams?.requests.filter((request) => new URL(request.url).hostname === 'api.themoviedb.org') ?? [];
   assert.ok(tmdb.length > 0);
-  assert.ok(tmdb.every((request) => request.headers.get('authorization') === `Bearer ${TOKEN}` && !request.url.includes(TEST_CREDENTIAL)));
-  assertNowhere(TEST_CREDENTIAL, 'bearer');
+  assert.ok(tmdb.every((request) => request.headers.get('authorization') === null && !request.url.includes(ENVIRONMENT_SENTINEL)));
+  assertNowhere(ENVIRONMENT_SENTINEL, 'environment');
+  assertNowhere(TMDB_PUBLIC_KEY, 'environment run');
 });
 
 test('upstream errors that echo the request URL never carry it into responses, logs, Sentry or the cache', async () => {
@@ -124,8 +129,8 @@ test('upstream errors that echo the request URL never carry it into responses, l
     upstream(mode);
     observed.statuses = [];
     await exerciseEverything();
-    assert.ok(observed.statuses.filter((status) => status >= 500).length >= 10, `failure mode ${index} must fail the TMDB routes`);
-    assertNowhere(TEST_CREDENTIAL, 'failure');
+    assert.ok(observed.statuses.filter((status) => status >= 500).length >= 5, `failure mode ${index} must fail the TMDB routes`);
+    assertNowhere(TMDB_PUBLIC_KEY, 'failure');
     upstreams?.restore();
     upstreams = null;
     resetServerState();
@@ -143,4 +148,18 @@ test('the recorded and synthetic fixtures carry no credential, key parameter or 
       }
     }
   }
+});
+
+test('the public TMDB key is written only under src/server/tmdb/', () => {
+  const walk = (directory: string): string[] => (existsSync(join(ROOT, directory)) ? readdirSync(join(ROOT, directory)).flatMap((name) => {
+    const path = `${directory}/${name}`;
+    if (name === 'node_modules' || name.startsWith('.')) return [];
+    return statSync(join(ROOT, path)).isDirectory() ? walk(path) : [path];
+  }) : []);
+  const files = ['app', 'src', 'scripts', 'config', 'tests', 'plugins', 'desktop', 'docs', 'public', 'crashreporting', 'tooling'].flatMap(walk)
+    .filter((path) => /\.(?:ts|tsx|js|cjs|mjs|json|md|html|txt|yml|yaml)$/.test(path));
+  assert.ok(files.length > 500);
+  const holders = files.filter((path) => readFileSync(join(ROOT, path), 'utf8').includes(TMDB_PUBLIC_KEY));
+  assert.deepEqual(holders.filter((path) => !path.startsWith('src/server/tmdb/')), []);
+  assert.ok(holders.includes('src/server/tmdb/key.ts'));
 });

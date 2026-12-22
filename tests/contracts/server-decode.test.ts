@@ -4,26 +4,28 @@ import {after, before, test} from 'node:test';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {
   decodeAvailabilityResponse,
-  decodeDiscoverResponse,
+  decodeCatalogHomeResponse,
+  decodeCatalogListResponse,
+  decodeCatalogSearchResponse,
   decodeFindResponse,
-  decodeGenresResponse,
   decodeGeoResponse,
   decodeHealthResponse,
-  decodeHomeResponse,
   decodeLegacyMovieResponse,
-  decodePersonResponse,
+  decodeMovieReleasesResponse,
+  decodeMovieTitleResponse,
   decodeProvidersResponse,
   decodeRegionsResponse,
   decodeResolveResponse,
-  decodeSearchResponse,
-  decodeSeasonResponse,
-  decodeTitleResponse,
+  decodeShowResponse,
+  decodeShowSeasonResponse,
+  decodeShowsResponse,
 } from '@/core/api/decode';
 import {CACHE_POLICIES} from '@/server/http/cachePolicy';
-import {resetServerState} from '@/server/testing/fetchStub';
 import type {RouteCase, RouteResponse} from '@/server/testing/routeCases';
 import {caseRequest, ROUTE_CASES} from '@/server/testing/routeCases';
-import {TEST_CREDENTIAL} from '@/server/testing/upstreams';
+import type {Upstreams} from '@/server/testing/upstreams';
+import {stubUpstreams} from '@/server/testing/upstreams';
+import {TMDB_PUBLIC_KEY} from '@/server/tmdb/key';
 import {
   fixtureKey,
   loadFixtureIndex,
@@ -35,16 +37,23 @@ import {
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const ORIGIN = 'https://yify.expo.app';
-const UNREACHABLE_BY_ROUTES = new Set(['/person/popular?language=en-US&page=1']);
+const UNREACHABLE_BY_ROUTES = new Set([
+  '/find/tt2224026?external_source=imdb_id&language=en-US',
+  '/find/tt4154756?external_source=imdb_id&language=en-US',
+  '/movie/299536/watch/providers?language=en-US',
+  '/movie/603/watch/providers?language=en-US',
+]);
+const UNRECORDED_BY_DESIGN = new Set(['/find/tt10838180?external_source=imdb_id&language=en-US']);
 
 const DECODERS: Readonly<Record<RouteResponse, (body: unknown) => unknown>> = {
-  'home': decodeHomeResponse,
-  'discover': decodeDiscoverResponse,
-  'search': decodeSearchResponse,
-  'title': decodeTitleResponse,
-  'season': decodeSeasonResponse,
-  'person': decodePersonResponse,
-  'genres': decodeGenresResponse,
+  'home': decodeCatalogHomeResponse,
+  'list': decodeCatalogListResponse,
+  'search': decodeCatalogSearchResponse,
+  'title': decodeMovieTitleResponse,
+  'releases': decodeMovieReleasesResponse,
+  'show': decodeShowResponse,
+  'season': decodeShowSeasonResponse,
+  'shows': decodeShowsResponse,
   'regions': decodeRegionsResponse,
   'providers': decodeProvidersResponse,
   'availability': decodeAvailabilityResponse,
@@ -57,12 +66,13 @@ const DECODERS: Readonly<Record<RouteResponse, (body: unknown) => unknown>> = {
 
 const POLICIES: Readonly<Record<RouteResponse, string>> = {
   'home': CACHE_POLICIES.list,
-  'discover': CACHE_POLICIES.list,
+  'list': CACHE_POLICIES.list,
   'search': CACHE_POLICIES.search,
   'title': CACHE_POLICIES.detail,
+  'releases': CACHE_POLICIES.detail,
+  'show': CACHE_POLICIES.detail,
   'season': CACHE_POLICIES.detail,
-  'person': CACHE_POLICIES.person,
-  'genres': CACHE_POLICIES.reference,
+  'shows': CACHE_POLICIES.list,
   'regions': CACHE_POLICIES.reference,
   'providers': CACHE_POLICIES.reference,
   'availability': CACHE_POLICIES.availability,
@@ -75,29 +85,15 @@ const POLICIES: Readonly<Record<RouteResponse, string>> = {
 
 type Handler = (request: Request, params: Record<string, string>) => Response | Promise<Response>;
 
-const realFetch = globalThis.fetch;
 const seen: string[] = [];
-let server: {origin: string; baseUrl: string; legacyBaseUrl: string; close: () => Promise<void>};
+let upstreams: Upstreams;
 
-before(async () => {
-  server = await startFixtureServer({port: 0});
-  resetServerState();
-  process.env.TMDB_API_BASE_URL = server.baseUrl;
-  process.env.TMDB_API_KEY = TEST_CREDENTIAL;
-  process.env.YIFY_LEGACY_API_BASE_URL = server.legacyBaseUrl;
-  delete process.env.YIFY_API_FIXTURES;
-  globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(input, init);
-    seen.push(request.url);
-    return realFetch(request);
-  };
+before(() => {
+  upstreams = stubUpstreams();
 });
 
-after(async () => {
-  globalThis.fetch = realFetch;
-  for (const name of ['TMDB_API_BASE_URL', 'TMDB_API_KEY', 'YIFY_LEGACY_API_BASE_URL']) delete process.env[name];
-  resetServerState();
-  await server.close();
+after(() => {
+  upstreams.restore();
 });
 
 async function call(routeCase: RouteCase): Promise<Response> {
@@ -105,30 +101,33 @@ async function call(routeCase: RouteCase): Promise<Response> {
   return module[routeCase.method](caseRequest(ORIGIN, routeCase), {...routeCase.params});
 }
 
-test('the fixture server answers recorded keys in any order, 401 without a credential and the TMDB 404 body otherwise', async () => {
-  const configuration = await realFetch(`${server.baseUrl}/configuration?api_key=x&language=en-US`);
-  assert.equal(configuration.status, 200);
-  assert.ok(Array.isArray((await configuration.json() as {images: {poster_sizes: unknown[]}}).images.poster_sizes));
-  const bearer = await realFetch(`${server.baseUrl}/genre/movie/list?language=en`, {headers: {Authorization: 'Bearer token'}});
-  assert.equal(bearer.status, 200);
-  const head = await realFetch(`${server.baseUrl}/genre/tv/list?language=en&api_key=x`, {method: 'HEAD'});
-  assert.equal(head.status, 200);
-  assert.equal(await head.text(), '');
-  const anonymous = await realFetch(`${server.baseUrl}/configuration?language=en-US`);
-  assert.equal(anonymous.status, 401);
-  assert.deepEqual(await anonymous.json(), UNAUTHORIZED_BODY);
-  const unknown = await realFetch(`${server.baseUrl}/movie/1?language=en-US&api_key=x`);
-  assert.equal(unknown.status, 404);
-  assert.deepEqual(await unknown.json(), NOT_FOUND_BODY);
-  assert.equal(fixtureKey(`${server.baseUrl}/discover/movie?watch_region=US&primary_release_date.lte=2026-12-15&api_key=x`, '2026-12-15'),
-    '/discover/movie?primary_release_date.lte=TODAY&watch_region=US');
-  const missing = await realFetch(`${server.legacyBaseUrl}/movie_details.json?movie_id=77`);
-  assert.equal((await missing.json() as {data: {movie: {id: number}}}).data.movie.id, 0);
-  const list = await realFetch(`${server.legacyBaseUrl}/list_movies.json?limit=1`);
-  assert.equal((await list.json() as {status: string}).status, 'ok');
+test('the TMDB fixture server answers recorded keys in any order, 401 without a credential and the TMDB 404 body otherwise', async () => {
+  upstreams.restore();
+  const server = await startFixtureServer({port: 0});
+  try {
+    const regions = await fetch(`${server.baseUrl}/watch/providers/regions?api_key=x&language=en-US`);
+    assert.equal(regions.status, 200);
+    assert.ok(Array.isArray((await regions.json() as {results: unknown[]}).results));
+    const bearer = await fetch(`${server.baseUrl}/find/tt0133093?language=en-US&external_source=imdb_id`, {headers: {Authorization: 'Bearer token'}});
+    assert.equal(bearer.status, 200);
+    const head = await fetch(`${server.baseUrl}/tv/1399/watch/providers?language=en-US&api_key=x`, {method: 'HEAD'});
+    assert.equal(head.status, 200);
+    assert.equal(await head.text(), '');
+    const anonymous = await fetch(`${server.baseUrl}/watch/providers/regions?language=en-US`);
+    assert.equal(anonymous.status, 401);
+    assert.deepEqual(await anonymous.json(), UNAUTHORIZED_BODY);
+    const unknown = await fetch(`${server.baseUrl}/find/tt10838180?external_source=imdb_id&language=en-US&api_key=x`);
+    assert.equal(unknown.status, 404);
+    assert.deepEqual(await unknown.json(), NOT_FOUND_BODY);
+    assert.equal(fixtureKey(`${server.baseUrl}/watch/providers/movie?watch_region=US&language=en-US&api_key=x`, '2026-12-22'),
+      '/watch/providers/movie?language=en-US&watch_region=US');
+  } finally {
+    await server.close();
+    upstreams = stubUpstreams();
+  }
 });
 
-test('every v2 route answers from the recorded TMDB responses and decodes on the client without losing anything', async () => {
+test('every v2 route answers from the recorded catalog and TMDB responses and decodes on the client without losing anything', async () => {
   for (const routeCase of ROUTE_CASES) {
     const response = await call(routeCase);
     const body: unknown = await response.json();
@@ -138,40 +137,54 @@ test('every v2 route answers from the recorded TMDB responses and decodes on the
     assert.notEqual(response.headers.get('x-yify-source'), 'fixture', routeCase.name);
     assert.deepStrictEqual(DECODERS[routeCase.response](body), body, `${routeCase.name} lost data while decoding`);
   }
+  seen.push(...upstreams.urls);
 });
 
 test('the decoded responses carry the recorded data the client screens need', async () => {
   const bodies = new Map<string, any>();
   for (const routeCase of ROUTE_CASES) bodies.set(routeCase.name, await (await call(routeCase)).json());
-  const home = bodies.get('home US');
-  assert.ok(home.hero.length >= 1);
-  assert.ok(home.rails.length >= 5);
-  assert.ok(home.rails.every((rail: {items: unknown[]}) => rail.items.length >= 8));
-  assert.equal(bodies.get('title movie 603').title.key, 'movie:603');
-  assert.equal(bodies.get('title movie 603').title.slug, 'the-matrix');
-  assert.equal(bodies.get('title tv 1399').title.key, 'tv:1399');
-  assert.equal(bodies.get('season').season.episodes.length, 10);
-  assert.equal(bodies.get('person').person.key, 'person:6384');
-  assert.equal(bodies.get('find movie').match.key, 'movie:603');
-  assert.equal(bodies.get('find tv').match.key, 'tv:1399');
-  assert.equal(bodies.get('legacy movie').match.key, 'movie:299536');
+  const home = bodies.get('home');
+  assert.equal(home.hero.length, 4);
+  assert.deepEqual(home.rails.map((rail: {id: string}) => rail.id), ['just-added', 'latest-episodes', 'top-10', 'uhd', 'top-rated', 'loved']);
+  assert.equal(bodies.get('browse default').results.length, 6);
+  assert.equal(bodies.get('browse filtered').page, 2);
+  assert.ok(bodies.get('search text').results.some((item: {key: string}) => item.key === 'movie:38698'));
+  assert.deepEqual(bodies.get('search imdb').results.map((item: {key: string}) => item.key), ['movie:38698']);
+  assert.equal(bodies.get('title movie 38698').title.key, 'movie:38698');
+  assert.equal(bodies.get('title movie 38698').title.slug, 'the-matrix-resurrections');
+  assert.ok(bodies.get('releases movie 38698').releases.length > 0);
+  assert.deepEqual(bodies.get('title tv 910001').show.seasons.map((season: {season: number}) => season.season), [2, 1, 0]);
+  assert.equal(bodies.get('season 2').episodes.length, 2);
+  assert.equal(bodies.get('season 0').episodes.length, 1);
+  assert.ok(bodies.get('shows').results.some((item: {key: string}) => item.key === 'tv:910001'));
+  assert.equal(bodies.get('find movie').artwork.type, 'movie');
+  assert.equal(bodies.get('find tv').artwork.type, 'tv');
+  assert.equal(bodies.get('legacy movie').match.key, 'movie:38698');
+  assert.equal(bodies.get('legacy movie').path, '/title/movie/38698-the-matrix-resurrections');
   const resolve = bodies.get('resolve');
-  assert.deepEqual(Object.keys(resolve.imdb).sort(), ['tt0133093', 'tt0944947']);
-  assert.equal(resolve.v1['8462'].key, 'movie:299536');
-  assert.equal(resolve.v1['5523'].key, 'movie:228161');
-  assert.equal(resolve.v1['7'], null);
+  assert.equal(resolve.imdb.tt10838180.key, 'movie:38698');
+  assert.equal(resolve.v1['38698'].key, 'movie:38698');
+  assert.equal(resolve.v1['999999'], null);
   assert.deepEqual(resolve.failed, {imdb: [], v1: []});
-  for (const region of ['US', 'IN']) assert.deepEqual(bodies.get(`availability ${region}`).failed, []);
-  assert.deepEqual(bodies.get('health'), {v: 2, ok: true, upstream: 'ok', legacy: 'ok', tmdbKey: 'env'});
+  for (const region of ['US', 'IN']) {
+    const availability = bodies.get(`availability ${region}`);
+    assert.deepEqual(availability.failed, []);
+    assert.equal(availability.items['movie:38698'], null);
+    assert.equal(availability.items['tv:944947'].region, region);
+  }
+  assert.deepEqual(bodies.get('health'), {v: 2, ok: true, upstream: 'ok'});
   assert.deepEqual(bodies.get('geo'), {v: 2, country: 'IN'});
 });
 
-test('the routes reach every recorded TMDB response except the sitemap-only popular people page', () => {
+test('the routes reach every recorded TMDB response except the ones only the unit tests and the fixture generator use', () => {
   const {entries} = loadFixtureIndex();
   const today = utcToday();
-  const tmdb = new URL(server.baseUrl).pathname;
-  const used = new Set(seen.filter((url) => new URL(url).pathname.startsWith(`${tmdb}/`)).map((url) => fixtureKey(url, today)));
-  const unused = [...entries.keys()].filter((key) => !used.has(key));
-  assert.deepEqual(unused, [...UNREACHABLE_BY_ROUTES]);
-  assert.deepEqual([...used].filter((key) => !entries.has(key)), []);
+  const tmdb = seen.filter((url) => new URL(url).hostname === 'api.themoviedb.org');
+  assert.ok(tmdb.length > 0);
+  assert.ok(tmdb.every((url) => new URL(url).searchParams.get('api_key') === TMDB_PUBLIC_KEY));
+  const used = new Set(tmdb.map((url) => fixtureKey(url, today)));
+  assert.deepEqual([...entries.keys()].filter((key) => !used.has(key)).sort(), [...UNREACHABLE_BY_ROUTES].sort());
+  assert.deepEqual([...used].filter((key) => !entries.has(key)), [...UNRECORDED_BY_DESIGN]);
+  assert.deepEqual([...new Set(tmdb.map((url) => new URL(url).pathname.replace(/^\/3\//, '/').replace(/\/(?:tt)?\d+/g, '/:id')))].sort(),
+    ['/find/:id', '/tv/:id/watch/providers', '/watch/providers/movie', '/watch/providers/regions', '/watch/providers/tv']);
 });

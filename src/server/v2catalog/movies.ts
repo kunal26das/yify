@@ -45,6 +45,11 @@ export function movieListKey(params: ListMoviesParams): string {
   return `catalog:movies?${search.toString()}`;
 }
 
+export function listQueryKey(query: CatalogQuery, term: string | null = null): string {
+  const key = movieListKey(listParams(query, term));
+  return key.slice(key.indexOf('?') + 1);
+}
+
 export function movieImdbKey(id: number): string {
   return `catalog:imdb:movie:${id}`;
 }

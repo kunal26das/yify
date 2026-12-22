@@ -1,17 +1,20 @@
 import assert from 'node:assert/strict';
 import {afterEach, test} from 'node:test';
-import type {DiscoverParams} from '@/core/domain/search';
+import type {CatalogFilters} from '@/core/domain/catalog';
+import {DEFAULT_CATALOG_FILTERS} from '@/core/domain/catalog';
 import {
-  discoverQuery,
+  catalogApiQuery,
   fetchAvailability,
-  fetchDiscover,
+  fetchCatalogList,
   fetchFind,
-  fetchGenres,
+  fetchHome,
   fetchLegacyMovie,
-  fetchPerson,
+  fetchMovie,
+  fetchReleases,
   fetchSearch,
   fetchSeason,
-  fetchTitle,
+  fetchShow,
+  fetchShows,
   loadAvailability,
   normalizeSearchQuery,
   postResolve,
@@ -37,59 +40,65 @@ afterEach(() => {
   globalThis.fetch = originalFetch;
 });
 
-const PARAMS: DiscoverParams = {
-  type: 'movie', genres: [28, 12, 28], providers: [119, 8], monetization: ['free', 'stream'], region: 'IN', sort: 'rating',
-  yearFrom: 1990, yearTo: null, ratingMin: 7.5, language: null,
-};
+const FILTERS: CatalogFilters = {genre: 'action', quality: '2160p', minimumRating: 7, sort: 'like_count', order: 'asc'};
 
-function summary(id: number) {
+function movie(id: number) {
   return {key: `movie:${id}`, type: 'movie', id, slug: '', title: 'T', originalTitle: 'T', year: null, releaseDate: null, overview: '',
-    posterPath: null, backdropPath: null, rating: null, voteCount: 0, genreIds: [], originalLanguage: 'en'};
+    posterPath: null, backdropPath: null, rating: null, voteCount: null, genres: [], originalLanguage: 'en'};
 }
 
-test('discover sends sorted, de-duplicated lists and a region only with service filters', () => {
-  assert.deepEqual(discoverQuery(PARAMS, 2), {
-    type: 'movie', page: 2, genres: '12,28', providers: '8,119', monetization: 'free,stream', region: 'IN', sort: 'rating',
-    year_from: 1990, year_to: undefined, rating_min: 7.5, lang: undefined,
-  });
-  assert.equal(discoverQuery({...PARAMS, providers: [], monetization: []}, 1).region, undefined);
+function page(results: unknown[]) {
+  return {page: 1, totalPages: 1, totalResults: results.length, hasMore: false, results};
+}
+
+test('every v1 filter maps to its catalog parameter and defaults stay explicit', () => {
+  assert.deepEqual(catalogApiQuery(FILTERS, 2), {genre: 'action', quality: '2160p', rating: 7, sort: 'like_count', order: 'asc', page: 2});
+  assert.deepEqual(catalogApiQuery(DEFAULT_CATALOG_FILTERS, 1), {genre: undefined, quality: undefined, rating: undefined, sort: 'date_added', order: 'desc', page: 1});
 });
 
-test('list endpoints resolve the full response and send normalised search queries', async () => {
+test('list endpoints resolve the full response and send normalised search queries with the filters', async () => {
   serve({
-    '/discover': () => ({v: 2, page: 1, totalPages: 1, totalResults: 1, results: [summary(1)]}),
-    '/search': () => ({v: 2, q: 'dune', type: 'movie', page: 1, totalPages: 1, totalResults: 0, results: []}),
+    '/home': () => ({v: 2, generatedAt: '2026-12-22T12:00:00.000Z', hero: [], rails: []}),
+    '/discover': () => ({v: 2, ...page([movie(1)])}),
+    '/search': () => ({v: 2, q: 'dune part', ...page([])}),
+    '/shows': () => ({v: 2, page: 2, hasMore: false, results: []}),
   });
-  assert.equal((await fetchDiscover(PARAMS, 1)).results.length, 1);
-  assert.equal((await fetchSearch('  Dune   Part  ', 'movie', 1)).q, 'dune');
-  assert.equal(new URL(requests[1].url).searchParams.get('q'), 'dune part');
+  assert.deepEqual((await fetchHome()).rails, []);
+  assert.equal((await fetchCatalogList(FILTERS, 1)).results.length, 1);
+  assert.deepEqual(Object.fromEntries(new URL(requests[1].url).searchParams), {genre: 'action', order: 'asc', page: '1', quality: '2160p', rating: '7', sort: 'like_count'});
+  assert.equal((await fetchSearch('  Dune   Part  ', DEFAULT_CATALOG_FILTERS, 1)).q, 'dune part');
+  assert.equal(new URL(requests[2].url).searchParams.get('q'), 'dune part');
+  assert.equal((await fetchShows(2)).page, 2);
+  assert.equal(new URL(requests[3].url).searchParams.get('page'), '2');
   assert.equal(normalizeSearchQuery('  The   MATRIX '), 'the matrix');
 });
 
 test('detail endpoints build the documented paths and unwrap the payload', async () => {
-  const movie = {...summary(603), tagline: '', genres: [], runtimeMinutes: null, certification: null, imdbId: null, status: '', homepage: null,
-    cast: [], crew: [], videos: [], trailer: null, recommendations: [], collection: null,
-    availability: {region: 'IN', offers: {stream: [], free: [], ads: [], rent: [], buy: []}, link: null, attribution: 'JustWatch'}};
+  const details = {...movie(38698), posterLargePath: null, runtimeMinutes: null, certification: null, imdbId: null, downloadCount: null,
+    trailer: null, screenshots: [], cast: [], recommendations: []};
   serve({
-    '/title/movie/603': () => ({v: 2, title: movie}),
-    '/title/tv/1399/season/2': () => ({v: 2, season: {key: 'tv:1399', seasonNumber: 2, name: 'S2', overview: '', airDate: null, posterPath: null, episodes: []}}),
-    '/person/6384': () => ({v: 2, person: {key: 'person:6384', id: 6384, slug: '', name: 'K', biography: '', birthday: null, deathday: null,
-      placeOfBirth: null, profilePath: null, knownForDepartment: null, imdbId: null, alsoKnownAs: [], knownFor: [], credits: []}}),
-    '/genres': () => ({v: 2, genres: [{id: 28, name: 'Action', types: ['movie']}]}),
-    '/find/tt0133093': () => ({v: 2, imdbId: 'tt0133093', match: {key: 'movie:603', slug: '', title: 'T', year: null, posterPath: null, imdbId: 'tt0133093'}}),
-    '/legacy/movie/8462': () => ({v: 2, v1Id: 8462, imdbId: 'tt4154756', path: '/title/movie/299536',
-      match: {key: 'movie:299536', slug: '', title: 'T', year: null, posterPath: null, imdbId: 'tt4154756'}}),
+    '/title/movie/38698': () => ({v: 2, title: details}),
+    '/title/movie/38698/releases': () => ({v: 2, key: 'movie:38698', releases: []}),
+    '/title/tv/910001': () => ({v: 2, show: {key: 'tv:910001', type: 'tv', id: 910001, imdbId: 'tt0910001', slug: '', title: null, thumbnailPath: null,
+      updatedAt: null, latestEpisode: null, releaseCount: 0, seasons: []}}),
+    '/title/tv/910001/season/2': () => ({v: 2, key: 'tv:910001', season: 2, episodes: []}),
+    '/find/tt0944947': () => ({v: 2, imdbId: 'tt0944947', artwork: {type: 'tv', title: 'T', overview: '', posterPath: null, backdropPath: null, rating: null}}),
+    '/legacy/movie/38698': () => ({v: 2, v1Id: 38698, imdbId: 'tt10838180', path: '/title/movie/38698',
+      match: {key: 'movie:38698', slug: '', title: 'T', year: null, posterPath: null, imdbId: 'tt10838180'}}),
   });
-  assert.equal((await fetchTitle('movie:603')).id, 603);
-  assert.ok(requests[0].url.endsWith('/api/v2/title/movie/603'));
+  assert.equal((await fetchMovie('movie:38698')).id, 38698);
+  assert.ok(requests[0].url.endsWith('/api/v2/title/movie/38698'));
   assert.equal(new URL(requests[0].url).search, '');
-  assert.equal((await fetchSeason('tv:1399', 2)).seasonNumber, 2);
-  assert.equal((await fetchPerson('person:6384')).id, 6384);
-  assert.deepEqual((await fetchGenres()).map((genre) => genre.id), [28]);
-  assert.equal((await fetchFind('tt0133093')).match.key, 'movie:603');
-  assert.equal((await fetchLegacyMovie(8462)).path, '/title/movie/299536');
-  await assert.rejects(fetchSeason('movie:603', 1), RangeError);
-  await assert.rejects(fetchTitle('movie:9'), (error: unknown) => error instanceof ApiError && error.status === 404);
+  assert.equal((await fetchReleases('movie:38698')).key, 'movie:38698');
+  assert.equal((await fetchShow('tv:910001')).imdbId, 'tt0910001');
+  assert.equal((await fetchSeason('tv:910001', 2)).season, 2);
+  assert.equal((await fetchFind('tt0944947')).artwork.type, 'tv');
+  assert.equal((await fetchLegacyMovie(38698)).path, '/title/movie/38698');
+  await assert.rejects(fetchSeason('movie:38698', 1), RangeError);
+  await assert.rejects(fetchShow('movie:38698'), RangeError);
+  await assert.rejects(fetchReleases('tv:910001'), RangeError);
+  await assert.rejects(fetchMovie('tv:910001'), RangeError);
+  await assert.rejects(fetchMovie('movie:9'), (error: unknown) => error instanceof ApiError && error.status === 404);
 });
 
 test('POST bodies are sorted so equal requests share one edge cache entry', async () => {
@@ -97,8 +106,8 @@ test('POST bodies are sorted so equal requests share one edge cache entry', asyn
     '/availability': () => ({v: 2, region: 'IN', items: {}, failed: []}),
     '/resolve': () => ({v: 2, imdb: {}, v1: {}, failed: {imdb: [], v1: []}}),
   });
-  await fetchAvailability('IN', ['tv:1399', 'movie:603', 'tv:1399']);
-  assert.equal(requests[0].body, '{"keys":["movie:603","tv:1399"],"region":"IN"}');
+  await fetchAvailability('IN', ['tv:944947', 'movie:38698', 'tv:944947']);
+  assert.equal(requests[0].body, '{"keys":["movie:38698","tv:944947"],"region":"IN"}');
   await postResolve({imdb: ['tt2', 'tt1'], v1: [{id: 9, title: null, year: null}, {id: 3, title: 'A', year: 2000}]});
   assert.equal(requests[1].body, '{"imdb":["tt1","tt2"],"v1":[{"id":3,"title":"A","year":2000},{"id":9,"title":null,"year":null}]}');
 });

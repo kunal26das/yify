@@ -1,0 +1,17 @@
+{
+  "v": 2,
+  "key": "tv:910001",
+  "season": 0,
+  "episodes": [
+    {
+      "id": 2600085,
+      "season": 0,
+      "episode": 0,
+      "name": "Lantern Street S00E00 1080p WEB h264-EXAMPLE EZTV",
+      "sizeBytes": 524288000,
+      "seeds": 14,
+      "peers": 3,
+      "releasedAt": "2024-12-08T23:20:00.000Z"
+    }
+  ]
+}

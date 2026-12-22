@@ -50,20 +50,10 @@ function positiveId(value: unknown): boolean {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 }
 
-export function decodeEntity(value: unknown): TmdbRecord {
-  const entity = responseRecord(value);
-  if (!positiveId(entity.id)) throw new TmdbShapeError('Invalid TMDB entity');
-  return entity;
-}
-
-export function decodeList(value: unknown): TmdbListDto {
+function decodeList(value: unknown): TmdbListDto {
   const response = responseRecord(value);
   if (!Array.isArray(response.results)) throw new TmdbShapeError('Invalid TMDB results');
   return {page: response.page, total_pages: response.total_pages, total_results: response.total_results, results: response.results};
-}
-
-export function decodeVideos(value: unknown): {results: unknown[]} {
-  return {results: decodeList(value).results};
 }
 
 export function isProvider(value: unknown): value is TmdbProviderDto {
@@ -127,25 +117,4 @@ export function decodeWatchProviders(value: unknown): TmdbWatchProvidersDto {
     results[code] = region;
   }
   return {results};
-}
-
-export function decodeGenres(value: unknown): {genres: TmdbRecord[]} {
-  const response = responseRecord(value);
-  if (!Array.isArray(response.genres)) throw new TmdbShapeError('Invalid TMDB genres');
-  return {genres: response.genres.map(record).filter((genre): genre is TmdbRecord => genre !== null)};
-}
-
-export function decodeSeason(value: unknown): TmdbRecord {
-  const season = responseRecord(value);
-  if (typeof season.season_number !== 'number' || !Number.isSafeInteger(season.season_number) || season.season_number < 0) {
-    throw new TmdbShapeError('Invalid TMDB season');
-  }
-  if (season.episodes !== undefined && !Array.isArray(season.episodes)) throw new TmdbShapeError('Invalid TMDB episodes');
-  return season;
-}
-
-export function decodeConfiguration(value: unknown): TmdbRecord {
-  const configuration = responseRecord(value);
-  if (record(configuration.images) === null) throw new TmdbShapeError('Invalid TMDB configuration');
-  return configuration;
 }

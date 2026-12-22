@@ -1,15 +1,9 @@
 import type {CatalogProvider, Region, RegionCode} from '@/core/domain/providers';
-import type {Genre} from '@/core/domain/title';
 import type {Cached} from '@/server/http/lastGood';
 import {combineSources} from '@/server/http/lastGood';
 import type {FetchBudget} from '@/server/http/upstream';
-import {projectGenres, projectProviders, projectRegions} from './project';
-import {genreList, providerList, watchRegions} from './requests';
-
-export async function loadGenres(signal: AbortSignal, budget?: FetchBudget): Promise<Cached<Genre[]>> {
-  const [movie, tv] = await Promise.all([genreList('movie')(signal, budget), genreList('tv')(signal, budget)]);
-  return {value: projectGenres(movie.value.genres, tv.value.genres), source: combineSources([movie.source, tv.source])};
-}
+import {projectProviders, projectRegions} from './project';
+import {providerList, watchRegions} from './requests';
 
 export async function loadRegions(signal: AbortSignal, budget?: FetchBudget): Promise<Cached<Region[]>> {
   const regions = await watchRegions()(signal, budget);

@@ -1,47 +1,51 @@
 import type {
   AvailabilityResponse,
-  DiscoverResponse,
   FindResponse,
   GeoResponse,
   HealthResponse,
-  HomeResponse,
   LegacyMovieResponse,
   ResolveRequest,
   ResolveResponse,
-  SearchResponse,
 } from '@/core/domain/api';
-import type {PersonKey, TitleKey} from '@/core/domain/keys';
+import type {
+  CatalogFilters,
+  CatalogHomeResponse,
+  CatalogListResponse,
+  CatalogSearchResponse,
+  MovieReleasesResponse,
+  MovieTitle,
+  ShowDetails,
+  ShowSeasonResponse,
+  ShowsResponse,
+} from '@/core/domain/catalog';
+import type {TitleKey} from '@/core/domain/keys';
 import {parseTitleKey} from '@/core/domain/keys';
-import type {PersonDetails} from '@/core/domain/person';
 import type {CatalogProvider, Region, RegionAvailability, RegionCode} from '@/core/domain/providers';
-import type {DiscoverParams, SearchType} from '@/core/domain/search';
-import type {Genre, SeasonDetails, TitleDetails} from '@/core/domain/title';
 import {createBatcher} from './batch';
 import type {ApiQuery} from './client';
 import {apiGet, apiPost} from './client';
 import {
   decodeAvailabilityResponse,
-  decodeDiscoverResponse,
+  decodeCatalogHomeResponse,
+  decodeCatalogListResponse,
+  decodeCatalogSearchResponse,
   decodeFindResponse,
-  decodeGenresResponse,
   decodeGeoResponse,
   decodeHealthResponse,
-  decodeHomeResponse,
   decodeLegacyMovieResponse,
-  decodePersonResponse,
+  decodeMovieReleasesResponse,
+  decodeMovieTitleResponse,
   decodeProvidersResponse,
   decodeRegionsResponse,
   decodeResolveResponse,
-  decodeSearchResponse,
-  decodeSeasonResponse,
-  decodeTitleResponse,
+  decodeShowResponse,
+  decodeShowSeasonResponse,
+  decodeShowsResponse,
 } from './decode';
 import {ApiError} from './errors';
 
 export const AVAILABILITY_BATCH_SIZE = 40;
 export const AVAILABILITY_WINDOW_MS = 16;
-
-const PERSON_KEY = /^person:([1-9]\d{0,9})$/;
 
 function titleParts(key: TitleKey): {type: 'movie' | 'tv'; id: number} {
   const parsed = parseTitleKey(key);
@@ -49,70 +53,59 @@ function titleParts(key: TitleKey): {type: 'movie' | 'tv'; id: number} {
   return parsed;
 }
 
-function personId(key: PersonKey): number {
-  const match = PERSON_KEY.exec(key);
-  if (match === null) throw new RangeError(`Invalid person key: ${key}`);
-  return Number(match[1]);
-}
-
-function sortedNumbers(values: readonly number[]): number[] {
-  return [...new Set(values)].sort((a, b) => a - b);
-}
-
-function list(values: readonly (string | number)[]): string | undefined {
-  return values.length ? values.join(',') : undefined;
-}
-
 export function normalizeSearchQuery(q: string): string {
   return q.trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
-export function discoverQuery(params: DiscoverParams, page: number): ApiQuery {
-  const filtered = params.providers.length > 0 || params.monetization.length > 0;
+export function catalogApiQuery(filters: CatalogFilters, page: number): ApiQuery {
   return {
-    type: params.type,
+    genre: filters.genre ?? undefined,
+    quality: filters.quality ?? undefined,
+    rating: filters.minimumRating > 0 ? filters.minimumRating : undefined,
+    sort: filters.sort,
+    order: filters.order,
     page,
-    genres: list(sortedNumbers(params.genres)),
-    providers: list(sortedNumbers(params.providers)),
-    monetization: list([...new Set(params.monetization)].sort()),
-    region: filtered && params.region !== null ? params.region : undefined,
-    sort: params.sort,
-    year_from: params.yearFrom ?? undefined,
-    year_to: params.yearTo ?? undefined,
-    rating_min: params.ratingMin ?? undefined,
-    lang: params.language ?? undefined,
   };
 }
 
-export function fetchHome(region: RegionCode, signal?: AbortSignal): Promise<HomeResponse> {
-  return apiGet('/home', {region}, decodeHomeResponse, {signal});
+export function fetchHome(signal?: AbortSignal): Promise<CatalogHomeResponse> {
+  return apiGet('/home', {}, decodeCatalogHomeResponse, {signal});
 }
 
-export function fetchDiscover(params: DiscoverParams, page: number, signal?: AbortSignal): Promise<DiscoverResponse> {
-  return apiGet('/discover', discoverQuery(params, page), decodeDiscoverResponse, {signal});
+export function fetchCatalogList(filters: CatalogFilters, page: number, signal?: AbortSignal): Promise<CatalogListResponse> {
+  return apiGet('/discover', catalogApiQuery(filters, page), decodeCatalogListResponse, {signal});
 }
 
-export function fetchSearch(q: string, type: SearchType, page: number, signal?: AbortSignal): Promise<SearchResponse> {
-  return apiGet('/search', {page, q: normalizeSearchQuery(q), type}, decodeSearchResponse, {signal});
+export function fetchSearch(q: string, filters: CatalogFilters, page: number, signal?: AbortSignal): Promise<CatalogSearchResponse> {
+  return apiGet('/search', {...catalogApiQuery(filters, page), q: normalizeSearchQuery(q)}, decodeCatalogSearchResponse, {signal});
 }
 
-export async function fetchTitle(key: TitleKey, signal?: AbortSignal): Promise<TitleDetails> {
+export async function fetchMovie(key: TitleKey, signal?: AbortSignal): Promise<MovieTitle> {
   const {type, id} = titleParts(key);
-  return (await apiGet(`/title/${type}/${id}`, {}, decodeTitleResponse, {signal})).title;
+  if (type !== 'movie') throw new RangeError(`Not a movie key: ${key}`);
+  return (await apiGet(`/title/movie/${id}`, {}, decodeMovieTitleResponse, {signal})).title;
 }
 
-export async function fetchSeason(key: TitleKey, season: number, signal?: AbortSignal): Promise<SeasonDetails> {
+export async function fetchReleases(key: TitleKey, signal?: AbortSignal): Promise<MovieReleasesResponse> {
+  const {type, id} = titleParts(key);
+  if (type !== 'movie') throw new RangeError(`Releases belong to movies: ${key}`);
+  return apiGet(`/title/movie/${id}/releases`, {}, decodeMovieReleasesResponse, {signal});
+}
+
+export async function fetchShow(key: TitleKey, signal?: AbortSignal): Promise<ShowDetails> {
+  const {type, id} = titleParts(key);
+  if (type !== 'tv') throw new RangeError(`Not a TV key: ${key}`);
+  return (await apiGet(`/title/tv/${id}`, {}, decodeShowResponse, {signal})).show;
+}
+
+export async function fetchSeason(key: TitleKey, season: number, signal?: AbortSignal): Promise<ShowSeasonResponse> {
   const {type, id} = titleParts(key);
   if (type !== 'tv') throw new RangeError(`Seasons belong to TV titles: ${key}`);
-  return (await apiGet(`/title/tv/${id}/season/${season}`, {}, decodeSeasonResponse, {signal})).season;
+  return apiGet(`/title/tv/${id}/season/${season}`, {}, decodeShowSeasonResponse, {signal});
 }
 
-export async function fetchPerson(key: PersonKey, signal?: AbortSignal): Promise<PersonDetails> {
-  return (await apiGet(`/person/${personId(key)}`, {}, decodePersonResponse, {signal})).person;
-}
-
-export async function fetchGenres(signal?: AbortSignal): Promise<Genre[]> {
-  return (await apiGet('/genres', {}, decodeGenresResponse, {signal})).genres;
+export function fetchShows(page: number, signal?: AbortSignal): Promise<ShowsResponse> {
+  return apiGet('/shows', {page}, decodeShowsResponse, {signal});
 }
 
 export async function fetchRegions(signal?: AbortSignal): Promise<Region[]> {

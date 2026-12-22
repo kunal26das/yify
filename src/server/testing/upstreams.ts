@@ -1,15 +1,15 @@
 import {clock, utcDate} from '@/server/http/clock';
-import {createLegacyHandler, createTmdbHandler} from '../../../scripts/dev/tmdb-fixture-server.mjs';
+import {createTmdbHandler} from '../../../scripts/dev/tmdb-fixture-server.mjs';
 import type {FetchStub} from './fetchStub';
 import {resetServerState, stubFetch} from './fetchStub';
+import {createLoaderFetch} from './loaderRecordings';
 
-export const TEST_CREDENTIAL = 'p1-sentinel-credential';
 export const ORIGIN = 'https://yify.expo.app';
+export const CATALOG_HOSTS: readonly string[] = ['movies-api.accel.li', 'eztvx.to'];
 
 export type Override = (request: Request, url: URL) => Response | Promise<Response> | null | undefined | Promise<Response | null | undefined>;
 
 export const tmdbFixtures = createTmdbHandler({today: () => utcDate(clock().now())});
-export const legacyFixtures = createLegacyHandler();
 
 export interface Upstreams extends FetchStub {
   hosts(): string[];
@@ -18,16 +18,16 @@ export interface Upstreams extends FetchStub {
 
 export function stubUpstreams(override?: Override): Upstreams {
   resetServerState();
-  process.env.TMDB_API_KEY = TEST_CREDENTIAL;
   delete process.env.YIFY_API_FIXTURES;
   delete process.env.TMDB_API_BASE_URL;
   delete process.env.YIFY_LEGACY_API_BASE_URL;
+  const catalog = createLoaderFetch();
   const stub = stubFetch(async (request) => {
     const url = new URL(request.url);
     const custom = await override?.(request, url);
     if (custom) return custom;
     if (url.hostname === 'api.themoviedb.org') return tmdbFixtures(request);
-    if (url.hostname === 'movies-api.accel.li') return legacyFixtures(request);
+    if (CATALOG_HOSTS.includes(url.hostname)) return catalog.fetch(request.url, {signal: request.signal});
     throw new TypeError(`no fixture for ${url.hostname}`);
   });
   return {

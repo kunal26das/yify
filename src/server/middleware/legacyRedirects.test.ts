@@ -42,44 +42,52 @@ async function location(path: string, method = 'GET', headers: Record<string, st
   return response.headers.get('location');
 }
 
-test('/movies maps v1 browse parameters to the v2 search URL and /shows to TV search', async () => {
+const MATRIX_DETAILS = '/api/v2/movie_details.json?movie_id=38698&with_images=true&with_cast=true';
+
+test('/movies maps each v1 browse parameter to its v2 search parameter and /shows goes Home', async () => {
   const calls = upstream();
+  assert.equal(await location('/movies?genre=action&quality=2160p&minimum_rating=7&sort_by=like_count&order_by=asc'),
+    '/search?genre=action&quality=2160p&rating=7&sort=like_count&order=asc');
   assert.equal(await location('/movies?query=dune&genre=action&minimum_rating=7.3&sort_by=seeds&quality=1080p&order_by=asc&focus=1'),
-    '/search?q=dune&type=movie&genres=28&rating_min=7');
-  assert.equal(await location('/movies?genre=sci-fi&sort_by=year&minimum_rating=6.9'), '/search?type=movie&genres=878&sort=release&rating_min=6.5');
-  assert.equal(await location('/movies?sort_by=title&query=the%20matrix'), '/search?q=the%20matrix&type=movie&sort=title');
-  assert.equal(await location('/movies'), '/search?type=movie');
-  assert.equal(await location('/movies', 'HEAD'), '/search?type=movie');
-  assert.equal(await location('/shows'), '/search?type=tv');
-  assert.equal(await location('/shows?page=3'), '/search?type=tv');
+    '/search?q=dune&genre=action&quality=1080p&rating=7&sort=seeds&order=asc');
+  assert.equal(await location('/movies?genre=Sci-Fi&sort_by=year'), '/search?genre=sci-fi&sort=year');
+  assert.equal(await location('/movies?sort_by=title&query=the%20matrix'), '/search?q=the%20matrix&sort=title');
+  assert.equal(await location('/movies?query=tt10838180'), '/search?q=tt10838180');
+  assert.equal(await location('/movies?genre=anime&quality=4k&minimum_rating=0&sort_by=popularity&order_by=up&focus=1'), '/search');
+  assert.equal(await location('/movies'), '/search');
+  assert.equal(await location('/movies', 'HEAD'), '/search');
+  assert.equal(await location('/shows'), '/');
+  assert.equal(await location('/shows?page=3'), '/');
   assert.equal(calls.urls.length, 0);
 });
 
-test('/movie/{v1Id} redirects through the legacy lookup to the title path', async () => {
+test('/movie/{id} redirects to the slugged title path from the cached YTS details', async () => {
   const calls = upstream();
-  assert.equal(await location('/movie/8462'), '/title/movie/299536-avengers-infinity-war');
-  assert.equal(await location('/movie/8462', 'HEAD'), '/title/movie/299536-avengers-infinity-war');
-  assert.deepEqual(calls.paths('movies-api.accel.li'), ['/api/v2/movie_details.json?movie_id=8462']);
-  assert.deepEqual(calls.paths('api.themoviedb.org'), ['/find/tt4154756?external_source=imdb_id&language=en-US']);
+  assert.equal(await location('/movie/38698'), '/title/movie/38698-the-matrix-resurrections');
+  assert.equal(await location('/movie/38698', 'HEAD'), '/title/movie/38698-the-matrix-resurrections');
+  assert.deepEqual(calls.paths('movies-api.accel.li'), [MATRIX_DETAILS]);
+  assert.deepEqual(calls.paths('api.themoviedb.org'), []);
 });
 
-test('/show/{imdbDigits} pads the digits and redirects through find', async () => {
+test('/show/{imdbDigits} redirects to the show number without any lookup', async () => {
   const calls = upstream();
-  assert.equal(await location('/show/944947'), '/title/tv/1399-game-of-thrones');
-  assert.equal(await location('/show/tt0944947'), '/title/tv/1399-game-of-thrones');
-  assert.deepEqual(calls.paths('api.themoviedb.org'), ['/find/tt0944947?external_source=imdb_id&language=en-US']);
+  assert.equal(await location('/show/0069658'), '/title/tv/69658');
+  assert.equal(await location('/show/944947'), '/title/tv/944947');
+  assert.equal(await location('/show/tt0944947'), '/title/tv/944947');
+  assert.equal(await location('/show/7654321', 'HEAD'), '/title/tv/7654321');
+  assert.equal(calls.urls.length, 0);
 });
 
-test('unknown and malformed ids fall through to the page without a redirect', async () => {
+test('a movie YTS does not know still redirects to the bare title path; malformed ids fall through to the page', async () => {
   const calls = upstream();
-  for (const path of ['/movie/404', '/movie/abc', '/movie/0', '/movie/3000000000', '/movie/8462/extra', '/show/0', '/show/abc', '/show/7654321']) {
+  assert.equal(await location('/movie/999999'), '/title/movie/999999');
+  for (const path of ['/movie/abc', '/movie/0', '/movie/3000000000', '/movie/8462/extra', '/show/0', '/show/abc', '/show/12345678901']) {
     assert.equal(await location(path), undefined, path);
   }
-  assert.deepEqual(calls.paths('movies-api.accel.li'), ['/api/v2/movie_details.json?movie_id=404']);
-  assert.deepEqual(calls.paths('api.themoviedb.org'), ['/find/tt7654321?external_source=imdb_id&language=en-US']);
+  assert.deepEqual(calls.paths('movies-api.accel.li'), ['/api/v2/movie_details.json?movie_id=999999&with_images=true&with_cast=true']);
 });
 
-test('a lookup that outlives the 5 s budget or fails upstream falls through', async () => {
+test('a lookup that outlives the 5 s budget or fails upstream redirects to the bare title path', async () => {
   let aborted = false;
   upstream((request, url) => {
     if (url.hostname === 'movies-api.accel.li' && url.searchParams.get('movie_id') === '8462') {
@@ -88,7 +96,7 @@ test('a lookup that outlives the 5 s budget or fails upstream falls through', as
         reject(request.signal.reason);
       }, {once: true}));
     }
-    if (url.hostname === 'api.themoviedb.org') return new Response('{}', {status: 500});
+    if (url.hostname === 'movies-api.accel.li') return new Response('{}', {status: 500});
     return null;
   });
   const pending = location('/movie/8462');
@@ -100,12 +108,12 @@ test('a lookup that outlives the 5 s budget or fails upstream falls through', as
   await clock.advance(0);
   assert.equal(settled, false);
   await clock.advance(1);
-  assert.equal(await pending, undefined);
+  assert.equal(await pending, '/title/movie/8462');
   assert.equal(aborted, true);
-  assert.equal(await location('/show/944947'), undefined);
+  assert.equal(await location('/movie/38698'), '/title/movie/38698');
 });
 
-test('a client over its admission budget falls through without an upstream request', async () => {
+test('a client over its admission budget gets the bare title path without an upstream request', async () => {
   const calls = upstream();
   const admission = createAdmission();
   for (let spent = 0; spent < 120; spent += 15) {
@@ -113,15 +121,17 @@ test('a client over its admission budget falls through without an upstream reque
     assert.equal(permit.allowed, true);
     if (permit.allowed) permit.release();
   }
-  assert.equal(await location('/movie/8462', 'GET', {'X-Real-IP': '192.0.2.44'}), undefined);
+  assert.equal(await location('/movie/38698', 'GET', {'X-Real-IP': '192.0.2.44'}), '/title/movie/38698');
   assert.equal(calls.urls.length, 0);
-  assert.equal(await location('/movies', 'GET', {'X-Real-IP': '192.0.2.44'}), '/search?type=movie');
+  assert.equal(await location('/movies', 'GET', {'X-Real-IP': '192.0.2.44'}), '/search');
 });
 
-test('fixture mode resolves known legacy ids without any upstream request', async () => {
+test('fixture mode resolves the fixture movie without any upstream request', async () => {
   const calls = upstream();
   process.env.YIFY_API_FIXTURES = '1';
-  assert.equal(await location('/movie/8462'), '/title/movie/299536-avengers-infinity-war');
+  assert.equal(await location('/movie/38698'), '/title/movie/38698-the-matrix-resurrections');
+  assert.equal(await location('/movie/8462'), '/title/movie/8462');
+  assert.equal(await location('/show/0069658'), '/title/tv/69658');
   assert.equal(calls.urls.length, 0);
 });
 
@@ -155,17 +165,17 @@ test('a trailing slash reaches the same redirect instead of the grouped config r
     assert.equal(await location(`${source}/?x=1`), `${destination}?x=1`, `${source}/?x=1`);
   }
   assert.equal(await location('/watchlist/?x=1'), '/library?x=1');
-  assert.equal(await location('/movies/?genre=action&sort_by=rating'), '/search?type=movie&genres=28&sort=rating');
-  assert.equal(await location('/shows/'), '/search?type=tv');
+  assert.equal(await location('/movies/?genre=action&sort_by=rating'), '/search?genre=action&sort=rating');
+  assert.equal(await location('/shows/'), '/');
+  assert.equal(await location('/show/944947/', 'HEAD'), '/title/tv/944947');
   assert.equal(calls.urls.length, 0);
-  assert.equal(await location('/movie/8462/'), '/title/movie/299536-avengers-infinity-war');
-  assert.equal(await location('/show/944947/', 'HEAD'), '/title/tv/1399-game-of-thrones');
+  assert.equal(await location('/movie/38698/'), '/title/movie/38698-the-matrix-resurrections');
   assert.equal(await location('/movie/8462/extra'), undefined);
 });
 
 test('every redirect location is relative and never echoes the deployment host', async () => {
   upstream();
-  const paths = ['/movies?query=x', '/shows', '/movie/8462', '/show/944947', '/movie/8462/', ...Object.keys(APP_REDIRECTS).flatMap((path) => [path, `${path}/`])];
+  const paths = ['/movies?query=x', '/shows', '/movie/38698', '/movie/999999', '/show/944947', '/movie/38698/', ...Object.keys(APP_REDIRECTS).flatMap((path) => [path, `${path}/`])];
   for (const path of paths) {
     const value = await location(path);
     assert.ok(value?.startsWith('/') && !value.startsWith('//'), path);

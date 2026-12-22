@@ -10,7 +10,7 @@ import {installFakeClock} from '@/server/testing/fakeClock';
 import type {RouteCase, RouteResponse} from '@/server/testing/routeCases';
 import {caseRequest, ROUTE_CASES} from '@/server/testing/routeCases';
 import type {Override, Upstreams} from '@/server/testing/upstreams';
-import {stubUpstreams} from '@/server/testing/upstreams';
+import {CATALOG_HOSTS, stubUpstreams} from '@/server/testing/upstreams';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const ORIGIN = 'https://yify.expo.app';
@@ -18,6 +18,7 @@ const NOT_FOUND_POLICY = 'public, max-age=3600, s-maxage=86400';
 const JSON_TYPE = 'application/json; charset=utf-8';
 
 type Handler = (request: Request, params: Record<string, string>) => Promise<Response>;
+type Family = 'catalog' | 'tmdb';
 
 interface Expected {
   status: number;
@@ -25,33 +26,48 @@ interface Expected {
   retryAfter: number;
 }
 
-interface Mode extends Expected {
+type Outcome = Expected | 'not_found';
+
+interface Mode {
   name: string;
-  tmdb: Override;
+  respond: Override;
+  yts: Outcome;
+  eztv: Outcome;
+  tmdb: Outcome;
+  home: Outcome;
+  legacy: Outcome;
 }
 
 interface ErrorBody {
   error: {code: string; message: string; retryAfterSeconds?: number};
 }
 
-const ENVELOPE: ReadonlySet<RouteResponse> = new Set(['discover', 'search', 'title', 'season', 'person', 'genres', 'regions', 'providers', 'find', 'legacy-movie']);
-const COMPOSITE: ReadonlySet<RouteResponse> = new Set(['home', 'health']);
-const COMPOSITE_FAILURE: Expected = {status: 502, code: 'upstream_unavailable', retryAfter: 30};
-const TMDB_CASES = ROUTE_CASES.filter((routeCase) => routeCase.response !== 'geo');
+const UNAVAILABLE: Expected = {status: 502, code: 'upstream_unavailable', retryAfter: 30};
+const TIMEOUT: Expected = {status: 504, code: 'upstream_timeout', retryAfter: 10};
+const LEGACY_OUTAGE: Expected = {status: 502, code: 'upstream_unavailable', retryAfter: 60};
+
+const YTS_ROUTES: ReadonlySet<RouteResponse> = new Set(['list', 'search', 'title', 'releases']);
+const EZTV_ROUTES: ReadonlySet<RouteResponse> = new Set(['show', 'season', 'shows']);
+const TMDB_ROUTES: ReadonlySet<RouteResponse> = new Set(['find', 'regions', 'providers']);
+const FAN_OUT: ReadonlySet<RouteResponse> = new Set(['availability', 'resolve']);
+const OTHER: ReadonlySet<RouteResponse> = new Set(['home', 'health', 'legacy-movie', 'geo']);
 
 function json(body: unknown, status: number, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {status, headers: {'Content-Type': 'application/json', ...headers}});
 }
 
+const hang: Override = (request) => new Promise<Response>((resolve, reject) => request.signal.addEventListener('abort', () => reject(request.signal.reason), {once: true}));
+
 const MODES: readonly Mode[] = [
-  {name: '429 with Retry-After 7', status: 503, code: 'upstream_rate_limited', retryAfter: 7,
-    tmdb: () => json({status_code: 25, status_message: 'Your request count is over the allowed limit.'}, 429, {'Retry-After': '7'})},
-  {name: '500', status: 502, code: 'upstream_unavailable', retryAfter: 30, tmdb: () => json({status_code: 11, status_message: 'Internal error.'}, 500)},
-  {name: '401', status: 502, code: 'upstream_unavailable', retryAfter: 30, tmdb: () => json({success: false, status_code: 7}, 401)},
-  {name: 'invalid JSON', status: 502, code: 'upstream_unavailable', retryAfter: 30,
-    tmdb: () => new Response('<html>busy</html>', {status: 200, headers: {'Content-Type': 'application/json'}})},
-  {name: 'hang', status: 504, code: 'upstream_timeout', retryAfter: 10,
-    tmdb: (request) => new Promise<Response>((resolve, reject) => request.signal.addEventListener('abort', () => reject(request.signal.reason), {once: true}))},
+  {name: '429 with Retry-After 7', respond: () => json({status_code: 25}, 429, {'Retry-After': '7'}),
+    yts: {status: 503, code: 'upstream_rate_limited', retryAfter: 10}, eztv: UNAVAILABLE, tmdb: {status: 503, code: 'upstream_rate_limited', retryAfter: 7},
+    home: UNAVAILABLE, legacy: LEGACY_OUTAGE},
+  {name: '500', respond: () => json({status_message: 'Internal error.'}, 500), yts: UNAVAILABLE, eztv: UNAVAILABLE, tmdb: UNAVAILABLE, home: UNAVAILABLE, legacy: LEGACY_OUTAGE},
+  {name: '401', respond: () => json({success: false, status_code: 7}, 401), yts: UNAVAILABLE, eztv: UNAVAILABLE, tmdb: UNAVAILABLE, home: UNAVAILABLE, legacy: LEGACY_OUTAGE},
+  {name: 'invalid JSON', respond: () => new Response('<html>busy</html>', {status: 200, headers: {'Content-Type': 'application/json'}}),
+    yts: UNAVAILABLE, eztv: UNAVAILABLE, tmdb: UNAVAILABLE, home: UNAVAILABLE, legacy: LEGACY_OUTAGE},
+  {name: 'hang', respond: hang, yts: TIMEOUT, eztv: TIMEOUT, tmdb: TIMEOUT, home: TIMEOUT, legacy: TIMEOUT},
+  {name: '404', respond: () => json({success: false, status_code: 34}, 404), yts: 'not_found', eztv: UNAVAILABLE, tmdb: 'not_found', home: UNAVAILABLE, legacy: 'not_found'},
 ];
 
 let clock: FakeClock;
@@ -70,9 +86,9 @@ afterEach(() => {
   clock.restore();
 });
 
-function failTmdb(tmdb: Override): void {
+function fail(family: Family, respond: Override): void {
   upstreams?.restore();
-  upstreams = stubUpstreams((request, url) => url.hostname === 'api.themoviedb.org' ? tmdb(request, url) : null);
+  upstreams = stubUpstreams((request, url) => (family === 'catalog' ? CATALOG_HOSTS.includes(url.hostname) : url.hostname === 'api.themoviedb.org') ? respond(request, url) : null);
 }
 
 async function call(routeCase: RouteCase): Promise<Response> {
@@ -88,16 +104,20 @@ async function call(routeCase: RouteCase): Promise<Response> {
   return await pending;
 }
 
-function availabilityKeys(routeCase: RouteCase): string[] {
-  return (routeCase.body as {keys: string[]}).keys;
+function region(routeCase: RouteCase): string {
+  return (routeCase.body as {region: string}).region;
 }
 
-function resolveIds(routeCase: RouteCase): {imdb: string[]; v1: number[]} {
-  const body = routeCase.body as {imdb: string[]; v1: {id: number}[]};
-  return {imdb: body.imdb, v1: body.v1.map((candidate) => candidate.id)};
-}
-
-async function assertEnvelope(response: Response, expected: Expected, label: string): Promise<void> {
+async function assertOutcome(response: Response, expected: Outcome, label: string): Promise<void> {
+  if (expected === 'not_found') {
+    assert.equal(response.status, 404, label);
+    assert.equal(response.headers.get('cache-control'), NOT_FOUND_POLICY, label);
+    assert.equal(response.headers.get('retry-after'), null, label);
+    const body = await response.json() as ErrorBody;
+    assert.equal(body.error.code, 'not_found', label);
+    assert.equal(body.error.retryAfterSeconds, undefined, label);
+    return;
+  }
   assert.equal(response.status, expected.status, label);
   assert.equal(response.headers.get('content-type'), JSON_TYPE, label);
   assert.equal(response.headers.get('cache-control'), 'no-store', label);
@@ -108,62 +128,75 @@ async function assertEnvelope(response: Response, expected: Expected, label: str
   assert.equal(body.error.retryAfterSeconds, expected.retryAfter, label);
 }
 
-for (const mode of MODES) {
-  test(`TMDB ${mode.name}: every TMDB-backed route answers its envelope, Retry-After and Cache-Control`, async () => {
-    for (const routeCase of TMDB_CASES) {
-      failTmdb(mode.tmdb);
-      const label = `${routeCase.name} with TMDB ${mode.name}`;
-      const response = await call(routeCase);
-      if (routeCase.response === 'availability') {
-        assert.equal(response.status, 200, label);
-        assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.lastGood, label);
-        const body = await response.json() as {items: Record<string, unknown>; failed: string[]};
-        assert.deepEqual(body, {v: 2, region: (routeCase.body as {region: string}).region, items: {}, failed: availabilityKeys(routeCase)}, label);
-      } else if (routeCase.response === 'resolve') {
-        assert.equal(response.status, 200, label);
-        assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.lastGood, label);
-        assert.deepEqual(await response.json(), {v: 2, imdb: {}, v1: {}, failed: resolveIds(routeCase)}, label);
-      } else {
-        assert.ok(ENVELOPE.has(routeCase.response) || COMPOSITE.has(routeCase.response), label);
-        await assertEnvelope(response, COMPOSITE.has(routeCase.response) ? COMPOSITE_FAILURE : mode, label);
-      }
+async function assertHealthy(response: Response, label: string): Promise<void> {
+  assert.equal(response.status, 200, label);
+  assert.notEqual(response.headers.get('cache-control'), 'no-store', label);
+  await response.arrayBuffer();
+}
+
+async function assertCatalogFailure(routeCase: RouteCase, mode: Mode, response: Response, label: string): Promise<void> {
+  const kind = routeCase.response;
+  if (YTS_ROUTES.has(kind)) return assertOutcome(response, mode.yts, label);
+  if (EZTV_ROUTES.has(kind)) return assertOutcome(response, mode.eztv, label);
+  if (TMDB_ROUTES.has(kind) || kind === 'geo') return assertHealthy(response, label);
+  if (kind === 'home') return assertOutcome(response, mode.home, label);
+  if (kind === 'health') return assertOutcome(response, UNAVAILABLE, label);
+  if (kind === 'legacy-movie') return assertOutcome(response, mode.legacy, label);
+  const missing = mode.yts === 'not_found';
+  assert.equal(response.status, 200, label);
+  const body = await response.json() as Record<string, any>;
+  if (kind === 'availability') {
+    assert.equal(response.headers.get('cache-control'), missing ? CACHE_POLICIES.availability : CACHE_POLICIES.lastGood, label);
+    assert.ok(body.items['tv:944947'], `${label}: the show needs no catalog request`);
+    assert.equal(body.items['tv:944947'].region, region(routeCase), label);
+    if (missing) {
+      assert.equal(body.items['movie:38698'], null, label);
+      assert.deepEqual(body.failed, [], label);
+    } else {
+      assert.equal('movie:38698' in body.items, false, label);
+      assert.deepEqual(body.failed, ['movie:38698'], label);
     }
-    assert.equal(upstreams?.hosts().every((host) => host === 'api.themoviedb.org' || host === 'movies-api.accel.li'), true);
+    return;
+  }
+  assert.equal(kind, 'resolve', label);
+  assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.lastGood, label);
+  assert.deepEqual(body, missing
+    ? {v: 2, imdb: {}, v1: {38698: null, 999999: null}, failed: {imdb: ['tt10838180'], v1: []}}
+    : {v: 2, imdb: {}, v1: {}, failed: {imdb: ['tt10838180'], v1: [38698, 999999]}}, label);
+}
+
+async function assertTmdbFailure(routeCase: RouteCase, mode: Mode, response: Response, label: string): Promise<void> {
+  const kind = routeCase.response;
+  if (TMDB_ROUTES.has(kind)) return assertOutcome(response, mode.tmdb, label);
+  if (kind !== 'availability') return assertHealthy(response, label);
+  assert.equal(response.status, 200, label);
+  const body = await response.json() as Record<string, any>;
+  if (mode.tmdb === 'not_found') {
+    assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.availability, label);
+    assert.deepEqual(body, {v: 2, region: region(routeCase), items: {'movie:38698': null, 'tv:944947': null}, failed: []}, label);
+    return;
+  }
+  assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.lastGood, label);
+  assert.deepEqual({...body, failed: [...body.failed].sort()}, {v: 2, region: region(routeCase), items: {}, failed: ['movie:38698', 'tv:944947']}, label);
+}
+
+for (const mode of MODES) {
+  test(`YTS and EZTV ${mode.name}: catalog routes answer their envelope, fan-out routes settle and TMDB-only routes are unaffected`, async () => {
+    for (const routeCase of ROUTE_CASES) {
+      fail('catalog', mode.respond);
+      await assertCatalogFailure(routeCase, mode, await call(routeCase), `${routeCase.name} with the catalog ${mode.name}`);
+    }
+  });
+
+  test(`TMDB ${mode.name}: the artwork and where-to-watch routes answer their envelope and every catalog route is unaffected`, async () => {
+    for (const routeCase of ROUTE_CASES) {
+      fail('tmdb', mode.respond);
+      await assertTmdbFailure(routeCase, mode, await call(routeCase), `${routeCase.name} with TMDB ${mode.name}`);
+    }
   });
 }
 
-test('TMDB 404: lookups and lists answer not_found with its cache policy, composites 502, fan-out routes settle', async () => {
-  const notFound: Override = () => json({success: false, status_code: 34, status_message: 'The resource you requested could not be found.'}, 404);
-  for (const routeCase of TMDB_CASES) {
-    failTmdb(notFound);
-    const label = `${routeCase.name} with TMDB 404`;
-    const response = await call(routeCase);
-    if (ENVELOPE.has(routeCase.response)) {
-      assert.equal(response.status, 404, label);
-      assert.equal(response.headers.get('cache-control'), NOT_FOUND_POLICY, label);
-      assert.equal(response.headers.get('retry-after'), null, label);
-      const body = await response.json() as ErrorBody;
-      assert.equal(body.error.code, 'not_found', label);
-      assert.equal(body.error.retryAfterSeconds, undefined, label);
-    } else if (COMPOSITE.has(routeCase.response)) {
-      await assertEnvelope(response, COMPOSITE_FAILURE, label);
-    } else if (routeCase.response === 'availability') {
-      assert.equal(response.status, 200, label);
-      assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.availability, label);
-      const keys = availabilityKeys(routeCase);
-      assert.deepEqual(await response.json(), {v: 2, region: (routeCase.body as {region: string}).region,
-        items: Object.fromEntries(keys.map((key) => [key, null])), failed: []}, label);
-    } else {
-      assert.equal(routeCase.response, 'resolve', label);
-      assert.equal(response.status, 200, label);
-      assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.lastGood, label);
-      const ids = resolveIds(routeCase);
-      assert.deepEqual(await response.json(), {v: 2, imdb: Object.fromEntries(ids.imdb.map((id) => [id, null])), v1: {}, failed: {imdb: [], v1: ids.v1}}, label);
-    }
-  }
-});
-
-test('the failure table covers every TMDB-backed route of the route cases', () => {
-  const covered = new Set(TMDB_CASES.map((routeCase) => routeCase.response));
-  assert.deepEqual([...covered].sort(), [...ENVELOPE, ...COMPOSITE, 'availability', 'resolve'].sort());
+test('the failure tables cover every route of the route cases', () => {
+  const covered = new Set(ROUTE_CASES.map((routeCase) => routeCase.response));
+  assert.deepEqual([...covered].sort(), [...YTS_ROUTES, ...EZTV_ROUTES, ...TMDB_ROUTES, ...FAN_OUT, ...OTHER].sort());
 });

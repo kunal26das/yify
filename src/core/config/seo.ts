@@ -3,7 +3,7 @@ import {APP_NAME, PLUS_NAME, SITE_ORIGIN} from './app';
 
 export type StaticPage =
   | 'home' | 'search' | 'watchlist' | 'watched' | 'lists' | 'recent' | 'list' | 'you' | 'plus'
-  | 'settings' | 'appearance' | 'streaming' | 'privacy' | 'account' | 'about';
+  | 'settings' | 'appearance' | 'browse' | 'streaming' | 'privacy' | 'account' | 'about';
 
 export interface PageMetadata {
   title: string;
@@ -48,6 +48,7 @@ export const STATIC_PAGE_NAMES: Readonly<Record<Exclude<StaticPage, 'home'>, str
   plus: PLUS_NAME,
   settings: 'Settings',
   appearance: 'Appearance',
+  browse: 'Browse defaults',
   streaming: 'Region and services',
   privacy: 'Privacy',
   account: 'Account',
@@ -67,8 +68,8 @@ export function titleDocumentTitle(input: TitleDocumentInput): string {
   return pageTitle(`${input.title}${year} — trailer, cast & where to watch`);
 }
 
-export function personDocumentTitle(name: string): string {
-  return pageTitle(`${name} — movies and TV shows`);
+export function showDocumentTitle(name: string | null): string {
+  return name === null ? pageTitle('TV show') : titleDocumentTitle({type: 'tv', title: name, year: null});
 }
 
 export function isIndexableHost(host: string | null): boolean {

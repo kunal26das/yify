@@ -1,0 +1,27 @@
+{
+  "v": 2,
+  "key": "tv:910001",
+  "season": 1,
+  "episodes": [
+    {
+      "id": 2600087,
+      "season": 1,
+      "episode": 2,
+      "name": "Lantern Street S01E02 720p WEB h264-EXAMPLE EZTV",
+      "sizeBytes": 891289600,
+      "seeds": 40,
+      "peers": 6,
+      "releasedAt": "2024-12-16T03:00:00.000Z"
+    },
+    {
+      "id": 2600086,
+      "season": 1,
+      "episode": 1,
+      "name": "Lantern Street S01E01 1080p WEB h264-EXAMPLE EZTV",
+      "sizeBytes": 1717986918,
+      "seeds": 66,
+      "peers": 9,
+      "releasedAt": "2024-12-09T03:00:00.000Z"
+    }
+  ]
+}

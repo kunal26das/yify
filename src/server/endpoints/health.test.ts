@@ -45,49 +45,43 @@ function bytes(body: Uint8Array<ArrayBuffer>, type: string, status = 200): Respo
   return new Response(body, {status, headers: {'Content-Type': type}});
 }
 
-test('health probes TMDB and the legacy catalog at most once a minute and never caches the answer', async () => {
-  let tmdbDown = false;
-  const calls = upstream((request, url) => tmdbDown && url.hostname === 'api.themoviedb.org' ? new Response('{}', {status: 500}) : null);
+test('health probes the YTS catalog at most once a minute, never asks TMDB and never caches the answer', async () => {
+  let down = false;
+  const calls = upstream((request, url) => down && url.hostname === 'movies-api.accel.li' ? new Response('{}', {status: 503}) : null);
   const response = await health();
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('cache-control'), 'private, no-store');
   assert.equal(response.headers.get('x-yify-source'), 'upstream');
-  assert.deepEqual(await readJson(response), {v: 2, ok: true, upstream: 'ok', legacy: 'ok', tmdbKey: 'env'});
-  assert.deepEqual(calls.paths().sort(), ['/api/v2/list_movies.json?limit=1', '/configuration?language=en-US']);
+  assert.deepEqual(await readJson(response), {v: 2, ok: true, upstream: 'ok'});
+  assert.deepEqual(calls.paths(), ['/api/v2/list_movies.json?page=1&limit=1']);
   const cached = await health();
   assert.equal(cached.headers.get('x-yify-source'), 'memory');
-  assert.equal(calls.urls.length, 2);
-  tmdbDown = true;
+  assert.equal(calls.urls.length, 1);
+  down = true;
   await clock.advance(60_000);
-  const down = await health();
-  assert.equal(down.status, 502);
-  assert.equal(down.headers.get('retry-after'), '30');
-  assert.equal(down.headers.get('cache-control'), 'no-store');
-  assert.equal((await down.json() as {error: {code: string}}).error.code, 'upstream_unavailable');
+  const failed = await health();
+  assert.equal(failed.status, 502);
+  assert.equal(failed.headers.get('retry-after'), '30');
+  assert.equal(failed.headers.get('cache-control'), 'no-store');
+  assert.equal((await failed.json() as {error: {code: string}}).error.code, 'upstream_unavailable');
+  assert.equal(calls.paths('api.themoviedb.org').length, 0);
 });
 
-test('a legacy outage fails health', async () => {
-  upstream((request, url) => url.hostname === 'movies-api.accel.li' ? new Response('{}', {status: 503}) : null);
-  const down = await health();
-  assert.equal(down.status, 502);
-  assert.equal(down.headers.get('cache-control'), 'no-store');
-});
-
-test('without a TMDB key health fails fast with a tmdb_auth alert and no TMDB request', async () => {
+test('health needs no TMDB configuration and answers the same body without any key in the environment', async () => {
   const calls = upstream();
   delete process.env.TMDB_API_KEY;
+  delete process.env.EXPO_PUBLIC_TMDB_API_KEY;
   const response = await health();
-  assert.equal(response.status, 502);
-  assert.equal(response.headers.get('retry-after'), '30');
-  assert.deepEqual(await readJson(response), {error: {code: 'upstream_unavailable', message: 'The catalog is unavailable.', retryAfterSeconds: 30}});
+  assert.equal(response.status, 200);
+  assert.deepEqual(await readJson(response), {v: 2, ok: true, upstream: 'ok'});
   assert.equal(calls.paths('api.themoviedb.org').length, 0);
-  assert.ok(logs.lines.some((line) => line.t === 'api' && line.alert === 'tmdb_auth'));
+  assert.equal(logs.lines.some((line) => line.alert === 'tmdb_auth'), false);
 });
 
 test('fixture mode answers health without any upstream request', async () => {
   const calls = upstream();
   process.env.YIFY_API_FIXTURES = '1';
-  assert.deepEqual(await readJson(await health()), {v: 2, ok: true, upstream: 'ok', legacy: 'ok', tmdbKey: 'fixtures'});
+  assert.deepEqual(await readJson(await health()), {v: 2, ok: true, upstream: 'ok'});
   assert.equal((await image('w342', 'abcdef.jpg')).status, 404);
   assert.equal(calls.urls.length, 0);
 });

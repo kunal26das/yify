@@ -1,5 +1,5 @@
 export type RouteResponse =
-  | 'home' | 'discover' | 'search' | 'title' | 'season' | 'person' | 'genres' | 'regions' | 'providers'
+  | 'home' | 'list' | 'search' | 'title' | 'releases' | 'show' | 'season' | 'shows' | 'regions' | 'providers'
   | 'availability' | 'find' | 'legacy-movie' | 'resolve' | 'geo' | 'health';
 
 export interface RouteCase {
@@ -13,24 +13,29 @@ export interface RouteCase {
   response: RouteResponse;
 }
 
-const AVAILABILITY_KEYS = ['movie:603', 'movie:299536', 'tv:1399'];
+const AVAILABILITY_KEYS = ['movie:38698', 'tv:944947'];
+const TITLE = 'title/[type]/[id]+api.ts';
+const SEASON = 'title/[type]/[id]/season/[season]+api.ts';
 
 export const ROUTE_CASES: readonly RouteCase[] = [
-  {name: 'home US', adapter: 'home+api.ts', method: 'GET', path: '/api/v2/home?region=US', params: {}, response: 'home'},
-  {name: 'home IN', adapter: 'home+api.ts', method: 'GET', path: '/api/v2/home?region=IN', params: {}, response: 'home'},
-  {name: 'discover movie', adapter: 'discover+api.ts', method: 'GET', path: '/api/v2/discover?type=movie', params: {}, response: 'discover'},
-  {name: 'discover tv', adapter: 'discover+api.ts', method: 'GET', path: '/api/v2/discover?type=tv', params: {}, response: 'discover'},
-  {name: 'search all', adapter: 'search+api.ts', method: 'GET', path: '/api/v2/search?q=dune&type=all', params: {}, response: 'search'},
-  {name: 'search movie', adapter: 'search+api.ts', method: 'GET', path: '/api/v2/search?q=dune&type=movie', params: {}, response: 'search'},
-  {name: 'search tv', adapter: 'search+api.ts', method: 'GET', path: '/api/v2/search?q=dune&type=tv', params: {}, response: 'search'},
-  {name: 'search person', adapter: 'search+api.ts', method: 'GET', path: '/api/v2/search?q=keanu&type=person', params: {}, response: 'search'},
-  {name: 'title movie 603', adapter: 'title/[type]/[id]+api.ts', method: 'GET', path: '/api/v2/title/movie/603?region=US', params: {type: 'movie', id: '603'}, response: 'title'},
-  {name: 'title movie 603 without region', adapter: 'title/[type]/[id]+api.ts', method: 'GET', path: '/api/v2/title/movie/603', params: {type: 'movie', id: '603'}, response: 'title'},
-  {name: 'title movie 299536', adapter: 'title/[type]/[id]+api.ts', method: 'GET', path: '/api/v2/title/movie/299536?region=IN', params: {type: 'movie', id: '299536'}, response: 'title'},
-  {name: 'title tv 1399', adapter: 'title/[type]/[id]+api.ts', method: 'GET', path: '/api/v2/title/tv/1399?region=US', params: {type: 'tv', id: '1399'}, response: 'title'},
-  {name: 'season', adapter: 'title/[type]/[id]/season/[season]+api.ts', method: 'GET', path: '/api/v2/title/tv/1399/season/1', params: {type: 'tv', id: '1399', season: '1'}, response: 'season'},
-  {name: 'person', adapter: 'person/[id]+api.ts', method: 'GET', path: '/api/v2/person/6384', params: {id: '6384'}, response: 'person'},
-  {name: 'genres', adapter: 'genres+api.ts', method: 'GET', path: '/api/v2/genres', params: {}, response: 'genres'},
+  {name: 'home', adapter: 'home+api.ts', method: 'GET', path: '/api/v2/home', params: {}, response: 'home'},
+  {name: 'browse default', adapter: 'discover+api.ts', method: 'GET', path: '/api/v2/discover', params: {}, response: 'list'},
+  {name: 'browse genre rail', adapter: 'discover+api.ts', method: 'GET', path: '/api/v2/discover?genre=sci-fi&sort=download_count', params: {}, response: 'list'},
+  {
+    name: 'browse filtered', adapter: 'discover+api.ts', method: 'GET', params: {}, response: 'list',
+    path: '/api/v2/discover?genre=action&quality=1080p&rating=7&sort=seeds&order=asc&page=2',
+  },
+  {name: 'search text', adapter: 'search+api.ts', method: 'GET', path: '/api/v2/search?q=matrix', params: {}, response: 'search'},
+  {name: 'search imdb', adapter: 'search+api.ts', method: 'GET', path: '/api/v2/search?q=tt10838180', params: {}, response: 'search'},
+  {name: 'title movie 38698', adapter: TITLE, method: 'GET', path: '/api/v2/title/movie/38698', params: {type: 'movie', id: '38698'}, response: 'title'},
+  {
+    name: 'releases movie 38698', adapter: 'title/[type]/[id]/releases+api.ts', method: 'GET', path: '/api/v2/title/movie/38698/releases',
+    params: {type: 'movie', id: '38698'}, response: 'releases',
+  },
+  {name: 'title tv 910001', adapter: TITLE, method: 'GET', path: '/api/v2/title/tv/910001', params: {type: 'tv', id: '910001'}, response: 'show'},
+  {name: 'season 2', adapter: SEASON, method: 'GET', path: '/api/v2/title/tv/910001/season/2', params: {type: 'tv', id: '910001', season: '2'}, response: 'season'},
+  {name: 'season 0', adapter: SEASON, method: 'GET', path: '/api/v2/title/tv/910001/season/0', params: {type: 'tv', id: '910001', season: '0'}, response: 'season'},
+  {name: 'shows', adapter: 'shows+api.ts', method: 'GET', path: '/api/v2/shows', params: {}, response: 'shows'},
   {name: 'regions', adapter: 'regions+api.ts', method: 'GET', path: '/api/v2/regions', params: {}, response: 'regions'},
   {name: 'providers US', adapter: 'providers+api.ts', method: 'GET', path: '/api/v2/providers?region=US', params: {}, response: 'providers'},
   {name: 'providers IN', adapter: 'providers+api.ts', method: 'GET', path: '/api/v2/providers?region=IN', params: {}, response: 'providers'},
@@ -38,12 +43,10 @@ export const ROUTE_CASES: readonly RouteCase[] = [
   {name: 'availability IN', adapter: 'availability+api.ts', method: 'POST', path: '/api/v2/availability', params: {}, body: {region: 'IN', keys: AVAILABILITY_KEYS}, response: 'availability'},
   {name: 'find movie', adapter: 'find/[imdbId]+api.ts', method: 'GET', path: '/api/v2/find/tt0133093', params: {imdbId: 'tt0133093'}, response: 'find'},
   {name: 'find tv', adapter: 'find/[imdbId]+api.ts', method: 'GET', path: '/api/v2/find/tt0944947', params: {imdbId: 'tt0944947'}, response: 'find'},
-  {name: 'legacy movie', adapter: 'legacy/movie/[v1Id]+api.ts', method: 'GET', path: '/api/v2/legacy/movie/8462', params: {v1Id: '8462'}, response: 'legacy-movie'},
+  {name: 'legacy movie', adapter: 'legacy/movie/[v1Id]+api.ts', method: 'GET', path: '/api/v2/legacy/movie/38698', params: {v1Id: '38698'}, response: 'legacy-movie'},
   {
     name: 'resolve', adapter: 'resolve+api.ts', method: 'POST', path: '/api/v2/resolve', params: {}, response: 'resolve',
-    body: {imdb: ['tt0133093', 'tt0944947'], v1: [
-      {id: 8462, title: 'Avengers: Infinity War', year: 2018}, {id: 5523, title: 'Home', year: 2015}, {id: 7, title: 'Zzyzx Qwertyuiop', year: 2001},
-    ]},
+    body: {imdb: ['tt10838180'], v1: [{id: 38698, title: 'The Matrix Resurrections', year: 2021}, {id: 999999, title: 'Zzyzx Qwertyuiop', year: 2001}]},
   },
   {name: 'geo', adapter: 'geo+api.ts', method: 'GET', path: '/api/v2/geo', params: {}, headers: {'eas-ip-country': 'IN'}, response: 'geo'},
   {name: 'health', adapter: 'health+api.ts', method: 'GET', path: '/api/v2/health', params: {}, response: 'health'},

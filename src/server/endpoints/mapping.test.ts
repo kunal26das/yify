@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {afterEach, beforeEach, test} from 'node:test';
 import {CACHE_POLICIES} from '@/server/http/cachePolicy';
 import type {LogCapture} from '@/server/testing/capture';
@@ -6,10 +7,11 @@ import {captureLogs} from '@/server/testing/capture';
 import type {FakeClock} from '@/server/testing/fakeClock';
 import {installFakeClock} from '@/server/testing/fakeClock';
 import type {Override, Upstreams} from '@/server/testing/upstreams';
+import {loaderRecording, MOVIES_BASE} from '@/server/testing/loaderRecordings';
 import {get, post, readJson, stubUpstreams} from '@/server/testing/upstreams';
 import {findRoute} from './find';
 import {legacyMovieRoute} from './legacyMovie';
-import {resolveRoute} from './resolve';
+import {RESOLVE_CUTOFF_MS, resolveRoute} from './resolve';
 
 interface Match {
   key: string;
@@ -27,6 +29,15 @@ interface Resolved {
 }
 
 const LEGACY_HOST = 'movies-api.accel.li';
+const MATRIX_DETAILS = '/api/v2/movie_details.json?movie_id=38698&with_images=true&with_cast=true';
+const FIND = JSON.parse(readFileSync(new URL('../fixtures/v2/find.json', import.meta.url), 'utf8')) as Record<string, unknown>;
+const LEGACY = JSON.parse(readFileSync(new URL('../fixtures/v2/legacyMovie.json', import.meta.url), 'utf8')) as Record<string, unknown>;
+const TEMPLATE = loaderRecording(`${MOVIES_BASE}movie_details.json?movie_id=38698&with_images=true&with_cast=true`)?.json as {data: {movie: Record<string, unknown>}};
+
+function detailsFor(id: string): Response {
+  const movie = {...TEMPLATE.data.movie, id: Number(id), title: `Film ${id}`, title_english: `Film ${id}`, slug: `film-${id}-2021`, imdb_code: `tt${id.padStart(7, '0')}`};
+  return new Response(JSON.stringify({...TEMPLATE, data: {movie}}), {status: 200, headers: {'Content-Type': 'application/json'}});
+}
 
 let clock: FakeClock;
 let logs: LogCapture;
@@ -47,6 +58,7 @@ afterEach(() => {
   upstreams = null;
   logs.restore();
   clock.restore();
+  delete process.env.YIFY_API_FIXTURES;
 });
 
 function json(body: unknown, status = 200): Response {
@@ -65,14 +77,14 @@ function resolve(body: unknown): Promise<Response> {
   return resolveRoute(post('/api/v2/resolve', body), {});
 }
 
-test('find picks the movie result, else the TV result, and 404s when TMDB has neither', async () => {
+test('find returns the TMDB artwork for a movie or a show and 404s when TMDB has neither', async () => {
   const calls = upstream((request, url) => url.pathname === '/3/find/tt7654321' ? json({movie_results: [], tv_results: [], person_results: []}) : null);
   const matrix = await find('tt0133093');
   assert.equal(matrix.status, 200);
   assert.equal(matrix.headers.get('cache-control'), CACHE_POLICIES.mapping);
-  assert.deepEqual(await readJson(matrix), {v: 2, imdbId: 'tt0133093', match: {key: 'movie:603', slug: 'the-matrix', title: 'The Matrix', year: 1999,
-    posterPath: (await readJson(await find('tt0133093')) as {match: Match}).match.posterPath, imdbId: 'tt0133093'}});
-  assert.equal((await readJson(await find('tt0944947')) as {match: Match}).match.key, 'tv:1399');
+  assert.deepEqual(await readJson(matrix), FIND.tt0133093);
+  const thrones = await readJson(await find('tt0944947')) as {artwork: {type: string; title: string}};
+  assert.deepEqual([thrones.artwork.type, thrones.artwork.title], ['tv', 'Game of Thrones']);
   for (const response of [await find('tt7654321'), await find('tt1234567')]) {
     assert.equal(response.status, 404);
     assert.equal(response.headers.get('cache-control'), 'public, max-age=3600, s-maxage=86400');
@@ -84,30 +96,37 @@ test('find picks the movie result, else the TV result, and 404s when TMDB has ne
     '/find/tt7654321?external_source=imdb_id&language=en-US',
     '/find/tt1234567?external_source=imdb_id&language=en-US',
   ]);
+  assert.equal(calls.paths(LEGACY_HOST).length, 0);
 });
 
-test('a legacy movie id resolves through its IMDb id and returns nothing else from the old catalog', async () => {
+test('fixture mode answers find and legacy lookups from the committed fixtures without the network', async () => {
   const calls = upstream();
-  const response = await legacy('8462');
+  process.env.YIFY_API_FIXTURES = '1';
+  assert.deepEqual(await readJson(await find('tt0133093')), FIND.tt0133093);
+  assert.equal((await find('tt7654321')).status, 404);
+  assert.deepEqual(await readJson(await legacy('38698')), LEGACY['38698']);
+  assert.equal((await legacy('8462')).status, 404);
+  assert.equal(calls.urls.length, 0);
+});
+
+test('a legacy movie id is the YTS id: the lookup reads the YTS details once and never asks TMDB', async () => {
+  const calls = upstream();
+  const response = await legacy('38698');
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.mapping);
   const text = await response.text();
-  const body = JSON.parse(text) as {v1Id: number; imdbId: string; match: Match; path: string};
-  assert.equal(body.v1Id, 8462);
-  assert.equal(body.imdbId, 'tt4154756');
-  assert.equal(body.match.key, 'movie:299536');
-  assert.equal(body.path, '/title/movie/299536-avengers-infinity-war');
-  assert.doesNotMatch(text, /example|torrent|cover|trailer|likeCount/i);
-  assert.deepEqual(calls.paths(LEGACY_HOST), ['/api/v2/movie_details.json?movie_id=8462']);
-  assert.deepEqual(calls.paths('api.themoviedb.org'), ['/find/tt4154756?external_source=imdb_id&language=en-US']);
-  assert.equal((await legacy('8462')).headers.get('x-yify-source'), 'memory');
-  assert.equal(calls.urls.length, 2);
+  assert.deepEqual(JSON.parse(text), LEGACY['38698']);
+  assert.doesNotMatch(text, /torrent|magnet|trailer|likeCount/i);
+  assert.deepEqual(calls.paths(LEGACY_HOST), [MATRIX_DETAILS]);
+  assert.deepEqual(calls.paths('api.themoviedb.org'), []);
+  assert.equal((await legacy('38698')).headers.get('x-yify-source'), 'memory');
+  assert.equal(calls.urls.length, 1);
 });
 
-test('removed or rejected legacy ids are 404, an outage is 502 with Retry-After 60, and the sunset skips the upstream', async () => {
+test('unknown legacy ids are 404, an outage is 502 with Retry-After 60, and malformed ids are 400', async () => {
   let down = false;
   const calls = upstream((request, url) => down && url.hostname === LEGACY_HOST ? json({}, 503) : null);
-  for (const id of ['404', '400']) {
+  for (const id of ['999999', '404']) {
     const response = await legacy(id);
     assert.equal(response.status, 404, id);
   }
@@ -120,91 +139,67 @@ test('removed or rejected legacy ids are 404, an outage is 502 with Retry-After 
   assert.equal((await legacy('0')).status, 400);
 });
 
-test('resolve matches IMDb ids, exact titles, ambiguous titles through the legacy lookup, and unknown ids as null', async () => {
-  const calls = upstream();
+test('resolve matches IMDb ids through a YTS search and v1 ids through the YTS details, unknown ids as null', async () => {
+  const calls = upstream((request, url) => (url.searchParams.get('query_term') === 'tt7654321'
+    ? json({status: 'ok', status_message: 'Query was successful', data: {movie_count: 0, limit: 50, page_number: 1}})
+    : null));
   const response = await resolve({
-    imdb: ['tt0133093', 'tt0944947', 'tt7654321'],
-    v1: [
-      {id: 1, title: 'Avengers: Infinity War', year: 2018},
-      {id: 5523, title: 'Home', year: 2015},
-      {id: 404, title: 'Zzyzx Qwertyuiop', year: 2001},
-      {id: 8462, title: null, year: null},
-    ],
+    imdb: ['tt10838180', 'tt7654321'],
+    v1: [{id: 38698, title: 'The Matrix Resurrections', year: 2021}, {id: 999999, title: null, year: null}],
   });
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.resolve);
   const body = await readJson(response) as unknown as Resolved;
   assert.deepEqual(body.failed, {imdb: [], v1: []});
-  assert.equal(body.imdb.tt0133093?.key, 'movie:603');
-  assert.equal(body.imdb.tt0944947?.key, 'tv:1399');
+  assert.deepEqual(body.imdb.tt10838180, {key: 'movie:38698', slug: 'the-matrix-resurrections', title: 'The Matrix Resurrections', year: 2021,
+    posterPath: 'https://yts.pw/assets/images/movies/the_matrix_resurrections_2021/medium-cover.jpg', imdbId: 'tt10838180'});
   assert.equal(body.imdb.tt7654321, null);
-  assert.equal(body.v1['1']?.key, 'movie:299536');
-  assert.equal(body.v1['1']?.imdbId, null);
-  assert.equal(body.v1['5523']?.key, 'movie:228161');
-  assert.equal(body.v1['5523']?.imdbId, 'tt2224026');
-  assert.equal(body.v1['404'], null);
-  assert.equal(body.v1['8462']?.key, 'movie:299536');
+  assert.equal(body.v1['38698']?.key, 'movie:38698');
+  assert.equal(body.v1['38698']?.imdbId, 'tt10838180');
+  assert.equal(body.v1['999999'], null);
   assert.deepEqual(calls.paths(LEGACY_HOST).sort(), [
-    '/api/v2/movie_details.json?movie_id=404',
-    '/api/v2/movie_details.json?movie_id=5523',
-    '/api/v2/movie_details.json?movie_id=8462',
+    '/api/v2/list_movies.json?page=1&limit=50&query_term=tt10838180&sort_by=date_added&order_by=desc',
+    '/api/v2/list_movies.json?page=1&limit=50&query_term=tt7654321&sort_by=date_added&order_by=desc',
+    MATRIX_DETAILS,
+    '/api/v2/movie_details.json?movie_id=999999&with_images=true&with_cast=true',
   ]);
-  const tmdb = calls.paths('api.themoviedb.org');
-  assert.ok(tmdb.includes('/search/movie?include_adult=false&language=en-US&page=1&query=Avengers%3A%20Infinity%20War'));
-  assert.ok(tmdb.includes('/search/movie?include_adult=false&language=en-US&page=1&query=Home'));
-  assert.ok(tmdb.includes('/find/tt2224026?external_source=imdb_id&language=en-US'));
+  assert.deepEqual(calls.paths('api.themoviedb.org'), []);
 });
 
-test('a spent fetch budget lists the unfinished ids in failed and uses the lastGood policy', async () => {
-  const calls = upstream((request, url) => {
-    if (url.pathname === '/3/search/movie') return json({page: 1, results: [], total_pages: 0, total_results: 0});
+test('ids still unfinished at the cutoff are listed in failed and the response uses the lastGood policy', async () => {
+  upstream((request, url) => {
     const legacyId = url.searchParams.get('movie_id');
-    if (url.hostname === LEGACY_HOST && legacyId !== null) {
-      return json({status: 'ok', data: {movie: {id: Number(legacyId), title: `Film ${legacyId}`, imdb_code: `tt${legacyId.padStart(7, '0')}`}}});
-    }
-    const found = /^\/3\/find\/tt(\d+)$/.exec(url.pathname);
-    if (found !== null) {
-      return json({movie_results: [{id: 900_000 + Number(found[1]), title: `Film ${Number(found[1])}`, release_date: '2000-01-01'}], tv_results: []});
-    }
-    return null;
+    if (url.hostname !== LEGACY_HOST || legacyId === null) return null;
+    if (Number(legacyId) % 2 === 1) return detailsFor(legacyId);
+    return new Promise<Response>((resolve, reject) => request.signal.addEventListener('abort', () => reject(request.signal.reason), {once: true}));
   });
-  const v1 = Array.from({length: 20}, (_, index) => ({id: 100 + index, title: `Film ${100 + index}`, year: 2000}));
-  const response = await resolve({imdb: [], v1});
+  const v1 = [101, 102, 103, 104].map((id) => ({id, title: `Film ${id}`, year: 2000}));
+  const pending = resolve({imdb: [], v1});
+  await clock.advance(RESOLVE_CUTOFF_MS);
+  const response = await pending;
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.lastGood);
   const body = await readJson(response) as unknown as Resolved;
-  assert.ok(body.failed.v1.length > 0);
-  assert.ok(calls.urls.length <= 40);
-  for (const {id} of v1) {
-    const settled = String(id) in body.v1;
-    assert.notEqual(settled, body.failed.v1.includes(id), String(id));
-    if (settled) assert.equal(body.v1[String(id)]?.key, `movie:${900_000 + id}`);
-  }
+  assert.deepEqual(body.failed, {imdb: [], v1: [102, 104]});
+  assert.deepEqual(Object.keys(body.v1).sort(), ['101', '103']);
+  assert.equal(body.v1['101']?.key, 'movie:101');
 });
 
-test('untitled and unmatched ids share one limit of four concurrent legacy lookups', async () => {
+test('legacy lookups run at most four at a time', async () => {
   const held: (() => void)[] = [];
   let inFlight = 0;
   let peak = 0;
   upstream(async (request, url) => {
-    if (url.pathname === '/3/search/movie') return json({page: 1, results: [], total_pages: 0, total_results: 0});
     const legacyId = url.searchParams.get('movie_id');
-    if (url.hostname === LEGACY_HOST && legacyId !== null) {
-      inFlight += 1;
-      peak = Math.max(peak, inFlight);
-      await new Promise<void>((resolve) => held.push(resolve));
-      inFlight -= 1;
-      return json({status: 'ok', data: {movie: {id: Number(legacyId), title: `Film ${legacyId}`, imdb_code: `tt${legacyId.padStart(7, '0')}`}}});
-    }
-    const found = /^\/3\/find\/tt(\d+)$/.exec(url.pathname);
-    if (found !== null) {
-      return json({movie_results: [{id: 900_000 + Number(found[1]), title: `Film ${Number(found[1])}`, release_date: '2000-01-01'}], tv_results: []});
-    }
-    return null;
+    if (url.hostname !== LEGACY_HOST || legacyId === null) return null;
+    inFlight += 1;
+    peak = Math.max(peak, inFlight);
+    await new Promise<void>((resolve) => held.push(resolve));
+    inFlight -= 1;
+    return detailsFor(legacyId);
   });
-  const untitled = [11, 12, 13, 14].map((id) => ({id, title: null, year: null}));
-  const unmatched = [21, 22, 23, 24].map((id) => ({id, title: `Unmatched ${id}`, year: 2000}));
-  const pending = resolve({imdb: [], v1: [...untitled, ...unmatched]});
+  const ids = [11, 12, 13, 14, 21, 22, 23, 24].map((id, index) => ({id, title: index < 4 ? null : `Film ${id}`, year: index < 4 ? null : 2000}));
+  const pending = resolve({imdb: [], v1: ids});
   const turn = () => new Promise<void>((resolve) => setImmediate(resolve));
   for (let index = 0; index < 50; index += 1) await turn();
   assert.equal(inFlight, 4);
@@ -224,11 +219,11 @@ test('untitled and unmatched ids share one limit of four concurrent legacy looku
   const body = await readJson(await pending) as unknown as Resolved;
   assert.equal(peak, 4);
   assert.deepEqual(body.failed, {imdb: [], v1: []});
-  for (const {id} of [...untitled, ...unmatched]) assert.equal(body.v1[String(id)]?.key, `movie:${900_000 + id}`, String(id));
+  for (const {id} of ids) assert.equal(body.v1[String(id)]?.key, `movie:${id}`, String(id));
 });
 
-test('a transient search failure fails that id', async () => {
-  upstream((request, url) => url.pathname === '/3/search/movie' && url.searchParams.get('query') === 'Broken' ? json({}, 500) : null);
+test('a transient YTS failure fails that id', async () => {
+  upstream((request, url) => url.hostname === LEGACY_HOST && url.searchParams.get('movie_id') === '7' ? json({}, 500) : null);
   const response = await resolve({imdb: [], v1: [{id: 7, title: 'Broken', year: 2001}]});
   assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.lastGood);
   const first = await readJson(response) as unknown as Resolved;

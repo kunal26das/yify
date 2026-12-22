@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {afterEach, beforeEach, test} from 'node:test';
 import {CACHE_POLICIES} from '@/server/http/cachePolicy';
 import type {LogCapture} from '@/server/testing/capture';
@@ -6,19 +7,26 @@ import {apiLines, captureLogs} from '@/server/testing/capture';
 import type {FakeClock} from '@/server/testing/fakeClock';
 import {installFakeClock} from '@/server/testing/fakeClock';
 import type {Override, Upstreams} from '@/server/testing/upstreams';
-import {get, readJson, tmdbFixtures, stubUpstreams} from '@/server/testing/upstreams';
-import {personRoute} from './person';
+import {get, readJson, stubUpstreams} from '@/server/testing/upstreams';
+import {releasesRoute} from './releases';
 import {seasonRoute} from './season';
 import {titleRoute} from './title';
 
-const HOUR = 60 * 60 * 1000;
-const MOVIE_603 = '/movie/603?append_to_response=videos%2Ccredits%2Crelease_dates%2Crecommendations%2Cexternal_ids%2Cwatch%2Fproviders&language=en-US';
+const DETAILS = '/api/v2/movie_details.json?movie_id=38698&with_images=true&with_cast=true';
+const SUGGESTIONS = '/api/v2/movie_suggestions.json?movie_id=38698';
+const SHOW_SCAN = ['/api/get-torrents?page=1&limit=50&imdb_id=0910001', '/api/get-torrents?page=2&limit=50&imdb_id=0910001'];
+const NOT_FOUND_CACHE = 'public, max-age=3600, s-maxage=86400';
+
+function fixture(name: string): unknown {
+  return JSON.parse(readFileSync(new URL(`../fixtures/v2/${name}`, import.meta.url), 'utf8'));
+}
 
 let clock: FakeClock;
 let logs: LogCapture;
 let upstreams: Upstreams | null = null;
 
 function upstream(override?: Override): Upstreams {
+  upstreams?.restore();
   upstreams = stubUpstreams(override);
   return upstreams;
 }
@@ -33,23 +41,28 @@ afterEach(() => {
   upstreams = null;
   logs.restore();
   clock.restore();
+  delete process.env.YIFY_API_FIXTURES;
 });
 
-function movie(id: string, region = 'IN'): Promise<Response> {
-  return titleRoute(get(`/api/v2/title/movie/${id}?region=${region}`), {type: 'movie', id});
+function movie(id: string, query = ''): Promise<Response> {
+  return titleRoute(get(`/api/v2/title/movie/${id}${query}`), {type: 'movie', id});
 }
 
-async function fixtureJson(path: string): Promise<Record<string, unknown>> {
-  return await (await tmdbFixtures(new Request(`https://api.themoviedb.org/3${path}&api_key=x`))).json() as Record<string, unknown>;
+function show(id: string): Promise<Response> {
+  return titleRoute(get(`/api/v2/title/tv/${id}`), {type: 'tv', id});
 }
 
-function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
-  return new Response(JSON.stringify(body), {status, headers: {'Content-Type': 'application/json', ...headers}});
+function season(id: string, number: string, type = 'tv'): Promise<Response> {
+  return seasonRoute(get(`/api/v2/title/${type}/${id}/season/${number}`), {type, id, season: number});
 }
 
-test('a movie projects the recorded TMDB response with caps, slug, trailer, certification and region availability', async () => {
+function releases(id: string, type = 'movie'): Promise<Response> {
+  return releasesRoute(get(`/api/v2/title/${type}/${id}/releases`), {type, id});
+}
+
+test('a movie is the YTS details and suggestions projected without release values, cached in memory', async () => {
   const calls = upstream();
-  const response = await movie('603');
+  const response = await movie('38698');
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('content-type'), 'application/json; charset=utf-8');
   assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.detail);
@@ -57,129 +70,79 @@ test('a movie projects the recorded TMDB response with caps, slug, trailer, cert
   assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
   assert.equal(response.headers.get('access-control-allow-origin'), '*');
   assert.equal(response.headers.get('access-control-allow-credentials'), null);
-  const {v, title} = await readJson(response) as {v: number; title: Record<string, any>};
-  assert.equal(v, 2);
-  assert.equal(title.key, 'movie:603');
-  assert.equal(title.slug, 'the-matrix');
-  assert.equal(title.imdbId, 'tt0133093');
-  assert.equal(title.certification, 'A');
-  assert.equal(title.cast.length, 20);
-  assert.ok(title.crew.length <= 10);
-  assert.equal(title.recommendations.length, 12);
-  assert.ok(title.videos.length <= 8);
-  assert.equal(title.trailer.type, 'Trailer');
-  assert.equal(title.trailer.official, true);
-  assert.match(title.trailer.key, /^[A-Za-z0-9_-]{11}$/);
-  assert.equal(title.videos[0].key, title.trailer.key);
-  assert.equal(title.availability.region, 'IN');
-  assert.equal(title.availability.attribution, 'JustWatch');
-  assert.match(title.availability.link, /locale=IN$/);
-  assert.ok(title.availability.offers.stream.length > 0);
-  assert.ok(title.overview.length <= 5000);
-  assert.deepEqual(calls.paths('api.themoviedb.org'), [MOVIE_603]);
-  const again = await movie('603', 'US');
+  const body = await readJson(response) as {v: number; title: Record<string, any>};
+  assert.deepEqual(body, fixture('title.movie.38698.json'));
+  assert.equal(body.title.key, 'movie:38698');
+  assert.equal(body.title.slug, 'the-matrix-resurrections');
+  assert.equal(body.title.imdbId, 'tt10838180');
+  assert.equal(body.title.rating, 5.6);
+  assert.equal(body.title.voteCount, null);
+  assert.equal(body.title.trailer.key, 'nNpvWBuTfrc');
+  assert.equal('releases' in body.title || 'torrents' in body.title || 'availability' in body.title || 'crew' in body.title, false);
+  assert.doesNotMatch(JSON.stringify(body), /magnet:|"hash"|\.torrent/);
+  assert.deepEqual(calls.paths('movies-api.accel.li').sort(), [DETAILS, SUGGESTIONS].sort());
+  assert.deepEqual(calls.paths('api.themoviedb.org'), []);
+  const again = await movie('38698');
   assert.equal(again.headers.get('x-yify-source'), 'memory');
-  assert.equal((await readJson(again) as {title: {certification: string; availability: {region: string}}}).title.certification, 'R');
-  assert.equal(calls.paths('api.themoviedb.org').length, 1);
+  assert.equal(calls.urls.length, 2);
 });
 
-test('the certification falls back to the US rating when the region has none', async () => {
-  upstream();
-  const {title} = await readJson(await movie('603', 'AQ')) as {title: {certification: string; availability: {region: string}}};
-  assert.equal(title.certification, 'R');
-  assert.equal(title.availability.region, 'AQ');
-});
-
-test('a title request without a region gets the US certification and no regional availability', async () => {
+test('the releases of a movie reuse the cached details and are listed only for movies', async () => {
   const calls = upstream();
-  const response = await titleRoute(get('/api/v2/title/movie/603'), {type: 'movie', id: '603'});
+  assert.equal((await movie('38698')).status, 200);
+  const response = await releases('38698');
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.detail);
-  const {title} = await readJson(response) as {title: {key: string; certification: string; availability: Record<string, unknown>}};
-  assert.equal(title.key, 'movie:603');
-  assert.equal(title.certification, 'R');
-  assert.deepEqual(title.availability, {region: '', offers: {stream: [], free: [], ads: [], rent: [], buy: []}, link: null, attribution: 'JustWatch'});
-  assert.deepEqual(calls.paths('api.themoviedb.org'), [MOVIE_603]);
-  assert.equal((await titleRoute(get('/api/v2/title/movie/603?region=in'), {type: 'movie', id: '603'})).status, 400);
+  assert.deepEqual(await readJson(response), fixture('releases.movie.38698.json'));
+  assert.equal(calls.urls.length, 2);
+  const tv = await releases('910001', 'tv');
+  assert.equal(tv.status, 404);
+  assert.equal(tv.headers.get('cache-control'), NOT_FOUND_CACHE);
+  const missing = await releases('999999');
+  assert.equal(missing.status, 404);
+  assert.deepEqual(await missing.json(), {error: {code: 'not_found', message: 'The title was not found.'}});
 });
 
-test('a TV title uses aggregate credits, content ratings and seasons', async () => {
+test('a show is one cached EZTV scan by IMDb number; its seasons, including Other releases, come from the same scan', async () => {
+  const calls = upstream();
+  const response = await show('910001');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.detail);
+  assert.deepEqual(await readJson(response), fixture('title.tv.910001.json'));
+  assert.deepEqual(calls.paths('eztvx.to'), SHOW_SCAN);
+  for (const number of ['2', '1', '0']) {
+    const answer = await season('910001', number);
+    assert.equal(answer.status, 200, number);
+    assert.equal(answer.headers.get('cache-control'), CACHE_POLICIES.detail);
+    assert.deepEqual(await readJson(answer), fixture(`season.tv.910001.${number}.json`), number);
+  }
+  const empty = await season('910001', '3');
+  assert.equal(empty.status, 404);
+  assert.deepEqual(await empty.json(), {error: {code: 'not_found', message: 'The season was not found.'}});
+  assert.deepEqual(calls.paths('eztvx.to'), SHOW_SCAN);
+  assert.equal((await season('38698', '1', 'movie')).status, 404);
+  assert.deepEqual(calls.paths('api.themoviedb.org'), []);
+});
+
+test('unknown movies and shows answer 404 with the not_found envelope and its cache policy', async () => {
   upstream();
-  const response = await titleRoute(get('/api/v2/title/tv/1399?region=IN'), {type: 'tv', id: '1399'});
-  const {title} = await readJson(response) as {title: Record<string, any>};
-  assert.equal(title.key, 'tv:1399');
-  assert.equal(title.slug, 'game-of-thrones');
-  assert.equal(title.certification, 'A');
-  assert.equal(title.cast[0].name, 'Peter Dinklage');
-  assert.ok(title.cast[0].episodeCount > 1);
-  assert.ok(title.seasons.length > 0);
-  assert.equal(title.imdbId, 'tt0944947');
-});
-
-test('unknown and adult titles answer 404 with the not_found envelope and its cache policy', async () => {
-  const adult = await fixtureJson(MOVIE_603);
-  upstream((request, url) => url.pathname === '/3/movie/603' ? json({...adult, adult: true}) : null);
-  for (const response of [await movie('999999999'), await movie('603')]) {
+  for (const response of [await movie('999999'), await show('9999999')]) {
     assert.equal(response.status, 404);
-    assert.equal(response.headers.get('cache-control'), 'public, max-age=3600, s-maxage=86400');
+    assert.equal(response.headers.get('cache-control'), NOT_FOUND_CACHE);
     assert.equal(response.headers.get('retry-after'), null);
     assert.deepEqual(await response.json(), {error: {code: 'not_found', message: 'The title was not found.'}});
   }
 });
 
-test('a title without a trailer in English asks TMDB for original-language videos', async () => {
-  const raw = await fixtureJson(MOVIE_603);
-  const calls = upstream((request, url) => {
-    if (url.pathname === '/3/movie/603') {
-      return json({...raw, original_language: 'ja', videos: {results: []}});
-    }
-    if (url.pathname === '/3/movie/603/videos' && url.searchParams.get('language') === 'ja') {
-      return json({id: 603, results: [{iso_639_1: 'ja', site: 'YouTube', key: 'AAAAAAAAAAA', type: 'Trailer', official: true, name: '予告編', published_at: '2020-01-01T00:00:00.000Z'}]});
-    }
-    return null;
-  });
-  const {title} = await readJson(await movie('603')) as {title: {trailer: {key: string; language: string}}};
-  assert.equal(title.trailer.key, 'AAAAAAAAAAA');
-  assert.equal(title.trailer.language, 'ja');
-  assert.deepEqual(calls.paths('api.themoviedb.org'), [MOVIE_603, '/movie/603/videos?language=ja']);
-});
-
-test('a failed original-language videos call keeps a truthful source and only shortens the cache to lastGood', async () => {
-  const raw = await fixtureJson(MOVIE_603);
-  const calls = upstream((request, url) => {
-    if (url.pathname === '/3/movie/603') return json({...raw, original_language: 'ja', videos: {results: []}});
-    if (url.pathname === '/3/movie/603/videos') return json({}, 500);
-    return null;
-  });
-  const response = await movie('603');
-  assert.equal(response.status, 200);
-  assert.equal(response.headers.get('x-yify-source'), 'upstream');
-  assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.lastGood);
-  assert.equal((await readJson(response) as {title: {trailer: unknown}}).title.trailer, null);
-  assert.deepEqual(calls.paths('api.themoviedb.org'), [MOVIE_603, '/movie/603/videos?language=ja']);
-  upstreams?.restore();
-  const missing = upstream((request, url) => {
-    if (url.pathname === '/3/movie/603') return json({...raw, original_language: 'ja', videos: {results: []}});
-    if (url.pathname === '/3/movie/603/videos') return json({success: false, status_code: 34}, 404);
-    return null;
-  });
-  const settled = await movie('603');
-  assert.equal(settled.headers.get('x-yify-source'), 'upstream');
-  assert.equal(settled.headers.get('cache-control'), CACHE_POLICIES.detail);
-  assert.equal(missing.paths('api.themoviedb.org').length, 2);
-});
-
-test('upstream failures map to the error envelope with Retry-After and no-store per status', async () => {
-  const cases: {upstream: () => Response | never; status: number; code: string; retryAfter: string}[] = [
-    {upstream: () => json({status_code: 25}, 429, {'Retry-After': '7'}), status: 503, code: 'upstream_rate_limited', retryAfter: '7'},
-    {upstream: () => json({status_code: 25}, 429, {'Retry-After': '600'}), status: 503, code: 'upstream_rate_limited', retryAfter: '60'},
-    {upstream: () => json({}, 500), status: 502, code: 'upstream_unavailable', retryAfter: '30'},
-    {upstream: () => json({success: false, status_code: 7}, 401), status: 502, code: 'upstream_unavailable', retryAfter: '30'},
-    {upstream: () => new Response('not json', {status: 200}), status: 502, code: 'upstream_unavailable', retryAfter: '30'},
+test('catalog failures map to the error envelope with Retry-After and no-store per status', async () => {
+  const cases: {respond: () => Response; status: number; code: string; retryAfter: string}[] = [
+    {respond: () => new Response('{}', {status: 429, headers: {'Retry-After': '7'}}), status: 503, code: 'upstream_rate_limited', retryAfter: '10'},
+    {respond: () => new Response('{}', {status: 500}), status: 502, code: 'upstream_unavailable', retryAfter: '30'},
+    {respond: () => new Response('not json', {status: 200}), status: 502, code: 'upstream_unavailable', retryAfter: '30'},
+    {respond: () => Response.json({status: 'error', status_message: 'Rejected'}), status: 502, code: 'upstream_unavailable', retryAfter: '30'},
   ];
   for (const [index, item] of cases.entries()) {
-    upstreams?.restore();
-    upstream(() => item.upstream());
+    upstream(() => item.respond());
     const response = await movie(String(1000 + index));
     assert.equal(response.status, item.status, item.code);
     assert.equal(response.headers.get('cache-control'), 'no-store');
@@ -188,13 +151,13 @@ test('upstream failures map to the error envelope with Retry-After and no-store 
     assert.equal(body.error.code, item.code);
     assert.equal(String(body.error.retryAfterSeconds), item.retryAfter);
   }
-  assert.ok(logs.lines.some((line) => line.alert === 'tmdb_auth'));
+  assert.equal(logs.lines.some((line) => line.alert === 'tmdb_auth'), false);
 });
 
-test('an upstream that never answers times out as 504 with Retry-After 10', async () => {
+test('a catalog that never answers times out as 504 with Retry-After 10', async () => {
   upstream((request) => new Promise((resolve, reject) => request.signal.addEventListener('abort', () => reject(request.signal.reason), {once: true})));
-  const pending = movie('603');
-  await clock.advance(8000);
+  const pending = movie('38698');
+  for (let step = 0; step < 13; step += 1) await clock.advance(1000);
   const response = await pending;
   assert.equal(response.status, 504);
   assert.equal(response.headers.get('retry-after'), '10');
@@ -202,62 +165,53 @@ test('an upstream that never answers times out as 504 with Retry-After 10', asyn
   assert.equal((await response.json() as {error: {code: string}}).error.code, 'upstream_timeout');
 });
 
-test('after one success a failing TMDB serves last-good with the lastGood policy; without one it answers 502', async () => {
+test('after one success a failing catalog serves last-good with the lastGood policy; without one it answers 502', async () => {
   let failing = false;
-  upstream(() => failing ? json({}, 500) : null);
-  assert.equal((await movie('603')).status, 200);
+  upstream(() => failing ? new Response('{}', {status: 500}) : null);
+  assert.equal((await movie('38698')).status, 200);
   failing = true;
-  await clock.advance(6 * HOUR + 1);
-  const stale = await movie('603');
+  await clock.advance(600_001);
+  const stale = await movie('38698');
   assert.equal(stale.status, 200);
   assert.equal(stale.headers.get('x-yify-source'), 'last-good');
   assert.equal(stale.headers.get('cache-control'), CACHE_POLICIES.lastGood);
-  assert.equal((await readJson(stale) as {title: {key: string}}).title.key, 'movie:603');
-  const cold = await movie('299536');
+  assert.equal((await readJson(stale) as {title: {key: string}}).title.key, 'movie:38698');
+  const cold = await show('910001');
   assert.equal(cold.status, 502);
   assert.equal(cold.headers.get('retry-after'), '30');
   assert.equal(cold.headers.get('cache-control'), 'no-store');
   const lines = apiLines(logs);
   assert.equal(lines.at(-2)?.source, 'last-good');
-  assert.deepEqual(lines.at(-1)?.upstream, [{host: 'tmdb', status: 500, ms: 0}]);
+  assert.equal(lines.at(-1)?.status, 502);
 });
 
-test('a season keeps episode fields, caps overviews and is only served for TV', async () => {
+test('fixture mode answers titles, seasons and releases from the committed fixtures without the network', async () => {
   const calls = upstream();
-  const response = await seasonRoute(get('/api/v2/title/tv/1399/season/1'), {type: 'tv', id: '1399', season: '1'});
-  assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.detail);
-  const {season} = await readJson(response) as {season: {key: string; episodes: Record<string, unknown>[]}};
-  assert.equal(season.key, 'tv:1399');
-  assert.equal(season.episodes.length, 10);
-  assert.equal(season.episodes[0].name, 'Winter Is Coming');
-  assert.ok(season.episodes.every((episode) => String(episode.overview).length <= 1000 && !('crew' in episode) && !('guest_stars' in episode)));
-  const movieSeason = await seasonRoute(get('/api/v2/title/movie/603/season/1'), {type: 'movie', id: '603', season: '1'});
-  assert.equal(movieSeason.status, 404);
-  assert.equal((await seasonRoute(get('/api/v2/title/tv/1399/season/99'), {type: 'tv', id: '1399', season: '99'})).status, 404);
-  assert.deepEqual(calls.paths('api.themoviedb.org'), ['/tv/1399/season/1?language=en-US', '/tv/1399/season/99?language=en-US']);
-});
-
-test('a person merges credits, caps them at 200 and picks eight known-for titles', async () => {
-  upstream();
-  const response = await personRoute(get('/api/v2/person/6384'), {id: '6384'});
-  assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.person);
-  const {person} = await readJson(response) as {person: {slug: string; credits: {title: {key: string; year: number | null}}[]; knownFor: unknown[]; biography: string}};
-  assert.equal(person.slug, 'keanu-reeves');
-  assert.equal(person.credits.length, 200);
-  assert.equal(new Set(person.credits.map((credit) => credit.title.key)).size, 200);
-  assert.equal(person.knownFor.length, 8);
-  assert.ok(person.biography.length <= 5000);
-  const years = person.credits.map((credit) => credit.title.year).filter((year): year is number => year !== null);
-  assert.deepEqual(years, [...years].sort((a, b) => b - a));
+  process.env.YIFY_API_FIXTURES = '1';
+  const answer = await movie('38698');
+  assert.equal(answer.headers.get('x-yify-source'), 'fixture');
+  assert.deepEqual(await readJson(answer), fixture('title.movie.38698.json'));
+  assert.deepEqual(await readJson(await releases('38698')), fixture('releases.movie.38698.json'));
+  assert.deepEqual(await readJson(await show('910001')), fixture('title.tv.910001.json'));
+  assert.deepEqual(await readJson(await show('9100001')), fixture('title.tv.9100001.json'));
+  assert.deepEqual(await readJson(await season('910001', '0')), fixture('season.tv.910001.0.json'));
+  assert.equal((await movie('1')).status, 404);
+  assert.equal((await show('1')).status, 404);
+  assert.equal((await season('910001', '9')).status, 404);
+  assert.equal(calls.urls.length, 0);
 });
 
 test('invalid parameters answer 400 with the invalid_request envelope and its cache policy', async () => {
   const calls = upstream();
   for (const response of [
-    await titleRoute(get('/api/v2/title/movie/abc?region=IN'), {type: 'movie', id: 'abc'}),
-    await titleRoute(get('/api/v2/title/film/603?region=IN'), {type: 'film', id: '603'}),
-    await titleRoute(get('/api/v2/title/movie/603?region=in'), {type: 'movie', id: '603'}),
-    await titleRoute(get('/api/v2/title/movie/603?region=IN&extra=1'), {type: 'movie', id: '603'}),
+    await titleRoute(get('/api/v2/title/movie/abc'), {type: 'movie', id: 'abc'}),
+    await titleRoute(get('/api/v2/title/film/38698'), {type: 'film', id: '38698'}),
+    await titleRoute(get('/api/v2/title/person/6384'), {type: 'person', id: '6384'}),
+    await titleRoute(get('/api/v2/title/movie/2147483648'), {type: 'movie', id: '2147483648'}),
+    await titleRoute(get('/api/v2/title/movie/0'), {type: 'movie', id: '0'}),
+    await movie('38698', '?region=IN'),
+    await movie('38698', '?extra=1'),
+    await season('910001', 'x'),
   ]) {
     assert.equal(response.status, 400);
     assert.equal(response.headers.get('cache-control'), 'public, max-age=60, s-maxage=3600');
