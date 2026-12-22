@@ -24,10 +24,7 @@ Yify v2 is a movie and TV discovery and watch-diary app for Android and the web,
 | Regenerate `android/` | `yarn prebuild` |
 | Brand files | `yarn brand:stamp`; `yarn check:release` before a release |
 | Icon font and web fonts | `yarn build:icons`, `yarn build:fonts` |
-| EAS | `yarn eas <args>` (`scripts/eas.sh`), `yarn build:android:preview`, `yarn build:android:production`, `yarn submit:android:production --id <buildId>`, `yarn update:android`, `yarn deploy:web:preview` |
-| Play listing and staged rollout | `yarn release:play` |
-
-Some scripts land with later parts: `check:web` (F0-D), `build:icons` and `build:fonts` (F0-C), `release:play` (P9).
+| EAS | `yarn eas <args>` (`scripts/eas.sh`), `yarn build:android:preview`, `yarn build:android:production`, `yarn update:android`, `yarn deploy:web:preview` |
 
 ## Architecture
 

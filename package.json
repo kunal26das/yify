@@ -27,8 +27,6 @@
     "eas": "bash scripts/eas.sh",
     "build:android:preview": "bash scripts/eas.sh build --platform android --profile preview",
     "build:android:production": "bash scripts/eas.sh build --platform android --profile production",
-    "submit:android:production": "bash scripts/eas.sh submit --platform android --profile play-production",
-    "release:play": "node scripts/play-release.mjs",
     "update:android": "bash scripts/eas.sh update --channel Production --environment production --platform android",
     "deploy:web:preview": "yarn export:web && yarn check:web && bash scripts/eas.sh deploy --export-dir dist --environment production --alias v2",
     "postinstall": "node scripts/expo-native-compat.mjs && node scripts/apply-tooling-compatibility.mjs"

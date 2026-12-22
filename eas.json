@@ -22,8 +22,5 @@
       "android": {"buildType": "app-bundle", "credentialsSource": "remote"},
       "node": "24.19.0"
     }
-  },
-  "submit": {
-    "play-production": {"android": {"track": "production", "releaseStatus": "draft"}}
   }
 }
