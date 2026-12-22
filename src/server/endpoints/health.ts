@@ -1,5 +1,5 @@
 import type {HealthResponse} from '@/core/domain/api';
-import {fixturesEnabled, legacyCatalogMode, tmdbKeySource} from '@/server/env';
+import {fixturesEnabled, tmdbKeySource} from '@/server/env';
 import {clock} from '@/server/http/clock';
 import {queryParams} from '@/server/http/params';
 import type {ResponseSource} from '@/server/http/respond';
@@ -32,13 +32,12 @@ export const healthRoute = withApi('health', {deadlineMs: 12_000, maxBytes: KB},
     const body: HealthResponse = {v: 2, ok: true, upstream: 'ok', legacy: 'ok', tmdbKey: 'fixtures'};
     return {body, policy: 'private', source: 'fixture'};
   }
-  const legacyOn = legacyCatalogMode() === 'on';
   const [tmdb, legacy] = await Promise.all([
     probe('tmdb', () => probeTmdb(signal, budget)),
-    legacyOn ? probe('legacy', () => probeLegacy(signal, budget)) : Promise.resolve<Probe>({ok: true, source: 'memory'}),
+    probe('legacy', () => probeLegacy(signal, budget)),
   ]);
   const tmdbKey = tmdbKeySource();
   if (!tmdb.ok || !legacy.ok || tmdbKey !== 'env') throw new UpstreamError('unavailable', null, 30);
-  const body: HealthResponse = {v: 2, ok: true, upstream: 'ok', legacy: legacyOn ? 'ok' : 'retired', tmdbKey};
+  const body: HealthResponse = {v: 2, ok: true, upstream: 'ok', legacy: 'ok', tmdbKey};
   return {body, policy: 'private', source: tmdb.source === 'upstream' || legacy.source === 'upstream' ? 'upstream' : 'memory'};
 });

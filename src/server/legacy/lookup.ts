@@ -1,5 +1,4 @@
 import type {ResolvedTitle} from '@/core/domain/api';
-import {legacyCatalogMode} from '@/server/env';
 import type {Cached} from '@/server/http/lastGood';
 import {cached} from '@/server/http/lastGood';
 import type {FetchBudget} from '@/server/http/upstream';
@@ -36,7 +35,6 @@ export async function legacyImdbId(v1Id: number, signal: AbortSignal, budget?: F
 }
 
 export async function legacyMovieLookup(v1Id: number, signal: AbortSignal, budget?: FetchBudget): Promise<LegacyLookup | null> {
-  if (legacyCatalogMode() === 'gone') return null;
   const imdbId = await legacyImdbId(v1Id, signal, budget);
   if (imdbId === null) return null;
   const match = await findMatch(imdbId, signal, budget);

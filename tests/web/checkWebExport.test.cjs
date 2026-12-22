@@ -168,11 +168,15 @@ test('fixture data is measured from JSON modules that carry a fixture string', a
   }
 });
 
-test('the repository fixtures yield fingerprints for the large fixture files', async () => {
-  const {fixtureFingerprints} = await checker;
+test('the repository fixtures yield fingerprints for the large fixture files, the catalog recordings included', async () => {
+  const {FIXTURE_DIRECTORIES, fixtureFingerprints} = await checker;
+  assert.deepEqual(FIXTURE_DIRECTORIES, ['src/server/fixtures/v2', 'src/server/sources/fixtures']);
   const fingerprints = fixtureFingerprints();
   assert.ok(fingerprints.length >= 30);
   assert.ok(fingerprints.every((value) => /^[A-Za-z0-9 ,.:;!?()-]{24,}$/.test(value)));
+  const recordings = fixtureFingerprints(join(__dirname, '../../src/server/sources/fixtures'));
+  assert.ok(recordings.length >= 1);
+  assert.ok(recordings.every((value) => fingerprints.includes(value)));
 });
 
 test('the command line takes one export directory, --strict and optional browser settings', async () => {

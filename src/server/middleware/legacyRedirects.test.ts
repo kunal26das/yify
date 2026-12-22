@@ -32,7 +32,6 @@ afterEach(() => {
   upstreams = null;
   logs.restore();
   clock.restore();
-  delete process.env.YIFY_LEGACY_CATALOG;
   delete process.env.YIFY_API_FIXTURES;
 });
 
@@ -71,17 +70,13 @@ test('/show/{imdbDigits} pads the digits and redirects through find', async () =
   assert.deepEqual(calls.paths('api.themoviedb.org'), ['/find/tt0944947?external_source=imdb_id&language=en-US']);
 });
 
-test('unknown, malformed and retired ids fall through to the page without a redirect', async () => {
+test('unknown and malformed ids fall through to the page without a redirect', async () => {
   const calls = upstream();
   for (const path of ['/movie/404', '/movie/abc', '/movie/0', '/movie/3000000000', '/movie/8462/extra', '/show/0', '/show/abc', '/show/7654321']) {
     assert.equal(await location(path), undefined, path);
   }
   assert.deepEqual(calls.paths('movies-api.accel.li'), ['/api/v2/movie_details.json?movie_id=404']);
   assert.deepEqual(calls.paths('api.themoviedb.org'), ['/find/tt7654321?external_source=imdb_id&language=en-US']);
-  process.env.YIFY_LEGACY_CATALOG = 'gone';
-  const before = calls.urls.length;
-  assert.equal(await location('/movie/8462'), undefined);
-  assert.equal(calls.urls.length, before);
 });
 
 test('a lookup that outlives the 5 s budget or fails upstream falls through', async () => {

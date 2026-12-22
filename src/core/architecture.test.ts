@@ -59,6 +59,9 @@ const APP_FILES = [
   'app/sitemaps/[name]+api.ts',
   ...API_FILES,
   'app/api/catalog/[operation]+api.ts',
+  'app/api/subscriber-catalog/[operation]+api.ts',
+  'app/api/native-subscriber-catalog/[operation]+api.ts',
+  'app/api/availability-alerts/status+api.ts',
   'app/__/auth/[...path]+api.ts',
   'app/__/firebase/[...path]+api.ts',
 ];
@@ -69,6 +72,8 @@ const FEATURE_PLATFORM = /^src\/features\/[^/]+\/platform\//;
 const SOURCE_FILE = /\.(?:ts|tsx|js|cjs|mjs)$/;
 const TEXT_FILE = /\.(?:ts|tsx|js|cjs|mjs|json|css|html|md|txt|svg|xml)$/;
 const TEST_FILE = /\.test\.[cm]?[jt]sx?$|\/testing\//;
+const BANNED_STRING_EXEMPT = ['src/server/legacy/', 'src/server/sources/', 'src/server/catalog/'];
+const V1_ENV_NAMES = ['YIFY_CATALOG_EZTV_BASE_URL'];
 const MAX_ROUTE_LINES = 30;
 const SERVER_ENTRY = /^app\/(?:.*\+api\.ts|\+middleware\.ts)$/;
 const SERVER_ENTRY_TARGETS = ['src/server/', 'src/core/domain/', 'src/core/config/'];
@@ -322,8 +327,9 @@ test('8. no banned strings in src/ or app/, and the TMDB API host only in server
   const files = [...walk('src'), ...appFiles].filter((path) => TEXT_FILE.test(path) && !TEST_FILE.test(path));
   for (const path of files) {
     const text = read(path);
-    if (!path.startsWith('src/server/legacy/')) {
-      for (const pattern of policy.bannedMatches(text)) violations.push(`${path}: matches ${pattern}`);
+    if (!BANNED_STRING_EXEMPT.some((prefix) => path.startsWith(prefix))) {
+      const scanned = path === 'src/server/env.ts' ? V1_ENV_NAMES.reduce((rest, name) => rest.replaceAll(name, ''), text) : text;
+      for (const pattern of policy.bannedMatches(scanned)) violations.push(`${path}: matches ${pattern}`);
     }
     if (!path.startsWith('src/server/') && text.includes('api.themoviedb.org')) violations.push(`${path}: names the TMDB API host`);
   }

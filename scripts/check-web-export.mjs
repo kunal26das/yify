@@ -20,6 +20,9 @@ export const MANIFEST_API_ROUTES = [
   '/sitemap.xml',
   '/sitemaps/[name]',
   '/api/catalog/[operation]',
+  '/api/subscriber-catalog/[operation]',
+  '/api/native-subscriber-catalog/[operation]',
+  '/api/availability-alerts/status',
   '/api/v2/home',
   '/api/v2/discover',
   '/api/v2/search',
@@ -321,9 +324,11 @@ export function percentile(values, fraction) {
   return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(fraction * sorted.length) - 1))];
 }
 
-export function fixtureFingerprints(directory = join(ROOT, 'src/server/fixtures/v2')) {
+export const FIXTURE_DIRECTORIES = ['src/server/fixtures/v2', 'src/server/sources/fixtures'];
+
+export function fixtureFingerprints(directories = FIXTURE_DIRECTORIES.map((directory) => join(ROOT, directory))) {
   const fingerprints = [];
-  for (const file of filesUnder(directory).filter((path) => path.endsWith('.json'))) {
+  for (const file of [directories].flat().flatMap((directory) => filesUnder(directory)).filter((path) => path.endsWith('.json'))) {
     const strings = [];
     const walk = (value) => {
       if (typeof value === 'string') {
@@ -398,7 +403,7 @@ export function serverBudgetVerdict(size, {strict = false, budget = SERVER_BUDGE
   const overage = Math.max(0, withoutFixtures - budget);
   const measured = `dist/server: ${size.bytes} bytes without source maps against the ${budget} byte budget of C3.3 S1-4`;
   if (over <= 0) return {verdict: 'pass', message: measured, overage};
-  const fixtures = `${size.fixtureBytes} of them are src/server/fixtures/v2 JSON in ${size.fixtureBundles} bundles (${withoutFixtures} bytes without it)`;
+  const fixtures = `${size.fixtureBytes} of them are fixture JSON from ${FIXTURE_DIRECTORIES.join(' and ')} in ${size.fixtureBundles} bundles (${withoutFixtures} bytes without it)`;
   if (strict) {
     if (size.fixtureBytes === 0) return {verdict: 'fail', message: `${measured}: ${over} bytes over; ${SERVER_BUDGET_DECISION} does not apply to main or with --strict`, overage};
     if (overage > 0) return {verdict: 'fail', message: `${measured}: ${over} bytes over, and still over without fixture data; ${fixtures}; neither the ${BUNDLED_FIXTURE_ALLOWANCE} allowance nor ${SERVER_BUDGET_DECISION} applies to main or with --strict`, overage};

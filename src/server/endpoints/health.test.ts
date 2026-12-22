@@ -30,7 +30,6 @@ afterEach(() => {
   upstreams = null;
   logs.restore();
   clock.restore();
-  delete process.env.YIFY_LEGACY_CATALOG;
   delete process.env.YIFY_API_FIXTURES;
 });
 
@@ -67,16 +66,11 @@ test('health probes TMDB and the legacy catalog at most once a minute and never 
   assert.equal((await down.json() as {error: {code: string}}).error.code, 'upstream_unavailable');
 });
 
-test('a legacy outage fails health until the sunset retires the legacy probe', async () => {
-  const calls = upstream((request, url) => url.hostname === 'movies-api.accel.li' ? new Response('{}', {status: 503}) : null);
-  assert.equal((await health()).status, 502);
-  await clock.advance(60_000);
-  process.env.YIFY_LEGACY_CATALOG = 'gone';
-  const before = calls.paths('movies-api.accel.li').length;
-  const retired = await health();
-  assert.equal(retired.status, 200);
-  assert.deepEqual(await readJson(retired), {v: 2, ok: true, upstream: 'ok', legacy: 'retired', tmdbKey: 'env'});
-  assert.equal(calls.paths('movies-api.accel.li').length, before);
+test('a legacy outage fails health', async () => {
+  upstream((request, url) => url.hostname === 'movies-api.accel.li' ? new Response('{}', {status: 503}) : null);
+  const down = await health();
+  assert.equal(down.status, 502);
+  assert.equal(down.headers.get('cache-control'), 'no-store');
 });
 
 test('without a TMDB key health fails fast with a tmdb_auth alert and no TMDB request', async () => {

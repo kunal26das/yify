@@ -11,7 +11,9 @@ export const LIVE_TITLE = {redirect: '/title/movie/603', path: '/title/movie/603
 export const LIVE_LEGAL_FILES = ['/privacy.html', '/terms.html', '/delete-account.html', '/support.html'];
 export const LIVE_LEGAL_REDIRECTS = ['/privacy', '/privacy/', '/terms/', '/delete-account/', '/support/'];
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
-const TORRENT_FIELDS = ['"hash"', '"seeds"', '"peers"', 'magnet:'];
+const LINK_FIELDS = ['"hash"', '"url"', '"magnetUrl"', 'magnet:', 'urn:btih:'];
+const PUBLIC_CATALOG_CACHE = 'public, max-age=60, s-maxage=300';
+export const LIVE_CATALOG_MOVIE = '8462';
 const REQUEST_TIMEOUT_MS = 30_000;
 
 function liveOrigin(value) {
@@ -40,10 +42,12 @@ function isNoindexNofollow(html) {
   return /noindex/.test(robots) && /nofollow/.test(robots);
 }
 
-export function torrentArraysEmpty(value) {
-  if (Array.isArray(value)) return value.every(torrentArraysEmpty);
-  if (value === null || typeof value !== 'object') return true;
-  return Object.entries(value).every(([key, child]) => (key === 'torrents' ? Array.isArray(child) && child.length === 0 : torrentArraysEmpty(child)));
+function parseJson(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
 }
 
 export async function checkLiveWeb(origin, {preview = false, tmdbKey = 'env', legacy = 'ok'} = {}) {
@@ -123,17 +127,18 @@ export async function checkLiveWeb(origin, {preview = false, tmdbKey = 'env', le
   expect(legacyMovie, legacyMovie.status === 301 && (legacyMovie.headers.get('location') ?? '').startsWith('/title/movie/'), 'answers 301 to a /title/movie/ URL');
 
   const catalog = await load('/api/catalog/movies?v=2&page=1');
-  let catalogBody = null;
-  try {
-    catalogBody = JSON.parse(catalog.text);
-  } catch {
-    catalogBody = null;
-  }
-  expect(catalog, catalog.status === 200 && catalogBody !== null, 'is 200 JSON');
-  expect(catalog, TORRENT_FIELDS.every((field) => !catalog.text.includes(field)), `contains none of ${TORRENT_FIELDS.join(', ')}`);
-  expect(catalog, catalogBody !== null && torrentArraysEmpty(catalogBody), 'has only empty torrents arrays');
-  const subscriber = await load('/api/subscriber-catalog/movies');
-  expect(subscriber, subscriber.status === 404, 'is 404');
+  const catalogBody = parseJson(catalog.text);
+  expect(catalog, catalog.status === 200 && Array.isArray(catalogBody?.movies) && catalogBody.movies.length > 0, 'is 200 JSON with a movies list');
+  expect(catalog, catalog.headers.get('cache-control') === PUBLIC_CATALOG_CACHE && catalog.headers.get('access-control-allow-origin') === '*', `carries Cache-Control ${PUBLIC_CATALOG_CACHE} and Access-Control-Allow-Origin *`);
+  expect(catalog, LINK_FIELDS.every((field) => !catalog.text.includes(field)), `contains none of ${LINK_FIELDS.join(', ')}`);
+  const movie = await load(`/api/catalog/movie?id=${LIVE_CATALOG_MOVIE}&v=2`);
+  const movieBody = parseJson(movie.text);
+  expect(movie, movie.status === 200 && Array.isArray(movieBody?.torrents) && movieBody.torrents.length > 0, 'is 200 with the v1 torrent metadata');
+  expect(movie, LINK_FIELDS.every((field) => !movie.text.includes(field)), `contains none of ${LINK_FIELDS.join(', ')}`);
+  const subscriber = await load('/api/subscriber-catalog/movies?v=2');
+  const subscriberBody = parseJson(subscriber.text);
+  expect(subscriber, subscriber.status === 401 && subscriber.headers.get('cache-control') === 'private, no-store'
+    && subscriberBody?.error === 'Sign in to access subscriber catalog data', 'is the v1 sign-in 401 with Cache-Control private, no-store');
 
   const robots = await load('/robots.txt');
   expect(robots, robots.status === 200 && robots.text.split(/\r?\n/).some((line) => line.trim() === 'Disallow: /api/'), 'disallows /api/');

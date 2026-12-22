@@ -1,5 +1,5 @@
 import type {ResolveRequest, ResolveResponse, V1Candidate} from '@/core/domain/api';
-import {fixturesEnabled, legacyCatalogMode} from '@/server/env';
+import {fixturesEnabled} from '@/server/env';
 import {fixtureFind, fixtureLegacyMovie} from '@/server/fixtures/mappings';
 import type {CachedSource} from '@/server/http/lastGood';
 import {combineSources} from '@/server/http/lastGood';
@@ -35,7 +35,6 @@ export async function resolveIds(request: ResolveRequest, signal: AbortSignal, b
   const sources: CachedSource[] = [];
   const doneImdb = new Set<string>();
   const doneV1 = new Set<number>();
-  const legacyOn = legacyCatalogMode() === 'on';
   const cutoff = startCutoff(RESOLVE_CUTOFF_MS);
   const stop = () => cutoff.signal.aborted || signal.aborted || !hasBudget(budget);
   const settleV1 = (id: number, value: ResolveResponse['v1'][string]) => {
@@ -45,10 +44,6 @@ export async function resolveIds(request: ResolveRequest, signal: AbortSignal, b
   };
   const legacyGate = createGate(RESOLVE_LEGACY_CONCURRENCY);
   const legacy = async (candidate: V1Candidate) => {
-    if (!legacyOn) {
-      settleV1(candidate.id, null);
-      return;
-    }
     await legacyGate(async () => {
       if (stop()) return;
       const found = await legacyMovieLookup(candidate.id, signal, budget);
@@ -97,7 +92,7 @@ function fixtureResolve(request: ResolveRequest): ResolveResponse {
   const body: ResolveResponse = {v: 2, imdb: {}, v1: {}, failed: {imdb: [], v1: []}};
   for (const id of request.imdb) body.imdb[id] = fixtureFind(id)?.match ?? null;
   for (const candidate of request.v1) {
-    body.v1[String(candidate.id)] = legacyCatalogMode() === 'on' ? fixtureLegacyMovie(candidate.id)?.match ?? null : null;
+    body.v1[String(candidate.id)] = fixtureLegacyMovie(candidate.id)?.match ?? null;
   }
   return body;
 }
