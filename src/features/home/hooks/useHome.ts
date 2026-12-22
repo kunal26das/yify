@@ -1,8 +1,9 @@
-import {useQuery, useQueryClient} from '@tanstack/react-query';
+import {useQueryClient} from '@tanstack/react-query';
 import {useMemo} from 'react';
 import type {HomeResponse} from '@/core/domain/api';
 import type {RegionCode} from '@/core/domain/providers';
 import {homeQueryOptions} from '@/core/query/options';
+import {useSnapshotQuery} from '@/core/query/useSnapshotQuery';
 import {useHydrated} from '@/core/ui/layout/useWindowClass';
 import {useEffectiveRegion} from '@/features/settings/public/region';
 import type {HomeNoticeKind} from '../copy';
@@ -30,7 +31,7 @@ export function useHome(): HomeState {
   const online = useOnline();
   const client = useQueryClient();
   const options = useMemo(() => homeQueryOptions(region), [region]);
-  const query = useQuery({...options, enabled: hydrated});
+  const query = useSnapshotQuery({...options, enabled: hydrated});
   const data = hydrated ? query.data : undefined;
   const signals: HomeQuerySignals = {
     hasData: data !== undefined,
