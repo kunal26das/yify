@@ -6324,6 +6324,8 @@ v1 compares `entitlement.project_id === '8b6ff243'` while the API returns `proj8
 
 **Rebuild (2026-12-22).** The subscriber, native-subscriber and availability routes return with v1's exact contract, so stage S1 ports v1's comparison byte for byte, and stage S8's anime routes reuse the same authorizer. "v2 has no code that compares project ids" no longer holds, and the acceptance becomes: `8b6ff243` appears only in the server's v1 adapter folders, never in client code (A1.5 check 8). A corrected comparison would change what those routes answer, so it is a separate change for the owner to decide ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 0).
 
+**Owner decision (stage S8).** The comparison is corrected to `project_id === 'proj8b6ff243'` with the entitlement `lookup_key` `remove_ads`, under a contract test on RevenueCat's documented API v2 payload. It deliberately changes what the three private v1 routes answer a paying subscriber, and the goldens record v1-baseline's answer beside v2's ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 5).
+
 ### C1.13 Files and acceptance
 
 Files to port or delete:
