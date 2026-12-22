@@ -5255,7 +5255,7 @@ Empty year: "No watches logged in {year}".
 
 Analytics: `insights_view {plus, period}` (C §5.5).
 
-**Rebuild (2026-12-22).** TV runtime and genres leave the insights with the TMDB-only extras: "Hours watched" and "Top genres" count movies from the catalog's runtime and genres, and TV entries count only toward "Titles watched" and "TV shows" ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 1).
+**Rebuild (2026-12-22).** TV runtime and genres leave the insights with the TMDB-only extras: "Hours watched" and "Top genres" count only movies, from the catalog's runtime and genres. TV entries still count toward every other figure: "Titles watched", "TV shows", "Average rating", "By month" and "Your highest rated" ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 1).
 
 ### B4.11 You (`/you`) and settings (`/settings/*`)
 
