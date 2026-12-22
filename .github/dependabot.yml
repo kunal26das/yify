@@ -74,7 +74,7 @@ updates:
           - "react-native-web-webview"
           - "expo-device-corner-radius"
       tooling:
-        patterns: ["typescript", "eslint*", "@eslint/*", "@typescript-eslint/*", "@babel/*"]
+        patterns: ["typescript", "eslint*", "@eslint/*", "@typescript-eslint/*", "@babel/*", "electron", "electron-builder"]
       everything-else:
         patterns: ["*"]
         update-types: ["minor", "patch"]
