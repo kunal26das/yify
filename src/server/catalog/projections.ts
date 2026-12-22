@@ -81,7 +81,7 @@ function imageList(value: unknown): string[] {
   return Array.isArray(value) ? value.slice(0, 30).map(item => safeImageUrl(item)).filter((item): item is string => !!item) : [];
 }
 
-function projectTorrent(value: Torrent) {
+export function projectTorrent(value: Torrent) {
   return {
     quality: text(value.quality, 60),
     type: text(value.type, 60),
@@ -116,7 +116,7 @@ export function projectMovie(value: Movie) {
   };
 }
 
-function projectCastMember(value: CastMember) {
+export function projectCastMember(value: CastMember) {
   return {
     name: text(value.name, 200),
     character: text(value.character, 300),
