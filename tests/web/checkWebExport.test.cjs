@@ -421,6 +421,14 @@ test('client navigation needs the title in the first frame of the new screen and
   });
   assert.deepEqual(clientNavigationVerdict([home, title, {screens: 2, header: ''}, missing], NAME, false).failures, ['client navigation: title frame 2 has no header text']);
   assert.deepEqual(clientNavigationVerdict([home, title, missing, title], NAME, false).failures, ['client navigation: the header text came back after the not-found page replaced it at frame 2']);
+  assert.deepEqual(clientNavigationVerdict([home, missing, missing], NAME, false), {
+    first: 1,
+    failures: [],
+    notes: [`client navigation: the export has no detail for "${NAME}", so its not-found page ("Title not found | Title not found") painted on the first title frame`],
+  });
+  assert.deepEqual(clientNavigationVerdict([home, missing, missing], NAME, true).failures, [`client navigation: the first title frame shows "Title not found | Title not found" without "${NAME}"`]);
+  assert.deepEqual(clientNavigationVerdict([home, {screens: 2, header: ''}, missing], NAME, false).failures, [`client navigation: the first title frame shows "" without "${NAME}"`]);
+  assert.deepEqual(clientNavigationVerdict([home, missing, title], NAME, false).failures, [`client navigation: the first title frame shows "Title not found | Title not found" without "${NAME}"`]);
 });
 
 test('the client scan bans the ads SDK and the server-only markers', async () => {

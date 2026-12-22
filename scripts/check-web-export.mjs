@@ -564,7 +564,9 @@ export function clientNavigationVerdict(frames, name, detailAvailable) {
   const first = frames.findIndex((frame) => frame.screens > initial);
   if (first < 0) return {first, failures: ['client navigation: the title screen never mounted'], notes};
   if (!frames[first].header.includes(name)) {
-    failures.push(`client navigation: the first title frame shows "${frames[first].header}" without "${name}"`);
+    const notFoundFirst = !detailAvailable && frames[first].header !== '' && !frames.slice(first).some((frame) => frame.header.includes(name));
+    if (notFoundFirst) notes.push(`client navigation: the export has no detail for "${name}", so its not-found page ("${frames[first].header}") painted on the first title frame`);
+    else failures.push(`client navigation: the first title frame shows "${frames[first].header}" without "${name}"`);
     return {first, failures, notes};
   }
   const lost = frames.findIndex((frame, index) => index > first && !frame.header.includes(name));
