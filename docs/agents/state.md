@@ -2,6 +2,13 @@
 
 Updated 2026-12-22. This is a sanitized evidence snapshot, not an access-control mechanism or authority to publish.
 
+## Current snapshot: 22 December 2026
+
+- Main runs runtime 1.8.34, code 116. Nothing publishes to a store.
+- Both web deployments are verified on `1ab29b3`: main CI 50948453866, Pages run 50948933437 and Hosting run 50948933464 passed. `node scripts/check-web-preview.mjs https://yify.expo.app/` passes, and both sites render at 1280 and 390 px in a headless browser with outside hosts blocked.
+- No Dependabot alerts are open. The three plist alerts for GHSA-rwwr-mcmf-whxp are closed, as the [pin review](../dependency-pin-review.md#16-december-2026-security-and-pin-review) records.
+- Open follow-ups: regenerate the iOS Podfile.lock on macOS and pass iOS simulator builds before any iOS build or update for runtime 1.8.34, and keep React Native Purchases on 11.1.1 until iOS moves to Swift Package Manager.
+
 ## December 22 release console removal
 
 Google Play publishing has ended, so the release console (`release/`) and its ledger, the Play submission profiles and scripts, the production bundle verifier, the Play upload script and the one-off 1.8.14 OTA workflow are removed. The web ships by pushing to `main`, which deploys GitHub Pages and EAS Hosting once CI passes, or manually with `yarn deploy:hosting:prod`. EAS CLI 27.11.0 now installs from `tools/eas-cli`, a standalone locked manifest whose 449 lock entries are unchanged from the console's lockfile; Dependabot updates it and CI tests it. Installed Android apps run runtime 1.8.33 or older and keep reading catalog data from EAS Hosting. Main is runtime 1.8.34, so an OTA built from main reaches no installed app; an OTA for installed apps needs source on their runtime and the owner's explicit approval. The OpenSpec changes for the Android 1.8.25 and 1.8.26 releases and the Android crash release are archived without spec changes: 1.8.25 had completed, and Google Play publishing ended before the other two could. See the [removal change](../../openspec/changes/archive/2026-12-22-remove-release-console/proposal.md).
