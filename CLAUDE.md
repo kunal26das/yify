@@ -4,7 +4,7 @@ Guidance for agents working in this repository.
 
 **Status (interim v2 file on `redesign/v2`).** Auto-memory notes about the v1 layers, barrels, the release console, GitHub Pages, Crashlytics or sign-in-gated purchases are historical; `docs/v2/SPEC.md` governs until v2 ships, then this file does. The docs stream replaces this interim version with the final one.
 
-Yify v2 is a movie and TV discovery and watch-diary app for Android and the web, built with Expo SDK 58, React Native 0.88, React 19.3 and TypeScript 7. TMDB is the only catalog, always reached through the app's own edge API under `/api/v2` on EAS Hosting. v1 is the git tag `v1-baseline`; read a v1 file with `git show v1-baseline:<path>`.
+Yify v2 is a movie and TV discovery and watch-diary app for Android and the web, built with Expo SDK 58, React Native 0.88, React 19.3 and TypeScript 7. Its catalog is v1's: YTS movies, EZTV shows and Nyaa anime (entitled subscribers only), read on the server through v1's own adapters. TMDB supplies only show artwork, title lookup by IMDb id and where-to-watch, called from the server with v1's existing public key. Clients reach all of it only through the app's own edge API under `/api/v2` on EAS Hosting, and the server keeps every v1 API route with v1's exact contract for installed v1 apps. The rebuild onto these sources lands in stages; `docs/v2/handoff.md`, "Rebuild on the original sources (2026-12-22)", records the owner decisions and the stage list. v1 is the git tag `v1-baseline`; read a v1 file with `git show v1-baseline:<path>`.
 
 ## Commands
 

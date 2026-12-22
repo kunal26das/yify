@@ -9,6 +9,7 @@ Toolchain that does not change (decision 12): Expo SDK 58 (`expo` 58.0.26), Reac
 ## How to read this document
 
 - **Precedence.** Part 0 (charter and conflict resolutions) overrides Parts A, B and C. Within Parts A to C, the text has already been edited to match Part 0; where a sentence still disagrees with Part 0, Part 0 wins and the sentence is a defect in this document.
+- **Rebuild on the original sources (2026-12-22).** The owner decisions and lead amendments recorded under that heading in [`docs/v2/handoff.md`](handoff.md#rebuild-on-the-original-sources-2026-12-22) override this document, Part 0 included. Passages they change link there; any other sentence that disagrees with them is superseded. Google Play publishing has ended, so the steps, owner actions and checks that served it no longer apply.
 - **Parts.** Part A: architecture, domain, edge API, data layer, storage, migration, sync, routes. Part B: information architecture, design system, components, screens, copy, accessibility, store listing. Part C: monetization, ads, web platform, Android platform, telemetry, engineering system. Part W: the work breakdown (F0-A to F0-D, P1 to P9, C, I). Part Q: QA plan. Part O: owner actions. Part R: risk register. Appendix D: how each review point was handled. Appendix T: findings traceability.
 - **References.** Headings carry their part letter (`A4.6`, `B3.11`, `C2.6`). Inside a part, an unqualified "section 4.6" or "§4.6" means that part. "Section A", "A §4.6", "section C §2.6" and similar refer to the named part. "Decision N" is call N of the lead's charter (Part 0, §0.1).
 - **Normative code.** TypeScript, JSON, YAML and JavaScript blocks are contracts. They contain no comments, because the codebase forbids comments; explanations sit in the prose.
@@ -118,33 +119,35 @@ The lead's calls in `scratchpad/decisions.md` are final. This table states each 
 
 | # | Decision | Implemented in |
 |---|---|---|
-| 1 | Positioning: a movie and TV discovery plus diary app. TMDB (movies, TV, people) is the only catalog, always reached through our own edge API, never from clients. YTS, EZTV and Nyaa are removed from the client. | A3 (edge API), A4.1 (client calls only `/api/v2`), A1.5 (architecture test bans upstream hosts), Q6 (bundle greps) |
-| 2 | Delete every torrent surface. Legacy `/api/catalog/*` stays for installed 1.8.x clients, stripped of torrent data; subscriber, anime and availability routes are deleted. | A3.7, B7, C6.4, Q6 |
-| 3 | Keep the name "Yify"; remove every "YTS" reference; centralise the display name; recommend a rename in the final report. | `config/brand.json` read by `src/core/config/app.ts`, `app.config.js` and `scripts/brand/stamp-public.mjs` (Part 0 §0.4, I-4); neutral legacy identifiers (I-52); B conventions; Part O item O-20 |
-| 4 | No 18+ gate; `include_adult=false`; a non-blocking privacy prompt; content renders immediately, including in web HTML; AdMob UMP stays for EEA consent on Android. | A3.3.2, B4.13 (prompt that can be deferred, I-17), B5.2 (the first trailer tap is the YouTube agreement point, I-62), C2.4, C3.2 |
-| 5 | Android and web only. Delete Electron and GitHub Pages. No iOS work; keep the iOS identifiers in `app.json`. CNG only if proven. | C3.1, C4.13 (`android/` and `ios/` leave git together, only if P-CNG passes; I-41), Part W parts F0-A and P9 |
+| 1 | Positioning: a movie and TV discovery plus diary app. The catalog is v1's: YTS movies, EZTV shows and Nyaa anime (entitled subscribers only), through v1's own adapters on the server. TMDB serves only show artwork and title lookup by IMDb id, and where-to-watch, called from the server with v1's existing public key. Clients reach all of it only through our own edge API, never directly ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decisions 0 and 1, R1). | A3 (edge API), A4.1 (client calls only `/api/v2`), A1.5 (architecture test keeps upstream hosts out of client code), Q6 (bundle greps) |
+| 2 | Release lists come back as v1 shows them: the movie page's "Available qualities" grid and the season episode rows, each opening v1's "Downloads aren't available" notice. Every v1 API route stays for installed 1.8.x apps with v1's exact contract and no sunset: `/api/catalog/*`, `/api/subscriber-catalog/*`, `/api/native-subscriber-catalog/*` and `/api/availability-alerts/status` ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 0, stages S1 and S7). | A3.7, B4.4, B4.5 |
+| 3 | Keep the name "Yify"; centralise the display name; recommend a rename in the final report. "YTS" stays out of client code and copy; only the server's v1 adapters name their sources ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 0). | `config/brand.json` read by `src/core/config/app.ts`, `app.config.js` and `scripts/brand/stamp-public.mjs` (Part 0 §0.4, I-4); neutral legacy identifiers (I-52); B conventions; Part O item O-20 |
+| 4 | On the web, v1's 18+ welcome returns with v1's copy, as a modal over the server-rendered page: no client service starts until the visitor confirms, and it keeps the analytics choice and the privacy policy and terms links. Android keeps the non-blocking privacy prompt and renders content immediately. Web HTML keeps its server-rendered content under the welcome. AdMob UMP stays for EEA consent on Android ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), stage S8). | B4.13 (prompt that can be deferred on Android, I-17), B5.2 (the first trailer tap is the YouTube agreement point, I-62), C2.4, C3.2 |
+| 5 | Android, web and the Electron desktop app (v1 `desktop/`; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 2, stages K2 and D). Delete GitHub Pages; the GitHub Pages switch needs a new owner go-ahead (rebuild decision 4). No iOS work; keep the iOS identifiers in `app.json`. CNG only if proven. | C3.1, C4.13 (`android/` and `ios/` leave git together, only if P-CNG passes; I-41), Part W parts F0-A and P9 |
 | 6 | Yify Plus on the existing Play SKUs; anonymous Android purchase; paced Android interstitial on the title-open tap only; no web ads or checkout UI; web checkout behind `EXPO_PUBLIC_WEB_CHECKOUT`; no Buy-me-a-coffee. | C1, C2, B4.12, B5.4; the paywall opens only from the You card, `/plus` and the four contextual moments (I-15) |
-| 7 | Features kept: Home, Search, unified Title page, Where to watch, People, TV seasons, Library (Watchlist, Watched diary, Lists, Recent), sign-in and sync, Plus, share links that unfurl. | B4 (screens), A3.4 (data), C3.2 (unfurl) |
-| 8 | Features removed: torrent surfaces, availability alerts, notifications and background task, location permission, mini-player, queue, autoplay-next, PiP, rotating hero, glass and blur, scroll-progress pill, genre-rail explosion, store-review remnants, YTS image repair, Remote Config. | A8, B7, C4.9 |
+| 7 | Features kept: Home in v1's layout, movie Search, the unified Title page, Where to watch, TV seasons with v1's release rows, Shows, Anime for entitled accounts, Library (Watchlist, Watched diary, Lists, Recent), sign-in and sync, Plus, share links that unfurl, new-movie alerts, the Electron desktop app and the `/guide` page. Person pages, people search, TV search, the TMDB rails and the other TMDB-only extras are dropped ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decisions 1 and 2). | B4 (screens), A3.4 (data), C3.2 (unfurl) |
+| 8 | Features removed: availability alerts (their v1 status route stays, row 2), location permission, mini-player, queue, autoplay-next, PiP, glass and blur, scroll-progress pill, the in-app review prompt, Remote Config. Release lists, new-movie alerts with their background task, the rotating hero, the 15 genre rails and YTS image repair (on the server) are back ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decisions 0 and 2). | A8, B7, C4.9 |
 | 9 | Sentry is the single crash, error and metrics tool, with native init before Crashlytics is removed; remove Crashlytics, `@yify/crashreporting` and expo-insights; expected failures are metrics; GA4 behind consent with a small catalog. | C4.11, C5 |
 | 10 | Feature-sliced `src/`, direct imports, TanStack Query, one purchase state machine, twins only inside platform adapters, boundaries lint in CI, server code in `src/server`. | A1, A4.2, C1.5 |
-| 11 | Migrate YTS-keyed local and synced data to TMDB ids through the edge API, idempotently, keeping unresolved entries visible. | A5.4, A6.6 |
+| 11 | Migrate v1's local and synced data idempotently by direct conversion: v1 movie ids are the YTS ids the catalog uses (`movie:<id>`), and v1 show ids become `tv:<IMDb number>`. There is no resolution step ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), stages S4 and S6). | A5.4, A6.6 |
 | 12 | One CI workflow whose jobs are named `Typecheck and tests` and `Web exports render and isolate catalog data`; delete Dependabot automation, tripwires, release console, OpenSpec, evidence logs and dead workflows; keep crash-fixing patches and plugins; toolchain stays; Firebase 27.2.0 / `firebase` 13.3.0 exception; staged rollout; flexible in-app updates; version-based runtime. | C6, Part W (F0, C), I-5, I-6 |
-| 13 | Ship as the v2.0.0 store binary, `versionCode` 116, runtime exactly `2.0.0`; release order (a) gates, (b) Firestore rules, (c) merge and web/API deploy verified live, (d) EAS production build verified on device including upgrade over 1.8.33, (e) staged Play rollout at 20 %, (f) listing refresh in one validated edit; the new flat icon from `scratchpad/icons-v2/final/`. Legacy catalog keeps serving 1.8.x. No price or RevenueCat product changes. | C4.8, Part W (I.5, I.6), Part Q, Part O, B8. versionCode 116 is uploaded once: EAS Submit puts it on the production track as a draft, and one validated Play edit starts the 20 % rollout together with the listing refresh (I-51). |
+| 13 | Google Play publishing has ended. v2 ships web first as version 2.0.0 (`versionCode` 116, runtime exactly `2.0.0`); release order (a) gates, (b) Firestore rules, (c) merge and web/API deploy verified live. Once the rebuilt v2 passes every check, the lead redeploys the unlisted preview and sends the Android tester build to the Firebase App Distribution group; the merge, the production alias switch and the GitHub Pages switch need a new owner go-ahead ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 4). Every v1 route keeps serving 1.8.x. No price or RevenueCat product changes. The new flat icon from `scratchpad/icons-v2/final/`. | C4.8, Part W (I.5, I.6), Part Q, Part O |
 
 ## 0.2 What users will notice
 
-- Yify opens straight into content. There is no 18+ screen, no download button, no torrent qualities, seeds or file sizes anywhere, and no Anime tab.
+- Yify opens into content; on the web, v1's 18+ welcome shows over the page until the visitor confirms. Movie pages list the available qualities as v1 did, and tapping one shows that downloads aren't available. Entitled accounts see Anime ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 - Movies and TV shows live together. One Title page shows the trailer button, your watchlist and diary actions, and **Where to watch** right under them, with your own streaming services first and a JustWatch credit.
-- New TV show pages list seasons and episodes, and actors and directors are tappable, with their own filmography pages.
-- Search is live as you type and covers movies, TV shows and people. Browsing has simple filters (type, genre, year, rating, "On my services") that never apply hidden defaults.
+- TV show pages list seasons with v1's release rows, the show's artwork and title from TMDB, and Where to watch. Movie cast is listed without links, and there are no person pages ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
+- Search is live as you type and covers movies, with v1's filters (genre, quality, minimum rating, sort and order) and lookup by IMDb code, and never applies hidden defaults ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
+- Home brings back v1's layout in the new design: a rotating hero, v1's shelves, the 15 genre rails and your watchlist rail ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 - Navigation is a standard Android bottom bar (Home, Search, Library, You), a side rail on tablets and foldables, and a header with a centred search box on desktop web. Android back and predictive back behave as expected.
 - The Library brings together the Watchlist, a Watched diary with dates, half-star ratings, notes and rewatches, up to three custom lists for free, and Recently viewed. All of it works without signing in; signing in syncs it.
-- Existing watchlists, journals, collections and history move over automatically. A few old titles may show "Saved in an older version of Yify" until they can be matched.
+- Existing watchlists, journals, collections and history move over automatically, keyed directly by their v1 ids ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 - Trailers only play when you tap them, and nothing covers the player. On Android an occasional full-screen ad can appear when you open a title, never in the first three opens and never around a trailer.
 - Yify Plus is an honest supporter plan on the same prices: no Yify ads on Android, unlimited lists, a year-in-review, and accent colours. It can be bought without an account on Android and shows up on the web after sign-in.
-- The web version loads several times less JavaScript, renders real content and proper link previews for titles and people, and returns real 404s.
+- The web version loads several times less JavaScript, renders real content and link previews for titles, and returns real 404s ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 - The app is smaller to download and install, crashes are reported to one place, and store updates download in the background and install when you tap Restart or while the app is in the background.
+- New-movie alerts return on Android, in an open browser tab and on desktop, and so do the Electron desktop app and the `/guide` page ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 - Yify has a fresh look and a new flat icon (the visual identity comes from the Identity step, §0.4).
 
 ## 0.3 Conflict resolutions
@@ -161,12 +164,12 @@ Each row resolves a disagreement between the drafts, or between a draft and the 
 | I-6 | Firebase versions | Task baseline: `@react-native-firebase/*` 27.1.1, `firebase` 13.1.0. | **Decision 12 exception.** `@react-native-firebase/app`, `auth` and `analytics` 27.2.0 (published 2026-11-25) with `firebase` 13.3.0 (published 2026-11-11), which `@react-native-firebase/app@27.2.0` declares as its exact `dependencies.firebase` (`npm view`). Dependabot PR #1097 is superseded and closes when v2 merges. `scripts/check-dependency-pins.mjs` asserts that every `@react-native-firebase/*` shares one version and that root `firebase` equals `@react-native-firebase/app`'s `dependencies.firebase`. |
 | I-7 | Required checks | C: the owner must remove `Typecheck and test release console` from branch protection. | Already done (decision 12, 2026-11-26). The v2 jobs keep the two required names; no owner action. |
 | I-8 | Web deploy trigger | C: manual-only `deploy-web.yml`. | Decision 13(c) says merging to `main` deploys. `deploy-web.yml` runs on `push` to `main` (docs-only changes ignored) and on manual dispatch, then runs live smoke checks (C6.2). Needs the `EXPO_TOKEN` repository secret (O-9). |
-| I-9 | `TMDB_API_KEY` visibility | C: "secret"; A: "sensitive". | **Sensitive.** EAS Hosting cannot deploy secret variables (docs.expo.dev/eas/environment-variables/usage). |
-| I-10 | App Links prefixes | C: `/title`, `/person`, `/movie`, `/show`; A added `/search`, `/plus`. | All six, in C4.1. |
-| I-11 | `/guide` | A waited on a product call; C dropped the redirect. | `public/guide.html` and `public/guide/` describe v1 (Movies, Shows, location permission, "Check availability") and are deleted. `/guide` redirects permanently to `/`. |
+| I-9 | `TMDB_API_KEY` visibility | C: "secret"; A: "sensitive". | Withdrawn: there is no `TMDB_API_KEY` variable; the server uses v1's existing public key ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), R1). |
+| I-10 | App Links prefixes | C: `/title`, `/person`, `/movie`, `/show`; A added `/search`, `/plus`. | `/title`, `/search`, `/plus`, `/movie` and `/show`, in C4.1. Stage S4 removes the person pages, and the `/person` prefix leaves `app.json` in stage S10 ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). |
+| I-11 | `/guide` | A waited on a product call; C dropped the redirect. | The `/guide` "How Yify works" page returns from v1 `public/guide.html`, and the redirect to `/` goes (stage G; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 2). |
 | I-12 | "Unlimited lists" | C's copy says unlimited; A caps synced lists at 100 live lists, 200 list records and 2,000 items. | Decision 6 names the benefit "unlimited custom lists", so the headline stays. The caps are storage safeguards: they appear only when reached ("You've reached the maximum of 100 lists.") and in the Terms ("Plus list storage has a fair-use limit of 100 lists and 2,000 listed titles per account."). |
 | I-13 | Accent names | A placeholders `teal`, `indigo`, `gold`, `rose`; B: `rust` (free), `teal`, `plum`, `forest`, `cobalt`. | Stored accent ids are neutral so the identity can change without a data migration (they are synced): `default` (free), `accent1`, `accent2`, `accent3`, `accent4`. Display names and colours come from `config/brand.json` (placeholders until the Identity step, §0.4). |
-| I-14 | Home "Coming soon" | B left it out; A's `/home` has no upcoming rail. | Not in v2.0. Home has at most 8 sections (B4.1). |
+| I-14 | Home "Coming soon" | B left it out; A's `/home` has no upcoming rail. | Not in v2.0. Home follows v1's layout, without the eight-section limit (B4.1; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 2). |
 | I-15 | Paywall placements | C: `you_tab`, `plus_route`, `list_limit`, `insights`, `ad_free_row`, `accent_theme`; B added `home_card`, `you_card` and a web header link. | `PaywallPlacement = 'you_card' \| 'plus_route' \| 'list_limit' \| 'insights' \| 'ad_free_row' \| 'accent_theme'`. `you_tab` is dropped (the You tab's entry is the card). The Home Plus card and the expanded-web "Get Plus" header link are dropped: decision 6 lists the You tab, `/plus` and the contextual moments only. |
 | I-16 | Opening titles | C: `openTitle(navigate, {source, surface, contentType, contentId})` with prefetch by the caller; B drew the pre-ad screen with poster and title; B's `MediaCard` (in `core/ui`) called `openTitle` directly, which `core` may not import. | `OpenTitleInput` gains `title` and `posterPath`. Feature code opens titles only through `useOpenMedia(surface)` (`src/features/title/public/useOpenMedia.ts`), which prefetches `titleQueryOptions` and calls `openTitle`. Kit components take callbacks: `MediaCard.onOpen`, `PosterGrid.onOpen`, `Rail.onOpen`. |
 | I-17 | Consent prompt cadence | B: re-shown until three dismissals. | Shown until answered once per `V2_NOTICE_VERSION`. "Allow", "Not now" and × all record a decision (× and "Not now" store `analytics: false`). `V2_NOTICE_VERSION = 'v3'`; a fresh install stores `noticeVersion: ''`, so the prompt is due (A2.7). An unanswered prompt is deferred after 60 s visible or three title pages: it hides for the session without recording an answer and returns on the next cold start. Answering or deferring resolves it for UMP (B4.13, C2.4), so an ignored card never blocks ads. |
@@ -174,14 +177,14 @@ Each row resolves a disagreement between the drafts, or between a draft and the 
 | I-19 | Entitlement cache key | C: `plus.entitlement.v1` on Android, `yify.plus.v1` on web. | `plus.entitlement.v1` on both platforms (raw JSON, no envelope), so no platform branch is needed and the web theme script reads one key. |
 | I-20 | Web region guess | Decision 8 says "device locale + manual picker"; A uses `/api/v2/geo` on web. | Accepted: the server's `eas-ip-country` header is a first guess on web only, because desktop browsers report `en-US`; it needs no permission and is never stored server-side. Native uses the locale only. The privacy policy mentions it (C stream). |
 | I-21 | Sign-out clears local account data | A11; B adopted it. | Accepted, with the stash for unsynced edits (A6.7). |
-| I-22 | Old signed-in v1 web tabs | They fail catalog requests until reloaded once subscriber routes are deleted. | Accepted (decision 2). |
+| I-22 | Old signed-in v1 web tabs | They fail catalog requests until reloaded once subscriber routes are deleted. | Withdrawn: the subscriber routes stay with v1's exact contract ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 0). |
 | I-23 | Fonts and icons | C: Ionicons SVG paths on web, `@expo/vector-icons` on Android, no new devDependency; B: Material Symbols Rounded, subset font on Android, inline SVG on web, `subset-font` devDependency. | **B's icons**, plus WOFF2 web fonts built by the same tool: `subset-font` 2.9.0 (devDependency, published 2026-09-20) is used by `scripts/icons/build-icons.mjs` and `scripts/fonts/build-fonts.mjs`; generated files are committed. Web loads 3 WOFF2 faces from `public/fonts/` through `@font-face`; Android embeds the 3 TTF faces with the `expo-font` config plugin. |
 | I-24 | Server imports | A: server may import only `src/server` and `src/core/domain`. | Server code may also import `src/core/config/**` (constants such as `APP_NAME` and `SITE_ORIGIN`), which is itself pure. |
 | I-25 | Search URL codec location | A: `features/search/searchUrl.ts` while `searchHref` lives in `core/navigation`. | The codec and `SearchUrlState` move to `src/core/navigation/searchUrl.ts`, so `core` never imports a feature. |
 | I-26 | Expanded-web header search | B: header keystrokes update `q` through `useUrlState().commit()`, which the header cannot reach. | The Search screen registers its `url.commit` with `registerSearchCommit()` (`src/features/search/headerQuery.ts`). The header's 300 ms timer calls the registered commit (scoped `navigation.setParams`); when no Search screen is mounted it calls `router.navigate(searchHref({q}))`. Both run from timer callbacks started in `onChangeText`, never from effects. |
 | I-27 | Sync ownership | A: sync engine under `features/account/sync`; account's session called `sync.setAccount`. | `src/features/sync/` owns the engine, transport use, v1 import, deletion helpers and status. Sync subscribes to `subscribeUid`. Account orchestrates sign-out (`signOut.ts`) and deletion (`deletion.ts`) through `features/sync/public/sync.ts`; `account/public/session.ts` never imports sync, so there is no import cycle. |
 | I-28 | Server code in web route twins | A: `loader` and `generateMetadata` declared in the route file, bodies call `src/server/seo`. | The bodies load server code with `await import('@/server/seo/…')`. The Babel plugins remove the declarations from client bundles before Metro collects dependencies, so a dynamic import inside them cannot enter the client bundle (`node_modules/babel-preset-expo/build/plugins/server-data-loaders-plugin.js`, `server-metadata-plugin.js`). The architecture test forbids static `@/server` imports in `app/**/*.tsx`. |
-| I-29 | Migration notice | A: a one-off notice; B: a dismissible Watchlist banner. | B's banner; dismissing it sets `noticeShown`. |
+| I-29 | Migration notice | A: a one-off notice; B: a dismissible Watchlist banner. | Withdrawn: direct conversion leaves no unmatched entries, and stage S6 removes the banner with phase B ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). |
 | I-30 | Test runner | A: `node --test` with type stripping; v1 needed a resolve harness for `@/` imports. | `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/setup/register.mjs --test …` with a `module.registerHooks` resolver for `@/`, `@assets/` and extensionless `.ts(x)` imports and a loader for `.json` imports (prototyped on Node 24.19.0). Source is erasable TypeScript only, enforced by `erasableSyntaxOnly` and `verbatimModuleSyntax` (A1.3). Components are tested through the Babel 8 loader `tests/helpers/loadTs.cjs` with `react-test-renderer` 19.3.1 (A1.6). |
 | I-31 | `presentation/` fates | A8.5 and B7 overlapped and disagreed (hero, hover card, web placeholder, prefetch path). | B7 is authoritative for `presentation/`; A8.5 is removed. |
 | I-32 | `trailer_start.surface` | C: `title \| person`; B: trailers on Title and Home. | `title \| home`. |
@@ -189,22 +192,22 @@ Each row resolves a disagreement between the drafts, or between a draft and the 
 | I-34 | Legacy redirect list | A: `LEGACY_REDIRECTS` in `app.config.js`; C: legal redirects in `app.json`. | One file, `config/legacy-redirects.json`, read by `app.config.js` and by tests. |
 | I-35 | Web headers | C: headers built in `app.config.js`; `frame-src` allowed `yify-2da67.firebaseapp.com`. | One module, `config/webHeaders.cjs`, used by `app.config.js`; `src/server/seo/securityHeaders.ts` repeats the enforced CSP and a test asserts equality. Because web auth is same-origin (A6.1), `frame-src` lists `'self'` instead of the firebaseapp host. |
 | I-36 | Parallel development without a server | — | F0 ships `/api/v2` route adapters backed by committed v2 fixtures (`src/server/fixtures/v2/`), so client streams work before P1 lands. It also ships `src/server/tmdb/titles.ts` with its final signatures answering from those fixtures, and stubs for every other adapter target (A3.8). P1 keeps fixture mode behind `YIFY_API_FIXTURES=1` for local development, tests and the CI web checks, which therefore never call TMDB; no EAS environment sets it. |
-| I-37 | Notifications | C removes them; A asks for an orphaned-job check. | Removed entirely. The QA plan checks an upgraded device for the orphaned `yify-new-movies-check` job (Q5). |
+| I-37 | Notifications | C removes them; A asks for an orphaned-job check. | New-movie alerts return with v1's preferences on Android, in an open browser tab and on desktop (stages K2 and N; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 2). |
 | I-38 | Native-library packaging | C drops `useLegacyPackaging`, reversing 2026-09-29. | Accepted on C4.6's evidence, gated by the staged rollout and Sentry native events (R-3). |
 | I-39 | Firestore rules tests | A: emulator tests in CI. | A separate job, `Firestore rules`, runs the emulator suite with `firebase-tools` 15.36.0 through `npx` when `firestore.rules` or its tests change. It is not a required check, but it must pass before the rules deploy (Q8). |
 | I-40 | OTA safety under a version-based runtime | — | `scripts/eas.sh update …` refuses to publish when native inputs (`package.json` dependency sections, `yarn.lock`, `app.json`, `app.config.js`, `plugins/`, `patches/`, `android/` if tracked) differ from the git tag `android-v<version>` created at the production build (C4.8). |
 | I-41 | `ios/` | Tracked and stale after v2's dependency changes. | Stays tracked, and outside every check, until the CNG proof gate passes; then `android/` and `ios/` leave git in the same commit (C4.13). Decision 5 makes untracking conditional on that proof. |
-| I-42 | Person opens in GA4 | C: `select_content` from `openTitle`. | Person links fire `select_content {content_type: 'person'}` themselves. |
+| I-42 | Person opens in GA4 | C: `select_content` from `openTitle`. | Withdrawn: person pages are dropped ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 1). |
 | I-43 | `expo-doctor` | C deleted the doctor wrapper but kept the devDependency. | Removed. CI runs `expo install --check` with `expo.install.exclude`. |
-| I-44 | `@xmldom/xmldom` | C removes it; `tests/expo-v2-proguard.test.cjs` used it for an iOS plist. | Removed; the test keeps only its Android assertions (P9). |
+| I-44 | `@xmldom/xmldom` | C removes it; `tests/expo-v2-proguard.test.cjs` used it for an iOS plist. | Kit K1a adds it back at 0.9.12 for the server's Nyaa parser ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)); the test keeps only its Android assertions (P9). |
 | I-45 | Account deletion order and copy | A reauthenticates first; B wrote the dialog. | A's order with the merged dialog (B4.11). |
-| I-46 | `HealthResponse.tmdbKey` | A: `'env' \| 'fallback'`. | `'env' \| 'fallback' \| 'fixtures'`, so fixture mode is visible. |
+| I-46 | `HealthResponse.tmdbKey` | A: `'env' \| 'fallback'`. | Withdrawn: `/health` stops reporting a TMDB key source (stage S4; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), R2). |
 | I-47 | `fetchConfig` | A's endpoint list kept `fetchConfig` although `/config` is gone. | Replaced by `fetchHealth`. |
 | I-48 | Snackbars from non-React code | Updates (C4.5) and sync need snackbars outside components. | `showSnackbar(request)` is exported from `src/core/ui/components/SnackbarHost.tsx` next to `useSnackbar()`. |
 | I-49 | Trailer request signal for ad pacing | B: the trailer tap records the request time; C's policy reads it. | `reportTrailerState('requested' \| 'playing' \| 'stopped')` in `src/features/monetization/public/ads.ts`; the player calls it. |
 | I-50 | v1 tests | C deleted tooling tests; A kept domain tests by porting. | F0 deletes every v1 `tests/*.test.cjs` except eleven plugin and script tests, which move to `tests/plugins/` and `tests/scripts/` (Part W, F0.3). Ported domain tests move with their code. |
-| I-51 | Play submission of 2.0.0 | I.5 uploaded 116 to the internal track and then again to production; Play rejects a version code it already has. | 116 is uploaded once. (d) verifies bundletool APKs built from the EAS production AAB and signed with the upload key (fresh install, upgrade over a same-key 1.8.33). (e) `eas submit --profile play-production --id <buildId>` puts it on the **production** track as a `draft`. (f) One Play Developer API edit (`scripts/play-release.mjs`) updates every listing language, uploads the screenshots, feature graphic and icon, sets production to `versionCodes: ["116"]`, `status: "inProgress"`, `userFraction: 0.2`, validates and commits. The rollout start and the listing refresh are one validated edit (decision 13 (e) and (f)). |
-| I-52 | Legacy identifiers | v2 carried `yts:` keys, `/api/v2/legacy/yts` and `resolve.yts`. | Neutral names: `LegacyKey = 'v1:<id>' \| 'imdb:tt…'`, `/api/v2/legacy/movie/{v1Id}`, `ResolveRequest {imdb, v1}`, query key `legacy-movie`. Code that talks to the retired catalog source lives only in `src/server/legacy/**` and retires with the legacy catalog (O-21). `/resolve` tries an exact TMDB title-and-year match before the legacy lookup (A3.4.13). |
+| I-51 | Withdrawn | — | Google Play publishing has ended ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). |
+| I-52 | Legacy identifiers | v2 carried `yts:` keys, `/api/v2/legacy/yts` and `resolve.yts`. | Superseded: v1 ids are the catalog's YTS ids, so keys convert directly, and stage S6 removes `LegacyKey`, `/api/v2/legacy/movie`, `/resolve` and `src/server/legacy/**`. v1's catalog code lives in the server's v1 adapter folders, with no sunset ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). |
 | I-53 | Firestore REST reads | One `batchGet` under v1's 850,000-character cap. | One `GET` per changed section, capped at `2 × budget + 65,536` characters; v1 documents read with a 2,162,688-character cap; an import failure never blocks section sync (A6.5, A6.6). |
 | I-54 | SSR loaders and HTML caching | Loaders threw the slug 301 and the 404 for every request and set `Cache-Control` on their JSON. | Canonical 301s (relative `Location`) and 404s only for document requests; loader-data requests (`Accept: application/json`) get `null` with `no-store`. HTML `Cache-Control` comes from the router plugin's `pageHeaders`. The public host comes from `X-Forwarded-Host` (C3.2). |
 | I-55 | Metadata outside the title and person twins | Only the three twins could export `generateMetadata`; `<title>` never changed after in-app navigation. | Static routes export a synchronous `generateMetadata` built from the pure `src/core/config/seo.ts`; `ScreenScaffold` sets the client-side title with `<Head>` from `expo-router/head` (C3.2, B3.27). |
@@ -312,9 +315,11 @@ Conventions used in this part:
 | A11 | Signing out removes account-synced data from the device (after a final push or a private stash). | Prevents settings and library leaking between accounts on shared devices. |
 | A12 | The diary works without sign-in (local first) and syncs after sign-in. "Watched" equals "has at least one live diary entry". | Merges v1 watched marks and journal into one model (DES-8). |
 | A13 | Navigation: `expo-router/js-tabs` with four tab stacks; detail routes are shared by the stacks through the array group `(home,search,library,you)` (Part 0, I-1). URL writes happen only in event handlers through `useUrlState().commit()`. | Fixes YIFY-36 by construction and keeps the bar, rail or web header visible on detail pages. |
-| A14 | Legacy `/api/catalog/*` keeps serving old installs with `torrents: []`, no swarm or download fields, empty Shows and Episodes, no raw data; subscriber, native-subscriber and availability routes are deleted. | Decision 2. |
+| A14 | Superseded: every v1 route keeps serving installed apps with v1's exact contract and no sunset (A3.7). | Rebuild decision 0 ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). |
 | A15 | Content URLs are `/title/movie/{id}-{slug}`, `/title/tv/{id}-{slug}` and `/person/{id}-{slug}`. `/movie/…` and `/show/…` are legacy-only paths that redirect. | v1 builds still installed claim `/movie` and `/show` App Links and would open a v2 share link in the old app, which cannot parse it; `/title` links open in the browser on those devices. It also removes the YTS/TMDB integer ambiguity. |
 | A16 | Sync is its own feature, `src/features/sync/` (Part 0, I-27). | Account and sync are owned by different work streams and must not import each other in a cycle. |
+
+**Rebuild (2026-12-22).** Calls A4, A5, A6 and A15 change ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). A4: title keys become `movie:<YTS id>` and `tv:<IMDb number>` (stage S4), and `LegacyKey` goes in stage S6. A5: Home loads v1's hero query and first shelves in one request, and each genre rail in its own `/discover?genre=` request (R5). A6: catalog images load directly from the catalog hosts; the TMDB image rule applies to TMDB images only (A3.5). A15: `/person/{id}-{slug}` goes in stage S4.
 
 ---
 
@@ -668,6 +673,8 @@ Notes for the implementer:
 
 The test prints every violation, not only the first. The no-comments rule is enforced by `yarn lint` (A1.4).
 
+**Rebuild (2026-12-22).** Kit K1a lets server code import `jose` only in `src/server/catalog/subscribers/` and `@xmldom/xmldom` only in `src/server/sources/nyaa/` (check 7). Stages S1 and S3 extend check 8's exemption from `src/server/legacy/**` to the server's v1 adapter folders (`src/server/sources/`, `src/server/catalog/` and `src/server/v2catalog/`), and stage S6 removes `src/server/legacy/`. Client code keeps the full list ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
+
 ### A1.6 Tests: runner, conventions and helpers
 
 `package.json`:
@@ -770,6 +777,8 @@ export function personKey(id: number): PersonKey;
 ```
 
 `parseTitleKey` rejects ids above 2147483647. `LegacyKey` values are produced only by the v1 migration (section 5.4). A `v1:<id>` key carries the numeric movie id that Yify 1.x stored; only the legacy lookup on the server understands it (Part 0, I-52).
+
+**Rebuild (2026-12-22).** Stage S4 makes the numbers source ids: `movie:<YTS movie id>` and `tv:<IMDb number>` (the digits of the show's `tt` id). It removes `PersonKey` with the person pages, and stage S6 removes `LegacyKey` and `EntryKey`'s legacy half, because v1 ids convert directly ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 ### A2.2 Titles (`title.ts`)
 
@@ -922,44 +931,7 @@ Field rules (enforced by the server projection, section 3.3):
 
 ### A2.3 People (`person.ts`)
 
-```ts
-import type {PersonKey} from './keys';
-import type {TitleSummary} from './title';
-
-export interface PersonSummary {
-  key: PersonKey;
-  id: number;
-  slug: string;
-  name: string;
-  profilePath: string | null;
-  knownForDepartment: string | null;
-  knownFor: TitleSummary[];
-}
-
-export interface PersonCredit {
-  title: TitleSummary;
-  character: string | null;
-  jobs: string[];
-  episodeCount: number | null;
-}
-
-export interface PersonDetails {
-  key: PersonKey;
-  id: number;
-  slug: string;
-  name: string;
-  biography: string;
-  birthday: string | null;
-  deathday: string | null;
-  placeOfBirth: string | null;
-  profilePath: string | null;
-  knownForDepartment: string | null;
-  imdbId: string | null;
-  alsoKnownAs: string[];
-  knownFor: TitleSummary[];
-  credits: PersonCredit[];
-}
-```
+Withdrawn: person pages and people search are dropped ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 1). Stage S4 deletes `person.ts` and `PersonKey`. Movie pages keep v1's cast strip (photo, name and character, without links) from the catalog source.
 
 ### A2.4 Where to watch (`providers.ts`)
 
@@ -1393,13 +1365,12 @@ Never log query strings that contain the TMDB key, IP addresses, Firebase tokens
 
 | Variable | Visibility (EAS) | Default | Use |
 |---|---|---|---|
-| `TMDB_API_KEY` | sensitive, production and preview | `TMDB_FALLBACK_KEY` | TMDB credential |
-| `YIFY_LEGACY_CATALOG` | plain | `on` | `gone` turns legacy `/api/catalog/*` into 410 (section 3.7) |
+| `YIFY_SUBSCRIBER_FIREBASE_PROJECT_ID`, `YIFY_SUBSCRIBER_OWNER_UID`, `YIFY_SUBSCRIBER_REVENUECAT_API_KEY`, `YIFY_SUBSCRIBER_REVENUECAT_PRODUCT_IDS` and the availability-alert variables that v1's `data/server/availability/access.ts` reads | as in v1 | as in v1 | v1's subscriber, native-subscriber and availability routes (section 3.7), and from stage S8 the anime routes; stage S1 reads them with v1's names ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)) |
 | `FIREBASE_AUTH_HOST` | plain | `yify-2da67.firebaseapp.com` | auth proxy target (section 6.1) |
 | `TMDB_API_BASE_URL` | plain | `https://api.themoviedb.org/3` | lets CI and the SSR spike point the client at a fixture server (section C contract) |
 | `YIFY_API_FIXTURES` | plain | unset | `1` answers every `/api/v2` route and every `src/server/tmdb/titles.ts` helper from `src/server/fixtures/v2/` (Part 0, I-36); local development, tests and the CI web checks only, never set in an EAS environment |
 
-`TMDB_FALLBACK_KEY` is a constant in `src/server/env.ts` whose value is copied verbatim from `data/datasources/config/remoteConfigKeys.ts:3` (the same value the shipped web bundle and Remote Config already expose; `RemoteAppConfig.ts:77` and `RemoteAppConfig.web.ts:24` read it). The spec does not reproduce it. Owner action: create a new TMDB key for the server, store it as `TMDB_API_KEY`, and retire the public key after v1 clients are gone. `/health` reports `tmdbKey: 'env' | 'fallback'`, so a deploy that silently fell back (for example because the variable was created with `secret` visibility, which EAS Hosting does not deploy) shows up in one `curl`.
+**Rebuild (2026-12-22).** The server's TMDB credential is v1's existing public key: the `TMDB_FALLBACK_KEY` value in `git show v1-baseline:data/datasources/config/remoteConfigKeys.ts`, already public in this repository. It is a constant only under `src/server/tmdb/` and never reaches a client bundle; the spec does not reproduce it. There is no `TMDB_API_KEY` variable and no owner action for a key, and `/health` reports no key source. Fixture mode works without the key ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), R1 and R2).
 
 Auth rule: if the key value starts with `eyJ` (a v4 read access token) send `Authorization: Bearer <key>`; otherwise append `api_key=<key>` as the last query parameter. The key never appears in cache keys, logs or responses.
 
@@ -1452,6 +1423,8 @@ export function getPerson(id: number, signal: AbortSignal): Promise<PersonDetail
 export function discover(type: MediaType, page: number, signal: AbortSignal): Promise<Paged<TitleSummary>>;
 export function popularPeople(page: number, signal: AbortSignal): Promise<Paged<PersonSummary>>;
 ```
+
+**Rebuild (2026-12-22).** Stage S4 deletes the TMDB catalog helpers above (`getMovie`, `getTv`, `getPerson`, `discover` and `popularPeople`) and the TMDB discover and search calls. The client stays only for find by IMDb id, title watch providers, provider regions, provider lists and availability, with R1's key and the credential-free cache keys of step 1. Movie and show pages, server-rendered HTML and the catalog lists come from the loaders over v1's adapters (stage S3) ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 1, R1 and R2).
 
 F0-B creates this file with these final signatures, answering from `src/server/fixtures/v2/` (`title.movie.<id>.json`, `title.tv.<id>.json`, `person.<id>.json`, `discover.<type>.json` and `people.popular.json` for every page), so P8 codes against it before P1 lands (execution review, item 6). P1 replaces the bodies with TMDB calls and keeps the fixture answers whenever `YIFY_API_FIXTURES=1`, which the CI web checks set (C3.6, C3.8): SSR loaders and sitemaps then never call TMDB in CI.
 
@@ -1526,94 +1499,35 @@ The server puts `slug` on every summary, credit and resolved title; the function
 
 All paths are under `https://yify.expo.app/api/v2`. Response types are in section 2.10.
 
+**Rebuild (2026-12-22).** The endpoints read v1's catalog through the loaders over v1's adapters (built in stage S3, switched on in stage S4). TMDB answers only `/find`, `/regions`, `/providers` and the watch-provider part of `/availability` ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decisions 0 and 1). Sections 3.4.1 to 3.4.7, 3.4.12 and 3.4.13 are superseded as noted in each. New endpoints: `GET /shows` and the movie releases endpoint `GET /title/movie/{id}/releases` (stage S7), and the private `GET /anime` and `GET /anime/access` for entitled accounts (stage S8).
+
 #### A3.4.1 `GET /home?region=IN`
 
-Upstream calls, in parallel through the limiter:
-
-| # | Call | TTL | Used for |
-|---|---|---|---|
-| 1 | `/trending/all/day` | 15 min | hero candidates |
-| 2 | `/trending/all/week` | 15 min | rail `trending` (ranked, top 10, movie and tv only) |
-| 3 | `/movie/popular?page=1&region={R}` | 30 min | rail `popular-movies` |
-| 4 | `/movie/now_playing?page=1&region={R}` | 30 min | rail `in-theaters` (omitted if fewer than 8 items) |
-| 5 | `/discover/movie?include_adult=false&page=1&primary_release_date.lte={today}&sort_by=primary_release_date.desc&vote_count.gte=20&watch_region={R}&with_watch_monetization_types=flatrate` | 30 min | rail `streaming-now` (omitted if fewer than 8) |
-| 6 | `/tv/popular?page=1` | 30 min | rail `popular-tv` |
-| 7 | `/movie/top_rated?page=1` | 6 h | rail `acclaimed` |
-| 8 | `/tv/on_the_air?page=1` | 1 h | rail `new-episodes` |
-| 9 | `/{type}/{id}/videos?language=en-US` for the first 10 hero candidates | 6 h | hero trailers |
-
-`{today}` is the UTC date. Hero: from call 1 keep movie/tv items with both `poster_path` and `backdrop_path`, in trending order; attach `trailer` from call 9; take the first 5 with a trailer, then fill to 5 with the remaining candidates (`trailer: null`). Rail order: `trending`, `popular-movies`, `in-theaters`, `streaming-now`, `popular-tv`, `acclaimed`, `new-episodes`; 20 items per rail except `trending` (10).
-
-Failure handling: a failed rail without last-good is omitted. If the hero and at least four rails fail, the route answers `502 upstream_unavailable`. Rails still pending at the 12 s deadline are omitted and the response uses the `lastGood` policy. Otherwise policy `list`.
-
-The rail titles are client copy keyed by `RailId` (B4.1). Default copy: `trending` "Trending this week", `popular-movies` "Popular movies", `in-theaters` "In theaters", `streaming-now` "New on streaming", `popular-tv` "Popular TV", `acclaimed` "Critically acclaimed", `new-episodes` "New episodes".
-
-Example (one item per array shown):
-
-```json
-{
-  "v": 2,
-  "region": "IN",
-  "generatedAt": "2026-11-26T10:00:00.000Z",
-  "hero": [{
-    "key": "movie:603", "type": "movie", "id": 603, "slug": "the-matrix",
-    "title": "The Matrix", "originalTitle": "The Matrix", "year": 1999, "releaseDate": "1999-03-30",
-    "overview": "Set in the 22nd century, The Matrix tells the story of a computer hacker…",
-    "posterPath": "/f89U3ADr1oiB1s9GkdPOEpXUk5H.jpg", "backdropPath": "/fNG7i7RqMErkcqhohV2a6cV1Ehy.jpg",
-    "rating": 8.2, "voteCount": 26412, "genreIds": [28, 878], "originalLanguage": "en",
-    "trailer": {"key": "vKQi3bBA1y8", "type": "Trailer", "name": "The Matrix (1999) Official Trailer", "official": true, "language": "en", "publishedAt": "2021-11-23T17:00:12.000Z"}
-  }],
-  "rails": [{"id": "trending", "kind": "ranked", "items": []}]
-}
-```
+Superseded: `/home` serves v1's hero query (newest additions first with a minimum rating of 6, 10 titles with artwork) and v1's first shelves from the catalog loaders. Each of the 15 genre rails loads separately through `/discover?genre=` as it scrolls into view, so a cold Home never fans out to 21 upstream lists. Rail ids and copy follow v1's shelves (B4.1; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 2 and R5; stages S4 and H).
 
 #### A3.4.2 `GET /discover`
 
-Parameters: `type` (required), `page` (default 1), `genres`, `providers`, `monetization`, `region` (required when `providers` or `monetization` is present), `sort` (default `popular`), `year_from`, `year_to`, `rating_min`, `lang`.
-
-Mapping to `GET /discover/{type}?include_adult=false&language=en-US&page={page}`:
-
-| v2 parameter | movie | tv |
-|---|---|---|
-| `genres=28,12` | `with_genres=28\|12` (any of) | same |
-| `providers=8,119` | `with_watch_providers=8\|119&watch_region={R}` | same |
-| `monetization=stream,free` | `with_watch_monetization_types=flatrate\|free&watch_region={R}` | same |
-| `providers` without `monetization` | adds `with_watch_monetization_types=flatrate\|free\|ads` | same |
-| `sort=popular` | `sort_by=popularity.desc` | same |
-| `sort=rating` | `sort_by=vote_average.desc&vote_count.gte=200` | same |
-| `sort=release` | `sort_by=primary_release_date.desc&primary_release_date.lte={today}` | `sort_by=first_air_date.desc&first_air_date.lte={today}` |
-| `sort=title` | `sort_by=title.asc` | `sort_by=name.asc` |
-| `year_from=1990` | `primary_release_date.gte=1990-01-01` | `first_air_date.gte=1990-01-01` |
-| `year_to=1999` | `primary_release_date.lte=1999-12-31` (the earlier of this and `{today}` when `sort=release`) | `first_air_date.lte=…` |
-| `rating_min=7` | `vote_average.gte=7&vote_count.gte=50` (200 when `sort=rating`) | same |
-| `lang=hi` | `with_original_language=hi` | same |
-
-Response `DiscoverResponse`, `totalPages = min(total_pages, 500)`. TTL 30 min. Policy `list`.
+Superseded: `/discover` lists movies with v1's filters (genre, quality, minimum rating, sort and order), each mapped one to one onto the catalog's list parameters, and serves the lazily loaded genre rails ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 1, R5 and R6; stages S3 and S4).
 
 #### A3.4.3 `GET /search?q=dune&type=all&page=1`
 
-`type` defaults to `all`. Calls `/search/multi`, `/search/movie`, `/search/tv` or `/search/person` with `query={q}` (trimmed, inner whitespace collapsed), `include_adult=false`, `language=en-US`, `page`. Persons become `{kind: 'person'}` with `knownFor` from `known_for` (max 3, adult removed). TTL 15 min. Policy `search`. The client sends `q` lower-cased (section 4.3) so case variants share a cache entry.
+Superseded: search covers movies only, with v1's filters and lookup by IMDb code, through the catalog loaders. TV search and people search are dropped ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 1 and R6; stages S3 and S4).
 
 #### A3.4.4 `GET /title/{type}/{id}?region=IN`
 
-| type | Call (TTL 6 h) |
-|---|---|
-| movie | `/movie/{id}?append_to_response=videos,credits,release_dates,recommendations,external_ids,watch/providers` |
-| tv | `/tv/{id}?append_to_response=videos,aggregate_credits,content_ratings,recommendations,external_ids,watch/providers` |
-
-Plus the conditional original-language videos call (3.3.5). The appended `watch/providers` object contains every region; the projection keeps only `region`. The isolate cache holds the full upstream response, so other regions for the same title cost no upstream call. TV cast comes from `aggregate_credits` (`roles[0].character`, `total_episode_count`). Policy `detail`; 404 `not_found` for unknown ids and adult titles.
+Superseded: a movie's details and suggestions come from the YTS adapter (`movie:<YTS id>`). A show's details come from one cached EZTV scan keyed by its IMDb number (`tv:<IMDb number>`), with TMDB's find supplying the show's artwork and title. Crew, collection, tagline, vote counts and TMDB recommendations are dropped. Where to watch comes from `/availability`, so the title request carries no region ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 1; stages S2, S3 and S4).
 
 #### A3.4.5 `GET /title/tv/{id}/season/{season}`
 
-Calls `/tv/{id}/season/{season}` (6 h). Episodes keep `id`, numbers, `name`, `overview` (max 1000 chars), `air_date`, `runtime`, `still_path`, rating rule; crew and guest stars are dropped; at most 400 episodes. Policy `detail`.
+Superseded: a season lists v1's release rows from the cached EZTV scan: episode code, release name, size, seeds and peers. Episode names, stills, ratings and overviews are dropped ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 1; stages S3 and S4).
 
 #### A3.4.6 `GET /person/{id}`
 
-Calls `/person/{id}?append_to_response=combined_credits,external_ids` (24 h). Credits: cast and crew merged per title key; multiple characters joined with ` / `; TV `episode_count` summed; crew `job`s collected; adult and untitled items dropped; sorted by year descending (unknown last), then `vote_count` descending; at most 200. `knownFor`: 8 credits with the highest `vote_count` from the person's department side (cast when `known_for_department === 'Acting'`, crew otherwise). `biography` max 5000 chars. Policy `person`.
+Withdrawn: person pages are dropped, and stage S4 deletes this endpoint ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 1).
 
 #### A3.4.7 `GET /genres`
 
-Calls `/genre/movie/list?language=en` and `/genre/tv/list?language=en` (24 h). Merged by id with `types`, sorted by name. Policy `reference`.
+Superseded: genres are v1's catalog genre list, not TMDB's genre lists ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 1; stage S4).
 
 #### A3.4.8 `GET /regions`
 
@@ -1631,33 +1545,19 @@ Body `{"region":"IN","keys":["movie:603","tv:1399"]}`: 1–40 distinct valid `Ti
 {"v": 2, "region": "IN", "items": {"movie:603": {"region": "IN", "offers": {"stream": [{"id": 8, "name": "Netflix", "logoPath": "/pbpMk2JmcoNnQwx5JGpXngfoWtp.jpg", "priority": 1}], "free": [], "ads": [], "rent": [], "buy": []}, "link": "https://www.themoviedb.org/movie/603-the-matrix/watch?locale=IN", "attribution": "JustWatch"}}, "failed": []}
 ```
 
+**Rebuild (2026-12-22).** Keys are `movie:<YTS id>` and `tv:<IMDb number>`. The server maps each key to its IMDb id (a movie through its cached catalog details, a show as `tt` plus the number padded to seven digits), finds the TMDB title (3.4.11) and reads its watch providers with R1's key ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), R1 and R2; stages S3 and S4).
+
 #### A3.4.11 `GET /find/{imdbId}`
 
 Calls `/find/{imdbId}?external_source=imdb_id` (30 days). Picks `movie_results[0]`, else `tv_results[0]` (adult skipped); otherwise 404. Response `FindResponse`. Policy `mapping`.
 
 #### A3.4.12 `GET /legacy/movie/{v1Id}`
 
-Resolves an old Yify 1.x movie id (old shared links `/movie/8462`, v1 data without IMDb ids). The endpoint (`src/server/endpoints/legacyMovie.ts`) calls `legacyMovieLookup(v1Id, signal, budget)` from `src/server/legacy/lookup.ts`; `src/server/legacy/**` is the only v2 code that talks to the retired catalog source (Part 0, I-52):
-
-1. `GET https://movies-api.accel.li/api/v2/movie_details.json?movie_id={v1Id}` (10 s timeout, 30-day isolate cache, no retry on HTTP errors). The host is the current hard-coded upstream (`data/datasources/YtsApiDataSource.ts:13`).
-2. `data.movie.imdb_code` must match `^tt\d{7,10}$`; a non-`ok` status, `movie.id === 0` or a missing code is 404.
-3. `find` on the IMDb id (3.4.11).
-
-Response `{"v":2,"v1Id":8462,"imdbId":"tt4154756","match":{…},"path":"/title/movie/299536-avengers-infinity-war"}`. Policy `mapping`. An upstream outage answers `502 upstream_unavailable` with `Retry-After: 60`. Nothing from the upstream other than the IMDb id leaves the server. After the legacy sunset (`YIFY_LEGACY_CATALOG=gone`, A3.7) the route answers `404 not_found` without an upstream call, and clients mark the key final.
+Withdrawn: v1 movie ids are the catalog's YTS ids, so old links and v1 data convert directly. Stage S6 deletes this endpoint and `src/server/legacy/` ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 #### A3.4.13 `POST /resolve`
 
-Batch resolution for the migration (A5.4 phase B). Body `{"imdb":["tt0133093"],"v1":[{"id":8462,"title":"Avengers: Infinity War","year":2018}]}`, at most 20 ids in total (`413 payload_too_large` above that). For each id, in this order:
-
-1. `imdb` ids: `find` (3.4.11).
-2. `v1` ids with a title and a year: one TMDB call `GET /search/movie?query={title}&include_adult=false&language=en-US&page=1`. The match is accepted only when exactly one result has a normalized `title` or `original_title` equal to the normalized stored title and a release year within ±1 of the stored year. Normalization: NFKD, combining marks removed, lower case, `&` → `and`, punctuation removed, whitespace collapsed. This resolves most journal and history entries without the legacy source (coverage review, issue 5).
-3. Otherwise, while the legacy catalog is on: the legacy lookup of 3.4.12.
-
-Results:
-
-- `null` means definitively not found: no unique title match and the legacy lookup answered 404, or the legacy lookups are retired.
-- Ids in `failed` hit a transient error, the deadline or the invocation's fetch budget (A3.2); the client retries them later.
-- Concurrency: TMDB 6, legacy 4. Deadline 20 s. Policy `resolve`.
+Withdrawn: the migration converts keys directly, with no resolution step. Stage S6 deletes this endpoint ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 #### A3.4.14 `GET /geo`
 
@@ -1667,6 +1567,8 @@ Results:
 
 Uptime probe for the monitor section C repoints (its §5.8). The handler calls TMDB `/configuration` at most once per 60 s per isolate (the outcome is cached in `getServerState()`) with a 3 s timeout. Until the legacy sunset (O-21) it also probes the legacy upstream the same way (`list_movies.json?limit=1` through `src/server/legacy/`), because most Android users keep using `/api/catalog` during the staged rollout. Healthy: `200 {"v":2,"ok":true,"upstream":"ok","legacy":"ok","tmdbKey":"env"}`; after the sunset `legacy` is `retired`. Either upstream failing: the standard `502 upstream_unavailable` envelope (3.2), so the uptime monitor alerts on a legacy outage too. In fixture mode it answers `{"v":2,"ok":true,"upstream":"ok","legacy":"ok","tmdbKey":"fixtures"}` without upstream calls. Policy `private`, so every probe sees the live state; the probe never touches the edge cache.
 
+**Rebuild (2026-12-22).** `/health` stops reporting a TMDB key source (stage S4, R2). The v1 routes have no sunset, so the catalog probe never reports `retired` ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
+
 There is no runtime configuration endpoint. v1 read two Remote Config values: `tmdb_api_key` moves server-side and `buy_me_a_coffee_url` goes with its feature. There is no ads flag (the owner's 2026-09-08 instruction; section C §2.1), so `@react-native-firebase/remote-config` is removed (decision 8).
 
 #### A3.4.16 `GET /img/{size}/{file}`
@@ -1674,6 +1576,8 @@ There is no runtime configuration endpoint. v1 read two Remote Config values: `t
 Image proxy, section 3.5.
 
 ### A3.5 Image strategy (decision)
+
+**Rebuild (2026-12-22).** This section applies to TMDB images only: show artwork from find and provider logos. Catalog images load directly from the `https` URLs the API returns, after the server's v1 adapters repair and filter them as v1 did. `imageUrl` returns a safe absolute `https` URL unchanged (stage S2), and the web `img-src` directive allows `https:` (stage S4) ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 **Decision: direct first, automatic per-device proxy fallback.** Research shows `api.themoviedb.org` is blocked for some users in India (web) and Russia (native); the live web session loaded `image.tmdb.org` from an Indian network without problems, and proxying every image would turn each poster into a billed EAS request (cached requests still count, 3.1). So:
 
@@ -1693,6 +1597,7 @@ export function imageUrl(path: string | null, size: ImageSize): string | null;
 - Proxy route `app/api/v2/img/[size]/[file]+api.ts` (`src/server/endpoints/image.ts`): `size` must be one of the `ImageSize` values (never `original`); `file` must match `^[A-Za-z0-9_-]{6,80}\.(jpg|jpeg|png)$` (`.svg` logos are always loaded directly because TMDB serves them only at `original`). It fetches `https://image.tmdb.org/t/p/{size}/{file}` (10 s timeout, 5 MB cap), streams the body with the upstream `Content-Type` (`image/jpeg` or `image/png` only, anything else is 502) and policy `image`. Upstream 404 is 404.
 
 - No v2 code renders an image URL that `imageUrl` did not build; the architecture test (1.5, check 8) fails on the banned host strings outside `src/server/legacy/**`.
+- **Rebuild (2026-12-22).** From stages S1 and S3, check 8 exempts the server's v1 adapter folders instead of `src/server/legacy/**` (1.5; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 ### A3.6 Attribution
 
@@ -1700,30 +1605,16 @@ export function imageUrl(path: string | null, size: ImageSize): string | null;
 - JustWatch (watch-provider requirement): every view that renders `RegionAvailability` or the provider picker shows **"Streaming data from JustWatch"**, linking to `availability.link` when present, else `https://www.justwatch.com`. The API marks every availability object with `attribution: 'JustWatch'`; the shared `WhereToWatch` component renders the line whenever it renders offers.
 - Commercial licence for a monetized app: owner action (decision 6).
 
-### A3.7 Legacy `/api/catalog/*` and deleted routes
+### A3.7 The v1 API routes: the full v1 contract, no sunset
 
-Installed Android builds 1.8.17–1.8.33 and stale web tabs call `https://yify.expo.app/api/catalog/{operation}?v=2`. The route stays (`app/api/catalog/[operation]+api.ts` imports `src/server/legacy/catalog/handler.ts`), ported from `data/server/catalog/{handler,parameters,projections,repositories}.ts` without the subscriber, Nyaa and EZTV paths.
+Superseded by the full v1 contract with no sunset ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 0; stage S1). The server keeps every v1 API route with v1's exact contract, byte for byte, for installed 1.8.x apps and open v1 web tabs:
 
-| Operation | Legacy v2 behaviour |
-|---|---|
-| `movies` | Same validation and projection as today (`parameters.ts:5-8`, `projections.ts:180-187`). `sort_by` values `download_count`, `seeds` and `peers` are rewritten to `like_count` before the upstream call, so no ranking uses swarm or download data. |
-| `movie` | Same projection with `torrents: []` when `v=2`; `downloadCount` is never sent; `likeCount` stays. |
-| `suggestions`, `parental-guides` | Unchanged. |
-| `shows` | `{"shows":[],"pageNumber":1,"hasMore":false}` with no upstream call. |
-| `episodes` | `[]` with no upstream call. |
-| `anime`, `access` | `403` (unchanged). |
-
-- Old-client compatibility, checked against `data/datasources/WebCatalogClient.ts:156-187`: an empty `torrents` array parses to an empty list and missing swarm fields default to 0, so old builds show no Download pill, no qualities grid and an empty Shows tab without errors.
-- **Hard rule for every legacy response.** Installed 1.8.17+ builds run each response through `metadataOnly` (`v1-baseline:data/datasources/WebCatalogClient.ts:19-21,94-105`), which throws on any object key named `torrent`, `hash`, `infoHash`, `info_hash`, `url`, `magnetUrl`, `magnet_url`, `torrentUrl`, `torrent_url`, `download_count` or `size_bytes`, and on any string matching `/magnet\s*:|urn:btih:|\.torrent(?:$|[?\s#])/i`. One throw empties that screen for every installed user, and an innocent `url` field is enough. The projections never emit those keys or strings.
-- **Contract test** (P1): `tests/contracts/v1/webCatalogParsers.ts` vendors the parse functions and `metadataOnly` from `v1-baseline:data/datasources/WebCatalogClient.ts` (comments removed, domain types inlined), and `tests/contracts/legacy-v1-client.test.ts` runs them over the handler's output for every operation and fixture. It asserts no throw and the expected empty `torrents`, `shows` and `episodes`. `scripts/check-legacy-contract.mjs --origin <url>` runs the same parsers over HTTP; spike S2 runs it against the preview alias, and release step (c) against production.
-- Upstream: one attempt per request (the immediate 5xx retry of `JsonRequest.ts:158-163` is removed), a single retry only for network failures after 250 ms, 10 s timeout, 3 MB cap, isolate last-good per upstream URL.
-- Caching: lists `public, max-age=60, s-maxage=300, stale-while-revalidate=600, stale-if-error=604800`; `movies` with `query` `public, max-age=60, s-maxage=60, stale-if-error=86400`; `movie`, `suggestions`, `parental-guides` `public, max-age=600, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=604800`; `shows`, `episodes` `public, max-age=3600, s-maxage=86400`. Errors keep `no-store` and now carry `Retry-After` (502: 30, 504: 10, 429: bucket wait).
-- `Access-Control-Allow-Origin: *` and the existing OPTIONS handling (`handler.ts:59,81-93`) stay for old cross-origin clients; responses add `X-Yify-Legacy: 1`.
-- Deleted: `app/api/subscriber-catalog/[operation]+api.ts`, `app/api/native-subscriber-catalog/[operation]+api.ts`, `app/api/availability-alerts/status+api.ts` and everything behind them. After the deploy they return 404. Expected side effects: a signed-in v1 web tab opened before the deploy shows catalog errors until it reloads (`SubscriberCatalogAccess.ts:151-163` treats 404 as a failure); native 1.8.17+ simply hide Anime. Owner action: remove the `YIFY_SUBSCRIBER_*` and availability variables from the EAS environment after the deploy.
-- Sunset: when Play Console shows versions below 2.0.0 on fewer than 2% of active devices for 30 consecutive days, set `YIFY_LEGACY_CATALOG=gone`. Every legacy operation then answers `410` with `{"error":"This version of Yify is no longer supported. Update the app from Google Play."}` and `Cache-Control: public, max-age=3600, s-maxage=86400`. The same switch retires `/api/v2/legacy/movie` (404), the legacy step of `/resolve`, the middleware's `/movie/{id}` lookup and the legacy health probe. Delete `src/server/legacy/**` one release later.
-- **Builds 1.8.16 and older** call the catalog sources directly (the movie host from the Remote Config parameter `base_url_yify`, the TV feed from a host compiled into the app; `research/backend.md` §2.2) and are out of this server's reach. Decision: fail them closed. Owner action O-31 gives `base_url_yify` a conditional value for `app.version` below 1.8.17 of `https://yify.expo.app/api/v1-retired`, a path with no route, so every request answers 404 and those builds show their error state instead of swarm data. The TV feed of those builds cannot be switched off from here. The owner may instead accept the cohort until it ages out; O-31 records the choice.
+- `app/api/catalog/[operation]+api.ts`, `app/api/subscriber-catalog/[operation]+api.ts`, `app/api/native-subscriber-catalog/[operation]+api.ts` and `app/api/availability-alerts/status+api.ts` are thin adapters with v1's method exports over v1's handlers, ported into `src/server/catalog/`, and v1's source adapters, ported into `src/server/sources/`.
+- Every operation, status, header, cache policy and body byte matches v1. Stage S1 records goldens from v1's handlers, replays them byte for byte in the tests, and inverts the checks that asserted the stripped contract.
+- The subscriber, native-subscriber and availability routes read v1's variables (3.3.1).
+- There is no `YIFY_LEGACY_CATALOG` switch, no `410` response and no sunset. Stage S1 deletes the stripped handler in `src/server/legacy/catalog/`.
+- Builds 1.8.16 and older are unchanged (O-31 is withdrawn).
 - **Rollback.** Before release step (c) the integrator records the id of the deployment serving v1 in production (EAS dashboard, Hosting). If the v2 deploy breaks 1.8.x or the web, `eas deploy:alias --prod --id=<v1DeploymentId>` restores it at once (docs.expo.dev/eas/hosting/deployments-and-aliases).
-- Timing: these changes take effect with the first v2 hosting deploy. They can be shipped earlier as a server-only change if the owner approves (decision 13).
 
 ### A3.8 Route adapters and handler wrapper
 
@@ -2273,7 +2164,11 @@ Native keys live in the `expo-sqlite/kv-store` default database; web keys in `lo
 | `notification-delivery:last-daily-date`, `:last-arrival-id` (web) | removed notifications | deleted |
 | `availability-opened` (web `sessionStorage`) | removed feature | ignored (session-scoped) |
 
+**Rebuild (2026-12-22).** New-movie alerts return with v1's preferences in stage N. Stage N decides how phase A treats v1's notification settings and the `new-movies:*` and `notification-delivery:*` keys, instead of deleting them as removed features ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 2).
+
 ### A5.4 Migration
+
+**Rebuild (2026-12-22).** The migration converts directly ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). A v1 movie id is the catalog's YTS id and becomes `movie:<id>`. A v1 show id (`show:<imdbDigits>`) becomes `tv:<number>`, the IMDb digits read as a number. Snapshots keep v1's poster URLs when they pass the safe-image check, so the rule below that drops v1 image URLs is superseded. Stage S4 switches the conversion and bumps the import marker so phase A runs once more, and disables phase B. Stage S6 removes phase B, `rekey`, `resolveLegacy`, the migration banner and `LegacyKey`. Text below about legacy keys, resolution and phase B is superseded.
 
 Code: `src/core/domain/legacy/v1Formats.ts` (v1 types and parsers ported verbatim from `parseWatchlistState`, `parseLibraryState`/`normalizeLibraryState`, `parseHistoryState`, `parseJournalData`, `parseSyncedPreferences`, `readChoices`), `src/core/domain/legacy/convert.ts` (pure conversions), `src/core/domain/legacy/rekey.ts` (pure), `src/core/storage/legacyV1.ts` (reads v1 keys and enumerates `journal:account:*` etc. with `kv.keys()`), `src/features/library/legacy/migrateLocal.ts` (phase A), `src/features/library/legacy/resolveLegacy.ts` (phase B), `src/features/sync/importV1.ts` (remote import, 6.6).
 
@@ -2346,6 +2241,8 @@ Unresolved entries in the UI: title from the snapshot, no artwork, secondary lin
 - `purchases:*` keys are deleted by the monetization adapter after its first successful CustomerInfo.
 
 Native background work left by v1: the WorkManager job `yify-new-movies-check` and scheduled local notifications belong to modules that v2 removes (decision 8). P9 must verify on an upgraded device (Q5 step 6) (1.8.33 → 2.0.0) that the orphaned job neither crashes nor shows a notification; if it does, the first v2 binary must keep `expo-background-task` for one release to call `BackgroundTask.unregisterTaskAsync('yify-new-movies-check')` and `Notifications.cancelAllScheduledNotificationsAsync()`.
+
+**Rebuild (2026-12-22).** Superseded: new-movie alerts return in stage N with the packages that kit K2 adds, so stage N handles v1's job and scheduled notifications on upgrade ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 2 and R10).
 
 #### Tests (fixtures are synthetic; no real user data)
 
@@ -2619,6 +2516,8 @@ Section names in copy: watchlist "watchlist", diary "diary", lists "lists", rece
 
 **Re-import while v1 devices are active.** At most once an hour per uid (`v1CheckedAt`), the run compares the `updateTime` of `users/{uid}` and `journals/{uid}` (masked `GET`s, 6.5) with `meta.v1Import.usersUpdateTime` and `journalUpdateTime`. When either is newer, steps 1 to 4 run again and `meta.v1Import` is updated. The stamped merges make the repeat safe, and v2 still never writes v1 documents. Web goes to v2 at release step (c) while Android rolls out over weeks, so without this a signed-in user's v1 edits would stop reaching v2 devices (execution review, item 22). The check stops after the legacy sunset (O-21).
 
+**Rebuild (2026-12-22).** Steps 3 and 6 convert directly to `movie:` and `tv:` keys (5.4), so no key joins a resolution queue. With no sunset, the re-import check never stops for one; "The check stops after the legacy sunset (O-21)" is superseded ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), stages S4 and S6).
+
 Settings › Account offers the action "Import data from Yify 1.x" with the description "Copies your watchlist, lists, diary and history from the older Yify app on this account. Items already here are kept." It re-runs steps 1-4 and updates `meta.v1Import.at`. v2 never writes `users/{uid}` or `journals/{uid}` except for the deletion steps in 6.7.
 
 ### A6.7 Account switch, sign-out and deletion
@@ -2699,6 +2598,8 @@ This list is authoritative: the architecture test (A1.5, check 2) fails on any f
 | `app/__/auth/[...path]+api.ts` | `/__/auth/*` | Firebase auth handler proxy (A6.1) | P1 |
 | `app/__/firebase/[...path]+api.ts` | `/__/firebase/*` | Firebase init proxy (A6.1) | P1 |
 
+**Rebuild (2026-12-22).** The rebuild changes this tree ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)): stage S1 adds `app/api/subscriber-catalog/[operation]+api.ts`, `app/api/native-subscriber-catalog/[operation]+api.ts` and `app/api/availability-alerts/status+api.ts` next to the catalog route (A3.7); stage S4 removes the person routes and their web twin; stage S6 removes the resolve and legacy-movie adapters; stage S7 adds the Shows screen to the shared stack and removes `app/shows.tsx`; stage S8 adds the Anime screen and the anime adapters; stage G serves the `/guide` page.
+
 Route files are adapters of at most 30 lines, for example:
 
 ```tsx
@@ -2743,6 +2644,8 @@ export function mediaTarget(item: MediaCardItem):
   | {kind: 'legacy'; title: string};
 ```
 
+**Rebuild (2026-12-22).** From stage S4, movie ids in these paths are YTS ids and TV ids are IMDb numbers, and the person path and `personHref` go with the person pages ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
+
 `titleHref('movie:603', 'the-matrix')` is `/title/movie/603-the-matrix`; an empty slug gives `/title/movie/603`. v2 never emits `/movie/…` or `/show/…`. `shareUrl` prefixes `SITE_ORIGIN` (`https://yify.expo.app`, `core/config/app.ts`). The id is authoritative: on native and during in-app navigation on web, a stale or wrong slug still renders the title; on web a document request answers 301 to the canonical slug with a relative `Location` (section C, C3.2). UI code opens titles only through `useOpenMedia(surface)` (`features/title/public/useOpenMedia.ts`, Part W F0.5), which prefetches `titleQueryOptions(key, region)` and calls `openTitle` (C2.6).
 
 ### A7.3 Legacy URLs (every v1 URL)
@@ -2761,8 +2664,10 @@ export function mediaTarget(item: MediaCardItem):
 | `/upgrade` (`?source=website`) | 301 to `/plus` (query kept) | config redirect |
 | `/browse` | 301 to `/search` | config redirect |
 | `/privacy`, `/terms`, `/delete-account`, `/support` | 301 to `https://yify.expo.app/{page}.html` (unchanged) | config redirect |
-| `/guide` | 301 to `/` (the v1 guide page is deleted, Part 0 I-11) | config redirect |
+| `/guide` | the "How Yify works" page from v1 `public/guide.html` (stage G; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 2) | static page |
 | `kunal26das.github.io/yify/*` | not served: the Pages site is unpublished (C3.1, O-16) | — |
+
+**Rebuild (2026-12-22).** `/movie/{v1Id}` resolves through the catalog's cached details, because v1 ids are YTS ids, and `/show/{imdbDigits}` converts directly to `/title/tv/{number}` (stage S4). `/movies` parameters map one to one onto v1's search filters, so the genre-id mapping table below is superseded (stage S4). `/shows` becomes the Shows screen again (stage S7), and `/anime` the Anime screen for entitled accounts (stage S8) ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 Config redirects: `config/legacy-redirects.json` (C4.1) holds the four legal pages and the app redirects of this table; `app.config.js` passes it to the expo-router plugin for every build, not only when `EXPO_WEB_OUTPUT=server` as v1 did (`app.config.js:21`), because the app applies redirects to initial URLs, deep links and every navigation (docs.expo.dev/router/reference/redirects). `convertRedirect` preserves the query suffix (`node_modules/expo-router/build/getRoutesRedirects.js`), so destinations carry no query string.
 
@@ -2828,6 +2733,8 @@ Client legacy screens (`features/legacy/screens/LegacyMovieRedirect.tsx`, `Legac
 - C4.1's `app.json` lists all six prefixes (Part 0, I-10).
 - The custom scheme `yify` is unchanged. `ios.associatedDomains` is left as is (decision 5).
 - `public/.well-known/assetlinks.json` lists two SHA-256 fingerprints today. P9 confirms which is which. The Play App Signing certificate is proved by the Play-installed 1.8.33, which claims the same host: `adb shell pm get-app-links io.github.kunal26das.yify` must report `yify.expo.app: verified`. The upload-key fingerprint is checked with `keytool -list -v` on the upload keystore. With both listed, the bundletool APKs of release step (d), which are signed with the upload key, verify too.
+
+**Rebuild (2026-12-22).** Stage S4 removes the person pages, and the `/person` prefix leaves this list in stage S10 (Part 0, I-10; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 ---
 
@@ -2976,7 +2883,7 @@ API
 6. `curl -sI https://yify--v2.expo.app/api/v2/home?region=IN` (spike S2) shows the `list` policy, and a second request within 15 minutes shows an EAS cache hit.
 7. No response body, log line or cache key contains the TMDB credential (test greps responses and logs in the handler tests).
 8. A cross-origin browser `fetch` to `/api/v2/home` from another origin fails CORS; the same-origin web app and native app work.
-9. Legacy: `GET /api/catalog/movie?id=8462&v=2` returns `"torrents":[]` and no `downloadCount`; `/api/catalog/shows?v=2` returns an empty list; subscriber and availability routes return 404; `tests/contracts/legacy-v1-client.test.ts` passes, and `scripts/check-legacy-contract.mjs` passes against the preview alias (S2) and production (step c); an installed 1.8.33 build browses without errors after step (c) (1.8.x hard-codes `yify.expo.app`, so it cannot be pointed at a preview).
+9. v1 routes: the goldens of stage S1 replay byte for byte (status, every header and the body bytes) for every operation of `/api/catalog/*`, `/api/subscriber-catalog/*`, `/api/native-subscriber-catalog/*` and `/api/availability-alerts/status`; `scripts/check-legacy-contract.mjs` passes against the preview alias (S2) and production (step c); an installed 1.8.33 build browses without errors after step (c) (1.8.x hard-codes `yify.expo.app`, so it cannot be pointed at a preview) ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 0).
 
 Client data
 
@@ -3006,11 +2913,15 @@ Routes
 24. `adb shell pm get-app-links io.github.kunal26das.yify` reports `yify.expo.app: verified` on the Play-installed 1.8.33 (Play App Signing certificate) and on the upload-key bundletool APK of release step (d).
 25. No route file exceeds 30 lines; every `titleHref` result starts with `/title/`; no v2 code builds `/movie/…` or `/show/…` links.
 
+**Rebuild (2026-12-22).** In items 4 and 5, the catalog endpoints use recorded responses from v1's sources, and item 5 makes those sources fail instead of TMDB; TMDB fixtures and failures remain only for find and where to watch. In item 15, entries keep their v1 titles and safe posters under converted keys, with no resolution step. Item 16 is superseded: catalog images load from the catalog hosts (A3.5) ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
+
 ---
 
 ## A11. Owner actions, dependencies on other parts, open conflicts
 
 All conflicts this part raised are resolved in Part 0, §0.3 (I-1, I-3, I-9, I-10, I-11, I-12, I-20, I-21, I-22, I-27). Owner actions are consolidated in Part O; the ones that originate here are O-1 (Firestore rules), O-2 (`TMDB_API_KEY` as a sensitive variable), O-3 and O-3b (OAuth redirect URIs for production and the preview alias), O-4 (remove subscriber variables), O-5 (TMDB licence), O-21 (legacy catalog sunset) and O-31 (builds 1.8.16 and older).
+
+**Rebuild (2026-12-22).** O-2, O-21 and O-31 are withdrawn and O-4 is reversed (Part O; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 # Part B — Design system, information architecture, screens, copy and accessibility
 
@@ -3031,7 +2942,7 @@ Conventions used in this part:
 1. **Navigation.** Four destinations: Home, Search, Library, You. Built with `Tabs` from `expo-router/js-tabs` and a custom `tabBar` (`AdaptiveNavigation`). It renders a bottom navigation bar (compact), a navigation rail (medium, and expanded Android) or a web header with a centred search field (expanded web).
 2. **Detail routes inside tabs.** Detail routes are shared by the four tab stacks through the documented array group `(home,search,library,you)`, so the bar, rail or header stays visible on title pages. (Part 0, I-1; A13). `NativeTabs` is rejected: no rail, no web header (§1.4).
 3. **One app bar per screen.** Every screen renders its own `TopAppBar` (64 dp). Title pages use an overlay variant on the backdrop. Expanded web uses the 64 px `WebHeader` instead.
-4. **Deleted.** The global `TopBar` and `TopBarSlot`, the blur and glass wrappers, the scroll-progress pill, the rotating hero, the mini-player, the queue, document PiP and the 18+ gate (§7).
+4. **Deleted.** The global `TopBar` and `TopBarSlot`, the blur and glass wrappers, the scroll-progress pill, the mini-player, the queue and document PiP (§7). The rotating hero returns with v1's Home layout (stage H), and the web 18+ welcome returns as a modal over server-rendered content (stage S8) ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 5. **Predictive back.** `predictiveBackGestureEnabled: true` (same as section C §4.4). In-app back pops stacks and closes overlays. The system back-to-home preview animation is not achievable without native work (§1.6).
 6. **Colour.** Colour is a set of Material 3 colour roles whose values come from `config/brand.json`. Today's values are v1-palette placeholders (Part 0, §0.4) that the Identity step replaces. Every text pair is at least 4.5:1 and every UI boundary at least 3:1 (§2.2, recomputed by the Identity step). The four Plus accents occupy the neutral slots `accent1` to `accent4` (A2.7). The theme default stays `dark`, as in section A. On web, colour roles are CSS variables, so server-rendered HTML has no theme flash.
 7. **Type and icons.** Three font faces (display, body and body strong; placeholders Lora 600 and Hanken Grotesk 400 and 600 until the Identity step) instead of 7 plus Ionicons. Icons are Material Symbols Rounded, 54 glyphs: a subset font on Android and inline SVG on web, which matches section C's web budget of at most 3 font faces and SVG icons.
@@ -3066,12 +2977,12 @@ Conventions used in this part:
 
 | Destination | Job | Root URL | Replaces |
 | --- | --- | --- | --- |
-| Home | Discover something to watch | `/` | `/`, the `/movies` rails, `/shows`, the hero and the footer |
-| Search | Find a title or a person, or browse with filters | `/search` | The search overlay, the `/movies` grid and filter modal, `/shows`, `/browse` |
+| Home | Discover something to watch | `/` | `/`, the `/movies` rails, the hero and the footer |
+| Search | Find a movie, or browse with v1's filters ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 1 and R6) | `/search` | The search overlay, the `/movies` grid and filter modal, `/browse` |
 | Library | What you saved, watched, listed and opened | `/library` | `/watchlist`, `/journal`, `/history`, collections |
 | You | Account, Plus, settings, about | `/you` | `/preferences`, `/upgrade` |
 
-Movies and TV share one content model, with `type` either `movie` or `tv`. There is no Shows tab and no Anime (decision 2).
+Movies and TV share one content model, with `type` either `movie` or `tv`. Shows and Anime return as screens in the shared stack, not as tabs: `/shows` (stage S7), linked from Home's episodes strip, and `/anime` for entitled accounts (stage S8), whose entry shows only when access is allowed. Search finds movies only ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 1 and R6).
 
 Why Search is a destination: in GA4's 90-day screens, `/movies` (2,825 views) and `/movie/*` (2,241) come right after Home (`research/data-browser.md` §2.3), and `search` is the 5th most frequent engagement event (647 events, 297 users).
 
@@ -3110,7 +3021,9 @@ Route files live in root `app/` (A1). URLs are A7.2's and the authoritative file
 
 `[id]` is `<tmdbId>` or `<tmdbId>-<slug>`, adopted from section C §0. The `/title/` prefix removes the YTS/TMDB integer ambiguity of `/movie/<int>`. Slugs come from the server (`slugify`; an empty slug gives `/title/movie/{id}`, section A §7.2). Links are built only by `src/core/navigation/hrefs.ts` (section A): `titleHref`, `personHref`, `seasonHref`, `listHref`, `searchHref`, `shareUrl`.
 
-There is no separate browse route. A rail's "See all" opens Search with the equivalent discover parameters, where one exists (§4.1). Rails without a discover equivalent (Trending, In theaters, New episodes) have no "See all".
+**Rebuild (2026-12-22).** Route changes: the person route goes (stage S4); `/shows` and `/anime` join the shared stack (stages S7 and S8); the static `/guide` page returns (stage G); Search's parameters become v1's filters (stage S4); `[id]` is the YTS id for movies and the IMDb number for TV (stage S4) ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
+
+There is no separate browse route. As in v1, a Home shelf's "See all" opens the list for that shelf's query, which in v2 is Search with the shelf's v1 filters (§4.1). The episodes strip links to `/shows` and the watchlist rail to the Library ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 2).
 
 ### B1.3 Window classes and chrome
 
@@ -4824,36 +4737,38 @@ Design-specific events from earlier drafts are dropped (`section_see_all`, `home
 
 ### B4.1 Home (`/`)
 
+**Rebuild (2026-12-22).** Home follows v1's layout in v2's design language, with no section limit ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 2 and R5; stage H). This replaces the eight-section Home.
+
 Data:
 
-- `useHome()` (section A §4.4) wraps `GET /api/v2/home` and returns `hero[]` plus `rails[]` with the ids `trending`, `popular-movies`, `in-theaters`, `streaming-now`, `popular-tv`, `acclaimed`, `new-episodes` (A §3.4.1).
-- `useServicesRail()` gives "On your services".
-- `useGenres()` gives genre chips.
+- `useHome()` (section A §4.4) wraps `GET /api/v2/home`, which returns v1's hero query and v1's first shelves (A §3.4.1).
+- Each genre rail loads through its own `GET /api/v2/discover?genre=` request as it scrolls into view, so a cold Home never fans out to 21 upstream lists.
+- The episodes strip comes from v1's EZTV list with show artwork from TMDB's find; the watchlist rail reads the local watchlist.
 
 Offline and outage copy comes from A §4.5 and shows as an inline banner above the content, using `{APP_NAME}`:
 
 - "You're offline. Showing picks from {relative time}."
 - "{APP_NAME} can't reach its catalog right now. Showing picks from {relative time}."
 
-Sections, eight at most, in this order:
+Sections, in v1's order:
 
-| # | Section | Source | Title (copy) | See all |
-| --- | --- | --- | --- | --- |
-| 1 | Featured | `hero[0]` only (no carousel) | Eyebrow "Featured today" | — |
-| 2 | On your services | `useServicesRail()`, when services are chosen for the region | "On your services". Subtitle "From {Service A}, {Service B} and {n} more" | `searchHref({type: 'movie', providers: mine, monetization: ['stream', 'free', 'ads']})` |
-| 2b | New on streaming, plus a prompt | rail `streaming-now`, when no services are chosen | "New on streaming". Above it, an inline `ListItem` "Pick your streaming services to personalize this" with trailing chevron → `/settings/streaming` | `searchHref({type: 'movie', monetization: ['stream'], sort: 'release'})` |
-| 3 | Trending | rail `trending` (ranked, 10) | "Trending this week" | none |
-| 4 | Popular | rails `popular-movies` and `popular-tv` | Section header "Popular" with an inline `SegmentedButton` "Movies" / "TV" (`accessibilityLabel` "Show popular movies or TV"). The choice is kept per device in `v2.ui.home.popular` (A5.2). | `searchHref({type, sort: 'popular'})` |
-| 5 | In theaters | rail `in-theaters` (omitted by the server if it has fewer than 8 items) | "In theaters" | none |
-| 6 | New episodes | rail `new-episodes` | "New episodes" | none |
-| 7 | Top rated | rail `acclaimed` | "Critically acclaimed" | `searchHref({type: 'movie', sort: 'rating'})` |
-| 8 | Genres | `useGenres()` | "Browse by genre": a wrap of `Chip kind="assist"`, each linking to `searchHref({type, genres: [id]})` (`type` = `movie` if the genre has movie in `types`, else `tv`) | — |
+| # | Section | Source | Title (v1 copy) |
+| --- | --- | --- | --- |
+| 1 | Rotating hero | `hero[]`: newest additions with a minimum rating of 6, 10 titles with artwork | — |
+| 2 | Just Added | newest additions | "Just Added", subtitle "Fresh from the catalog" |
+| 3 | Episodes strip | v1's latest episodes, opening the show; links to `/shows` (stage S7) | "Just Added Episodes" |
+| 4 | Top 10 | v1's all-time ranking, 10 titles | "Top 10 of All Time" |
+| 5 | 4K | 2160p titles | "4K Ultra HD", subtitle "Pristine 2160p transfers" |
+| 6 | Acclaimed | minimum rating 7, highest rated first | "Critically Acclaimed", subtitle "The highest-rated titles in the catalog" |
+| 7 | Loved | most liked first | "Loved by Viewers" |
+| 8–22 | Genre rails | one lazy request per genre, in v1's genre order | the genre's v1 label ("Action" to "Western") |
+| 23 | Watchlist | the local watchlist, shown when it is not empty | "Watchlist" |
 
-These rail titles are section A's default copy for each `RailId` (A §3.4.1).
+Each shelf's "See all" opens Search with that shelf's query (its genre, quality, minimum rating, sort and order; §4.2), where v1 opened its browse grid with the same query. As in v1, the episodes strip links to `/shows`, the watchlist rail links to the Library and the hero has no "See all".
 
-The brief asked for "Upcoming" and "Now playing / On the air". "Now playing" is In theaters and "On the air" is New episodes. "Upcoming" is not in v2 Home: section A's home endpoint has no upcoming rail, and the 8-section cap holds. It stays out of v2.0 (Part 0, I-14).
+Upcoming stays out of v2.0 (Part 0, I-14). `src/features/home/homeSections.ts` is a typed const of the table above, ported from v1's `presentation/movies/constants/homeShelves.ts`. There is no footer on Android; web gets `SiteFooter` (§4.17).
 
-This replaces `presentation/movies/constants/homeShelves.ts` (20 rails, 15 genre rails, download-count sorting) with `src/features/home/homeSections.ts`, a typed const of the table above. There is no footer on Android; web gets `SiteFooter` (§4.17).
+**Rebuild (2026-12-22).** The featured-card layouts below apply to each slide of the rotating hero (stage H). The hero rotates as v1's did and stops under reduced motion, so "There is no carousel, no auto-advance and no autoplay" is superseded for the rotation. Trailers stay tap-to-play (§5), and stage H keeps WCAG 2.2.2 for the moving hero ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 **Featured card, compact.**
 
@@ -4897,6 +4812,8 @@ There is no browse route (§1.2). "See all" opens Search in browse mode with the
 ### B4.3 Search (`/search`)
 
 URL is the only state, through section A's search codec and `useUrlState().commit()` (A §4.6). The params are `q`, `type` (`all` | `movie` | `tv` | `person`), `genres`, `providers`, `monetization`, `sort` (`popular` | `rating` | `release` | `title`), `year_from`, `year_to`, `rating_min` and `lang`.
+
+**Rebuild (2026-12-22).** Search covers movies only, with v1's filters (genre, quality, minimum rating, sort and order) and lookup by IMDb code, and the URL params become v1's (stage S4). The Type chip, people results, the Year chip, `lang` and "On my services" leave with the TMDB-only extras, and Start mode's "Trending this week" goes with the TMDB rails. Text below about them is superseded ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 1 and R6).
 
 - Nothing is read from saved preferences. v1's "Browse defaults" are deleted. Today a 2160p default silently filtered "dune" down to 4 results (UXL-6).
 - Live search commits 300 ms after the last keystroke (A's timer).
@@ -4978,6 +4895,14 @@ Replaces:
 ### B4.4 Title (`/title/movie/[id]`, `/title/tv/[id]`)
 
 One screen for movies and TV: `src/features/title/screens/TitleScreen.tsx`. It replaces `WatchScreen.tsx` (964 lines) and `ShowDetailsScreen.tsx` (522 lines).
+
+**Rebuild (2026-12-22).** Stages S2, S4 and S7 change this page ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decisions 0 and 1):
+
+- Dropped with the TMDB-only extras: crew ("Director", "Created by"), collection, tagline, vote counts, TMDB recommendations, the TV "Next" episode line, network and creator details, and the "Open on TMDB" overflow item. Cast shows v1's strip of photo, name and character, without person links.
+- Movie pages add v1's "Available qualities" grid (stage S7), rendered only in the browser from `GET /api/v2/title/movie/{id}/releases`. Tapping a quality opens v1's "Downloads aren't available" notice in v2's style. Server-rendered HTML and loader data carry no release values.
+- v1's copy returns (stage S7): the rating as "8.4/10", "More like this" for the catalog's suggestions, and the not-found sentence "This movie is no longer available in the catalog."
+- Where to watch reads the availability batch instead of the title response (stage S2).
+- TV pages show the show's artwork and title from TMDB's find, and seasons with v1's release rows (§4.5).
 
 Data (section A §4.4):
 
@@ -5126,21 +5051,11 @@ Content order:
 - **Replaces** the EZTV release rows with size, seeds and peers (`ShowDetailsScreen.tsx:386-436`).
 - **Analytics:** `screen_view {screen_name: 'title_tv'}`.
 
+**Rebuild (2026-12-22).** Episode rows return to v1's release rows from the cached EZTV scan: episode code, release name, size, seeds and peers. Each row opens v1's "Downloads aren't available" notice (stage S7), and releases without a season number are grouped as "Other releases", as in v1. Episode names, stills, ratings and overviews are dropped, so the row layout, the unaired rule and the "Replaces" line above are superseded ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decisions 0 and 1; stages S4 and S7).
+
 ### B4.6 Person (`/person/[id]`)
 
-Data: `usePerson(key)` (section A §3.4.6, credits merged and sorted by the server).
-
-- **Header.** Profile `Artwork profile w185` (compact 120 dp, expanded 200 px), H1 name, `bodyMedium` "Known for {department}", "Born 12 Mar 1974 in {place}", and "Died …" when present. `IconButton share` in the bar.
-- **Biography** (H2 "Biography"): 5 lines with "More". If empty: "No biography available."
-- **Known for** (H2): a poster `Rail` of the server's `knownFor` (8 items).
-- **Filmography** (H2):
-  - A `SegmentedButton` of the departments present: "Acting", "Directing", "Writing", "Production", "Crew". It scrolls horizontally when there are more than 3.
-  - Below it, a list grouped by year, descending. An "Upcoming" group comes first for credits with no date.
-  - Each row is a `MediaCard row` (40×60 poster) with meta "{year} · as {character}" or "{year} · {jobs}", plus a `movie` or `tv` icon labelled "Movie" or "TV show".
-- **States:** a skeleton header and list; "Person not found"; `ErrorState` "Couldn't load this person".
-- **Analytics:** `screen_view {screen_name: 'person'}`, `select_content` (surface `person`, through `openTitle`), `share`.
-
-Cast was not tappable in v1 (DES-3). People can now be reached from Search and from every Title.
+Withdrawn: person pages are dropped ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 1). Stage S4 deletes the screen, its routes and its web twin. Movie cast stays v1's strip without links (§4.4).
 
 ### B4.7 Library (`/library`, `/library/watched`, `/library/lists`, `/library/recent`)
 
@@ -5156,6 +5071,8 @@ Migration (section A §5.4):
 
 - After the v1 → v2 migration with unmatched titles, the Watchlist shows a dismissible banner row (`surfaceContainerLow`, `info` icon): "Your library moved to the new catalog. {n} titles couldn't be matched; they're kept under their old names." It has a text button "Try again", which calls `retryLegacyResolution()` (A5.4 phase B, step 6), and a close button that sets `noticeShown`.
 - Unmatched entries render per §3.11: the meta line "Saved in an older version of {APP_NAME}", and a tap opens Search for the title.
+
+**Rebuild (2026-12-22).** Direct conversion leaves no unmatched entries, so stage S6 removes the banner, "Try again" and the unmatched-entry rendering (Part 0, I-29; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 #### B4.7.1 Watchlist (`/library`)
 
@@ -5340,6 +5257,8 @@ Empty year: "No watches logged in {year}".
 
 Analytics: `insights_view {plus, period}` (C §5.5).
 
+**Rebuild (2026-12-22).** TV runtime and genres leave the insights with the TMDB-only extras: "Hours watched" and "Top genres" count only movies, from the catalog's runtime and genres. TV entries still count toward every other figure: "Titles watched", "TV shows", "Average rating", "By month" and "Your highest rated" ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 1).
+
 ### B4.11 You (`/you`) and settings (`/settings/*`)
 
 `TopAppBar small` "You". Body width `reading` (720 dp). Order: account card, Plus card, then the settings list (`SettingsList`, also rendered alone at `/settings`).
@@ -5520,6 +5439,8 @@ Replaces: `supporter-paywall.tsx` (437 lines), `supporter-benefits.tsx`, `suppor
 
 `src/features/settings/public/ConsentPrompt.tsx`, mounted once by `AppRoot`.
 
+**Rebuild (2026-12-22).** On the web, stage S8 brings back v1's 18+ welcome with v1's copy, as a modal over the server-rendered page. No client service (catalog requests, analytics, sync) starts until the visitor confirms, and the welcome keeps the analytics choice and the privacy policy and terms links. Server-rendered HTML still carries the content under it. Android keeps this prompt unchanged (Part 0, decision 4; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
+
 When it shows:
 
 - after the first screen has rendered, while `consentPromptDue(consent)` holds (`decidedAt === null || noticeVersion !== V2_NOTICE_VERSION`, A2.7): every fresh install and every migrated v1 record until they answer;
@@ -5580,6 +5501,8 @@ These are section A's `LegacyMovieRedirect` and `LegacyShowRedirect` (A §7.3). 
 - On success: `<Redirect href={path}>`.
 - On 404: `EmptyState` `history`, with section A's copy and `{APP_NAME}`: "This link is from an older version of {APP_NAME}" / "We couldn't find this title in the new catalog." / "Search for it" → `/search` / "Go to Home" → `/`.
 - On a network or 502 error: `ErrorState` "Couldn't open this link right now" / "Try again".
+
+**Rebuild (2026-12-22).** The mapping is direct: `/movie/{id}` opens `/title/movie/{id}-{slug}` from the catalog's details, and `/show/{imdbDigits}` opens `/title/tv/{number}` (stage S4). The 404 state stays for ids the catalog no longer lists (A §7.3; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 ### B4.17 Site footer (web)
 
@@ -5886,70 +5809,7 @@ Dependency changes: C6.6 is the complete list. It includes this part's removals 
 
 ## B8. Store listing (one validated Play edit at release step f)
 
-Everything in this section reaches Play in the single edit of release step (f) (`scripts/play-release.mjs`, I.5; Part 0, I-51). The owner approves the texts, translations and images (O-7) and the run itself (O-25).
-
-### B8.1 Text
-
-- **Title** (30 characters max): "Yify: Where to Watch & Track" (28). It drops "Movies" so it does not read as a movie source.
-- **Short description** (80 characters max): "Find where to stream movies and TV, watch trailers and keep a film diary." (73)
-- **Long description** (4,000 characters max). Never use these words: "download", "free movies", "watch movies", "HD", "4K", "YTS", "torrent", "Watch Now".
-
-Long description outline:
-
-1. **Opening, 2 sentences:** "Yify helps you decide what to watch and where to stream it. Browse movies and TV shows, watch official trailers, see which services carry a title in your country, and keep track of what you've watched."
-2. **"What you can do"**, 6 bullets:
-   - Discover trending, popular and critically acclaimed titles, what's in theaters and new episodes.
-   - Search movies, TV shows and people, with filters.
-   - See where to watch in your country, with your services first.
-   - Watch official trailers.
-   - Keep a watchlist, a diary with ratings and notes, and your own lists.
-   - Sign in with Google to sync (optional).
-3. **"Yify Plus"**: the 4 benefits ("No Yify ads", "Unlimited lists", "Your year in review", "Accent themes"; §4.12), then "Subscriptions renew until you cancel them in Google Play. Plus also unlocks on the web when you sign in."
-4. **"What Yify is not"**: "Yify does not host, stream or download movies or TV shows. Trailers play from YouTube. To watch a title, use one of the streaming services listed." This addresses the review mismatch (UXL-3, AND-5).
-5. **"Privacy"**: analytics is optional and off until you allow it, and sign-in is optional.
-6. **"Credits"**: "This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability data by JustWatch."
-7. **Contact**: the support email from the Play Console.
-
-**Listing languages.** `store-listing/en-US.json` holds the text above as `{"title", "shortDescription", "fullDescription"}` (the fields of the Play `Listing` resource, developers.google.com/android-publisher/api-ref/rest/v3/edits.listings). Stream C lists the app's current listing languages with `node scripts/play-release.mjs --list-languages`, which opens an edit, calls `edits.listings.list` and deletes the edit, and adds one translated file per language, `store-listing/<BCP-47 code>.json`. It adds release notes as `store-listing/release-notes/<code>.txt` (at most 500 characters). `tests/scripts/store-listing.test.cjs` checks every file: title at most 30 characters, short description at most 80, full description at most 4,000; no banned word above in that language (the per-language banned list, `store-listing/banned-words.json`, is reviewed by the owner with the translations, O-7). `scripts/play-release.mjs` refuses to run when Play lists a language that has no file.
-
-Remove from today's description:
-
-- "Signing in … syncs your list" next to "There is no account to create" (they contradict each other);
-- "Support Yify subscription" (now "Yify Plus");
-- "Fifteen genre rows";
-- "When a trailer ends, the next related movie's trailer rolls straight on".
-
-### B8.2 Screenshots and graphics
-
-Phone set:
-
-- 8 screens, 1080×1920 (9:16), captured from the 2.0.0 release candidate (release step d, after the Identity step) in the dark theme with the `default` accent.
-- Each image has a caption band on top: `surface` background, display-face caption in `onSurface`, at most 6 words. No device frame.
-- The files stay outside the repository; `scripts/play-release.mjs --images <dir>` uploads them as `phoneScreenshots`.
-
-Artwork policy:
-
-- Prefer public-domain and classic titles with period poster art. Candidates: *Nosferatu* (1922), *The Kid* (1921), *Sherlock Jr.* (1924), *The General* (1926), *Metropolis* (1927), *His Girl Friday* (1940), *Charade* (1963), *Night of the Living Dead* (1968).
-- Avoid recent studio key art. The current listing leans on Marvel, DC and Disney (AND-16).
-- The owner confirms the rights position.
-
-| # | Screen | State to stage | Caption |
-| --- | --- | --- | --- |
-| 1 | Title (movie) | Backdrop, poster, actions, and Where to watch with "Your services" showing 2 logos | "See where to stream it" |
-| 2 | Home | Featured title, "On your services", Trending rail | "Find something to watch" |
-| 3 | Search | Browse mode with Genre and Year chips; 3-column grid with titles | "Search movies, shows and people" |
-| 4 | Trailer | Compact fullscreen frame, YouTube player visible, no overlays | "Watch official trailers" |
-| 5 | Library › Watchlist | 12 or more items with provider badges; "On my services" selected | "Your watchlist, with where to stream" |
-| 6 | Diary sheet | Date "Today", 4½ stars, a short note | "Log what you watched" |
-| 7 | Title (TV) | Seasons rail and the "Next" meta line | "Follow TV shows" |
-| 8 | Plus page | Benefits and plan cards with real prices | "Support Yify with Plus" |
-
-Other assets:
-
-- **Tablet sets** (7" 1920×1200 and 10" 2560×1600, landscape): Home with the rail, and Title in the two-column layout, in the light theme.
-- **Feature graphic**, 1024×500: made in the Identity step with the final tokens (dark `surface`, the wordmark, "Where to watch, trailers and your film diary", 3 poster tiles from the public-domain set); `store-artifacts/v2/feature-graphic.png`.
-- **Store icon**, 512×512: the store asset of `scratchpad/icons-v2/final/`, copied to `store-artifacts/v2/icon-512.png` by the Identity step (decision 13).
-- **Deleted** by F0-A: every `store-artifacts/screenshots-*` file, including `05-movie.png` (it shows a Download button) and `03-watchlist.png` (an empty list) (DES-17).
+Withdrawn: Google Play publishing has ended ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 ## B9. Open conflicts and owner decisions
 
@@ -6462,6 +6322,8 @@ v1 compares `entitlement.project_id === '8b6ff243'` while the API returns `proj8
 
 **v2 has no code that compares project ids.** The only server-side entitlement check (subscriber catalog) and the availability alerts are deleted (decision 2 and decision 8). Acceptance: `rg -n "8b6ff243" src app scripts` returns nothing. If a server check ever comes back, it must compare `project_id === 'proj8b6ff243'`, match on the entitlement `lookup_key`, and carry a contract test against a recorded live payload.
 
+**Rebuild (2026-12-22).** The subscriber, native-subscriber and availability routes return with v1's exact contract, so stage S1 ports v1's comparison byte for byte, and stage S8's anime routes reuse the same authorizer. "v2 has no code that compares project ids" no longer holds, and the acceptance becomes: `8b6ff243` appears only in the server's v1 adapter folders, never in client code (A1.5 check 8). A corrected comparison would change what those routes answer, so it is a separate change for the owner to decide ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 0).
+
 ### C1.13 Files and acceptance
 
 Files to port or delete:
@@ -6766,6 +6628,8 @@ Delete:
   - The owner's root user site `kunal26das.github.io` (which serves `app-ads.txt`) is a different repo and is unaffected.
 - `app.config.js` stops reading `EXPO_WEB_OUTPUT` and `EXPO_WEB_BASE_URL`, and drops the `experiments.baseUrl` override.
 
+**Rebuild (2026-12-22).** The GitHub Pages switch needs a new owner go-ahead ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 4).
+
 ### C3.2 Decision: `web.output: 'server'` (SSR) with `generateMetadata` + `loader`
 
 Verified support (SDK 58):
@@ -6801,6 +6665,8 @@ A thrown `Response` bypasses `respondHTML`, so the router's global headers are n
 `notFoundHtml` lives in `src/server/seo/notFoundHtml.ts`. It is a small static HTML page: title "Not found · Yify", a link home, `<meta name="robots" content="noindex">`, and the site CSS reset only. Unmatched paths go to `app/+not-found.tsx`, which already returns 404 through `respondNotFoundHTML` (`vendor/abstract.js:146-158`).
 
 **Native must not run loaders.** On native, a route with a `loader` fetches its data from the server (data-loaders docs, "Native apps"). Put `loader` and `generateMetadata` in **`.web.tsx` route twins**: `app/(tabs)/(home,search,library,you)/title/movie/[id].web.tsx`, `…/title/tv/[id]/index.web.tsx` and `…/person/[id].web.tsx` (A7.1). Their bodies load `src/server/seo/*` with `await import(…)` (Part 0, I-28). The native route files (`[id].tsx`) have no loader. The docs cover this: "Put the `loader` in index.web.tsx if that file exists". Both twins render the same screen component from `src/features/title/...`. The web twin passes `useLoaderData()` to TanStack Query as `initialData`.
+
+**Rebuild (2026-12-22).** As in v1, movie pages are server-rendered with link-preview metadata from the catalog's details and carry `noindex`; TV pages answer metadata only, also with `noindex` (decision 3; stage S4). The description is the catalog synopsis, the OG image is the poster as in v1, and JSON-LD keeps only fields the catalog provides. The person twin, its metadata row and the Person JSON-LD go with the person pages ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decisions 1 and 3).
 
 Route-level metadata (`src/server/seo/metadata.ts`, new):
 
@@ -6886,12 +6752,12 @@ Sitemap: https://yify.expo.app/sitemap.xml
 
 Sitemaps (`src/server/seo/sitemaps.ts`, `app/sitemap.xml+api.ts`, `app/sitemaps/[name]+api.ts`, all new). They live outside `/api/` so robots rules never block them.
 
+**Rebuild (2026-12-22).** Sitemaps list static pages only, including the guide. Movie pages carry `noindex` and stay out of sitemaps as in v1, so stage S4 removes the movie, TV and person sitemap files ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 3).
+
 | URL | Content | Source |
 |---|---|---|
-| `/sitemap.xml` | `<sitemapindex>` listing `static`, `movie-1..5`, `tv-1..3`, `person-1..2` | constant |
-| `/sitemaps/static.xml` | `/`, `/search`, `/plus`, `/privacy.html`, `/terms.html`, `/support.html` | constant |
-| `/sitemaps/movie-{n}.xml` | 500 URLs each: TMDB `discover/movie?sort_by=popularity.desc&include_adult=false` pages `(n-1)*25+1 … n*25`, through `titles.ts` `discover` | ≤ 25 TMDB calls per file, inside the 40-fetch budget (A3.2); in fixture mode every page returns the fixture page, de-duplicated |
-| `/sitemaps/tv-{n}.xml`, `/sitemaps/person-{n}.xml` | same scheme (`discover('tv', …)`, `popularPeople(…)`) | |
+| `/sitemap.xml` | `<sitemapindex>` with only `static` | constant |
+| `/sitemaps/static.xml` | `/`, `/guide.html`, `/privacy.html`, `/terms.html`, `/support.html` (handoff D2; stage G adds the guide) | constant |
 
 Sitemap responses:
 - `Content-Type: application/xml; charset=utf-8`
@@ -7201,6 +7067,8 @@ module.exports = {
 ]
 ```
 
+**Rebuild (2026-12-22).** `/guide` leaves this list when stage G restores the guide page, and `/anime` when stage S8 adds the Anime screen. The `/person` App Link prefix above leaves in stage S10. New-movie alerts return (kit K2, stage N), so the notification entries in `blockedPermissions` and the removed-package assertion below change with them ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 2).
+
 `config/webHeaders.cjs` (C3.5; Part 0, I-35). `ENFORCED_CSP` is repeated in `src/server/seo/securityHeaders.ts`, and `tests/web/securityHeaders.test.ts` asserts the two are equal:
 
 ```js
@@ -7249,6 +7117,8 @@ const pageHeaders = ['/title/movie/[id]', '/title/tv/[id]', '/person/[id]']
 
 module.exports = {ENFORCED_CSP, HTML_CACHE, pageHeaders, reportOnlyPolicy, webHeaders};
 ```
+
+**Rebuild (2026-12-22).** Stage S4 drops `/person/[id]` from `pageHeaders`, sends `noindex` for movie and TV pages, and lets `img-src` allow `https:` for catalog images ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 3).
 
 `tests/plugins/app-config.test.cjs` asserts:
 
@@ -7306,7 +7176,7 @@ It replaces `scripts/check-update-channel.mjs`.
 |---|---|
 | `ACCESS_COARSE_LOCATION` (expo-location) | **removed** (package removed + blocked). The region comes from device locale (`expo-localization`) plus a manual picker; the server may also use `eas-ip-country` (https://docs.expo.dev/eas/hosting/reference/responses-and-headers/). |
 | 15 launcher-badge permissions + `READ_APP_BADGE` (ShortcutBadger via expo-notifications) | **removed** (package removed + blocked) |
-| `POST_NOTIFICATIONS`, `c2dm.permission.RECEIVE` (expo-notifications/FCM) | **removed**; no notifications in v2 (decision 8) |
+| `POST_NOTIFICATIONS`, `c2dm.permission.RECEIVE` (expo-notifications/FCM) | **removed**; no notifications in v2 (decision 8). Superseded: stage N restores what v1's alerts need ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 2) |
 | `INTERNET`, `ACCESS_NETWORK_STATE`, `WAKE_LOCK`, `FOREGROUND_SERVICE`, `RECEIVE_BOOT_COMPLETED` (WorkManager via SDKs) | kept |
 | `ACCESS_WIFI_STATE` (expo-network) | kept while expo-network is kept (architecture decides) |
 | `VIBRATE` (expo-haptics) | kept |
@@ -7987,6 +7857,8 @@ jobs:
   - `/privacy.html`, `/terms.html`, `/delete-account.html` and `/support.html` are 200, and `/privacy`, `/privacy/`, `/terms/`, `/delete-account/` and `/support/` reach a 200 page in at most one redirect (AND-14).
 
   Each failure prints the URL, status and the failed assertion.
+
+  **Rebuild (2026-12-22).** These assertions change with the rebuild ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)): `/api/v2/health` no longer reports `tmdbKey` (stage S4); movie pages carry `noindex` on production too (decision 3); `/movie/{id}` answers 301 to the `/title/movie/` URL of the same YTS id (stage S4); and stage S1 inverts the catalog assertions, so `/api/catalog/*`, `/api/subscriber-catalog/*`, `/api/native-subscriber-catalog/*` and `/api/availability-alerts/status` must match v1's contract (A3.7).
 - `scripts/check-legacy-contract.mjs` (P1) runs the vendored v1 parsers over every legacy operation on the given origin (A3.7).
 - `check-live-privacy.mjs` gains a `--url` mode: status 200, `text/html`, the body contains "Privacy".
 - `EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN` is deliberately not passed: on `yify.expo.app` and the `v2` alias the web build derives a same-origin `authDomain` from the host (A6.1). A repository secret of that name, if present, stays unused.
@@ -9245,6 +9117,8 @@ Plus, before release: the `Firestore rules` job (or the same command locally wit
 
 ### I.5 Release (decision 13)
 
+**Rebuild (2026-12-22).** Google Play publishing has ended, so steps (d) to (f) are gone. Once the rebuilt v2 passes every check, the lead redeploys the unlisted preview and sends the Android tester build to the Firebase App Distribution group. The merge to `main` in step (c), the production alias switch and the GitHub Pages switch need a new owner go-ahead, and agents never deploy. The v1 routes keep serving 1.8.x with no sunset (A3.7), so O-21 no longer applies ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 4).
+
 | Step | Action | Who | Evidence |
 |---|---|---|---|
 | (a) | All gates of I.3 green on the final `redesign/v2` commit, plus the parts of Part Q that need no live rules, deployment or release build: Q1, Q2 (local fixtures), Q3 on a preview build, Q6 (static and bundle checks), Q7, Q8 (emulator suite), Q9 (local) and Q10. `yarn check:release` passes (Identity applied, icon files identical to `scratchpad/icons-v2/final/repo/`). | integrator | CI run links; Q report |
@@ -9408,6 +9282,8 @@ Android JavaScript bundle (`unzip -p base.apk assets/index.android.bundle | stri
 
 Source and copy: `git grep -niE "\byts\b|torrent|free movies|watch movies|watch now" -- src app public ':!src/server/legacy'` returns nothing (the same exemption as A1.5 check 8; legacy identifiers are neutral, Part 0 I-52); "download" appears in UI copy only as "Downloading an update to {APP_NAME}…" (C4.5); no file under `src/` contains the bare string "No ads" (C1.9); `tests/scripts/legal-pages.test.cjs` passes (C6.8 item 8).
 
+**Rebuild (2026-12-22).** The source and copy check exempts the server's v1 adapter folders (`src/server/sources/`, `src/server/catalog/` and `src/server/v2catalog/`) instead of `src/server/legacy` (A1.5), and "download" may also appear in v1's notice title "Downloads aren't available" (stage S7). The live API check below asserts v1's contract instead (A3.7). R1's TMDB key never reaches `dist/client` ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 0 and R1).
+
 Live API: `curl -s https://yify.expo.app/api/catalog/movie?id=8462\&v=2` has `"torrents":[]` and no `downloadCount`; `curl -s -o /dev/null -w '%{http_code}' https://yify.expo.app/api/subscriber-catalog/movies` prints 404.
 
 Product rules: no ad within 30 s of a trailer request (unit test of C2.2 plus Q3 step 3); nothing drawn over the YouTube player, including snackbars and the consent card (screenshots of Q2 and Q3); TMDB notice on About and in the web footer; "Streaming data from JustWatch" on Where to watch and the services picker; no external payment link on Android (`git grep -n "stripe\|buymeacoffee" -- src` only inside the web checkout module behind `EXPO_PUBLIC_WEB_CHECKOUT`); the Android "Manage subscription" row opens only Play URLs (C1.9).
@@ -9437,13 +9313,15 @@ B6.7 manual passes (TalkBack over six flows; keyboard-only over the same flows),
 
 Consoles, stores and accounts only; nothing here is code. "When" is relative to the release steps of W-I.5. Numbers are stable: O-19 is withdrawn, and O-3b, O-16a and O-29 to O-32 were added after the reviews.
 
+**Rebuild (2026-12-22).** O-2, O-13, O-21 and O-31 are withdrawn, O-4 is reversed and O-25 is narrowed ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). Google Play publishing has ended, so actions that only served it no longer apply.
+
 | # | Action | Where | Why | When |
 |---|---|---|---|---|
 | O-1 | Deploy the `firestore.rules` change (A6.3) after the `Firestore rules` CI job is green, and confirm the live ruleset equals the file. Use the REST fallback if the CLI deploy is blocked. The rules are additive, so they may go live as soon as P5's rules pass the emulator suite; step (b) re-verifies them against the final file. | Firebase | Lesson of the 2026-09-04 outage; v2 sync needs the `sections` subcollection | release step (b), or earlier once P5's rules are final |
-| O-2 | Create a server-only TMDB key and add `TMDB_API_KEY` to the EAS `production` and `preview` environments with **sensitive** visibility (not secret). Retire the public v1 key after v1 clients are gone. | TMDB, EAS | Server-only TMDB (decision 1); secrets cannot be deployed to EAS Hosting (I-9) | before spike S2 |
+| O-2 | Withdrawn: the server uses v1's existing public TMDB key, and there is no `TMDB_API_KEY` variable ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), R1). | — | — | — |
 | O-3 | Add `https://yify.expo.app/__/auth/handler` to the authorized redirect URIs of the Google OAuth web client used by Firebase Auth; keep `yify.expo.app` in Firebase Auth authorized domains. | Google Cloud, Firebase | Same-origin web sign-in (A6.1) | before the merge |
 | O-3b | Add the preview alias `yify--v2.expo.app` to Firebase Auth authorized domains and `https://yify--v2.expo.app/__/auth/handler` to the OAuth client's redirect URIs. | Google Cloud, Firebase | Q4 tests web sign-in on the preview alias before step (c); the web build derives `authDomain` from that host (A6.1) | before Q4 (after step b) |
-| O-4 | Remove the EAS environment variables `YIFY_SUBSCRIBER_FIREBASE_PROJECT_ID`, `YIFY_SUBSCRIBER_OWNER_UID`, `YIFY_SUBSCRIBER_REVENUECAT_API_KEY`, `YIFY_SUBSCRIBER_REVENUECAT_PRODUCT_IDS` and the availability-alert variables. | EAS | Subscriber and availability routes are deleted (decision 2) | after the first v2 hosting deploy |
+| O-4 | Reversed: keep the EAS environment variables `YIFY_SUBSCRIBER_FIREBASE_PROJECT_ID`, `YIFY_SUBSCRIBER_OWNER_UID`, `YIFY_SUBSCRIBER_REVENUECAT_API_KEY`, `YIFY_SUBSCRIBER_REVENUECAT_PRODUCT_IDS` and the availability-alert variables. | EAS | The subscriber, native-subscriber and availability routes stay with v1's exact contract ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 0) | — |
 | O-5 | Obtain a TMDB commercial agreement, or written confirmation that a supporter subscription plus ads needs none. | TMDB | TMDB terms (MON-5) | before the production rollout |
 | O-6 | Complete App content › "App-level trader status and Terms of Service" for Yify: confirm that the account's trader status applies and enter `https://yify.expo.app/terms.html` (the v2 terms, C6.8 item 8). The account-level trader declaration is already done (confirmed 2026-11-10; MON-8 and SCOPE-6 were refuted). | Play Console › App content | DB-11 | before step (e) |
 | O-7 | Approve the listing text in `store-listing/` (English source in B8.1, one file per current listing language, the per-language banned words), the phone and tablet screenshots, the feature graphic and the 512 px icon. The listing is published by the one Play edit of step (f), not by hand. | Play Console (review only) | Decision 13 (f); listing matches v2 (AND-16, UXL-3) | before step (f) |
@@ -9452,7 +9330,7 @@ Consoles, stores and accounts only; nothing here is code. "When" is relative to 
 | O-10 | Update Data safety in two stages, because the form must cover every version Play distributes and 1.8.x stays live during the staged rollout (Part 0, I-60). **Before step (f), add v2's declarations:** crash logs and diagnostics (Sentry); app interactions, approximate location and the GA4 app-instance ID for analytics (optional, consent); the advertising ID, approximate location and app interactions for advertising and fraud prevention (GMA SDK); the RevenueCat app user ID and purchase history for app functionality; the `EAS-Client-ID` install ID for app functionality (update delivery, C5.1); optional name, email and user IDs (sign-in); other user-generated content (diary notes); the delete-account URL `https://yify.expo.app/delete-account.html`. **After 2.0.0 is at 100 % and no track distributes 1.8.x, remove** location used for app functionality, notifications and Crashlytics. | Play Console | AND-9; Play Data safety covers all distributed versions (support.google.com/googleplay/android-developer/answer/10787469) | stage 1 before step (f); stage 2 after 100 % |
 | O-11 | Update the subscription benefit text to "No Yify ads · Unlimited lists · Year in review · Accent themes". Deactivating the one-time `remove_ads_lifetime` purchase option is optional, after launch, and only with your explicit decision (decision 13: no product changes for the release). | Play Console › Monetize | The old copy says "Applies on every signed-in device" | before step (f) |
 | O-12 | RevenueCat: confirm restore behaviour is "Transfer to new App User ID"; keep `remove_ads` attached to every product; set the RC Billing support email. Detaching `remove_ads_monthly_web` from `$rc_monthly` is optional, after launch, and only with your explicit decision (v2 web never reads offerings in `play_link` mode). | RevenueCat | C1.4 relies on the default transfer | now |
-| O-13 | Rotate and delete the server RevenueCat secret key that the subscriber catalog used. | RevenueCat | The subscriber catalog is deleted | after the first v2 hosting deploy |
+| O-13 | Withdrawn: the subscriber routes stay, so the server RevenueCat key they use stays ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 0). | — | — | — |
 | O-14 | Stripe: complete business verification or leave web checkout off permanently. Never set `EXPO_PUBLIC_WEB_CHECKOUT=1` until Stripe can charge, the offering re-attaches the web products and you have signed off. | Stripe, RevenueCat | MON-4, WEB-1 | optional |
 | O-15 | Search Console: add the URL-prefix property `https://yify.expo.app/`, verify with an HTML file (the integrator adds `public/google<token>.html`), submit `/sitemap.xml`. | Google Search Console | No property for the canonical domain today (WEB-12) | at the web launch (step c) |
 | O-16 | GitHub settings: delete `DEPENDABOT_APP_ID`, `DEPENDABOT_APP_PRIVATE_KEY` and `DEPENDABOT_REBASE_TOKEN`; uninstall the maintenance GitHub App; enable Dependabot security updates; unpublish the project's Pages site. Branch protection already requires exactly the two v2 check names (I-7). | GitHub | TOOL-15, C3.1, decision 5 | at the merge |
@@ -9461,17 +9339,17 @@ Consoles, stores and accounts only; nothing here is code. "When" is relative to 
 | O-18 | Confirm the store-screenshot artwork policy (public-domain and classic titles, B8.2). | — | AND-16 | before step (f) |
 | O-19 | Withdrawn. The icon is decided (decision 13, `scratchpad/icons-v2/final/`) and the palette is replaced by the Identity step (Part 0, §0.4); there is no `#D97757` fallback. | — | — | — |
 | O-20 | Reconsider the name. The lead recommends a rename after the second Play suspension; the code is rename-ready (`config/brand.json` plus `yarn brand:stamp`). | — | Decision 3 | open |
-| O-21 | Set `YIFY_LEGACY_CATALOG=gone` once versions below 2.0.0 run on fewer than 2 % of active devices for 30 consecutive days (A3.7). This also retires `/api/v2/legacy/movie`, the legacy step of `/resolve` and the legacy health probe. | EAS | Sunset of the legacy catalog and the last YTS-backed code | later |
+| O-21 | Withdrawn: the v1 routes keep v1's exact contract with no sunset, and there is no `YIFY_LEGACY_CATALOG` switch ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 0). | — | — | — |
 | O-22 | AdMob: confirm `app-ads.txt` is verified for the listing's developer website; keep the EEA/UK and US-state UMP messages published; set the maximum ad content rating to T; confirm the AdMob app is linked to the Firebase project (automatic `ad_impression`, C2.5). | AdMob | C2.4, C2.5, C2.10 | with v2 |
 | O-23 | Firebase: restrict API keys (Android package plus SHA-1s including Play App Signing; browser key to `https://yify.expo.app/*` and `https://yify--v2.expo.app/*`); remove `kunal26das.github.io` from authorized domains after Pages is unpublished; enable Firestore delete protection; keep the Remote Config template until clients at 1.8.16 or older have had no sessions for 90 days, then delete the dead parameters. | Firebase | BE-16, BE-19, BE-20 | after launch |
 | O-24 | GA4: register the custom definitions of C5.5; mark the key events; do not mark `in_app_purchase`. Register v1's `phase` parameter of `revenuecat_sync_failed` and check, before the first expansion past 20 %, whether one phase dominates (DB-8). | GA4 | C5.5, C5.4 | with v2 |
-| O-25 | Approve each milestone: the `v1-baseline` tag, spike S2 (preview deployment to the `v2` alias), the merge to `main`, the production build, the EAS submission (step e), the listing-and-rollout edit (step f) and each rollout expansion or halt. | — | Decision 13 | per milestone |
+| O-25 | Approve each milestone: the `v1-baseline` tag, spike S2 (preview deployment to the `v2` alias), the merge to `main`, the production alias switch and the GitHub Pages switch. The preview redeploy and the Android tester build for the Firebase App Distribution group are approved ahead, for the lead only, once the rebuilt v2 passes every check ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 4). | — | Decision 13 | per milestone |
 | O-26 | Supply the Google "G" mark (`assets/brand/google-g.png`, per Google's sign-in branding guidelines) and the approved TMDB logo if P6 cannot download it from TMDB's logo page. | — | B4.11, A3.6 | before P6 merges |
 | O-27 | Optional: move to an organization developer account with a business address and support email instead of the personal address shown on the listing. | Play Console | AND-15 | open |
 | O-28 | Confirm `SENTRY_AUTH_TOKEN` exists as an EAS secret for native symbol and source-map uploads during EAS builds. | EAS | C4.11 | before step (d) |
 | O-29 | Get a legal determination of the California AB 1043 and Brazil (ECA Digital) age-signal duties for a 13+ app with ads and analytics. Play's 2026-11-19 notice makes sharing age signals mandatory for those users from January 2027 (`research/android.md` §2.7). The result scopes the 2.0.x Play Age Signals module (C2.4 step 6). | legal adviser, Play Console | AND-4 | before 2026-12-31 |
 | O-30 | Point Play Console's privacy policy URL and the Data safety "delete account" URL at `https://yify.expo.app/privacy.html` and `https://yify.expo.app/delete-account.html` (the folder form `/privacy/` 404'd on 2026-09-10 and caused a rejection). | Play Console | AND-14 | before step (f) |
-| O-31 | Decide what builds 1.8.16 and older show. Recommended: give the Remote Config parameter `base_url_yify` a conditional value for `app.version` below 1.8.17 of `https://yify.expo.app/api/v1-retired`, so their movie catalog fails closed instead of showing swarm data. Their TV feed uses a host compiled into the app and cannot be switched off. The alternative is to accept the cohort until it ages out (A3.7). | Firebase Remote Config | Decision 2 for clients the server cannot reach | before step (c) |
+| O-31 | Withdrawn: builds 1.8.16 and older are left as they are ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 0). | — | — | — |
 | O-32 | Approve the final visual identity (palette, fonts, accent names) and the new icon before the Identity step lands (I.6). | — | The owner rejected the v1 look on 2026-11-26 | before step (a) |
 
 # Part R — Risk register
@@ -9485,20 +9363,20 @@ Consoles, stores and accounts only; nothing here is code. "When" is relative to 
 | R-5 | The v1 → v2 migration loses or duplicates data on upgrade. | medium | high: users' watchlists and diaries | Phase A is synchronous, deterministic and merge-based with crash-after-each-step tests; v1 keys stay untouched for 30 days so a fixed build can re-run it; Q5 device tests with seeded data. | P5 |
 | R-6 | Firestore rules deployed late or wrong break sync for v1 or v2 clients. | low | high | Rules are additive; emulator suite includes the v1-write regression; deploy is release step (b) before the merge; Q8 live checks. | P5, owner |
 | R-7 | The Firebase 27.2.0 bump (published 2026-11-25) carries a regression. | low | medium | It ships only in the 2.0.0 binary; F0-A builds it and F0-D runs it on API 25 and API 36; preview builds, Q4 and the production candidate at step (d) precede the 20 % rollout; the pin checker keeps the JavaScript SDK aligned. | F0, P9 |
-| R-8 | TMDB rate limits or an outage take the catalog down. | low | high | Edge `stale-while-revalidate` and `stale-if-error`, isolate last-good, the persisted Home snapshot, the client circuit breaker, `Retry-After` (A3.2, A3.3.3, A4.2, A4.5); uptime monitor on `/api/v2/health` (O-17). | P1 |
-| R-9 | `TMDB_API_KEY` set with the wrong visibility silently falls back to the public key. | medium | low | `/api/v2/health` reports `tmdbKey`; `check-live-web.mjs` requires `env` after every production deploy. | P1, owner |
+| R-8 | Rate limits or an outage upstream take the catalog down: at the catalog sources behind v1's adapters, or at TMDB for show artwork and where to watch ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decisions 0 and 1). | low | high | Edge `stale-while-revalidate` and `stale-if-error`, isolate last-good, the persisted Home snapshot, the client circuit breaker, `Retry-After` (A3.2, A3.3.3, A4.2, A4.5); uptime monitor on `/api/v2/health` (O-17). | P1, S1, S3 |
+| R-9 | Withdrawn: there is no `TMDB_API_KEY` variable ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), R1). | — | — | — | — |
 | R-10 | Web JavaScript stays above the 750 KB budget. | medium | medium: slow web | Budget gate in CI; levers in C3.6 with owners; phase 2 levers are not gating. | P8, F0 |
-| R-11 | A third Play enforcement action because of the "Yify" name or leftover torrent signals. | medium | critical | Every torrent surface and string removed and grepped (Q6); listing and screenshots refreshed (O-7); the lead's rename recommendation stands (O-20). | all, owner |
+| R-11 | Withdrawn: Google Play publishing has ended ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). | — | — | — | — |
 | R-12 | Ad pacing or placement breaches AdMob or YouTube policy (accidental clicks, gating playback). | low | high | Tap-open only with a 400 ms pre-ad surface, never near a trailer, never on deep links (C2); 21 policy tests; test ads in preview builds. | P7 |
 | R-13 | A merge-to-main deploy ships a broken web app or API. | medium | high: web users and every 1.8.x client (legacy catalog) | Required checks plus `check:web` before deploy; the vendored v1 parsers run against the legacy handler in CI, the preview alias and production (A3.7); live checks after deploy; instant rollback with `eas deploy:alias --prod --id=<previous deployment id>` (id recorded before step c). | P1, integrator |
 | R-14 | An OTA is published to a runtime whose native code changed. | low | high: crashes on launch | Version-based runtime plus the `check-ota-compat.mjs` guard in `eas.sh` (I-40). | P9 |
 | R-15 | Parallel streams diverge from frozen contracts or need kit changes. | medium | medium | F0.5 signatures frozen and typechecked; requests for frozen files go through the integrator; merge order I.1 with full gates after each merge. | integrator |
 | R-16 | Web lazy-route chunks fail after a new deployment for tabs opened before it (AsyncRequireError, STB-12). | medium | low | Accepted (deploys are rare and the owner rejects catch-and-reload guards); revisit if Sentry shows the error after deploys. | integrator |
-| R-17 | Old signed-in v1 web tabs fail catalog requests until reloaded. | high | low | Accepted (I-22); a reload loads v2. | — |
+| R-17 | Withdrawn: the subscriber routes stay with v1's exact contract ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 0). | — | — | — | — |
 | R-18 | Google sign-in on the web regresses with the same-origin auth domain. | medium | medium | Proxy tests including a gzip upstream (P1); the host-derived `authDomain` (A6.1); the third-party-storage-blocked check in Q4 on the authorized `v2` alias; OAuth redirect URI owner actions (O-3, O-3b). | P1, P6 |
 | R-19 | The identity or icon workflow is not final when everything else is ready. | medium | high: the release waits | The placeholder palette is banned and `yarn check:release` blocks step (a); the Identity step is one PR because every brand value lives in `config/brand.json` (Part 0, §0.4); the owner approves early (O-32). | integrator, owner |
 | R-20 | EAS Hosting enforces a lower per-request subrequest limit than the 40-fetch budget. | low | medium: `/resolve`, `/availability`, sitemaps fail | Every handler counts its upstream fetches and degrades to `failed` lists (A3.2); S2 measures a 40-fetch invocation before release. | P1, P8 |
-| R-21 | The single Play edit of step (f) fails validation (for example a missing language file or an image that breaks a rule). | medium | low: the release waits a day | `--dry-run` validates and deletes the edit first; `scripts/play-release.mjs` refuses to run when Play lists a language without a file; `--list-languages` runs in P9 and stream C. | P9, C |
+| R-21 | Withdrawn: Google Play publishing has ended ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). | — | — | — | — |
 | R-22 | Play's age-signal requirement (January 2027) lands before the 2.0.x module. | medium | medium | Legal determination by 2026-12-31 (O-29); the module design is filed by P9 (C2.4 step 6); ads and analytics settings for under-18 users are specified. | owner, P9 |
 
 # Appendix D — Review dispositions

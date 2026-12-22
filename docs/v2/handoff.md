@@ -9,8 +9,7 @@ These notes amend `docs/v2/SPEC.md`. Where they disagree with the spec, these no
 - **CI job names are fixed:** branch protection on `main` requires exactly `Typecheck and tests` and `Web exports render and isolate catalog data`.
 - **Firebase:** v2.0.0 carries `@react-native-firebase/*` 27.2.0 with the `firebase` JS SDK at exactly 13.3.0, the version 27.2.0 pins. Newer `firebase` releases stay out until React Native Firebase moves.
 - **Android 7.x:** `plugins/withCoreLibraryDesugaring.js` stays while minSdk is 24 (YIFY-2Z), and the 2.0.0 DEX must contain the desugared `j$/nio/file/Path` classes.
-- **Release:** `package.json` version `2.0.0`, versionCode `116`, runtime exactly `2.0.0`; a store binary, never an OTA onto 1.8.x. Order: (a) gates, (b) Firestore rules, (c) merge to `main` and the web/API deploy, (d) EAS production build and device QA including the upgrade over 1.8.33, (e) EAS Submit as a draft, (f) one Play edit with the listing and a 20% staged rollout. Each milestone needs the owner's approval (O-25).
-- **Play listing languages:** Play reports exactly one listing language, `en-US` (checked 2026-11-27), so "every listing language" means `store-listing/en-US.json`.
+- **Release:** `package.json` version `2.0.0`, versionCode `116`, runtime exactly `2.0.0`; never an OTA onto 1.8.x. Order: (a) gates, (b) Firestore rules, (c) merge to `main` and the web/API deploy. Google Play publishing has ended, so steps (d) to (f) are gone. Decision 4 of "Rebuild on the original sources (2026-12-22)" below covers the Android tester build and which steps need a new owner go-ahead (O-25).
 
 ## After F0-A (#1113)
 
@@ -171,6 +170,7 @@ These notes amend `docs/v2/SPEC.md`. Where they disagree with the spec, these no
   - There is no `TMDB_FALLBACK_KEY`. The repository is public, so no key is ever committed.
   - `tmdbKeySource()` returns `'env' | 'fixtures' | null`. Without the server key, every live TMDB route answers 502.
   - The server TMDB key must be configured before spike S2. It is also a hard precondition for release step (c).
+  - **Superseded (2026-12-22)** for v1's already-public key by R1 of "Rebuild on the original sources (2026-12-22)" below: the server uses that key, and there is no `TMDB_API_KEY` variable or server key to configure.
 - **D5:** P1's listed deviations are accepted:
   - partial answers use the short lastGood cache policy;
   - the image proxy streams under a 5 MB cap;
@@ -195,6 +195,7 @@ These notes amend `docs/v2/SPEC.md`. Where they disagree with the spec, these no
   - 5,000,000 bytes stays the release gate: `check-web-export --strict`, `main` and the release pull request into `main` still fail above it, fixture data included.
   - Until the Kit 4 release-blocker pass it does not block integration merges. `check-web-export` measures S1-4 exactly as before. When `dist/server` without fixture data is over 5,000,000 bytes, it prints the overage and its largest contributors (from the export's source maps, summed over every server bundle) as a note that names D10. It fails only when `dist/server` without fixture data is over the integration ceiling of 10,000,000 bytes, so the bundle cannot keep growing unnoticed. D1's `bundled-fixtures` allowance still covers the fixture data.
   - **Kit 4** restores the 5,000,000-byte failure, removes fixture data from production server bundles, keeps client-only SDKs out of the server render, and confirms the final figure on workerd in spike S2.
+  - **Rebuild (2026-12-22):** v1's adapters and the K1a packages add server code. Each rebuild stage that adds it reports the `dist/server` size change against these limits ("Rebuild on the original sources (2026-12-22)" below).
 
 ## Kit 3.2 (2026-12-22): Expo SDK 58.1.4 and the auto Sheet fix
 
@@ -250,3 +251,71 @@ These notes amend `docs/v2/SPEC.md`. Where they disagree with the spec, these no
 ### Kit 3.2: correction
 
 - The Kit 3.1 body-timer note above said that a 16 KiB body fits in the 5 s timer at 20 kbit/s. It does not: the cap needs about 27 kbit/s, and at 20 kbit/s about 12 KiB fits. The note is corrected in place.
+
+## Rebuild on the original sources (2026-12-22)
+
+This section records the owner's decisions of 2026-12-22 and the lead's amendments for rebuilding v2 on v1's original catalog sources. It wins over every earlier section of this file and over `docs/v2/SPEC.md`. Spec passages it changes link here, and any other spec sentence that disagrees with it is superseded.
+
+### Owner decisions
+
+- **Decision 0: the original sources.** v2 is rebuilt on v1's original catalog sources, through v1's own adapters: YTS movies (`movies-api.accel.li`), EZTV shows (`eztvx.to`) and Nyaa anime (`nyaa.si`, for entitled subscribers only). v2 keeps its design system, feature-sliced architecture, shell, library and sync, settings, monetization and platform work. v2's server serves every v1 API route with v1's exact contract, byte for byte.
+- **Decision 1: the TMDB-only extras are dropped.** They are person pages and people search; TV search; the TMDB rails (Trending, Popular, In theaters, Streaming now, New episodes, On your services); search filters for year, language, streaming service, free or paid, and several genres at once; crew, collection, tagline, vote counts and TMDB recommendations on title pages; episode names, stills, ratings and overviews; show network, creator and next-episode details; TV runtime and genres in diary insights; and the "Open on TMDB" link. TMDB keeps exactly v1's two uses: show artwork and title lookup (find by IMDb id), and where-to-watch (title watch providers, provider regions and provider lists).
+- **Decision 2: four v1 features come back.**
+  - **v1's Home layout:** the rotating hero (v1's hero query, 10 titles), v1's shelves in v1's order (Just Added, the Latest episodes strip, Top 10 of All Time, 4K Ultra HD, Critically Acclaimed, Loved by Viewers), the 15 genre rails and the watchlist rail, in v2's design language. v2's eight-section Home limit goes.
+  - **New-movie alerts:** v1's new-arrival and daily-pick notifications with v1's preferences (daily picks on or off and their time, preferred quality, quiet hours, rating and genre filters), on Android, in an open browser tab, and on desktop through the Electron main process.
+  - **The Electron desktop app** (v1 `desktop/`).
+  - **The `/guide` "How Yify works" page** (v1 `public/guide.html`).
+- **Decision 3: search engines.** As in v1, movie pages are server-rendered with link-preview metadata, carry `noindex` and stay out of sitemaps. The sitemap lists static pages only, including `/guide`.
+- **Decision 4: deployment.** Approved for later and done by the lead only: once the rebuilt v2 passes every check, the lead redeploys the unlisted preview and sends the Android tester build to the Firebase App Distribution group. Merging `redesign/v2` into `main`, the production alias switch and the GitHub Pages switch still need a new owner go-ahead. Agents never deploy.
+- **Scope.** Anything that restores v1 behaviour is in scope without asking. Any other change to what users see is not: a stage lists it as a follow-up instead.
+
+### Lead amendments
+
+- **R1 TMDB key.** The server uses v1's existing public TMDB key: the `TMDB_FALLBACK_KEY` value in `git show v1-baseline:data/datasources/config/remoteConfigKeys.ts`. It is the key v1's web app uses and is already public in this repository. It lives as a constant only under `src/server/tmdb/` and never reaches a client bundle. There is no `TMDB_API_KEY` variable, no browser Remote Config, no client-supplied key and no owner action for a TMDB key. D4 ("no key is ever committed") is superseded for this one already-public key. The TMDB client keeps its credential-free cache keys, and fixture mode keeps working without the key.
+- **R2 No separate TMDB-key stage.** S4 deletes the TMDB catalog code and points the remaining TMDB calls (find, title watch providers, provider regions, provider lists and availability) at R1's key. `/health` stops reporting a TMDB key source.
+- **R3 No v2 account data.** None exists: the preview build had no Firebase configuration, and the live Firestore rules do not yet accept v2 sections. Nothing converts TMDB-keyed v2 data. S4 still adds the local catalog epoch and moves the synced sections to payload version 2, which clears local test data.
+- **R4 Sync budgets.** When an encoded sync payload would exceed its budget, the encoder drops posters in a fixed order. The Firestore rules do not change. v1's watchlist document holds about 700 items at most, so a migrated v1 watchlist loses nothing.
+- **R5 Home loading.** `/api/v2/home` serves v1's hero query and the first shelves. Each of the 15 genre rails loads lazily through its own `/api/v2/discover?genre=` request as it scrolls into view, as v1 loaded its shelves from the device. A cold Home never fans out to 21 upstream lists.
+- **R6 Search.** Movies only, with v1's filters and IMDb-code lookup.
+- **R7 Web alerts.** v1's web app showed new-movie notifications while a tab was open (`data/services/NewMoviesNotifierImpl.web.ts`), so the browser-tab alerts of decision 2 restore v1 behaviour.
+- **R8 Stages and branches.** The stages land on `redesign/v2` one at a time, in the waves below. Branches are `v2/rb-<stage>-<slug>` with the stage id in lower case (`v2/rb-k1-server-packages` for K1a, `v2/rb-s0-record` for S0). Worktrees are sibling folders named `yify-v2-rb-<stage>`, and Yarn caches are `$HOME/.cache/yify-yarn/v2-rb-<stage>`.
+- **R9 Kits.** Only the rebuild kit stages, K1a and K2, change `package.json` and `yarn.lock`.
+- **R10 Notes for stage N.** Native alerts defer through a DATE trigger. Web alerts are suppressed while the tab is visible. Desktop reads a JSON file over IPC and polls hourly. The native background task builds its preferences repository on every call, never at module load.
+
+### Stages
+
+| Wave | Stage | Scope |
+| --- | --- | --- |
+| A | K1a | Kit: `jose` 6.2.18 and `@xmldom/xmldom` 0.9.12 as exact dependencies, importable only from `src/server/catalog/subscribers/` and `src/server/sources/nyaa/` |
+| A | S0 | This record, with the matching amendments to `docs/v2/SPEC.md`, this file and `CLAUDE.md` |
+| A | S2 | Source-neutral client, still on today's data: catalog image URLs, nullable vote counts, where-to-watch from the availability batch, the "Rating" sort label |
+| A | G | The `/guide` page from v1 `public/guide.html`, listed in the static sitemap |
+| A | P9 merge | The Android stream (P9) merges |
+| A | S1 | v1's server contract on v1's adapters: `/api/catalog/*`, `/api/subscriber-catalog/*`, `/api/native-subscriber-catalog/*` and `/api/availability-alerts/status`, byte for byte against recorded goldens |
+| B | S3 | v2 loaders on v1's adapters, built and tested but not wired |
+| B | S4 | The catalog switch: `/api/v2` on the S3 loaders; the TMDB catalog code and person pages deleted; the remaining TMDB calls on R1's key (R2); keys `movie:<YTS id>` and `tv:<IMDb number>`; payload version 2 and the local catalog epoch (R3); poster dropping (R4); movie pages server-rendered with `noindex`, and sitemaps of static pages only (decision 3) |
+| B | S6 | The resolver, the legacy keys and `src/server/legacy/` removed |
+| C | K2 | Kit: `electron` 45.5.0 and `electron-builder` 26.18.0 as dev dependencies; `expo-notifications` 58.1.11, `expo-task-manager` 58.0.15 and `expo-background-task` 58.0.14, the versions v1 uses on `main`; the publishing tooling removed, as Google Play publishing has ended |
+| C | S7 | The movie page's "Available qualities" grid, v1's "Downloads aren't available" notice (also opened from season episode rows), the Shows page and v1's title-page copy |
+| C | S8 | Anime for entitled accounts and the web 18+ welcome |
+| C | H | v1's Home layout (decision 2, R5) |
+| C | N | New-movie alerts (decision 2, R7, R10) |
+| C | D | The Electron desktop app (decision 2) |
+| C | S10 | Native: App Links and prebuild |
+| D | C | Docs rewritten for the original sources |
+| D | S9 | Run by the lead: cutover readiness, including the steps decision 4 approves |
+
+### Rules for every rebuild stage
+
+- Only K1a and K2 change `package.json` and `yarn.lock` (R9). Other stages ask for packages in their pull request.
+- Port v1 code by reading it with `git show v1-baseline:<path>`. v1's server code on `main` is identical to the tag.
+- Rebase onto the latest `origin/redesign/v2` before pushing.
+- A stage that adds server code reports the `dist/server` size change. D10's 10,000,000-byte integration ceiling and 5,000,000-byte release gate stand.
+- Client code keeps architecture test 8's full string list. Only the server's v1 adapter folders are exempt, and the v2 API and screens use the word "releases".
+- Agents never deploy (decision 4).
+
+### Earlier notes this section changes
+
+- **Charter overrides:** the release bullet keeps the version and runtime rules, its steps (d) to (f) are gone, and the bullet after it is removed. Google Play publishing has ended.
+- **D4:** superseded for v1's already-public key by R1.
+- **D10:** the size rule above applies to the rebuild's server code.
