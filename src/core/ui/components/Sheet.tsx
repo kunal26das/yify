@@ -95,8 +95,8 @@ export function Sheet({open, onClose, title, presentation = 'auto', dismissible 
 
   const scrimStyle = useAnimatedStyle(() => ({opacity: progress.get()}));
   const panelStyle = useAnimatedStyle(() => {
-    if (mode !== 'sheet') return {opacity: progress.get()};
-    return {transform: [{translateY: (1 - progress.get()) * panelHeight.get() + drag.get()}]};
+    if (mode !== 'sheet') return {opacity: progress.get(), transform: [{translateY: 0}]};
+    return {opacity: 1, transform: [{translateY: (1 - progress.get()) * panelHeight.get() + drag.get()}]};
   });
 
   const onPanelLayout = (event: LayoutChangeEvent) => {

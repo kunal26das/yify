@@ -137,7 +137,7 @@ These notes amend `docs/v2/SPEC.md`. Where they disagree with the spec, these no
 - **Reason (independent P1 verification):**
   - Before, a stalled body held a full admission lease until the route deadline (12.5 s for availability, 20.5 s for resolve).
   - Four IPs renewing stalls at about 7 requests per second kept one isolate's 64 slots full. Every client on that isolate got 429, including the legacy `/api/catalog` that installed 1.8.x apps use.
-  - With the timer, a 16 KiB body still fits at 20 kbit/s. In the steady state, filling 64 slots would take about 7 IPs at 14 requests per second, close to what draining the isolate token bucket already takes.
+  - With the timer, a body at the 16 KiB cap (`MAX_BODY_BYTES`, 16,384 bytes) needs about 27 kbit/s to arrive within 5 s: its 131,072 bits alone take 26.2 kbit/s, before protocol overhead. At 20 kbit/s about 12 KiB fits (12,500 bytes), more than any realistic availability or resolve body: at most 40 keys or 20 ids, under about 1 KB. In the steady state, filling 64 slots would take about 7 IPs at 14 requests per second, close to what draining the isolate token bucket already takes.
 - **Burst window that remains:** 4 IPs renewing stalls immediately still held all 64 slots for about 90 s, until each IP's 120-token bucket ran out (no fresh-IP probe was admitted before 90 s, then 10 of 10 per 5 s). Before the timer, the same 4 IPs pinned the isolate indefinitely, so this is not a regression. If the window matters, lower the POST per-IP concurrency or the bucket burst; Kit 3.1 changes neither.
 
 ### Kit 3.1: hydration test helper
@@ -190,3 +190,58 @@ These notes amend `docs/v2/SPEC.md`. Where they disagree with the spec, these no
   The integrator batches every other request into Kit 4 after the last merge.
 - **D8:** B4.13 says the consent prompt shows "never over the Plus sheet". The P7 merge step gates `ConsentPrompt` on P7's public Plus-sheet state, with a test.
 - **D9:** the hydration rule above.
+
+## Kit 3.2 (2026-12-22): Expo SDK 58.1.4 and the auto Sheet fix
+
+- **Why:** two problems outside P6 blocked the P6 merge step (#1134). Expo published expo 58.1.4, expo-router 58.1.1 and expo-updates 58.0.24 on 2026-12-16 (19:38 to 19:40 UTC), so `yarn check:expo` failed on `redesign/v2` and in CI's required "Typecheck and tests" job. On web, an auto `Sheet` mounted during hydration never appeared at 600 px or wider.
+
+### Kit 3.2: Expo SDK 58.1.4
+
+- **Pins:** expo 58.1.4, expo-router 58.1.1 and expo-updates 58.0.24.
+- **Resolutions:** expo-modules-core 58.2.3, `@expo/cli` 58.1.26, `@expo/metro-config` 58.0.28, babel-preset-expo 58.0.31 and `@expo/router-server` 58.0.28.
+  - expo 58.1.4 raises its floors to `@expo/cli` ^58.1.26, `@expo/metro-config` ~58.0.28, babel-preset-expo ~58.0.31 and expo-modules-core ~58.2.3.
+  - `@expo/cli` 58.1.26 pins `@expo/metro-config` 58.0.28 exactly and needs `@expo/router-server` ^58.0.28 and expo-server ^58.1.2.
+  - A resolver over the registry metadata walked every package reachable from the root. Each Expo and React Native resolution is the highest published version that satisfies all of its declared ranges.
+  - Nothing newer in SDK 58 had been published by 2026-12-22; expo 58.1.4 and expo-router 58.1.1 are the `latest` tags. SDK 59 is on the `next` tag (expo 59.0.5) and stays out.
+- **Lockfile side effects:**
+  - expo-server 58.1.2, which expo-router 58.1.1 and `@expo/cli` 58.1.26 require.
+  - babel-preset-expo and `@expo/metro-config` parse React Native's Flow files with flow-parser 0.340.0 instead of hermes-parser. hermes-parser 0.36.1, hermes-estree 0.36.1 and babel-plugin-syntax-hermes-parser are gone.
+  - expo-updates 58.0.24 pins `@react-native/asset-utils` 0.88.2. Of the three exact 0.88.1 pins Kit 3 listed, only expo-system-ui 58.0.7 and `@expo/prebuild-config` 58.0.21 (both `normalize-colors`) remain, and the existing resolution overrides them.
+- **React Native stays 0.88.2**, which Expo still recommends. `expo.install.exclude` keeps its eight entries: with it emptied, the check flags exactly those eight. react-native-worklets 0.14.0 is now measured against 0.13.3 instead of 0.13.0.
+- **Native:**
+  - A clean `npx expo prebuild --platform android --clean --no-install` with JDK 17 changed nothing in `android/`.
+  - On Android only version strings move, in the expo, expo-modules-core, expo-updates and expo-router `build.gradle` files. expo-modules-core 58.2.3 otherwise changes iOS sources and its prebuilt Android archives, which `buildFromSource` never uses.
+  - `./gradlew :app:assembleDebug -PreactNativeArchitectures=arm64-v8a` with JDK 17 passed: 2.0.0 (116), and the DEX keeps the desugared `j$/nio/file/Path` classes.
+  - `version` 2.0.0 and versionCode 116 stay. The deferred API 25 cold-launch check (P9, before release step d) now covers Kit 3.2.
+- **Upstream changes worth knowing** (package diffs and changelogs):
+  - expo-updates 58.0.24: `useUpdates()` no longer misses a state change that arrives between the first render and its listener.
+  - expo-server 58.1.2: the Node adapter builds the request URL from the Host header and the path only, so an absolute-form request target no longer sets the origin. `expo serve` in `@expo/cli` 58.1.26 answers 400 to a malformed request path instead of failing.
+  - expo-router 58.1.1: `Link` gains a default export, and the `_ctx-*` type declarations moved to root files.
+
+### Kit 3.2: P8-a on expo-router 58.1.1
+
+- **expo-router 58.1.1 did not touch P8-a's targets.**
+  - `build/hooks/useLoaderData.js` (SHA-256 `fb9e87496b86a7250a828fa51b5cf5496d9dba2da3cddd0086fe0c2e041d2648`) and `build/loaders/resolveLoaderPath.js` (`607db5e43c241061353f8f09de660e5123468be68f7b3010408ba9527bce19ba`) are byte-identical to 58.1.0, with the digests Kit 3 recorded.
+  - `build/loaders/utils.js`, `build/getRoutesCore.js`, `build/matchers.js` and `build/Route.js` are unchanged as well. 58.1.1 changes only `build/link/Link.js`, type declarations and the Android version.
+- **Server side:** expo-server 58.1.2 changes only its Node HTTP adapter (`build/*/vendor/http.*`), and `@expo/router-server` 58.0.28 changes only a type declaration. The server still keys loader data by `resolveLoaderContextKey(route.page, params)`, the concrete group, so the patch is still needed.
+- **P8's entry:** P8's patch applied to the 58.1.1 `resolveLoaderPath.js` gives its recorded `after` digest (`9e2ef2dc3c900ed0084304e7c03f8bde2ae4befdc5bdcd899a847df5b58ea3b0`). At the P8 merge step its single manifest entry moves `version` to `58.1.1` and keeps both digests. The postinstall guard rejects an entry that names 58.1.0.
+
+### Kit 3.2: auto Sheet hydration fix
+
+- **Defect (web):** found by the P6 merge step on `/settings/streaming` at 700 and 1280 px. Tapping Country showed only the scrim, with the panel transform at `matrix(1, 0, 0, 1, 0, 900)`. At 390 px the sheet worked.
+  - `useWindowClass()` is null while a component hydrates, so the hydration render resolves `presentation: 'auto'` to the bottom sheet, and the next render resolves it to a dialog.
+  - Reanimated 4.8 keeps the first render's animated style. An animated component's first render freezes `{...initial.value, ...initial.updater()}`, both from the first `useAnimatedStyle` call, so the panel mounted with the sheet's `translateY` of the viewport height.
+  - On web, Reanimated writes only the keys an update contains. The dialog updater wrote only `opacity`, so the frozen transform stayed.
+  - The opposite direction failed too. A `Sheet` first rendered as a dialog, for example after client navigation on a wide window, kept the dialog's frozen `opacity: 0` when the window narrowed before it opened, so the bottom sheet stayed invisible.
+- **Fix (`src/core/ui/components/Sheet.tsx`):** both presentations write the same keys, `opacity` and a one-entry `translateY` transform. The dialog writes `translateY: 0` and the sheet writes `opacity: 1`. When the panel mounts, Reanimated runs the current updater, which overwrites every key the first render froze.
+- **Tests:**
+  - `src/core/ui/testing/reanimatedWeb.cjs` models the Reanimated web behaviour that matters here: the frozen first-render style, the current updater running on mount and on shared value writes, key-by-key merges, and React's own style winning only for a key whose React value changes.
+  - `Sheet.test.cjs` hydrates an auto `Sheet` that is closed in the server render at 1280 x 900, opens it, and asserts an effective `translateY: 0` and `opacity: 1` while the frozen React style still carries `translateY: 900`.
+  - A second test narrows a dialog-first `Sheet` to compact before opening it and asserts `opacity: 1`.
+  - Both fail on the previous `Sheet`, with `translateY: 900` and `opacity: 0`.
+- **Audit of `src/core/ui`:** the `Sheet` panel was the only animated style whose keys depended on a value that changes after hydration. The `Sheet` scrim, the `TopAppBar` surface, the `SnackbarHost` fade and the `Skeleton` pulse each animate only `opacity`. The window-class layout of `SnackbarHost`, `ScreenScaffold`, `Rail` and `PosterGrid` is plain React style, which React re-applies on every render.
+- **Rule:** an animated style returns the same keys on every branch. A key that one branch animates gets a resting value in every other branch.
+
+### Kit 3.2: correction
+
+- The Kit 3.1 body-timer note above said that a 16 KiB body fits in the 5 s timer at 20 kbit/s. It does not: the cap needs about 27 kbit/s, and at 20 kbit/s about 12 KiB fits. The note is corrected in place.

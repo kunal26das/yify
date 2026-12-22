@@ -1,6 +1,8 @@
 const assert = require('node:assert/strict');
 const {test} = require('node:test');
 const {React, act, createKit, hosts, press, render, spy, texts} = require('../testing/kit.cjs');
+const {createReanimatedWebMock} = require('../testing/reanimatedWeb.cjs');
+const {assertHydrates} = require('../../../../tests/helpers/hydration.cjs');
 
 const loaded = new WeakMap();
 
@@ -74,4 +76,76 @@ test('auto presentation is a bottom sheet on compact and a dialog otherwise, and
   const wide = render(sheet(kit, {open: true}));
   const panel = hosts(wide.root, 'Animated.View').find((node) => [node.props.style].flat(Infinity).some((style) => style && style.width === 560));
   assert.ok(panel);
+});
+
+function closedModal(type) {
+  return function Modal({visible, children}) {
+    return visible ? React.createElement(type, null, children) : null;
+  };
+}
+
+function domHost(tag) {
+  return function DomHost({testID, children}) {
+    return React.createElement(tag, testID ? {'data-testid': testID} : null, children);
+  };
+}
+
+function domMocks(kit) {
+  const div = domHost('div');
+  return {
+    'react-native': {...kit.rn, View: div, Text: domHost('span'), Pressable: div, ScrollView: div, KeyboardAvoidingView: div, Modal: closedModal('div')},
+    'react-native-gesture-handler': {...kit.mocks['react-native-gesture-handler'], GestureHandlerRootView: div},
+    '@expo/vector-icons/createIconSet': {__esModule: true, default: () => domHost('i')},
+  };
+}
+
+function countrySheet(Sheet, open, onClose, body = 'Text') {
+  return React.createElement(Sheet, {open, onClose, title: 'Country', testID: 'country-sheet'}, React.createElement(body, null, 'India'));
+}
+
+test('a sheet first rendered as a dialog stays opaque when it opens as a bottom sheet after the window narrows', () => {
+  const reanimated = createReanimatedWebMock();
+  const kit = createKit({web: true, mocks: {'react-native-reanimated': reanimated.module}});
+  kit.rn.setWindowDimensions({width: 1280, height: 900});
+  const {Sheet} = kit.load('src/core/ui/components/Sheet.tsx', {'react-native': {...kit.rn, Modal: closedModal('Modal')}});
+  const view = render(countrySheet(Sheet, false, spy()));
+  act(() => kit.rn.setWindowDimensions({width: 390, height: 844}));
+  view.update(countrySheet(Sheet, true, spy()));
+  const panel = reanimated.view('country-sheet');
+  assert.equal(panel.rendered.opacity, 0);
+  assert.equal(panel.rendered.width, '100%');
+  assert.equal(panel.effective().opacity, 1);
+  assert.deepEqual(panel.effective().transform, [{translateY: 0}]);
+  view.unmount();
+});
+
+test('an auto sheet mounted closed during hydration on a wide window opens in place as a dialog', async () => {
+  const reanimated = createReanimatedWebMock({dom: true});
+  const kit = createKit({web: true, mocks: {'react-native-reanimated': reanimated.module}});
+  kit.rn.setWindowDimensions({width: 1280, height: 900});
+  const page = {open: null};
+  const view = await assertHydrates({
+    render: () => {
+      const {Sheet} = kit.load('src/core/ui/components/Sheet.tsx', domMocks(kit));
+      function StreamingPage() {
+        const [open, setOpen] = React.useState(false);
+        page.open = () => setOpen(true);
+        return React.createElement('main', null, React.createElement('h1', null, 'Streaming'), countrySheet(Sheet, open, () => setOpen(false), 'p'));
+      }
+      return React.createElement(StreamingPage);
+    },
+  });
+  try {
+    assert.equal(view.html(), '<main><h1>Streaming</h1></main>');
+    await view.act(() => page.open());
+    const panel = reanimated.view('country-sheet');
+    assert.equal(panel.rendered.width, 560);
+    assert.deepEqual(panel.rendered.transform, [{translateY: 900}]);
+    assert.deepEqual(panel.effective().transform, [{translateY: 0}]);
+    assert.equal(panel.effective().opacity, 1);
+    assert.match(view.html(), /<div data-testid="country-sheet">.*<p>India<\/p>.*<\/div>/);
+    assert.deepEqual(view.warnings, []);
+  } finally {
+    view.unmount();
+  }
 });
