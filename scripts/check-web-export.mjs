@@ -88,6 +88,7 @@ export const NOT_FOUND_PATHS = [
 export const MISSING_LOADER_PATH = '/_expo/loaders/title/movie/999999999';
 export const LEGAL_FILES = ['/privacy.html', '/terms.html', '/delete-account.html', '/support.html'];
 export const LEGAL_REDIRECTS = ['/privacy', '/privacy/', '/terms/', '/delete-account/', '/support/'];
+export const GUIDE_PAGE = {paths: ['/guide', '/guide/', '/guide.html'], title: `How ${APP_NAME} works · ${APP_NAME}`, canonical: `${SITE_ORIGIN}/guide.html`, widths: [1280, 390]};
 export const CLIENT_LEGACY_ROWS = [
   {path: '/movie/8462', destination: '/title/movie/299536-avengers-infinity-war', text: 'Avengers: Infinity War'},
   {path: '/show/944947', destination: '/title/tv/1399-game-of-thrones', text: 'Game of Thrones'},
@@ -303,6 +304,15 @@ export function sameDestination(actual, expected) {
   const right = new URL(expected, SITE_ORIGIN);
   const query = (url) => [...url.searchParams.entries()].map(([key, value]) => `${key}=${value}`).sort().join('&');
   return routePattern(left.pathname) === routePattern(right.pathname) && query(left) === query(right);
+}
+
+export function guideFailures(path, {status, contentType, html}) {
+  if (status !== 200 || !contentType.includes('text/html')) return [`${path}: expected the guide as a 200 HTML page within one redirect, received ${status} ${contentType || 'without a content type'}`];
+  const failures = [];
+  const title = documentTitle(html);
+  if (title !== GUIDE_PAGE.title) failures.push(`${path}: reached "${title ?? '(no title)'}", expected the guide "${GUIDE_PAGE.title}"`);
+  if (!linkHrefs(html, 'canonical').includes(GUIDE_PAGE.canonical)) failures.push(`${path}: the page has no canonical link to ${GUIDE_PAGE.canonical}`);
+  return failures;
 }
 
 export function percentile(values, fraction) {
@@ -811,6 +821,19 @@ async function checkFiles(context) {
   }
 }
 
+async function checkGuide(context) {
+  for (const path of GUIDE_PAGE.paths) {
+    const result = await context.follow(path, 1);
+    const contentType = result.response.headers.get('content-type') ?? '';
+    context.failures.push(...guideFailures(path, {status: result.response.status, contentType, html: result.body}));
+    context.rows.push({check: 'guide page', path, status: result.response.status, detail: `${result.hops.map((hop) => `${hop.status} ${hop.location} > `).join('')}${documentTitle(result.body) ?? '(no title)'}`});
+  }
+  const sitemap = await context.fetchPage('/sitemaps/static.xml');
+  const listed = [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => decodeEntities(match[1]));
+  if (!listed.includes(GUIDE_PAGE.canonical)) context.failures.push(`/sitemaps/static.xml: does not list ${GUIDE_PAGE.canonical}`);
+  context.rows.push({check: 'guide sitemap', path: '/sitemaps/static.xml', status: sitemap.status, detail: `${listed.length} URLs${listed.includes(GUIDE_PAGE.canonical) ? `, ${GUIDE_PAGE.canonical} included` : ', guide missing'}`});
+}
+
 async function checkHosts(context) {
   const path = SSR_PAGES[0].path;
   const production = await context.fetchPage(path);
@@ -1116,9 +1139,15 @@ async function openTab(devTools, origin, {width = 1280, height = 800, scripts = 
         await delay(100);
       }
     },
-    async screenshot(file) {
+    async screenshot(file, {fullPage = false} = {}) {
       if (file === null) return;
-      const {data} = await send('Page.captureScreenshot', {format: 'png'});
+      const params = {format: 'png'};
+      if (fullPage) {
+        const metrics = await send('Page.getLayoutMetrics');
+        const size = metrics.cssContentSize ?? metrics.contentSize;
+        Object.assign(params, {captureBeyondViewport: true, clip: {x: 0, y: 0, width: size.width, height: size.height, scale: 1}});
+      }
+      const {data} = await send('Page.captureScreenshot', params);
       writeFileSync(file, Buffer.from(data, 'base64'));
     },
     async close() {
@@ -1177,6 +1206,17 @@ const THEME_FRAMES = `(() => {
   requestAnimationFrame(sample);
 })();`;
 const THEME_STATE = `({theme: document.documentElement.getAttribute('data-theme'), surface: getComputedStyle(document.documentElement).getPropertyValue('--c-surface').trim(), themeColor: document.querySelector('meta[name="theme-color"]')?.getAttribute('content') ?? null})`;
+const GUIDE_STATE = `(() => {
+  const header = document.querySelector('.site-header');
+  return {
+    path: location.pathname,
+    title: document.title,
+    canonical: document.querySelector('link[rel="canonical"]')?.getAttribute('href') ?? null,
+    brand: getComputedStyle(document.documentElement).getPropertyValue('--c-surface').trim(),
+    legal: header === null ? null : getComputedStyle(header).borderBottomStyle,
+    overflow: document.documentElement.scrollWidth - window.innerWidth,
+  };
+})()`;
 const LIGHT_PREFERENCES = JSON.stringify({v: 1, d: {values: {theme: 'light'}, stamps: {theme: 1}}});
 
 function shotPath(shots, name) {
@@ -1368,6 +1408,27 @@ async function browserLegacy(context, devTools, shots) {
   }
 }
 
+async function browserGuide(context, devTools, shots) {
+  const [path] = GUIDE_PAGE.paths;
+  for (const width of GUIDE_PAGE.widths) {
+    const tab = await openTab(devTools, context.origin, {width});
+    try {
+      await tab.navigate(path);
+      const state = await tab.evaluate(GUIDE_STATE);
+      const label = `${path} at ${width} px`;
+      if (state.title !== GUIDE_PAGE.title || state.canonical !== GUIDE_PAGE.canonical) context.failures.push(`${label}: the browser shows "${state.title}" at ${state.path}, not the guide`);
+      if (state.brand === '') context.failures.push(`${label}: brand.css did not load (no --c-surface)`);
+      if (state.legal !== 'solid') context.failures.push(`${label}: legal.css did not style the page header`);
+      if (state.overflow > 0) context.failures.push(`${label}: the page scrolls sideways by ${state.overflow} px`);
+      reportConsole(context, label, tab);
+      await tab.screenshot(shotPath(shots, `guide-${width}`), {fullPage: true});
+      context.rows.push({check: 'browser guide', path: `${state.path} @ ${width}px`, status: state.title === GUIDE_PAGE.title ? 'guide' : 'other', detail: `${tab.log.blocked.length} external requests blocked`});
+    } finally {
+      await tab.close();
+    }
+  }
+}
+
 async function browserChecks(context, {browser, profile, shots}) {
   if (shots !== null) mkdirSync(shots, {recursive: true});
   const chrome = await launchBrowser(browser, profile);
@@ -1377,6 +1438,7 @@ async function browserChecks(context, {browser, profile, shots}) {
     await browserNoScriptNavigation(context, chrome.devTools, shots);
     await browserLightTheme(context, chrome.devTools, shots);
     await browserLegacy(context, chrome.devTools, shots);
+    await browserGuide(context, chrome.devTools, shots);
   } finally {
     await chrome.close();
   }
@@ -1394,6 +1456,7 @@ export async function checkWebExport(distDirectory, {browser = null, profile = n
     await checkSsrPages(context);
     await checkDocumentErrors(context);
     await checkFiles(context);
+    await checkGuide(context);
     await checkHosts(context);
     await checkLegacyRows(context);
     await checkUntitledRoutes(context);

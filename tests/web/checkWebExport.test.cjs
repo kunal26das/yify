@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const {mkdtempSync, mkdirSync, rmSync, writeFileSync} = require('node:fs');
+const {mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync} = require('node:fs');
 const {tmpdir} = require('node:os');
 const {join} = require('node:path');
 const {test} = require('node:test');
@@ -429,6 +429,19 @@ test('client navigation needs the title in the first frame of the new screen and
   assert.deepEqual(clientNavigationVerdict([home, missing, missing], NAME, true).failures, [`client navigation: the first title frame shows "Title not found | Title not found" without "${NAME}"`]);
   assert.deepEqual(clientNavigationVerdict([home, {screens: 2, header: ''}, missing], NAME, false).failures, [`client navigation: the first title frame shows "" without "${NAME}"`]);
   assert.deepEqual(clientNavigationVerdict([home, missing, title], NAME, false).failures, [`client navigation: the first title frame shows "Title not found | Title not found" without "${NAME}"`]);
+});
+
+test('the guide check needs the guide itself within one redirect, not Home or another page', async () => {
+  const {GUIDE_PAGE, guideFailures} = await checker;
+  const guide = readFileSync(join(__dirname, '../../public/guide.html'), 'utf8');
+  assert.deepEqual(GUIDE_PAGE, {paths: ['/guide', '/guide/', '/guide.html'], title: 'How Yify works · Yify', canonical: 'https://yify.expo.app/guide.html', widths: [1280, 390]});
+  assert.deepEqual(guideFailures('/guide', {status: 200, contentType: 'text/html; charset=UTF-8', html: guide}), []);
+  assert.deepEqual(guideFailures('/guide', {status: 200, contentType: 'text/html', html: TITLE_HTML}), [
+    '/guide: reached "The Matrix (1999) — trailer, cast & where to watch | Yify", expected the guide "How Yify works · Yify"',
+    '/guide: the page has no canonical link to https://yify.expo.app/guide.html',
+  ]);
+  assert.deepEqual(guideFailures('/guide/', {status: 301, contentType: 'text/html', html: ''}), ['/guide/: expected the guide as a 200 HTML page within one redirect, received 301 text/html']);
+  assert.deepEqual(guideFailures('/guide.html', {status: 200, contentType: '', html: guide}), ['/guide.html: expected the guide as a 200 HTML page within one redirect, received 200 without a content type']);
 });
 
 test('the client scan bans the ads SDK and the server-only markers', async () => {
