@@ -17,7 +17,6 @@ const JSON_LD = JSON.stringify({
     applicationCategory: 'EntertainmentApplication',
     offers: {'@type': 'Offer', price: '0', priceCurrency: 'USD'},
     url: `${SITE_URL}/`,
-    installUrl: 'https://play.google.com/store/apps/details?id=io.github.kunal26das.yify',
     author: {'@type': 'Person', name: 'Kunal Das', url: 'https://kunal26das.github.io/'},
     image: OG_IMAGE,
     description: DESCRIPTION,

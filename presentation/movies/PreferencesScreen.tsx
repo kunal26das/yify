@@ -46,7 +46,7 @@ import {
 import {HOUR_OPTIONS} from './constants/quietHours';
 import {useGoTo} from './constants/destinations';
 import * as WebBrowser from 'expo-web-browser';
-import {openPlayStore, PlayStoreButton} from './components/PlayStoreButton';
+import {openPlayStore} from './components/playStore';
 import {ChipBar} from './components/ChipBar';
 import {MyStreamingServices} from './components/MyStreamingServices';
 import {useTopBarHeight} from './components/TopBar';
@@ -775,15 +775,7 @@ export function PreferencesScreen({viewModel}: {viewModel?: PreferencesViewModel
                             accessibilityLabel="Rate on Google Play"
                             trailing={<Ionicons name="open-outline" size={18} color={colors.textMuted}/>}
                         />
-                    ) : (
-                        <Row
-                            icon="logo-google-playstore"
-                            title="Android app"
-                            colors={colors}
-                            gutter={gutter}
-                            trailing={<PlayStoreButton source="settings"/>}
-                        />
-                    )}
+                    ) : null}
                     {Platform.OS !== 'web' ? (
                         <Row
                             icon="globe-outline"

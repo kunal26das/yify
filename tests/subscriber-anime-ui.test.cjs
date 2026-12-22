@@ -38,7 +38,6 @@ function fixture({width = 390} = {}) {
         '../constants/destinations': {...destinations, useGoTo: () => () => {}},
         './SearchOverlay': {SearchOverlay: 'SearchOverlay'},
         './TopBarSlot': {useTopBarSlot: () => ({}), TopBarSlot: 'TopBarSlot'},
-        './PlayStoreButton': {PlayStoreButton: 'PlayStoreButton'},
         '../../constants/legal': {LEGAL_LINKS: []},
         '../movies/components/TopBar': {useTopBarHeight: () => 108},
         '../movies/components/TopBarSlot': {TopBarSlot: 'TopBarSlot'},

@@ -51,7 +51,7 @@ async function fixture(t, options = {}) {
         '../hooks/use-responsive': {useResponsive: () => ({gutter: 16, contentMaxWidth: 900})},
         './constants/destinations': {useGoTo: () => () => {}},
         'expo-web-browser': {openBrowserAsync: async url => {calls.browsers.push(url); await options.openBrowser?.();}},
-        './components/PlayStoreButton': {openPlayStore: async () => {}, PlayStoreButton: 'PlayStoreButton'},
+        './components/playStore': {openPlayStore: async () => {}},
         './components/ChipBar': {ChipBar: 'ChipBar'},
         './components/MyStreamingServices': {MyStreamingServices: 'MyStreamingServices'},
         './components/TopBar': {useTopBarHeight: () => 0},
