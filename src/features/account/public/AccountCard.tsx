@@ -44,7 +44,7 @@ function SignedInCard({account}: {account: {name: string | null; email: string |
         <View style={styles.texts}>
           <Text variant="titleMedium" numberOfLines={1}>{name}</Text>
           {account.email ? <Text variant="bodyMedium" color="onSurfaceVariant" numberOfLines={1}>{account.email}</Text> : null}
-          {line ? <Text variant="bodySmall" color="onSurfaceVariant">{line.text}</Text> : null}
+          {line ? <Text variant="bodySmall" color="onSurfaceVariant">{line.message}</Text> : null}
         </View>
         <Icon name="chevron_right" size={24} color="onSurfaceVariant"/>
       </Touchable>
