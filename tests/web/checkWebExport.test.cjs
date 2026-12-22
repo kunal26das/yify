@@ -79,6 +79,17 @@ test('redirect locations must stay relative or on the production origin', async 
   assert.equal(localTarget('https://example.com/a', 'http://127.0.0.1:9').href, 'https://example.com/a');
 });
 
+test('group segments are found in the path, never in the query', async () => {
+  const {hasGroupSegments} = await checker;
+  assert.equal(hasGroupSegments('/(tabs)/(library)/library'), true);
+  assert.equal(hasGroupSegments('/(tabs)/(home,search,library,you)/title/movie/603-the-matrix?ref=share'), true);
+  assert.equal(hasGroupSegments('/library/watched?tab=insights'), false);
+  assert.equal(hasGroupSegments('/search?next=/(tabs)/(search)/search'), false);
+  assert.equal(hasGroupSegments('/search#/(tabs)'), false);
+  assert.equal(hasGroupSegments(null), false);
+  assert.equal(hasGroupSegments(''), false);
+});
+
 test('destinations compare the group-free path and the query as a set', async () => {
   const {sameDestination} = await checker;
   assert.equal(sameDestination('/(tabs)/(library)/library/watched?tab=insights', '/library/watched?tab=insights'), true);

@@ -294,6 +294,10 @@ export function localTarget(location, origin) {
   return url.origin === SITE_ORIGIN ? new URL(`${url.pathname}${url.search}`, origin) : url;
 }
 
+export function hasGroupSegments(path) {
+  return /\/\([^/]+\)/.test((path ?? '').split(/[?#]/)[0]);
+}
+
 export function sameDestination(actual, expected) {
   const left = new URL(actual, SITE_ORIGIN);
   const right = new URL(expected, SITE_ORIGIN);
@@ -832,8 +836,8 @@ async function checkLegacyRows(context) {
     if (result.response.status !== 200 || !sameDestination(reached, `${destination}${query}`)) {
       context.failures.push(`${source}${query}: reached ${result.response.status} ${reached}, expected ${destination}${query}`);
     }
-    if (first !== undefined && /\/\([^/]+\)/.test(first.location ?? '')) {
-      context.notes.push(`${source}: Location ${first.location} carries group segments; the expo-router config redirect answers before P1's middleware`);
+    if (first !== undefined && hasGroupSegments(first.location)) {
+      context.failures.push(`${source}: Location ${first.location} carries group segments; the middleware answers every legacy row with the ungrouped path (A7.3, D5)`);
     }
     context.rows.push({check: 'legacy redirect', path: `${source}${query}`, status: result.response.status, detail: reached});
   }
@@ -1352,7 +1356,7 @@ async function browserLegacy(context, devTools, shots) {
         state = await tab.evaluate(PAGE_STATE);
       }
       if (!reached) context.failures.push(`${row.path}: the browser ended at ${state?.path ?? 'nothing'}, expected ${row.destination}${row.text ? ` showing "${row.text}"` : ''}`);
-      else if (/\/\([^/]+\)/.test(state.path)) context.notes.push(`${row.path}: the address bar shows the grouped path ${state.path}`);
+      else if (hasGroupSegments(state.path)) context.failures.push(`${row.path}: the address bar shows the grouped path ${state.path}`);
       reportConsole(context, row.path, tab);
       if (row.text) await tab.screenshot(shotPath(shots, `legacy${row.path.split('?')[0].replaceAll('/', '-')}`));
       context.rows.push({check: 'browser legacy', path: row.path, status: reached ? 'reached' : 'missed', detail: state?.path ?? ''});
