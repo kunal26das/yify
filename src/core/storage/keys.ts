@@ -570,8 +570,6 @@ export const KEY_PREFIXES = {
   homeCache: 'v2.cache.home.',
   syncState: 'v2.sync.',
   stash: 'v2.stash.',
-  updatesPrompted: 'updates.prompted.',
-  updatesDownloaded: 'updates.downloaded.',
 } as const;
 
 export const KEYS = {
@@ -598,8 +596,6 @@ export const KEYS = {
   libraryUi: 'v2.ui.library',
   plusEntitlement: 'plus.entitlement.v1',
   adsLastShownAt: 'ads.lastShownAt',
-  updatesPrompted: (storeVersion: string): string => scopedKey(KEY_PREFIXES.updatesPrompted, storeVersion, 'store version'),
-  updatesDownloaded: (storeVersion: string): string => scopedKey(KEY_PREFIXES.updatesDownloaded, storeVersion, 'store version'),
 } as const;
 
 export const CODECS = {

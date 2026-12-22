@@ -72,7 +72,6 @@ updates:
           - "@gorhom/*"
           - "react-native-youtube-iframe"
           - "react-native-web-webview"
-          - "expo-in-app-updates"
           - "expo-device-corner-radius"
       tooling:
         patterns: ["typescript", "eslint*", "@eslint/*", "@typescript-eslint/*", "@babel/*"]

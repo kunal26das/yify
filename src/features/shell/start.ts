@@ -1,6 +1,5 @@
 import {subscribeOnline} from '@/core/platform/network';
 import {startTelemetry} from '@/core/platform/telemetry/start';
-import {startStoreUpdates} from '@/core/platform/updates/storeUpdates';
 import {startQueryLifecycle} from '@/core/query/lifecycle';
 import {setConnectivity} from '@/core/ui/connectivity';
 import {settleImageHost} from '@/core/ui/imageHost';
@@ -33,5 +32,4 @@ export function startApp(): void {
   startRegionDetection();
   startPlus();
   startAds();
-  startStoreUpdates();
 }

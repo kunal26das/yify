@@ -86,7 +86,7 @@ const SDK_RULES: readonly {packages: RegExp; allowed: readonly string[]}[] = [
   {packages: /^(?:@react-native-firebase\/.+|firebase)$/, allowed: ['src/core/platform/auth/', 'src/core/platform/firebase/', 'src/core/platform/telemetry/']},
   {packages: /^@react-native-google-signin\/google-signin$/, allowed: ['src/core/platform/auth/']},
   {packages: /^expo-sqlite$/, allowed: ['src/core/storage/']},
-  {packages: /^(?:expo-in-app-updates|expo-updates)$/, allowed: ['src/core/platform/updates/', 'src/core/platform/telemetry/']},
+  {packages: /^expo-updates$/, allowed: ['src/core/platform/updates/', 'src/core/platform/telemetry/']},
   {packages: /^(?:expo-network|expo-localization|expo-web-browser|expo-linking|expo-haptics)$/, allowed: ['src/core/platform/']},
   {packages: /^@tanstack\/react-query$/, allowed: ['src/core/query/', 'src/core/api/', 'src/features/']},
   {packages: /^jose$/, allowed: ['src/server/catalog/subscribers/']},

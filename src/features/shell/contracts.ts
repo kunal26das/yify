@@ -10,7 +10,6 @@ import type {SectionName, SyncFailure, SyncStatus, SyncedStoreAccess} from '@/co
 import type {Genre, Video} from '@/core/domain/title';
 import type {MediaCardItem} from '@/core/navigation/hrefs';
 import type {AuthAdapter, auth} from '@/core/platform/auth/firebaseAuth';
-import type {startStoreUpdates} from '@/core/platform/updates/storeUpdates';
 import type {CardSurface} from '@/core/ui/components/MediaCard';
 import type {setPlayerOpen, usePlayerOpen} from '@/core/ui/overlays';
 import type {deleteAccount, DeleteAccountResult} from '@/features/account/public/deletion';
@@ -238,7 +237,6 @@ export type MonetizationContracts = [
 
 export type PlatformContracts = [
   Expect<Equal<typeof auth, AuthAdapter>>,
-  Expect<Equal<typeof startStoreUpdates, () => void>>,
   Expect<Equal<typeof setPlayerOpen, (open: boolean) => void>>,
   Expect<Equal<typeof usePlayerOpen, () => boolean>>,
 ];
