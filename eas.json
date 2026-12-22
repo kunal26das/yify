@@ -55,20 +55,5 @@
       },
       "node": "24.19.0"
     }
-  },
-  "submit": {
-    "production": {
-      "android": {
-        "track": "internal",
-        "releaseStatus": "draft"
-      }
-    },
-    "play-production": {
-      "extends": "production",
-      "android": {
-        "track": "production",
-        "releaseStatus": "completed"
-      }
-    }
   }
 }

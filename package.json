@@ -34,8 +34,6 @@
     "build:dev:ios:device": "bash scripts/eas.sh build --platform ios --profile development-device",
     "build:preview:android": "bash scripts/eas.sh build --platform android --profile preview",
     "build:production:android": "bash scripts/eas.sh build --platform android --profile production",
-    "submit:android": "bash scripts/eas.sh submit --platform android --profile production",
-    "submit:android:play": "bash scripts/eas.sh submit --platform android --profile play-production",
     "deploy:hosting": "yarn export:hosting && node scripts/check-web-export.mjs dist-hosting --server && bash scripts/eas.sh deploy --export-dir dist-hosting --environment production",
     "deploy:hosting:prod": "yarn export:hosting && node scripts/check-web-export.mjs dist-hosting --server && bash scripts/eas.sh deploy --export-dir dist-hosting --environment production --prod",
     "test:crashreporting": "yarn workspace @yify/crashreporting test",
