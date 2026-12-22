@@ -50,7 +50,7 @@
     "@tanstack/react-query": "5.107.1",
     "@xmldom/xmldom": "0.9.12",
     "expo": "58.1.4",
-    "expo-background-task": "58.0.14",
+    "expo-background-task": "58.0.15",
     "expo-build-properties": "58.0.12",
     "expo-constants": "58.0.16",
     "expo-dev-client": "58.0.23",
@@ -62,13 +62,13 @@
     "expo-localization": "58.0.5",
     "expo-navigation-bar": "58.0.4",
     "expo-network": "58.0.6",
-    "expo-notifications": "58.1.11",
+    "expo-notifications": "58.1.12",
     "expo-router": "58.1.1",
     "expo-splash-screen": "58.0.15",
     "expo-sqlite": "58.0.19",
     "expo-status-bar": "58.0.6",
     "expo-system-ui": "58.0.7",
-    "expo-task-manager": "58.0.15",
+    "expo-task-manager": "58.0.16",
     "expo-updates": "58.0.24",
     "expo-web-browser": "58.1.0",
     "firebase": "13.3.0",
@@ -115,7 +115,7 @@
     "@expo/log-box": "58.0.16",
     "@expo/metro-runtime": "58.0.19",
     "expo-constants": "58.0.16",
-    "expo-task-manager": "58.0.15",
+    "expo-task-manager": "58.0.16",
     "expo-asset": "58.0.21",
     "expo-font": "58.0.12",
     "expo-modules-jsi": "58.0.24",
@@ -155,7 +155,7 @@
   },
   "expo": {
     "install": {
-      "exclude": ["typescript", "@babel/core", "react", "react-dom", "@sentry/react-native", "react-native-reanimated", "react-native-worklets", "react-native-gesture-handler", "expo-notifications", "expo-task-manager", "expo-background-task"]
+      "exclude": ["typescript", "@babel/core", "react", "react-dom", "@sentry/react-native", "react-native-reanimated", "react-native-worklets", "react-native-gesture-handler"]
     },
     "autolinking": {"android": {"buildFromSource": [".*"]}}
   }

@@ -5489,12 +5489,12 @@ expo-asset@58.0.21, expo-asset@~58.0.21:
     "@expo/image-utils" "^0.12.7"
     expo-constants "~58.0.16"
 
-expo-background-task@58.0.14:
-  version "58.0.14"
-  resolved "https://registry.yarnpkg.com/expo-background-task/-/expo-background-task-58.0.14.tgz#ff468e066da8be7a91094b87b556d962569dae00"
-  integrity sha512-zTfpL5L20sNLSAF48VYeuD7KQDxR5TdNWEZo37ntLPgmxSsM9sKuNLJ7dk4S7/VVL1KCj9LboRWLgh7xCdBw8A==
+expo-background-task@58.0.15:
+  version "58.0.15"
+  resolved "https://registry.yarnpkg.com/expo-background-task/-/expo-background-task-58.0.15.tgz#eed1af1143692dd1ddb7fa0a49118ce8174659c9"
+  integrity sha512-dBkinYv1isfKf/07mS3G3y/emu2vveR4homlQa5JfXHI9CQRDQUQlowOBEdHFiuT2Yu5za/JSreYdiSI+KE42w==
   dependencies:
-    expo-task-manager "~58.0.15"
+    expo-task-manager "~58.0.16"
 
 expo-build-properties@58.0.12:
   version "58.0.12"
@@ -5664,10 +5664,10 @@ expo-network@58.0.6:
   resolved "https://registry.yarnpkg.com/expo-network/-/expo-network-58.0.6.tgz#cbca70f442b471461924cb4953e9ea34521e3cd4"
   integrity sha512-4Kh1ogvxetDiR9IJwHUCYUoY7iQ4uvDQlcNWH33UqFgc4EVCOvijTh1P2ntdWza3aaskXnGzk510yyu7SRGVmQ==
 
-expo-notifications@58.1.11:
-  version "58.1.11"
-  resolved "https://registry.yarnpkg.com/expo-notifications/-/expo-notifications-58.1.11.tgz#51c968256373f6331cab52f6e27adc6efc8b45d5"
-  integrity sha512-ksnhOJ3P8vZxYD5gZ1FkYbFwQVpi/wN6Bw4kvC6ZP1I+V27kEYpZfz6fCoJ9HF7uSMlH2T0ISB9D0fhlCGH0Mw==
+expo-notifications@58.1.12:
+  version "58.1.12"
+  resolved "https://registry.yarnpkg.com/expo-notifications/-/expo-notifications-58.1.12.tgz#91e237b4071c47d7784d2fcdc777f30ce2255a05"
+  integrity sha512-RGl31pNb7C1mBzXc8XXx4jb5RDU7b6VfL3cO8Uc1aIQ7AyxE3F0K6F19fZWmXsyZEkZiPDiUbtY1Lw/lRp2Kxg==
   dependencies:
     "@expo/image-utils" "^0.12.7"
     abort-controller "^3.0.0"
@@ -5738,10 +5738,10 @@ expo-system-ui@58.0.7:
     "@react-native/normalize-colors" "0.88.1"
     debug "^4.3.2"
 
-expo-task-manager@58.0.15, expo-task-manager@~58.0.15:
-  version "58.0.15"
-  resolved "https://registry.yarnpkg.com/expo-task-manager/-/expo-task-manager-58.0.15.tgz#e9ad79cb5276e5a5e0751c993d63d68e555438e9"
-  integrity sha512-8kJ9RID0iY9sR+DHGKxW2LbjxNOTgUWW6gKqBOVS6l5AzhUcqMDQYMNgyJksL3FiVpoPO3R+Y5NWOSd+f/PDGQ==
+expo-task-manager@58.0.16, expo-task-manager@~58.0.16:
+  version "58.0.16"
+  resolved "https://registry.yarnpkg.com/expo-task-manager/-/expo-task-manager-58.0.16.tgz#a74fc1b50d1827dbb79f3ce0f31f184c4f160e5a"
+  integrity sha512-vnbLT/WJBiGaLpyaUDjBgwGDhOJDoCPHrN2kK3JKFwgSF6yOKhOk9eTtyfjDR0qOvmqtANq4FsVqDfTjj/hwdQ==
   dependencies:
     unimodules-app-loader "~58.0.2"
 
