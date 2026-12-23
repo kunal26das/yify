@@ -172,7 +172,9 @@ test('privacy choices pass the v1 validity check before they carry over', () => 
   const valid = {adultConfirmed: true, analytics: true, youtube: false, updatedAt: '2026-10-01T10:00:00.000Z', noticeVersion: '2026-09-25-v2'};
   const parsed = parsePrivacyChoices(JSON.stringify(valid));
   assert.ok(parsed);
+  assert.equal(parsed.adultConfirmed, true);
   assert.deepEqual(convertConsent(parsed), {analytics: true, youtube: false, noticeVersion: '2026-09-25-v2', decidedAt: '2026-10-01T10:00:00.000Z'});
+  assert.equal(parsePrivacyChoices(JSON.stringify({...valid, adultConfirmed: false, analytics: false}))?.adultConfirmed, false);
   assert.equal(parsePrivacyChoices(JSON.stringify({...valid, noticeVersion: 'old'})), null);
   assert.equal(parsePrivacyChoices(JSON.stringify({...valid, adultConfirmed: false})), null);
   assert.equal(parsePrivacyChoices('{"analytics":true}'), null);

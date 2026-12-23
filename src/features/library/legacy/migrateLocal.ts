@@ -145,7 +145,11 @@ function migratePreferences(writer: Writer, snapshot: V1Snapshot): void {
 
 function migrateConsent(writer: Writer, snapshot: V1Snapshot): void {
   const choices = parsePrivacyChoices(snapshot.values.privacyChoices);
-  if (choices === null || readValue(writer.store, KEYS.consent, CODECS.consent) !== null) return;
+  if (choices === null) return;
+  if (choices.adultConfirmed && readValue(writer.store, KEYS.welcome, CODECS.welcome) === null) {
+    writer.write(KEYS.welcome, CODECS.welcome, {confirmedAt: choices.updatedAt});
+  }
+  if (readValue(writer.store, KEYS.consent, CODECS.consent) !== null) return;
   writer.write(KEYS.consent, CODECS.consent, convertConsent(choices));
 }
 
