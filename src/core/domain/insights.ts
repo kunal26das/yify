@@ -104,6 +104,12 @@ function genresOf(facts: TitleFacts | null): string[] {
   return [...genres.values()];
 }
 
+function withoutCatalogRating(snapshot: TitleSnapshot): TitleSnapshot {
+  const copy = {...snapshot};
+  delete copy.rating;
+  return copy;
+}
+
 function emptyInsights(year: number, month: number | null, entriesTruncated: boolean): DiaryInsights {
   return {
     year,
@@ -204,7 +210,7 @@ export function diaryInsights(entries: readonly DiaryEntry[], window: InsightsWi
     .slice(0, INSIGHTS_TOP_RATED)
     .map((entry) => ({
       key: entry.key,
-      snapshot: {...entry.snapshot},
+      snapshot: withoutCatalogRating(entry.snapshot),
       rating: (entry.rating ?? 0) / 2,
       watches: watchesByKey.get(entry.key) ?? 1,
     }));
