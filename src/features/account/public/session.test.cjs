@@ -2,30 +2,48 @@ const assert = require('node:assert/strict');
 const {afterEach, test} = require('node:test');
 const {loadTs} = require('../../../../tests/helpers/loadTs.cjs');
 const {spy} = require('../../../../tests/helpers/rnMock.cjs');
-const {REDIRECT_FLAG, REDIRECT_REAUTH, STORED_SESSION, called, drain, firebaseUser, loadWebAuth, settled} = require('../../../core/platform/auth/testing/webAuth.cjs');
+const {REDIRECT_FLAG, REDIRECT_REAUTH, STORED_SESSION, called, desktopBridge, drain, firebaseUser, loadWebAuth, settled} = require('../../../core/platform/auth/testing/webAuth.cjs');
 
 const SIGN_IN_FAILED = {message: "Couldn't sign in. Try again.", tone: 'error'};
+const ID_TOKEN = 'eyJhbGciOiJSUzI1NiJ9.eyJhdWQiOiJkZXNrdG9wIn0.c2lnbmF0dXJl';
+const WAITING = 'Continue in your browser to sign in.';
+const ALREADY_OPEN = 'Sign-in is already open in your browser.';
+const SNACKBAR_KEY = 'account.browser-sign-in';
 
 function loadSession(options = {}) {
   const web = loadWebAuth(options);
   const showSnackbar = spy();
+  const dismissSnackbar = spy();
   const track = spy();
   const session = loadTs('src/features/account/public/session.ts', {
     '@/core/platform/auth/firebaseAuth': web.module,
     '@/core/platform/telemetry/events': {track, setUserProperties: spy()},
-    '@/core/ui/components/SnackbarHost': {showSnackbar},
+    '@/core/ui/components/SnackbarHost': {showSnackbar, dismissSnackbar},
   });
   const feedback = loadTs('src/features/account/public/signInFeedback.ts', {
     './session': session,
-    '@/core/ui/components/SnackbarHost': {showSnackbar},
+    '@/core/ui/components/SnackbarHost': {showSnackbar, dismissSnackbar},
   });
   const uids = [];
   session.subscribeUid((uid) => uids.push(uid));
-  return {...web, session, feedback, showSnackbar, track, uids};
+  return {...web, session, feedback, showSnackbar, dismissSnackbar, track, uids};
+}
+
+function pendingBrowser() {
+  const flow = {finish: null};
+  flow.start = () => new Promise((resolve) => {
+    flow.finish = resolve;
+  });
+  return flow;
+}
+
+function snackbars(showSnackbar) {
+  return showSnackbar.calls.map(([request]) => ({...request, ...(request.action ? {action: request.action.label} : {})}));
 }
 
 afterEach(() => {
   delete globalThis.window;
+  delete globalThis.yifyDesktop;
 });
 
 test('a redirect sign-in that fails on the way back shows the sign-in snackbar once', async () => {
@@ -91,4 +109,103 @@ test('a stored session whose SDK fails to load can still be restored from the si
   assert.equal(track.calls.length, 0);
   assert.equal(session.isNewUser(), false);
   assert.equal(showSnackbar.calls.length, 0);
+});
+
+test('the web keeps its popup sign-in and never shows the browser snackbar', async () => {
+  const {session, feedback, showSnackbar, dismissSnackbar} = loadSession();
+  session.startSession();
+  assert.equal(session.signInOpensBrowser(), false);
+  assert.equal(await settled(feedback.signInWithFeedback()), true);
+  assert.equal(showSnackbar.calls.length, 0);
+  assert.equal(dismissSnackbar.calls.length, 0);
+});
+
+test('on desktop sign-in waits for the browser with a cancel action and signs in quietly when it returns', async () => {
+  const browser = pendingBrowser();
+  const desktop = desktopBridge([browser.start]);
+  const {sdk, session, feedback, showSnackbar, dismissSnackbar, track, uids} = loadSession({desktop: desktop.bridge});
+  session.startSession();
+  assert.equal(session.signInOpensBrowser(), true);
+  const pending = feedback.signInWithFeedback();
+  await drain();
+  assert.deepEqual(snackbars(showSnackbar), [{message: WAITING, action: 'Cancel', duration: 'indefinite', key: SNACKBAR_KEY}]);
+  assert.equal(session.getSession().signingIn, true);
+  browser.finish({status: 'ok', idToken: ID_TOKEN});
+  assert.equal(await pending, true);
+  assert.deepEqual(dismissSnackbar.calls, [[SNACKBAR_KEY]]);
+  assert.equal(showSnackbar.calls.length, 1);
+  assert.equal(called(sdk, 'signInWithCredential'), true);
+  assert.equal(session.getSession().account.uid, 'alice');
+  assert.deepEqual(uids, [null, 'alice']);
+  assert.deepEqual(track.calls.map(([event]) => event.name), ['login']);
+});
+
+test('cancelling from the snackbar closes the browser flow and says so once', async () => {
+  const browser = pendingBrowser();
+  const desktop = desktopBridge([browser.start]);
+  const {session, feedback, showSnackbar} = loadSession({desktop: desktop.bridge});
+  session.startSession();
+  const pending = feedback.signInWithFeedback();
+  await drain();
+  showSnackbar.calls[0][0].action.onPress();
+  assert.deepEqual(desktop.calls, [['signInWithGoogle', 0], ['cancelGoogleSignIn', 0]]);
+  browser.finish({status: 'cancelled'});
+  assert.equal(await pending, false);
+  await drain();
+  assert.deepEqual(snackbars(showSnackbar).slice(1), [{message: 'Sign-in cancelled.', tone: 'neutral'}]);
+  assert.deepEqual(session.getSession(), {ready: true, signingIn: false, available: true, account: null, error: null});
+});
+
+test('a refused consent, a timeout, a browser that cannot open and a failed exchange each leave one clear message', async () => {
+  const cases = [
+    [{status: 'denied'}, {message: 'Sign-in was cancelled in your browser.', tone: 'neutral'}],
+    [{status: 'timeout'}, {message: 'Sign-in timed out. Try again.', tone: 'error'}],
+    [{status: 'browser'}, {message: "Couldn't open your browser. Try again.", tone: 'error'}],
+    [{status: 'failed', reason: 'token'}, SIGN_IN_FAILED],
+    [{status: 'failed', reason: 'port'}, SIGN_IN_FAILED],
+    [{status: 'busy'}, {message: ALREADY_OPEN, tone: 'neutral', action: 'Cancel'}],
+  ];
+  for (const [result, expected] of cases) {
+    const desktop = desktopBridge([result]);
+    const {session, feedback, showSnackbar} = loadSession({desktop: desktop.bridge});
+    session.startSession();
+    assert.equal(await settled(feedback.signInWithFeedback()), false, result.status);
+    await drain();
+    assert.deepEqual(snackbars(showSnackbar), [{message: WAITING, action: 'Cancel', duration: 'indefinite', key: SNACKBAR_KEY}, expected], result.status);
+    assert.deepEqual(session.getSession(), {ready: true, signingIn: false, available: true, account: null, error: null}, result.status);
+  }
+});
+
+test('a second click while the browser is open says so with a cancel action and opens nothing new', async () => {
+  const browser = pendingBrowser();
+  const desktop = desktopBridge([browser.start]);
+  const {session, feedback, showSnackbar} = loadSession({desktop: desktop.bridge});
+  session.startSession();
+  const first = feedback.signInWithFeedback();
+  await drain();
+  assert.equal(await settled(feedback.signInWithFeedback()), false);
+  assert.equal(await settled(session.signIn()), false);
+  assert.deepEqual(snackbars(showSnackbar), [
+    {message: WAITING, action: 'Cancel', duration: 'indefinite', key: SNACKBAR_KEY},
+    {message: ALREADY_OPEN, action: 'Cancel', duration: 'indefinite', key: SNACKBAR_KEY},
+    {message: ALREADY_OPEN, action: 'Cancel', duration: 'indefinite', key: SNACKBAR_KEY},
+  ]);
+  showSnackbar.calls[2][0].action.onPress();
+  browser.finish({status: 'cancelled'});
+  assert.equal(await first, false);
+  assert.deepEqual(desktop.calls, [['signInWithGoogle', 0], ['cancelGoogleSignIn', 0]]);
+  const retry = desktopBridge([{status: 'ok', idToken: ID_TOKEN}]);
+  globalThis.yifyDesktop = retry.bridge;
+  assert.equal(await settled(feedback.signInWithFeedback()), true, 'the next click starts a fresh sign-in');
+  assert.equal(session.getSession().account.uid, 'alice');
+});
+
+test('a token Firebase refuses after the browser returns shows the usual failure once', async () => {
+  const desktop = desktopBridge([{status: 'ok', idToken: ID_TOKEN}]);
+  const {session, feedback, showSnackbar} = loadSession({desktop: desktop.bridge, credentialError: 'auth/invalid-credential'});
+  session.startSession();
+  assert.equal(await settled(feedback.signInWithFeedback()), false);
+  await drain();
+  assert.deepEqual(snackbars(showSnackbar).slice(1), [SIGN_IN_FAILED]);
+  assert.equal(session.getSession().error, null);
 });

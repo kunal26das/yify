@@ -1,16 +1,37 @@
+import type {ReauthOutcome} from '@/core/platform/auth/firebaseAuth';
 import {auth, reauthenticateWithOutcome} from '@/core/platform/auth/firebaseAuth';
 import {createStore, useStore} from '@/core/store/createStore';
+import {dismissSnackbar} from '@/core/ui/components/SnackbarHost';
 import {clearLocalAccountData, deleteRemoteAccountData, pauseSync, resumeSync} from '@/features/sync/public/sync';
 import {accountDeleted} from '../accountEvents';
 import type {DeleteAccountResult} from '../auth/deletion';
 import {createAccountDeletion} from '../auth/deletion';
-import {getSession, useSession} from './session';
+import {BROWSER_SIGN_IN_COPY} from '../signInCopy';
+import {BROWSER_SIGN_IN_SNACKBAR, getSession, showBrowserWaiting, useSession} from './session';
 
 export type {DeleteAccountResult};
 
+const confirmingInBrowser = createStore<boolean>({load: () => false, serverState: false});
+
+function selectFlag(value: boolean): boolean {
+  return value;
+}
+
+async function reauthenticate(): Promise<ReauthOutcome> {
+  if (!auth.signInOpensBrowser()) return reauthenticateWithOutcome();
+  confirmingInBrowser.set(() => true);
+  showBrowserWaiting(BROWSER_SIGN_IN_COPY.confirming);
+  try {
+    return await reauthenticateWithOutcome();
+  } finally {
+    confirmingInBrowser.set(() => false);
+    dismissSnackbar(BROWSER_SIGN_IN_SNACKBAR);
+  }
+}
+
 const deletion = createAccountDeletion({
   currentUid: () => getSession().account?.uid ?? null,
-  reauthenticate: () => reauthenticateWithOutcome(),
+  reauthenticate,
   deleteUser: () => auth.deleteUser(),
   pauseSync,
   resumeSync,
@@ -45,4 +66,12 @@ export function useDeletionIncomplete(): boolean {
   const uid = useSession().account?.uid ?? null;
   const pending = useStore(incomplete, selectIncomplete);
   return uid !== null && pending === uid;
+}
+
+export function useConfirmingInBrowser(): boolean {
+  return useStore(confirmingInBrowser, selectFlag);
+}
+
+export function cancelBrowserConfirmation(): void {
+  auth.cancelSignIn();
 }

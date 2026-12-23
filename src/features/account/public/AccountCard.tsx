@@ -8,7 +8,7 @@ import {useTheme} from '@/core/ui/theme/useTheme';
 import {useSyncStatus} from '@/features/sync/public/sync';
 import {GoogleSignInButton} from '../components/GoogleSignInButton';
 import {SyncActionButton, useSyncLine} from '../components/SyncStatusLine';
-import {useSession} from './session';
+import {signInOpensBrowser, useSession} from './session';
 import {signInWithFeedback} from './signInFeedback';
 
 export const ACCOUNT_CARD_COPY = {
@@ -75,7 +75,7 @@ export function AccountCard() {
         <Text variant="titleMedium">{ACCOUNT_CARD_COPY.title}</Text>
         <Text variant="bodyMedium" color="onSurfaceVariant">{ACCOUNT_CARD_COPY.body}</Text>
       </View>
-      <GoogleSignInButton loading={session.signingIn} onPress={() => void signInWithFeedback()}/>
+      <GoogleSignInButton loading={session.signingIn && !signInOpensBrowser()} onPress={() => void signInWithFeedback()}/>
     </View>
   );
 }

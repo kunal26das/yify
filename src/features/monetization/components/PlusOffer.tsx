@@ -124,14 +124,18 @@ function WebsiteCheckout({paywall}: SectionProps) {
       ) : (
         <Button variant="filled" size="large" fullWidth label={PLUS_COPY.checkoutLink} trailingIcon="open_in_new" onPress={paywall.openCheckout}/>
       )}
-      <Text variant="bodySmall" color="onSurfaceVariant">{paywall.signedIn ? PLUS_COPY.checkoutHint : PLUS_COPY.checkoutSignedOut}</Text>
-      <View style={styles.start}>
-        {paywall.signedIn ? (
-          <Button variant="text" label={PLUS_COPY.refresh} onPress={paywall.refresh}/>
-        ) : (
-          <Button variant="text" label={PLUS_COPY.webSignIn} onPress={paywall.signIn}/>
-        )}
-      </View>
+      {paywall.signedIn || paywall.signInAvailable ? (
+        <>
+          <Text variant="bodySmall" color="onSurfaceVariant">{paywall.signedIn ? PLUS_COPY.checkoutHint : PLUS_COPY.checkoutSignedOut}</Text>
+          <View style={styles.start}>
+            {paywall.signedIn ? (
+              <Button variant="text" label={PLUS_COPY.refresh} onPress={paywall.refresh}/>
+            ) : (
+              <Button variant="text" label={PLUS_COPY.webSignIn} onPress={paywall.signIn}/>
+            )}
+          </View>
+        </>
+      ) : null}
     </View>
   );
 }

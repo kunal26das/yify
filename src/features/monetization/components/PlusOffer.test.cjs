@@ -53,8 +53,8 @@ function actions() {
   };
 }
 
-function show(state, {placement = 'plus_route', container = 'sheet', chosen = null, origin} = {}) {
-  const paywall = {...paywallModel({state, mode: state.mode, placement, chosen, now: NOW, locale: 'en-US', origin}), ...actions()};
+function show(state, {placement = 'plus_route', container = 'sheet', chosen = null, origin, signInAvailable} = {}) {
+  const paywall = {...paywallModel({state, mode: state.mode, placement, chosen, now: NOW, locale: 'en-US', origin, signInAvailable}), ...actions()};
   const view = render(React.createElement(PlusOfferView, {paywall, container}));
   return {view, paywall, shown: texts(view.root)};
 }
@@ -262,6 +262,19 @@ describe('PlusOfferView in the Android and desktop apps', () => {
     press(button(view.root, PLUS_COPY.webSignIn));
     assert.equal(paywall.signIn.calls.length, 1);
     assert.equal(shown.includes(PLUS_COPY.refresh), false);
+  });
+
+  it('signed out where sign-in is unavailable, such as a desktop build without a Google client: the website button only', () => {
+    const {view, paywall, shown} = show(accountState('web_link', {uid: null}), {signInAvailable: false});
+    assert.equal(paywall.signInAvailable, false);
+    press(button(view.root, PLUS_COPY.checkoutLink));
+    assert.equal(paywall.openCheckout.calls.length, 1);
+    assert.equal(shown.includes(PLUS_COPY.checkoutSignedOut), false);
+    assert.equal(shown.includes(PLUS_COPY.webSignIn), false);
+    assert.equal(shown.includes(PLUS_COPY.refresh), false);
+    const signedIn = show(accountState('web_link'), {signInAvailable: false});
+    assert.ok(signedIn.shown.includes(PLUS_COPY.checkoutHint), 'a restored account keeps its hint and Refresh status');
+    assert.ok(signedIn.shown.includes(PLUS_COPY.refresh));
   });
 
   it('without a safe website origin the apps say plans are unavailable and offer no button', () => {

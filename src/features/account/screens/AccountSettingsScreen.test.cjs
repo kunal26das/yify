@@ -20,7 +20,7 @@ function deferred() {
   return {promise, resolve};
 }
 
-function loadScreen({session = SIGNED_IN, status = {state: 'syncing', lastSyncedAt: null, pending: 0}, incomplete = false, deleteResult, finishResult = 'deleted', importResult = 'ok'} = {}) {
+function loadScreen({session = SIGNED_IN, status = {state: 'syncing', lastSyncedAt: null, pending: 0}, incomplete = false, deleteResult, finishResult = 'deleted', importResult = 'ok', confirming = {current: false}} = {}) {
   const kit = createKit();
   const confirm = spy();
   const showSnackbar = spy();
@@ -29,18 +29,19 @@ function loadScreen({session = SIGNED_IN, status = {state: 'syncing', lastSynced
   const importV1Again = spy(async () => importResult);
   const deleteAccount = spy(() => deleteResult.promise);
   const finishAccountDeletion = spy(async () => finishResult);
-  const sessionModule = {useSession: () => session, getSession: () => session, signIn: async () => false, dismissSignInError: () => undefined};
+  const cancelBrowserConfirmation = spy();
+  const sessionModule = {useSession: () => session, getSession: () => session, signIn: async () => false, dismissSignInError: () => undefined, signInOpensBrowser: () => false};
   const {AccountSettingsScreen} = kit.load('src/features/account/screens/AccountSettingsScreen.tsx', {
     'expo-router': {...kit.mocks['expo-router'], Redirect: (props) => React.createElement('Redirect', props)},
     '@/core/ui/components/ConfirmDialog': {useConfirm: () => confirm},
     '@/core/ui/components/SnackbarHost': {showSnackbar},
     '@/features/sync/public/sync': {useSyncStatus: () => status, syncNow, importV1Again, useV1ImportStatus: () => ({lastImportedAt: null, running: false})},
-    '../public/deletion': {deleteAccount, finishAccountDeletion, useDeletionIncomplete: () => incomplete},
+    '../public/deletion': {deleteAccount, finishAccountDeletion, useDeletionIncomplete: () => incomplete, useConfirmingInBrowser: () => confirming.current, cancelBrowserConfirmation},
     '../public/session': sessionModule,
     './session': sessionModule,
     '../public/signOut': {signOut},
   });
-  return {kit, AccountSettingsScreen, confirm, showSnackbar, syncNow, signOut, importV1Again, deleteAccount, finishAccountDeletion};
+  return {kit, AccountSettingsScreen, confirm, showSnackbar, syncNow, signOut, importV1Again, deleteAccount, finishAccountDeletion, cancelBrowserConfirmation};
 }
 
 function loadScreenWithDeletion(reauthOutcome) {
@@ -56,8 +57,8 @@ function loadScreenWithDeletion(reauthOutcome) {
     deleteRemoteAccountData: spy(async () => 'ok'),
     clearLocalAccountData: spy(),
   };
-  const firebaseAuth = {auth: {deleteUser: spy(async () => 'deleted')}, reauthenticateWithOutcome: spy(async () => reauthOutcome)};
-  const sessionModule = {useSession: () => SIGNED_IN, getSession: () => SIGNED_IN, signIn: async () => false, dismissSignInError: () => undefined};
+  const firebaseAuth = {auth: {deleteUser: spy(async () => 'deleted'), signInOpensBrowser: () => false, cancelSignIn: spy()}, reauthenticateWithOutcome: spy(async () => reauthOutcome)};
+  const sessionModule = {useSession: () => SIGNED_IN, getSession: () => SIGNED_IN, signIn: async () => false, dismissSignInError: () => undefined, signInOpensBrowser: () => false};
   const {AccountSettingsScreen} = kit.load('src/features/account/screens/AccountSettingsScreen.tsx', {
     'expo-router': {...kit.mocks['expo-router'], Redirect: (props) => React.createElement('Redirect', props)},
     '@/core/ui/components/ConfirmDialog': {useConfirm: () => spy()},
@@ -153,6 +154,30 @@ test('a cancelled reauthentication keeps the delete dialog open and changes noth
   assert.equal(sheetOpen(view.root), true);
   assert.equal(showSnackbar.calls.length, 0);
   assert.equal(kit.router.push.calls.length + kit.router.replace.calls.length, 0);
+  view.unmount();
+});
+
+test('while the browser confirms it is you, the delete dialog says so and its Cancel stops the confirmation', async () => {
+  const pending = deferred();
+  const confirming = {current: false};
+  const {AccountSettingsScreen, cancelBrowserConfirmation, showSnackbar} = loadScreen({deleteResult: pending, confirming});
+  const view = render(React.createElement(AccountSettingsScreen));
+  act(() => pressables(view.root, 'Delete account')[0].props.onPress({}));
+  confirming.current = true;
+  act(() => pressables(modal(view.root), 'Delete account').at(-1).props.onPress({}));
+  assert.equal(pressables(modal(view.root), 'Continue in your browser…').length, 1);
+  const cancel = pressables(modal(view.root), 'Cancel').at(-1);
+  assert.equal(cancel.props.disabled, false);
+  act(() => cancel.props.onPress({}));
+  assert.equal(cancelBrowserConfirmation.calls.length, 1);
+  assert.equal(sheetOpen(view.root), true);
+  confirming.current = false;
+  await act(async () => {
+    pending.resolve('cancelled');
+    await pending.promise;
+  });
+  assert.equal(sheetOpen(view.root), true);
+  assert.equal(showSnackbar.calls.length, 0);
   view.unmount();
 });
 

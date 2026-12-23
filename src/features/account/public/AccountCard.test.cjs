@@ -10,7 +10,7 @@ function pressable(root, label) {
   return root.findAll((node) => node.type === 'Pressable' && texts(node).includes(label)).at(-1);
 }
 
-function loadCard({session = SIGNED_OUT, status = {state: 'signed-out'}, signInResult = false, errorAfter = null} = {}) {
+function loadCard({session = SIGNED_OUT, status = {state: 'signed-out'}, signInResult = false, errorAfter = null, opensBrowser = false} = {}) {
   const kit = createKit();
   const state = {session};
   const showSnackbar = spy();
@@ -23,7 +23,7 @@ function loadCard({session = SIGNED_OUT, status = {state: 'signed-out'}, signInR
     return signInResult;
   });
   const mod = kit.load('src/features/account/public/AccountCard.tsx', {
-    './session': {useSession: () => state.session, getSession: () => state.session, signIn, dismissSignInError},
+    './session': {useSession: () => state.session, getSession: () => state.session, signIn, dismissSignInError, signInOpensBrowser: () => opensBrowser},
     '@/features/sync/public/sync': {useSyncStatus: () => status, syncNow},
     '@/core/ui/components/SnackbarHost': {showSnackbar},
   });
@@ -60,6 +60,19 @@ test('while signing in the button shows loading with Signing in…', () => {
   assert.ok(button);
   assert.equal(button.props.disabled, true);
   assert.equal(button.props['aria-busy'], true);
+  view.unmount();
+});
+
+test('while the desktop browser sign-in is open the button stays pressable so a second click can say so', async () => {
+  const {mod, signIn} = loadCard({session: {...SIGNED_OUT, signingIn: true}, opensBrowser: true});
+  const view = render(React.createElement(mod.AccountCard));
+  assert.equal(texts(view.root).includes('Signing in…'), false);
+  const button = pressable(view.root, 'Continue with Google');
+  assert.equal(button.props.disabled, false);
+  await act(async () => {
+    button.props.onPress({});
+  });
+  assert.equal(signIn.calls.length, 1);
   view.unmount();
 });
 
