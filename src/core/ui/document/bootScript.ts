@@ -26,6 +26,8 @@ export function bootConfig(): BootConfig {
 
 const BOOT_BODY = [
   'var d=document.documentElement;',
+  'var w=window.yifyDesktop;',
+  'if(w&&w.isDesktop===true&&typeof w.platform==="string")d.setAttribute("data-desktop",w.platform);',
   'function read(k){try{var v=JSON.parse(localStorage.getItem(k)||"null");',
   'return v&&typeof v==="object"&&typeof v.v==="number"&&"d" in v?v.d:v}catch(e){return null}}',
   'var p=read(c.prefsKey),s=p&&typeof p==="object"?p.values:null;',

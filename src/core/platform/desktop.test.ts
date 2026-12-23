@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {desktopApiOrigin} from './desktop';
+import {desktopApiOrigin, isDesktopApp} from './desktop';
 
 test('browsers without the desktop bridge keep same-origin API calls', () => {
   assert.equal(desktopApiOrigin(undefined), '');
@@ -19,5 +19,20 @@ test('the desktop bridge supplies an https origin or a loopback test server', ()
 test('unsafe or malformed desktop origins fall back to same-origin calls', () => {
   for (const apiOrigin of ['http://yify.expo.app', 'http://10.0.0.2:8081', 'javascript:alert(1)', 'file:///etc', 'https://u:p@yify.expo.app', 'nope', '', 42]) {
     assert.equal(desktopApiOrigin({apiOrigin}), '', String(apiOrigin));
+  }
+});
+
+test('only the bridge the desktop preload installs marks the desktop app', () => {
+  assert.equal(isDesktopApp({isDesktop: true, platform: 'darwin', apiOrigin: 'https://yify.expo.app'}), true);
+  for (const bridge of [undefined, null, {}, {isDesktop: 'true'}, {isDesktop: 1}, 'desktop', true]) {
+    assert.equal(isDesktopApp(bridge), false, String(bridge));
+  }
+  const global = globalThis as {yifyDesktop?: unknown};
+  assert.equal(isDesktopApp(), false);
+  global.yifyDesktop = {isDesktop: true};
+  try {
+    assert.equal(isDesktopApp(), true);
+  } finally {
+    delete global.yifyDesktop;
   }
 });

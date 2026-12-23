@@ -347,9 +347,9 @@ test('7. third-party SDKs stay in their adapter folders', async (t) => {
   }
 });
 
-test('8. no banned strings in src/ or app/, and the TMDB API host only in server code', () => {
+test('8. no banned strings in src/, app/ or desktop/, and the TMDB API host only in server code', () => {
   const violations: string[] = [];
-  const files = [...walk('src'), ...appFiles].filter((path) => TEXT_FILE.test(path) && !TEST_FILE.test(path));
+  const files = [...walk('src'), ...appFiles, ...walk('desktop')].filter((path) => TEXT_FILE.test(path) && !TEST_FILE.test(path));
   for (const path of files) {
     const text = read(path);
     if (!BANNED_STRING_EXEMPT.some((prefix) => path.startsWith(prefix))) {

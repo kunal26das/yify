@@ -40,6 +40,18 @@ test('a non-dismissible sheet has no Close button and ignores back', () => {
   assert.equal(onClose.calls.length, 0);
 });
 
+test('the header names its presentation, so desktop rules can clear the window controls in fullscreen only', () => {
+  const kit = createKit({web: true});
+  kit.rn.setWindowDimensions({width: 1280, height: 800});
+  const headerOf = (view) => hosts(view.root, 'View').find((node) => node.props.dataSet?.sheetHeader !== undefined);
+  const fullscreen = headerOf(render(sheet(kit, {open: true, presentation: 'fullscreen'})));
+  assert.deepEqual(fullscreen.props.dataSet, {sheetHeader: 'fullscreen'});
+  assert.ok(hosts(fullscreen, 'Pressable').some((node) => node.props['aria-label'] === 'Close'));
+  assert.deepEqual(headerOf(render(sheet(kit, {open: true}))).props.dataSet, {sheetHeader: 'dialog'});
+  kit.rn.setWindowDimensions({width: 390, height: 844});
+  assert.deepEqual(headerOf(render(sheet(kit, {open: true}))).props.dataSet, {sheetHeader: 'sheet'});
+});
+
 test('on web the modal is labelled by the title', () => {
   const kit = createKit({web: true});
   const view = render(sheet(kit, {open: true, presentation: 'dialog'}));

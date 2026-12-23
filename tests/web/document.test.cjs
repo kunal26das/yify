@@ -78,7 +78,7 @@ test('WebDocument carries the font faces, theme variables, navigation CSS, skip 
   assert.ok(order.indexOf('script') < order.indexOf('style'));
 });
 
-function runBoot({storage = {}, light = false, throwOnStorage = false, now = Date.parse('2026-12-15T00:00:00Z')} = {}) {
+function bootDocument({storage = {}, light = false, throwOnStorage = false, now = Date.parse('2026-12-15T00:00:00Z'), desktop} = {}) {
   const attributes = {'data-theme': 'dark', 'data-accent': 'default'};
   const meta = {content: tokens.colors.dark.surface, setAttribute: (name, value) => {
     meta[name] = value;
@@ -99,11 +99,19 @@ function runBoot({storage = {}, light = false, throwOnStorage = false, now = Dat
         return Object.hasOwn(storage, key) ? storage[key] : null;
       },
     },
-    window: {matchMedia: (query) => ({matches: light && query === '(prefers-color-scheme: light)'})},
+    window: {
+      matchMedia: (query) => ({matches: light && query === '(prefers-color-scheme: light)'}),
+      ...(desktop === undefined ? {} : {yifyDesktop: desktop}),
+    },
     Date: {now: () => now, parse: Date.parse},
     JSON,
   };
   vm.runInNewContext(themeBootScript(), context);
+  return {attributes, meta};
+}
+
+function runBoot(options) {
+  const {attributes, meta} = bootDocument(options);
   return {theme: attributes['data-theme'], accent: attributes['data-accent'], themeColor: meta.content};
 }
 
@@ -127,6 +135,18 @@ test('the boot script applies the stored theme before first paint and switches t
   assert.deepEqual(runBoot({storage: {'v2.prefs': prefs({theme: 'light'})}}), {theme: 'light', accent: 'default', themeColor: tokens.colors.light.surface});
   assert.deepEqual(runBoot({storage: {'v2.prefs': prefs({theme: 'system'})}, light: true}), {theme: 'system', accent: 'default', themeColor: tokens.colors.light.surface});
   assert.deepEqual(runBoot({storage: {'v2.prefs': prefs({theme: 'system'})}, light: false}), {theme: 'system', accent: 'default', themeColor: tokens.colors.dark.surface});
+});
+
+test('the boot script marks the desktop app with its platform before first paint and leaves the web unmarked', () => {
+  const desktop = (bridge, options = {}) => bootDocument({...options, desktop: bridge}).attributes['data-desktop'];
+  assert.equal(desktop({isDesktop: true, platform: 'darwin', apiOrigin: 'https://yify.expo.app'}), 'darwin');
+  assert.equal(desktop({isDesktop: true, platform: 'win32'}), 'win32');
+  assert.equal(desktop({isDesktop: true, platform: 'darwin'}, {throwOnStorage: true}), 'darwin');
+  assert.equal(desktop(undefined), undefined);
+  assert.equal(desktop({isDesktop: 'yes', platform: 'darwin'}), undefined);
+  assert.equal(desktop({isDesktop: true, platform: 7}), undefined);
+  const marked = bootDocument({desktop: {isDesktop: true, platform: 'darwin'}, storage: {'v2.prefs': prefs({theme: 'light'})}});
+  assert.equal(marked.attributes['data-theme'], 'light');
 });
 
 test('the boot script sets a Plus accent only for an active, unexpired entitlement', () => {
