@@ -359,7 +359,8 @@ Lead decisions: K3 is wave C's kit. It changes `package.json` and `yarn.lock` an
   - babel-preset-expo 58.0.32 handles loader export specifiers and keeps the declarations a loader uses in loader bundles. `@expo/metro-config` 58.0.29 hands Babel's source map straight to the minifier.
   - expo-linking 58.0.18 stops encoding query values twice in `createURL()` on the web; the app does not call it. expo-modules-autolinking 58.1.1 and expo-sqlite 58.0.20 change iOS only, and expo-splash-screen and expo-updates only move dependencies.
 - **Native:** no config plugin, template file or Android manifest source changes, and every Android `build.gradle` change is a version string. `yarn prebuild` under JDK 17 leaves `android/` untouched. The version stays 2.0.0 with version code 116: v2 is unreleased and no repository check asks for a bump.
-- **Size:** `dist/server` without fixture data is 8,073,678 bytes, 839 more than S6's 8,072,839.
+- **Size:** `dist/server` without fixture data measured 8,073,678 and 8,073,715 bytes in two exports of the same tree, 839 to 876 more than S6's 8,072,839. Exports of one tree differ by a few dozen bytes, because module order and Sentry's debug ids change from build to build.
+- **Web budget check:** `scripts/check-web-budget.mjs` now reads every budget page before it measures. Under heavy load its synchronous Brotli step outlasted the export server's five-second keep-alive timeout, and the next fetch reused the closed connection and failed with `ECONNRESET` ("fetch failed"). What it measures and the budgets do not change.
 
 ### K3: security floors
 
