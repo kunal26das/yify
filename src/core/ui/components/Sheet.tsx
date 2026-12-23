@@ -27,6 +27,7 @@ export interface SheetProps {
   width?: 'standard' | 'wide';
   children: ReactNode;
   testID?: string;
+  onBack?: () => void;
 }
 
 export const DIALOG_WIDTH = {standard: 560, wide: 720} as const;
@@ -48,7 +49,7 @@ export function shouldDismissDrag(translation: number, velocity: number, height:
   return translation > height * DRAG_DISMISS_FRACTION || velocity > DRAG_DISMISS_VELOCITY;
 }
 
-export function Sheet({open, onClose, title, presentation = 'auto', dismissible = true, footer, width = 'standard', children, testID}: SheetProps) {
+export function Sheet({open, onClose, title, presentation = 'auto', dismissible = true, footer, width = 'standard', children, testID, onBack}: SheetProps) {
   const theme = useTheme();
   const windowClass = useWindowClass();
   const viewport = useWindowDimensions();
@@ -164,7 +165,7 @@ export function Sheet({open, onClose, title, presentation = 'auto', dismissible 
       visible={open || exiting}
       transparent
       animationType="none"
-      onRequestClose={close ?? (() => undefined)}
+      onRequestClose={onBack ?? close ?? (() => undefined)}
       statusBarTranslucent
       navigationBarTranslucent
     >
