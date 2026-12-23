@@ -25,7 +25,6 @@
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_BACKGROUND_LOCATION",
-        "android.permission.POST_NOTIFICATIONS",
         "android.permission.READ_APP_BADGE",
         "com.google.android.c2dm.permission.RECEIVE",
         "com.anddoes.launcher.permission.UPDATE_COUNT",
@@ -90,6 +89,7 @@
       ["expo-navigation-bar", {"enforceContrast": false}],
       "expo-background-task",
       ["expo-notifications", {"icon": "./assets/images/notification-icon.png"}],
+      "./plugins/withFirebaseMessagingAutoInit",
       ["expo-build-properties", {
         "ios": {"useFrameworks": "dynamic", "enableSceneSupport": true, "usePrecompiledModules": false, "forceStaticLinking": ["RNGoogleMobileAds"]},
         "android": {
