@@ -1,3 +1,4 @@
+import './clockShift.mjs';
 import {registerHooks} from 'node:module';
 import {existsSync, readFileSync, statSync} from 'node:fs';
 import {dirname, extname, join, resolve} from 'node:path';
