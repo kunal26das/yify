@@ -1,6 +1,6 @@
 import {memo, useMemo} from 'react';
 import {StyleSheet, View} from 'react-native';
-import type {CatalogHeroItem} from '@/core/domain/catalog';
+import type {CatalogHeroItem, MovieTitle} from '@/core/domain/catalog';
 import type {Video} from '@/core/domain/title';
 import type {MediaCardItem} from '@/core/navigation/hrefs';
 import {mediaHref} from '@/core/navigation/hrefs';
@@ -18,7 +18,6 @@ import {useInWatchlist} from '@/features/library/public/watchlist';
 import {HOME_COPY, heroSlideLabel, heroWatchlistLabel} from '../copy';
 import {featuredMetaParts} from '../featuredMeta';
 import {toggleFeaturedWatchlist} from '../featuredWatchlist';
-import {useFeaturedDetails} from '../hooks/useFeaturedDetails';
 
 export const HERO_IMAGE_SHARE = '44%';
 export const HERO_IMAGE_MAX_WIDTH = 520;
@@ -39,7 +38,7 @@ export interface HeroSlideProps {
   windowClass: WindowClass;
   selected: boolean;
   near: boolean;
-  loadDetails: boolean;
+  details: MovieTitle | null;
   onOpen: (item: MediaCardItem) => void;
   onPlayTrailer: (trailer: HeroTrailer) => void;
 }
@@ -71,9 +70,8 @@ function MetaRow({hero, parts}: {hero: CatalogHeroItem; parts: readonly string[]
   );
 }
 
-function HeroSlideView({hero, position, count, width, windowClass, selected, near, loadDetails, onOpen, onPlayTrailer}: HeroSlideProps) {
+function HeroSlideView({hero, position, count, width, windowClass, selected, near, details, onOpen, onPlayTrailer}: HeroSlideProps) {
   const theme = useTheme();
-  const details = useFeaturedDetails(hero.key, loadDetails);
   const inWatchlist = useInWatchlist(hero.key);
   const item = useMemo<MediaCardItem>(() => ({kind: 'title', title: hero}), [hero]);
   const href = mediaHref(item);

@@ -10,6 +10,7 @@ import {useMotion} from '@/core/ui/theme/motion';
 import {useTheme} from '@/core/ui/theme/useTheme';
 import {HOME_COPY} from '../copy';
 import {heroRotates, loopedSlides, nearSlide, nextIndex, previousIndex, ROTATE_MS, SCROLL_IDLE_MS, SETTLE_MS, slideAt, slideIndex} from '../heroRotation';
+import {useFeaturedDetails} from '../hooks/useFeaturedDetails';
 import {useForeground} from '../hooks/useForeground';
 import {useSectionGutter} from '../hooks/useSectionGutter';
 import {HeroControls} from './HeroControls';
@@ -52,6 +53,7 @@ export function HeroBillboard({heroes, windowClass, visible, onOpen, onPlayTrail
   const selected = count === 0 ? 0 : Math.min(index, count - 1);
   const shown = visible && focused && foreground;
   const rotating = heroRotates({count, visible, focused, foreground, playerOpen, reducedMotion: reduceMotion, paused, holding: dragging || hovered || focusWithin});
+  const details = useFeaturedDetails(heroes, shown ? selected : null);
 
   const clearTimer = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current);
@@ -152,7 +154,7 @@ export function HeroBillboard({heroes, windowClass, visible, onOpen, onPlayTrail
       windowClass={windowClass}
       selected={slide === selected}
       near={nearSlide(slide, selected, count)}
-      loadDetails={shown && slideIndex(slide, count) === selected}
+      details={details[slideIndex(slide, count)] ?? null}
       onOpen={onOpen}
       onPlayTrailer={onPlayTrailer}
     />

@@ -410,6 +410,22 @@ test('the active slide reads its title details for the trailer and the first scr
   assert.equal(frame.props.backdropPath, SCREENSHOT);
 });
 
+test('a details request in flight survives the slide strip mounting, so a cold Home asks once', async () => {
+  const {kit, HomeScreen} = loadHome();
+  seedSnapshot(kit, Date.now());
+  let answer = null;
+  const calls = serve(catalog(undefined, () => new Promise((resolve) => {
+    answer = resolve;
+  })));
+  const view = mount(HomeScreen);
+  await until(() => answer !== null);
+  layoutHero(view, 360);
+  await settle();
+  answer(new Response(JSON.stringify(titleResponse(HERO[0], {trailer: DETAILS_TRAILER, screenshots: [SCREENSHOT]})), {status: 200, headers: {'content-type': 'application/json'}}));
+  await until(() => texts(view.root).includes('2h 28m'));
+  assert.deepEqual(calls.filter((path) => path.startsWith('/api/v2/title/')), ['/api/v2/title/movie/171802']);
+});
+
 test('a slide whose details fail keeps the home trailer and asks once, even when the slide strip mounts', async () => {
   const {kit, HomeScreen} = loadHome();
   seedSnapshot(kit, Date.now());
