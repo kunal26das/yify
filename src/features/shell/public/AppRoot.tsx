@@ -14,7 +14,8 @@ import {effectiveAccent, usePlus} from '@/features/monetization/public/plus';
 import {PlusSheetHost} from '@/features/monetization/public/PlusSheetHost';
 import {ConsentPrompt} from '@/features/settings/public/ConsentPrompt';
 import {usePreferences} from '@/features/settings/public/preferences';
-import {prepareLocalState, startApp} from '../start';
+import {WelcomeSheet} from '@/features/settings/public/WelcomeSheet';
+import {prepareLocalState, startWhenWelcomed} from '../start';
 
 function selectTheme(preferences: Preferences): Preferences['theme'] {
   return preferences.theme;
@@ -36,6 +37,7 @@ function ThemedApp({children}: {children: ReactNode}) {
           {children}
           <PlusSheetHost/>
           <ConsentPrompt/>
+          <WelcomeSheet/>
           <AdTransitionHost/>
         </ConfirmProvider>
       </SnackbarHost>
@@ -45,9 +47,7 @@ function ThemedApp({children}: {children: ReactNode}) {
 
 export function AppRoot(props: {children: ReactNode}): JSX.Element {
   useState(prepareLocalState);
-  useEffect(() => {
-    startApp();
-  }, []);
+  useEffect(() => startWhenWelcomed(), []);
   return (
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
