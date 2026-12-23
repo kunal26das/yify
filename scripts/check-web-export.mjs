@@ -117,9 +117,15 @@ export const NOT_FOUND_PATHS = [
   {path: '/no-such-page', noindex: false},
 ];
 export const MISSING_LOADER_PATH = '/_expo/loaders/title/movie/999999';
-export const LEGAL_FILES = ['/privacy.html', '/terms.html', '/delete-account.html', '/support.html'];
 export const LEGAL_REDIRECTS = ['/privacy', '/privacy/', '/terms/', '/delete-account/', '/support/'];
 export const GUIDE_PAGE = {paths: ['/guide', '/guide/', '/guide.html'], title: `How ${APP_NAME} works · ${APP_NAME}`, canonical: `${SITE_ORIGIN}/guide.html`, widths: [1280, 390]};
+export const PUBLIC_PAGES = [
+  {path: '/privacy.html', title: `Privacy Policy · ${APP_NAME}`},
+  {path: '/terms.html', title: `Terms of Use · ${APP_NAME}`},
+  {path: '/support.html', title: `Plus and support · ${APP_NAME}`},
+  {path: '/delete-account.html', title: `Delete your account · ${APP_NAME}`},
+  {path: '/licenses.html', title: `Open-source licenses · ${APP_NAME}`, tall: true},
+].map((page) => ({...page, canonical: `${SITE_ORIGIN}${page.path}`}));
 export const STATIC_SITEMAP_URLS = ['/', '/guide.html', '/privacy.html', '/terms.html', '/support.html'].map((path) => `${SITE_ORIGIN}${path}`);
 export const RETIRED_SITEMAPS = ['/sitemaps/movie-1.xml', '/sitemaps/tv-1.xml', '/sitemaps/person-1.xml'];
 export const LEGACY_REDIRECT_ROWS = [
@@ -442,6 +448,15 @@ export function guideFailures(path, {status, contentType, html}) {
   const title = documentTitle(html);
   if (title !== GUIDE_PAGE.title) failures.push(`${path}: reached "${title ?? '(no title)'}", expected the guide "${GUIDE_PAGE.title}"`);
   if (!linkHrefs(html, 'canonical').includes(GUIDE_PAGE.canonical)) failures.push(`${path}: the page has no canonical link to ${GUIDE_PAGE.canonical}`);
+  return failures;
+}
+
+export function publicPageFailures(page, {status, contentType, html}) {
+  if (status !== 200 || !contentType.includes('text/html')) return [`${page.path}: expected a 200 HTML page, received ${status} ${contentType || 'without a content type'}`];
+  const failures = [];
+  const title = documentTitle(html);
+  if (title !== page.title) failures.push(`${page.path}: reached "${title ?? '(no title)'}", expected "${page.title}"`);
+  if (!linkHrefs(html, 'canonical').includes(page.canonical)) failures.push(`${page.path}: the page has no canonical link to ${page.canonical}`);
   return failures;
 }
 
@@ -1126,10 +1141,12 @@ async function checkFiles(context) {
     statements = null;
   }
   if (assetLinks.status !== 200 || !Array.isArray(statements)) context.failures.push(`/.well-known/assetlinks.json: expected a 200 JSON array, received ${assetLinks.status}`);
-  for (const path of LEGAL_FILES) {
-    const response = await context.fetchPage(path);
-    await response.arrayBuffer();
-    if (response.status !== 200 || !(response.headers.get('content-type') ?? '').includes('text/html')) context.failures.push(`${path}: expected a 200 HTML page, received ${response.status}`);
+  for (const page of PUBLIC_PAGES) {
+    const response = await context.fetchPage(page.path);
+    const html = await response.text();
+    const failures = publicPageFailures(page, {status: response.status, contentType: response.headers.get('content-type') ?? '', html});
+    context.failures.push(...failures);
+    context.rows.push({check: 'public page', path: page.path, status: response.status, detail: failures.length === 0 ? documentTitle(html) : 'see failures'});
   }
   for (const path of LEGAL_REDIRECTS) {
     const result = await context.follow(path, 1);
@@ -1339,7 +1356,7 @@ function checkClientFiles(dist, failures, notes) {
     if (matches.length > 0) {
       if (LEGAL_PAGES.has(path)) {
         exempted.add(path);
-        notes.push(`${path}: ${matches.join(' ')} (legal page owned by Stream C, C6.8 item 8; not a client bundle)`);
+        notes.push(`${path}: ${matches.join(' ')} (the privacy policy names the catalog sources; not a client bundle)`);
       } else failures.push(`dist/client/${path}: matches ${matches.join(' ')}`);
     }
     if (/\.(?:js|mjs|cjs|map)$/.test(path)) {
@@ -2285,23 +2302,27 @@ async function browserShowsDecoration(context, devTools, shots) {
   }
 }
 
-async function browserGuide(context, devTools, shots) {
-  const [path] = GUIDE_PAGE.paths;
-  for (const width of GUIDE_PAGE.widths) {
-    const tab = await openTab(devTools, context.origin, {width});
-    try {
-      await tab.navigate(path);
-      const state = await tab.evaluate(GUIDE_STATE);
-      const label = `${path} at ${width} px`;
-      if (state.title !== GUIDE_PAGE.title || state.canonical !== GUIDE_PAGE.canonical) context.failures.push(`${label}: the browser shows "${state.title}" at ${state.path}, not the guide`);
-      if (state.brand === '') context.failures.push(`${label}: brand.css did not load (no --c-surface)`);
-      if (state.legal !== 'solid') context.failures.push(`${label}: legal.css did not style the page header`);
-      if (state.overflow > 0) context.failures.push(`${label}: the page scrolls sideways by ${state.overflow} px`);
-      reportConsole(context, label, tab);
-      await tab.screenshot(shotPath(shots, `guide-${width}`), {fullPage: true});
-      context.rows.push({check: 'browser guide', path: `${state.path} @ ${width}px`, status: state.title === GUIDE_PAGE.title ? 'guide' : 'other', detail: `${tab.log.blocked.length} external requests blocked`});
-    } finally {
-      await tab.close();
+async function browserPublicPages(context, devTools, shots) {
+  const pages = [{path: GUIDE_PAGE.paths[0], title: GUIDE_PAGE.title, canonical: GUIDE_PAGE.canonical}, ...PUBLIC_PAGES];
+  for (const page of pages) {
+    const name = page.path.replace(/^\//, '').replace(/\.html$/, '');
+    for (const width of GUIDE_PAGE.widths) {
+      const tab = await openTab(devTools, context.origin, {width});
+      try {
+        await tab.navigate(page.path);
+        const state = await tab.evaluate(GUIDE_STATE);
+        const label = `${page.path} at ${width} px`;
+        const reached = state.title === page.title && state.canonical === page.canonical;
+        if (!reached) context.failures.push(`${label}: the browser shows "${state.title}" at ${state.path}, not "${page.title}"`);
+        if (state.brand === '') context.failures.push(`${label}: brand.css did not load (no --c-surface)`);
+        if (state.legal !== 'solid') context.failures.push(`${label}: legal.css did not style the page header`);
+        if (state.overflow > 0) context.failures.push(`${label}: the page scrolls sideways by ${state.overflow} px`);
+        reportConsole(context, label, tab);
+        await tab.screenshot(shotPath(shots, `${name}-${width}`), {fullPage: page.tall !== true});
+        context.rows.push({check: 'browser public page', path: `${state.path} @ ${width}px`, status: reached ? name : 'other', detail: `${tab.log.blocked.length} external requests blocked`});
+      } finally {
+        await tab.close();
+      }
     }
   }
 }
@@ -2393,7 +2414,7 @@ async function browserChecks(context, {browser, profile, shots}) {
     await browserNoScriptNavigation(context, chrome.devTools, shots);
     await browserLightTheme(context, chrome.devTools, shots);
     await browserLegacy(context, chrome.devTools, shots);
-    await browserGuide(context, chrome.devTools, shots);
+    await browserPublicPages(context, chrome.devTools, shots);
   } finally {
     await chrome.close();
   }
