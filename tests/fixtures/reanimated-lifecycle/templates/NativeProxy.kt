@@ -32,14 +32,19 @@ class NativeProxy(context:ReactApplicationContext,nodes:NodesManager) {
  private val mNodesManager:NodesManager?=nodes
  private val pseudoSelectorManager=Boundary(); private val cssPlatformTransitionsManager=Boundary(); private val mHybridData=Hybrid()
  private external fun performOperationsCpp()
- private external fun performNonLayoutOperationsCpp()
+ private external fun performNonLayoutOperationsCpp():Boolean
+ private external fun flushDeferredOperationsCpp()
+ private external fun isAnimationBackendEnabled():Boolean
  private external fun invalidateCpp()
+ internal val usesAnimationBackend:Boolean=isAnimationBackendEnabled()
  external fun operationCount():Int
  external fun operationTypes():Int
  private external fun isAnyHandlerWaitingForEventCpp(eventName:String,emitterReactTag:Int):Boolean
 __NATIVE_GUARD__
 __NATIVE_KOTLIN_PERFORM__
 __NATIVE_KOTLIN_NON_LAYOUT__
+__NATIVE_KOTLIN_FLUSH__
+__NATIVE_DEFER__
 __NATIVE_KOTLIN_QUERY__
 __NATIVE_RENDER__
 __NATIVE_INVALIDATE__

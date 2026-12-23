@@ -37,6 +37,7 @@ updates:
           - "expo-network"
           - "expo-notifications"
           - "expo-router"
+          - "expo-server"
           - "expo-splash-screen"
           - "expo-sqlite"
           - "expo-status-bar"
@@ -65,7 +66,6 @@ updates:
       native-sdks:
         patterns:
           - "@sentry/*"
-          - "react-native-purchases"
           - "@revenuecat/*"
           - "react-native-google-mobile-ads"
           - "@react-native-google-signin/*"

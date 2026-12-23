@@ -4,9 +4,11 @@
 
 `yarn check:pins` runs the same check in `--check` mode, so a missing patch fails CI.
 
-## Reanimated 4.8.0 `NodesManager` teardown
+## Reanimated 4.8.1 `NodesManager` teardown
 
-`reanimated-nodes-lifecycle.patch` (before `dbb35ac7…`, after `482f7af2…`) serialises Reanimated's Android `NodesManager` callbacks with native teardown and clears its nullable event handler, so frame, event and queued callbacks cannot reach a destroyed native proxy. It fixes the teardown SIGABRT tracked in [Reanimated issue 10279](https://github.com/software-mansion/react-native-reanimated/issues/10279). `scripts/check-reanimated-lifecycle.mjs` and `tests/fixtures/reanimated-lifecycle/` compile the real Kotlin sources and exercise the patched lifecycle in the `Native crash guards` CI job.
+`reanimated-nodes-lifecycle.patch` (before `de8e3dcb…`, after `9e6c32e0…`) serialises Reanimated's Android `NodesManager` callbacks with native teardown and clears its nullable event handler, so frame, event and queued callbacks cannot reach a destroyed native proxy. It fixes the teardown SIGABRT tracked in [Reanimated issue 10279](https://github.com/software-mansion/react-native-reanimated/issues/10279). `scripts/check-reanimated-lifecycle.mjs` and `tests/fixtures/reanimated-lifecycle/` compile the real Kotlin sources and exercise the patched lifecycle in the `Native crash guards` CI job.
+
+Reanimated 4.8.1 applies the non-layout operations of an event at once and defers its layout work to the next draw pass or frame: a new `DrawPassObserver` calls `performDeferredLayoutOperations` before the next draw, and NativeProxy's new `flushDeferredOperations` applies the deferred updates. NodesManager still keeps callbacks and events after native teardown, so the patch is rebased onto 4.8.1 with the same transformation, and the new `deferLayoutOperations` and `performDeferredLayoutOperations` entry points take the same lifecycle gate. The patch file is main's, and applied to the published 4.8.1 source it gives the recorded after digest. The lifecycle fixture stubs the draw-pass observer and extracts the new flush, defer and backend members.
 
 ## expo-router 58.1.2 loader keys
 

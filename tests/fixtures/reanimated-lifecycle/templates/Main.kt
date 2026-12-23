@@ -14,7 +14,7 @@ fun main(args:Array<String>) {
  val context=ReactApplicationContext(); val nodes=NodesManager(context); val native=nodes.getNativeProxy()!!
  val queue=AnimationFrameQueue(context); queue.resume(); frames.tick(); check(frames.pending()==0); val choreographer=ReactChoreographer.getInstance()
  val callbacks=AtomicInteger(); val events=AtomicInteger()
- nodes.registerEventHandler(object:EventHandler() { override fun receiveEvent(a:Int,b:Int,c:String,d:Boolean,e:Int,f:WritableMap?,g:Int) { events.incrementAndGet() }; override fun handle(eventName:String,targetTag:Int,params:WritableMap?) { events.incrementAndGet() } })
+ nodes.registerEventHandler(object:EventHandler() { override fun receiveEvent(a:Int,b:Int,c:String,d:Boolean,e:Int,f:WritableMap?,g:Int) { events.incrementAndGet() }; override fun handle(eventName:String,targetTag:Int,params:WritableMap?,isInsideEventDispatch:Boolean) { events.incrementAndGet() } })
  fun post() { nodes.postOnAnimation(object:NodesManager.OnAnimationFrame { override fun onAnimationFrame(t:Double) { callbacks.incrementAndGet() } }) }
  if(mode=="upstream-disposed") {
   native.requestRender(AnimationFrameCallback { callbacks.incrementAndGet() }); native.invalidate()
@@ -76,9 +76,18 @@ fun main(args:Array<String>) {
  if(mode!="draw-pass") post()
  if(mode=="duplicate") { nodes.invalidate(); nodes.invalidate(); nodes.onHostPause(); nodes.onHostResume(); nodes.onHostPause(); nodes.onHostResume(); nodes.postOnAnimation(object:NodesManager.OnAnimationFrame { override fun onAnimationFrame(t:Double) { error("retired callback ran") } }); frames.tick(); check(HarnessControl.resetCount.get()==1); check(frames.pending()==0); println("PASS duplicate invalidation resets native once and rejects new frames"); return }
  if(mode=="active") { frames.tick(); check(native.operationCount()==1); check(callbacks.get()==1); nodes.onEventDispatch(Event<Any>()); check(events.get()==1); println("PASS active frame and event reach native operations"); return }
- if(mode=="draw-pass") { DrawPassDetector.inDrawPass=true; nodes.performOperationsRespectingDrawPass(); check(native.operationTypes()==1); check(frames.pending()>0); DrawPassDetector.inDrawPass=false; frames.tick(); check(native.operationTypes()==1001); nodes.invalidate(); val before=DrawPassDetector.initializations; nodes.performOperationsRespectingDrawPass(); check(DrawPassDetector.initializations==before); println("PASS draw-pass flushes non-layout immediately and layout on frame; disposed detector stays detached"); return }
+ if(mode=="draw-pass") {
+  DrawPassObserver.inDrawPass=true; nodes.performOperationsRespectingDrawPass(); check(native.operationTypes()==1 && native.operationCount()==0 && DrawPassObserver.drawRequests==1 && frames.pending()>0)
+  DrawPassObserver.preDraw(); check(native.operationTypes()==1001 && native.operationCount()==1); DrawPassObserver.preDraw(); check(native.operationTypes()==1001)
+  DrawPassObserver.inDrawPass=false; frames.tick(); check(native.operationTypes()==2001 && frames.pending()==0)
+  DrawPassObserver.inDrawPass=true; nodes.performOperationsRespectingDrawPass(); check(native.operationTypes()==2002 && DrawPassObserver.drawRequests==2)
+  DrawPassObserver.inDrawPass=false; frames.tick(); check(native.operationTypes()==3002 && frames.pending()==0); DrawPassObserver.preDraw(); check(native.operationTypes()==3002)
+  nodes.invalidate(); val before=DrawPassObserver.initializations; nodes.performOperationsRespectingDrawPass(); nodes.deferLayoutOperations(); DrawPassObserver.preDraw()
+  check(DrawPassObserver.initializations==before && DrawPassObserver.drawRequests==2 && native.operationTypes()==3002)
+  println("PASS draw-pass flushes non-layout immediately and layout before the next draw or on the next frame; disposed observer stays detached"); return
+ }
  if(mode=="active-background") { val worker=Thread { nodes.onEventDispatch(Event<Any>()) }; worker.start(); worker.join(); frames.tick(); check(callbacks.get()==1); check(events.get()==1); check(native.operationCount()==1); println("PASS active background event reaches the UI handler and native operations"); return }
- if(mode=="reentrant") { var entered=false; HarnessControl.beforeNativeOperation={ if(!entered) { entered=true; post(); nodes.performNonLayoutOperations(); nodes.performOperationsRespectingDrawPass() } }; frames.tick(); HarnessControl.beforeNativeOperation=null; frames.tick(); check(callbacks.get()==2); println("PASS synchronous native callback reenters Nodes lifecycle gate"); return }
+ if(mode=="reentrant") { var entered=false; HarnessControl.beforeNativeOperation={ if(!entered) { entered=true; post(); native.deferLayoutOperations(); nodes.performOperationsRespectingDrawPass() } }; frames.tick(); HarnessControl.beforeNativeOperation=null; frames.tick(); check(callbacks.get()==2 && DrawPassObserver.drawRequests==1); println("PASS synchronous native callback reenters Nodes lifecycle gate"); return }
  if(mode=="pause-resume") { nodes.onHostPause(); frames.tick(); check(callbacks.get()==0); nodes.onHostResume(); frames.tick(); check(callbacks.get()==1); println("PASS healthy pause and resume"); return }
  if(mode=="completed") { nodes.invalidate(); frames.tick(); check(native.operationCount()==0); check(callbacks.get()==0 && events.get()==0 && frames.pending()==0); println("PASS completed invalidation drops NodesManager native call; callbacks="+callbacks.get()); return }
  if(mode=="queued-event") { val worker=Thread { nodes.onEventDispatch(Event<Any>()) }; worker.start(); worker.join(); nodes.invalidate(); frames.tick(); check(callbacks.get()==0 && events.get()==0 && frames.pending()==0); println("QUEUED callbacks="+callbacks.get()+" events="+events.get()+" pending="+frames.pending()); return }
@@ -98,7 +107,7 @@ fun main(args:Array<String>) {
  when(mode) {
   "event-window" -> nodes.onEventDispatch(Event<Any>())
   "query-window" -> { val worker=Thread { nodes.onEventDispatch(Event<Any>()) }; worker.start(); worker.join(5000); check(!worker.isAlive) }
-  "direct-window" -> { nodes.performOperations(); nodes.performNonLayoutOperations(); nodes.performOperationsRespectingDrawPass() }
+  "direct-window" -> { nodes.performOperations(); nodes.deferLayoutOperations(); DrawPassObserver.preDraw(); DrawPassObserver.inDrawPass=true; nodes.performOperationsRespectingDrawPass(); DrawPassObserver.inDrawPass=false; nodes.performOperationsRespectingDrawPass() }
   "arriving-frame" -> { post(); frames.tick() }
   else -> frames.tick()
  }
@@ -109,9 +118,10 @@ fun main(args:Array<String>) {
   check(callbacks.get()==expectedCallbacks)
   check(events.get()==if(mode=="event-window") 1 else 0)
   check(frames.pending()==if(mode=="query-window" || mode=="direct-window") 1 else 0)
+  check(DrawPassObserver.drawRequests==if(mode=="direct-window") 1 else 0)
   println("PASS upstream prevents native calls while unpatched Nodes retains callbacks during "+mode+"; callbacks="+callbacks.get()+" events="+events.get()+" pending="+frames.pending())
  } else {
-  check(callbacks.get()==0 && events.get()==0 && frames.pending()==0)
+  check(callbacks.get()==0 && events.get()==0 && frames.pending()==0 && DrawPassObserver.drawRequests==0)
   println("PASS no native operation during "+mode+"; callbacks="+callbacks.get()+" events="+events.get()+" pending="+frames.pending())
  }
 }

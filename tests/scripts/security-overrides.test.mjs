@@ -404,7 +404,7 @@ consumerChecks.set(forceKey('**/app-builder-lib/semver', 'app-builder-lib', '26.
     const {ModuleManager} = rootRequire(path.join(appBuilder(), 'out/node-module-collector/moduleManager.js'));
     const modules = new ModuleManager();
     const ranges = [['1.2.3', '^1.0.0', true], ['2.0.0', '^1.0.0', false], ['1.0.0', 'file:../local', true], ['7.8.6', '~7.7.3', false],
-        ['1.0.0-beta.1', '>=1.0.0-0', true], ['3.0.0', '*', true], ['45.5.0', '45.5.0', true], ['4.2.0', '>=4.0.0', true]];
+        ['1.0.0-beta.1', '>=1.0.0-0', true], ['3.0.0', '*', true], ['45.8.2', '45.8.2', true], ['4.2.0', '>=4.0.0', true]];
     for (const [found, range, satisfied] of ranges) assert.equal(modules.semverSatisfies(found, range), satisfied, `${found} ${range}`);
     const {getElectronVersionFromInstalled} = rootRequire(path.join(appBuilder(), 'out/electron/electronVersion.js'));
     assert.equal(await getElectronVersionFromInstalled(repository), pkg.devDependencies.electron);
@@ -417,17 +417,17 @@ consumerChecks.set(forceKey('**/@electron/rebuild/node-gyp', '@electron/rebuild'
     assert.match(fs.readFileSync(path.join(rebuild, 'lib/module-type/node-gyp/worker.js'), 'utf8'), /^import NodeGypRunner from 'node-gyp';/);
     const {default: NodeGypRunner} = await import(pathToFileURL(entry).href);
     const nodeGyp = NodeGypRunner();
-    nodeGyp.parseArgv(['node', 'node-gyp', 'rebuild', '--target=45.5.0', '--arch=arm64', '--dist-url=https://electronjs.org/headers', '--build-from-source']);
+    nodeGyp.parseArgv(['node', 'node-gyp', 'rebuild', '--target=45.8.2', '--arch=arm64', '--dist-url=https://electronjs.org/headers', '--build-from-source']);
     assert.deepEqual(nodeGyp.todo, [{name: 'rebuild', args: []}]);
     assert.equal(typeof nodeGyp.commands.rebuild, 'function');
-    assert.equal(nodeGyp.opts.target, '45.5.0');
+    assert.equal(nodeGyp.opts.target, '45.8.2');
     assert.equal(nodeGyp.opts.arch, 'arm64');
     const config = rootRequire(path.join(repository, 'electron-builder.cjs'));
     assert.equal(await config.beforeBuild({}), false);
     assert.match(fs.readFileSync(path.join(appBuilder(), 'out/packager.js'), 'utf8'), /if \(!performDependenciesInstallOrRebuild\) {\s+return;/);
 });
 
-consumerChecks.set(forceKey('**/@sentry/bundler-plugins/glob', '@sentry/bundler-plugins', '10.78.0'), async (t) => {
+consumerChecks.set(forceKey('**/@sentry/bundler-plugins/glob', '@sentry/bundler-plugins', '10.78.2'), async (t) => {
     const directory = packageDirectory('@sentry/bundler-plugins');
     assert.equal(installedVersion(directory, 'glob'), '14.0.6');
     const {globFiles} = requireFrom(directory)('@sentry/bundler-plugins/core');

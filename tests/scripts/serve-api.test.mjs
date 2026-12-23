@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {test} from 'node:test';
@@ -98,4 +99,12 @@ test('arguments choose the port, the server build and fixture mode, and anything
   assert.equal(DEFAULT_PORT, 18790);
   assert.equal(API_PREFIX, '/api/');
   assert.equal(typeof loadHttpAdapter().createRequestHandler, 'function');
+});
+
+test('the app pins expo-server exactly, at the copy expo-router resolves', () => {
+  const rootRequire = createRequire(import.meta.url);
+  const manifest = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+  const routerRequire = createRequire(rootRequire.resolve('expo-router/package.json'));
+  assert.equal(rootRequire.resolve('expo-server/package.json'), routerRequire.resolve('expo-server/package.json'));
+  assert.equal(manifest.dependencies['expo-server'], rootRequire('expo-server/package.json').version);
 });

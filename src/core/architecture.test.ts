@@ -81,7 +81,7 @@ const SERVER_ENTRY_TARGETS = ['src/server/', 'src/core/domain/', 'src/core/confi
 
 const SDK_RULES: readonly {packages: RegExp; allowed: readonly string[]}[] = [
   {packages: /^react-native-google-mobile-ads$/, allowed: ['src/features/monetization/platform/']},
-  {packages: /^(?:react-native-purchases|@revenuecat\/purchases-js)$/, allowed: ['src/features/monetization/platform/']},
+  {packages: /^@revenuecat\/purchases-js$/, allowed: ['src/features/monetization/platform/']},
   {packages: /^(?:react-native-youtube-iframe|react-native-webview)$/, allowed: ['src/features/player/platform/']},
   {packages: /^@sentry\/(?:react-native|browser)$/, allowed: ['src/core/platform/telemetry/']},
   {packages: /^(?:@react-native-firebase\/.+|firebase)$/, allowed: ['src/core/platform/auth/', 'src/core/platform/firebase/', 'src/core/platform/telemetry/']},

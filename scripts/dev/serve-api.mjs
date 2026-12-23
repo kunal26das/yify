@@ -13,8 +13,7 @@ const TEXT_TYPE = 'text/plain; charset=utf-8';
 const rootRequire = createRequire(import.meta.url);
 
 export function loadHttpAdapter() {
-  const routerRequire = createRequire(rootRequire.resolve('expo-router/package.json'));
-  return routerRequire('expo-server/adapter/http');
+  return rootRequire('expo-server/adapter/http');
 }
 
 function plain(response, status, body) {

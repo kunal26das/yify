@@ -3,10 +3,10 @@
   "files": [
     {
       "package": "react-native-reanimated",
-      "version": "4.8.0",
+      "version": "4.8.1",
       "file": "android/src/main/java/com/swmansion/reanimated/NodesManager.kt",
-      "before": "dbb35ac717cdc8259dcb966a918c43d0e939ee9381698cda5abd5566a6a46610",
-      "after": "482f7af268857bb4277772fb9c6f2736a9544a5bbdc88c99c3e0bc03b77b765e",
+      "before": "de8e3dcb4636e63db2cb1eedc358632025bee4ffb39e2a470d5b92c878c0897f",
+      "after": "9e6c32e0d9c1fc483dbafc07d6fb2f77a1b4ede0fba4d74183a40a1a3004368f",
       "patch": "reanimated-nodes-lifecycle.patch",
       "upstream": [
         "https://github.com/software-mansion/react-native-reanimated/issues/10279"

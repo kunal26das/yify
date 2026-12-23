@@ -105,7 +105,7 @@
       "selector": "**/@sentry/bundler-plugins/glob",
       "version": "14.0.6",
       "advisories": ["GHSA-3g3m-2fjr-6pw4", "GHSA-c6wh-w8c3-cv3g"],
-      "forces": [{"consumer": "@sentry/bundler-plugins", "version": "10.78.0", "range": "^13.0.6"}]
+      "forces": [{"consumer": "@sentry/bundler-plugins", "version": "10.78.2", "range": "^13.0.6"}]
     }
   ],
   "unaffected": [{"advisory": "GHSA-rwwr-mcmf-whxp", "package": "plist", "versions": ["3.1.0", "3.1.1"]}]
