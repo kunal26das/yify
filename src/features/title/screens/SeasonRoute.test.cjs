@@ -42,8 +42,15 @@ function setup(options = {}) {
   return {kit, mod, state, requested, pickers, element: () => React.createElement(mod.SeasonRoute)};
 }
 
+function inModal(node) {
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    if (parent.type === 'Modal') return parent;
+  }
+  return null;
+}
+
 function headings(root) {
-  return hosts(root, 'Text').filter((node) => node.props.role === 'heading').map((node) => [].concat(node.props.children).join(''));
+  return hosts(root, 'Text').filter((node) => node.props.role === 'heading' && inModal(node) === null).map((node) => [].concat(node.props.children).join(''));
 }
 
 test('the season page titles itself by season, links back to the show and lists every release', () => {
@@ -52,7 +59,7 @@ test('the season page titles itself by season, links back to the show and lists 
   assert.deepEqual(requested.slice(0, 2), [['show', 'tv:910001'], ['season', 'tv:910001', 2]]);
   assert.ok(requested.some(([kind, id]) => kind === 'find' && id === 'tt0910001'));
   assert.deepEqual(new Set(headings(view.root)), new Set(['Season 2']));
-  assert.deepEqual(hosts(view.root, 'Text').filter((node) => node.props.role === 'heading').map((node) => node.props['aria-level']), [1, 1]);
+  assert.deepEqual(hosts(view.root, 'Text').filter((node) => node.props.role === 'heading' && inModal(node) === null).map((node) => node.props['aria-level']), [1, 1]);
   const pageTitle = hosts(view.root, 'View').find((node) => node.props.dataSet && node.props.dataSet.pageTitle === '');
   assert.ok(pageTitle, 'the wide-window page title renders on the web');
   assert.deepEqual(headings(pageTitle), ['Season 2']);
@@ -70,11 +77,31 @@ test('the season page titles itself by season, links back to the show and lists 
   assert.match(head.props.children.props.children, /^Season 2 — Lantern Street/);
 });
 
-test('each release row is one labelled group', () => {
+function notice(root) {
+  const modals = hosts(root, 'Modal').filter((node) => texts(node).includes("Downloads aren't available"));
+  assert.equal(modals.length, 1, 'one downloads notice');
+  return modals[0];
+}
+
+test('each release row is one labelled button that opens the downloads notice for that release, which Got it closes', async () => {
   const {element} = setup();
   const view = render(element());
   const [row] = findByProp(view.root, 'aria-label', 'S02E02. Lantern Street S02E02 1080p WEB h264-EXAMPLE EZTV. 1.88 GB · 210 seeds · 34 peers · 22 Dec 2025');
-  assert.equal(row.props.role, 'group');
+  assert.equal(row.props.role, 'button');
+  assert.equal(inModal(row), null);
+  assert.equal(notice(view.root).props.visible, false);
+  press(row);
+  const sheet = notice(view.root);
+  assert.equal(sheet.props.visible, true);
+  const shown = texts(sheet);
+  for (const copy of ['S02E02', 'episode', '1.88 GB · 210 seeds · 34 peers', 'Got it']) assert.ok(shown.includes(copy), copy);
+  assert.ok(shown.some((text) => text.startsWith('This app is a browsing companion for discovering movies')));
+  assert.ok(shown.some((text) => text.startsWith('Many titles are protected by copyright')));
+  assert.equal(shown.some((text) => /torrent|magnet/i.test(text)), false);
+  press(hosts(sheet, 'Pressable').find((node) => texts(node).includes('Got it')));
+  assert.ok(texts(notice(view.root)).includes('S02E02'), 'the release stays in the sheet while it animates out');
+  await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+  assert.equal(notice(view.root).props.visible, false);
 });
 
 test('season 0 is Other releases and its rows read Release', () => {

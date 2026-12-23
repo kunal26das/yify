@@ -15,12 +15,14 @@ import {Touchable} from '@/core/ui/components/Touchable';
 import {VisuallyHidden} from '@/core/ui/components/VisuallyHidden';
 import {useWindowClass} from '@/core/ui/layout/useWindowClass';
 import {useTheme} from '@/core/ui/theme/useTheme';
+import {DownloadsNoticeSheet} from '../components/DownloadsNoticeSheet';
 import {EpisodeRow} from '../components/EpisodeRow';
 import {ErrorPage, NotFoundPage, OfflinePage} from '../components/PageStates';
 import {SeasonPickerSheet} from '../components/SeasonPickerSheet';
 import {useSeason} from '../hooks/useSeason';
 import {useShow} from '../hooks/useTitle';
 import {showName, useShowArtwork} from '../public/showArtwork';
+import type {NoticeRelease} from '../titleModel';
 import {parseSeasonNumber, routeTitleKey, SEASON_COPY, seasonLabel, seasonSummaryLine} from '../titleModel';
 
 const SKELETON_EPISODES = 4;
@@ -60,6 +62,7 @@ function SeasonScreen({titleKey, seasonNumber}: SeasonScreenProps) {
   const view = useSeason(titleKey, seasonNumber);
   const artwork = useShowArtwork(show.details === null ? [] : [show.details.imdbId]);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [notice, setNotice] = useState<NoticeRelease | null>(null);
   const label = seasonLabel(seasonNumber);
 
   if (view.status === 'not_found') return <NotFoundPage title={SEASON_COPY.notFound} body={SEASON_COPY.notFoundBody}/>;
@@ -118,7 +121,7 @@ function SeasonScreen({titleKey, seasonNumber}: SeasonScreenProps) {
             <View role="list">
               {episodes.map((episode) => (
                 <View role="listitem" key={episode.id}>
-                  <EpisodeRow episode={episode}/>
+                  <EpisodeRow episode={episode} onOpen={setNotice}/>
                 </View>
               ))}
             </View>
@@ -126,6 +129,7 @@ function SeasonScreen({titleKey, seasonNumber}: SeasonScreenProps) {
         </View>
       </ScrollView>
       <SeasonPickerSheet open={pickerOpen} onClose={() => setPickerOpen(false)} seasons={seasons} current={seasonNumber} onSelect={choose}/>
+      <DownloadsNoticeSheet release={notice} onClose={() => setNotice(null)}/>
     </ScreenScaffold>
   );
 }

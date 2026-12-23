@@ -1,5 +1,5 @@
 import {APP_NAME} from '@/core/config/app';
-import type {EpisodeRelease, MovieTitle, ShowDetails, ShowSeasonSummary} from '@/core/domain/catalog';
+import type {EpisodeRelease, MovieTitle, Release, ShowDetails, ShowSeasonSummary} from '@/core/domain/catalog';
 import type {MediaType, TitleKey} from '@/core/domain/keys';
 import {parseTitleKey} from '@/core/domain/keys';
 import type {TitleSnapshot} from '@/core/domain/library';
@@ -37,6 +37,14 @@ export interface TitleImage {
   kind: 'still' | 'poster' | 'backdrop';
 }
 
+export interface NoticeRelease {
+  quality: string;
+  label: string;
+  size: string;
+  seeds: number;
+  peers: number;
+}
+
 export const TITLE_COPY = {
   fallbackTitle: 'Title',
   play: 'Play trailer',
@@ -58,6 +66,7 @@ export const TITLE_COPY = {
   cast: 'Cast',
   seasons: 'Seasons',
   otherReleases: 'Other releases',
+  qualities: 'Available qualities',
   releasesUnavailable: 'Episode releases unavailable',
   releasesErrorTitle: 'Episode releases couldn’t load',
   releasesErrorBody: 'Try again to load the releases for this series.',
@@ -85,6 +94,16 @@ export const TITLE_COPY = {
   offlineBody: 'Connect to the internet to browse. Your library is available offline.',
   openLibrary: 'Open Library',
 } as const;
+
+export const NOTICE_COPY = {
+  title: "Downloads aren't available",
+  purpose: "This app is a browsing companion for discovering movies — ratings, trailers, cast, and release details. The file listings you see here are shown for information only, and downloading them isn't supported in this app.",
+  safety: 'Many titles are protected by copyright, and we want to keep things safe and legal for everyone. To watch this movie, please check your favorite streaming service, digital store, or local cinema.',
+  dismiss: 'Got it',
+} as const;
+
+export const RELEASE_FALLBACK_LABEL = 'Release';
+export const EPISODE_RELEASE_TYPE = 'episode';
 
 export const SEASON_COPY = {
   notFound: "We couldn't find this season",
@@ -313,6 +332,26 @@ export function episodeMeta(episode: EpisodeRelease): string {
     countLabel(episode.peers, 'peer', 'peers'),
     releasedOn(episode.releasedAt),
   ].filter(present).join(' · ');
+}
+
+export function releaseLabel(release: Pick<Release, 'type' | 'codec'>): string {
+  return [release.type.trim(), release.codec.trim()].filter(present).join(' · ') || RELEASE_FALLBACK_LABEL;
+}
+
+export function swarmLine(seeds: number, peers: number): string {
+  return [countLabel(seeds, 'seed', 'seeds'), countLabel(peers, 'peer', 'peers')].join(' · ');
+}
+
+export function releaseCardLabel(release: NoticeRelease): string {
+  return `${release.quality} ${release.label}, ${release.size}`;
+}
+
+export function movieNotice(release: Release): NoticeRelease {
+  return {quality: release.quality, label: releaseLabel(release), size: release.size, seeds: release.seeds, peers: release.peers};
+}
+
+export function episodeNotice(episode: EpisodeRelease): NoticeRelease {
+  return {quality: episodeCode(episode), label: EPISODE_RELEASE_TYPE, size: formatSize(episode.sizeBytes), seeds: episode.seeds, peers: episode.peers};
 }
 
 export function episodeLabel(episode: EpisodeRelease): string {
