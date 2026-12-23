@@ -28,6 +28,12 @@ export function useEffectiveRegion(): RegionCode {
   return effectiveRegion(manual, automatic?.code ?? null);
 }
 
+export function useResolvedRegion(): RegionCode | null {
+  const manual = usePreferences(selectManual);
+  const automatic = useDetectedRegion();
+  return manual ?? automatic?.code ?? null;
+}
+
 export function getEffectiveRegion(): RegionCode {
   return effectiveRegion(getPreferences().region, detected.get()?.code ?? null);
 }

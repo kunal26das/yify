@@ -79,7 +79,7 @@ function libraryUi(options = {}) {
     '@/core/api/summaryCache': {getSummary: () => null},
     '@/core/platform/share': {shareLink},
     '@/features/title/public/useOpenMedia': {useOpenMedia: () => openMedia},
-    '@/features/settings/public/region': {useEffectiveRegion: () => 'US'},
+    '@/features/settings/public/region': {useEffectiveRegion: () => 'US', useResolvedRegion: () => 'US'},
     '@/features/settings/public/streaming': {useMyServices: () => options.services ?? []},
     '@/features/settings/public/preferences': {
       usePreferences: (select) => select(React.useSyncExternalStore(preferences.subscribe, preferences.get, preferences.get)),

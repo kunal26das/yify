@@ -120,7 +120,7 @@ function setup(options = {}) {
     '@/features/library/public/DiarySheet': {DiarySheet: stub('DiarySheet', sheets.diary)},
     '@/features/library/public/AddToListSheet': {AddToListSheet: stub('AddToListSheet', sheets.list)},
     '@/features/player/public/TrailerFrame': {TrailerFrame: stub('TrailerFrame', sheets.trailer)},
-    '@/features/settings/public/region': {useEffectiveRegion: () => 'IN'},
+    '@/features/settings/public/region': {useEffectiveRegion: () => 'IN', useResolvedRegion: () => 'IN'},
     '@/features/settings/public/streaming': {useMyServices: () => options.services ?? [], useRegions: () => ({regions: [{code: 'IN', name: 'India'}], status: 'ready', retry: () => undefined})},
     '@/features/settings/public/CountryPickerSheet': {CountryPickerSheet: stub('CountryPickerSheet', sheets.countries)},
     '@/features/settings/public/ServicesPickerSheet': {ServicesPickerSheet: stub('ServicesPickerSheet', sheets.services)},

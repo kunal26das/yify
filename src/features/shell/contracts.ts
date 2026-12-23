@@ -36,7 +36,7 @@ import type {ConsentPrompt} from '@/features/settings/public/ConsentPrompt';
 import type {getConsent, isConsentPromptResolved, setConsent, startConsent, subscribeConsent, useConsent} from '@/features/settings/public/consent';
 import type {CountryPickerSheet} from '@/features/settings/public/CountryPickerSheet';
 import type {getPreferences, preferencesSyncAccess, setPreference, usePreferences} from '@/features/settings/public/preferences';
-import type {getEffectiveRegion, startRegionDetection, useEffectiveRegion, useRegionSource} from '@/features/settings/public/region';
+import type {getEffectiveRegion, startRegionDetection, useEffectiveRegion, useRegionSource, useResolvedRegion} from '@/features/settings/public/region';
 import type {ServicesPickerSheet} from '@/features/settings/public/ServicesPickerSheet';
 import type {setMyServices, useMyServices, useProviderCatalog, useRegions} from '@/features/settings/public/streaming';
 import type {
@@ -172,6 +172,7 @@ export type SettingsContracts = [
   Expect<Equal<typeof setPreference, <K extends keyof Preferences>(key: K, value: Preferences[K]) => void>>,
   Expect<Equal<typeof preferencesSyncAccess, SyncedStoreAccess<PreferencesSectionState>>>,
   Expect<Equal<typeof useEffectiveRegion, () => RegionCode>>,
+  Expect<Equal<typeof useResolvedRegion, () => RegionCode | null>>,
   Expect<Equal<typeof getEffectiveRegion, () => RegionCode>>,
   Expect<Equal<typeof useRegionSource, () => 'manual' | 'locale' | 'geo' | 'default'>>,
   Expect<Equal<typeof startRegionDetection, () => void>>,
