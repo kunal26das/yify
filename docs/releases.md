@@ -2,18 +2,54 @@
 
 [Back to README](../README.md)
 
-Google Play publishing has ended. Yify v2 ships web first: the website and its API on EAS Hosting, the desktop app, and an Android build for testers. Every merge into `main`, deployment, alias switch and upload needs the owner's go-ahead; agents never deploy.
+Google Play publishing has ended. Yify ships web first: the website and its API on EAS Hosting, the desktop app, and an Android build for testers. Every merge into `main` deploys production, so merges into `main`, deployments, alias switches and uploads need the owner's go-ahead. Agents never deploy.
 
 ## Versions
 
 - `package.json` `version` is also the native runtime (`runtimeVersion`), and `versionCode` is the Android version code. Bump both whenever native code changes: dependencies, `app.json`, `app.config.js`, `plugins/`, `patches/` or `android/`.
-- v2 is version 2.0.0 with runtime exactly `2.0.0` and version code 118, above main's 117. An update is never published onto a 1.8.x runtime.
+- Version 2 is 2.0.0 with runtime exactly `2.0.0` and version code 118. By owner decision, no update from this tree is published onto a 1.8.x runtime. Version 1's procedure for an update to installed 1.8.x apps, which needs source on their runtime and the owner's explicit approval, is in `git show v1-final:docs/releases.md`.
+
+## Web and API deploys
+
+The workflow "Deploy web to EAS Hosting" (`.github/workflows/deploy-hosting.yml`) is the only way the website and its API reach production.
+
+**Production.** Every push to `main` runs CI (`.github/workflows/ci.yml`). When that run succeeds, the deploy:
+
+1. verifies the exact CI run attempt with `scripts/main-ci.mjs validate`: a push or dispatch on `main` in this repository, successful, with "Typecheck and tests", "Web exports render and isolate catalog data" and "Test locked EAS CLI" each passed exactly once. A run that `main` has since moved past is skipped, because the newer commit's own run deploys;
+2. runs `yarn check:release`, exports with `yarn export:web` and runs `yarn check:web`;
+3. checks again that `main` still points at the exported commit (`scripts/main-ci.mjs current`);
+4. uploads the client source maps to Sentry and removes every map from the export (`scripts/web-deploy.mjs upload-maps` and `strip-maps`), so no source map is ever public;
+5. deploys `dist` with `scripts/eas.sh deploy --environment production --prod`, so the server reads the EAS production environment;
+6. waits until `https://yify.expo.app` serves the new entry script on four reads in a row (`scripts/web-deploy.mjs wait`), checks that the entry bundle's map answers 404, and runs `check-live-web.mjs`, `check-legacy-contract.mjs` and `check-live-privacy.mjs` against the site.
+
+Deploys queue one at a time and never cancel each other. A failed step fails the run and alerts the lead; nothing rolls back on its own.
+
+**Preview.** Running the workflow by hand with `production` off deploys the chosen branch's noindex preview build (`yarn export:web:preview` into `dist-preview`, checked against `dist`) to the alias `v2`, `https://yify--v2.expo.app`, and runs `check-live-web.mjs --preview`, `check-web-preview.mjs` and `check-legacy-contract.mjs` there. Only the lead runs it: any branch can be deployed this way, and each run replaces what the alias served. `yarn deploy:web:preview` deploys the same alias from a local checkout, without the Sentry upload. With `production` ticked, the workflow refuses to run anywhere but current `main`.
+
+**GitHub Pages** keeps its last version 1 deployment. No workflow deploys it.
+
+## Production configuration
+
+The website is exported with the repository secrets below, and the server reads the EAS production environment through `--environment production`. Nothing else is set for a deploy.
+
+| Variable | Read by | Source for production |
+| --- | --- | --- |
+| `EXPO_PUBLIC_FIREBASE_API_KEY`, `EXPO_PUBLIC_FIREBASE_PROJECT_ID`, `EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET`, `EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `EXPO_PUBLIC_FIREBASE_APP_ID`, `EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID` | the web Firebase app, analytics | repository secrets, at export; each has a built-in fallback |
+| `EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN` | the web Firebase app, off its own hosts only | not passed: on `yify.expo.app` and `yify--v2.expo.app` the app uses its own host, which proxies `/__/auth` and `/__/firebase` |
+| `EXPO_PUBLIC_REVENUECAT_WEB_KEY` | web checkout | repository secret, the live Web Billing key; checkout runs only on the production host |
+| `EXPO_PUBLIC_REVENUECAT_WEB_SANDBOX_KEY`, `EXPO_PUBLIC_DIAGNOSTICS`, `EXPO_PUBLIC_FIREBASE_AUTH_EMULATOR_URL` | test builds | never set for a deploy |
+| `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY`, `EXPO_PUBLIC_ADMOB_MODE`, `EXPO_PUBLIC_ADMOB_TEST_DEVICES`, `EXPO_PUBLIC_API_ORIGIN` | Android and desktop builds | not used by the website, which calls its own origin |
+| `YIFY_SUBSCRIBER_FIREBASE_PROJECT_ID`, `YIFY_SUBSCRIBER_REVENUECAT_API_KEY`, `YIFY_SUBSCRIBER_REVENUECAT_PRODUCT_IDS`, `YIFY_SUBSCRIBER_OWNER_UID` | the subscriber routes, v1's and `/api/v2/anime` | EAS production environment |
+| `YIFY_API_FIXTURES`, `YIFY_EXPORT_FIXTURES` | fixture mode | never set for a deploy |
+| `YIFY_CATALOG_YTS_BASE_URL`, `YIFY_CATALOG_EZTV_BASE_URL`, `TMDB_API_BASE_URL`, `FIREBASE_AUTH_HOST` | the server's source adapters and auth proxy | unset: the defaults are v1's hosts and `yify-2da67.firebaseapp.com` |
+| `AVAILABILITY_ALERTS_PILOT_ENABLED`, `TMDB_COMMERCIAL_LICENSE_CONFIRMED`, `AVAILABILITY_ALERTS_PILOT_UIDS` | v1's availability alerts status route | unset, so it answers `enabled: false` |
+| `EXPO_TOKEN`, `SENTRY_AUTH_TOKEN` | the deploy and the source-map upload | repository secrets, given only to those steps |
 
 ## Order
 
 1. **Gates** pass on the final commit: `yarn check:pins`, `yarn typecheck`, `yarn lint`, `yarn test`, `yarn check:expo`, `yarn check:release`, `yarn export:web && yarn check:web`, and the browser checks.
-2. **Firestore rules** deploy first when a release changes sync. The rules stay additive over v1's: every v1 path is unchanged.
-3. **Web and API:** `redesign/v2` merges into `main`, the web export and the API deploy to EAS Hosting through `scripts/eas.sh`, and the deployment is loaded in a browser before it is called live. `yarn deploy:web:preview` deploys the unlisted preview alias (`yify--v2.expo.app`).
+2. **Firestore rules** deploy first when a release changes sync. The rules stay additive over v1's: every v1 path is unchanged. A deploy never ships the rules.
+3. **Web and API:** the pull request merges into `main` once every check on it has passed, and the deploy above publishes it. The deployment is loaded in a browser before it is called live.
 4. **Android tester build:** a release APK sent to the Firebase App Distribution group by the lead (decision 4 in the handoff's "Rebuild on the original sources"). Its signature differs from the Google Play builds of v1, so testers uninstall v1 first; data that was not synced to an account stays on the old install.
 
 ## Over-the-air updates
@@ -28,5 +64,5 @@ Production Android builds and submissions first check that the privacy policy an
 
 ## Rollback
 
-- Website and API: point the production alias back at the previous deployment with `yarn eas deploy:alias --prod --id=<deploymentId>`.
-- Updates: `yarn eas update:rollback`.
+- **Website and API:** point production back at the previous deployment with `yarn eas deploy:alias --prod --id=<deploymentId>`. Run it from a checkout with the root dependencies installed: the command loads the Expo config. Then open a pull request whose tree equals the last good commit (`git commit-tree <good commit>^{tree} -p origin/main`), so its merge deploys that tree again, and merge it only once every check has passed. After a revert, `firestore.rules` on `main` can lag the live rules: never deploy the rules from a reverted tree.
+- **Updates:** `yarn eas update:rollback`.
