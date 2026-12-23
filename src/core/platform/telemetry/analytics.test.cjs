@@ -6,13 +6,12 @@ function firebaseMock() {
   const calls = [];
   const record = (name) => (...args) => {
     calls.push([name, ...args.slice(1)]);
-    return Promise.resolve(name === 'getAppInstanceId' ? 'app-instance' : undefined);
+    return Promise.resolve(undefined);
   };
   return {
     calls,
     module: {
       getAnalytics: () => ({}),
-      getAppInstanceId: record('getAppInstanceId'),
       logEvent: record('logEvent'),
       logScreenView: record('logScreenView'),
       resetAnalyticsData: record('resetAnalyticsData'),
@@ -35,7 +34,6 @@ test('native analytics stays off and resets without consent, and logs only after
   analytics.logAnalyticsEvent('search', {query_length: 4});
   assert.deepEqual(firebase.calls.map(([name]) => name), ['setAnalyticsCollectionEnabled', 'setConsent', 'resetAnalyticsData']);
   assert.deepEqual(firebase.calls[1][1], {analytics_storage: false, ad_storage: false, ad_user_data: false, ad_personalization: false});
-  assert.equal(await analytics.analyticsInstanceId(), null);
   firebase.calls.length = 0;
   analytics.applyAnalyticsConsent(true);
   await flush();
@@ -43,9 +41,8 @@ test('native analytics stays off and resets without consent, and logs only after
   analytics.logAnalyticsEvent('search', {query_length: 4});
   analytics.logAnalyticsScreen('home');
   analytics.setAnalyticsUserProperties({plus: 'false'});
-  assert.equal(await analytics.analyticsInstanceId(), 'app-instance');
   assert.deepEqual(firebase.calls.map(([name]) => name), [
-    'setAnalyticsCollectionEnabled', 'setConsent', 'setAnalyticsCollectionEnabled', 'logEvent', 'logScreenView', 'setUserProperties', 'getAppInstanceId',
+    'setAnalyticsCollectionEnabled', 'setConsent', 'setAnalyticsCollectionEnabled', 'logEvent', 'logScreenView', 'setUserProperties',
   ]);
   assert.deepEqual(firebase.calls[3].slice(1), ['search', {query_length: 4}]);
   assert.deepEqual(firebase.calls[4][1], {screen_name: 'home', screen_class: 'home'});
@@ -84,7 +81,6 @@ test('web analytics never loads the SDK without consent or for automated browser
     assert.equal(globalThis.window['ga-disable-G-TEST'], false);
     human.logAnalyticsEvent('search', {query_length: 4});
     assert.deepEqual(loaded, ['app', 'event']);
-    assert.equal(await human.analyticsInstanceId(), null);
   } finally {
     if (descriptor) Object.defineProperty(globalThis, 'navigator', descriptor);
     delete globalThis.window;

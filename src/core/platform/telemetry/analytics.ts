@@ -1,6 +1,5 @@
 import {
   getAnalytics,
-  getAppInstanceId,
   logEvent,
   logScreenView,
   resetAnalyticsData,
@@ -61,16 +60,4 @@ export function logAnalyticsScreen(screen: string): void {
 export function setAnalyticsUserProperties(properties: Record<string, string>): void {
   if (!enabled) return;
   ignore(() => setUserProperties(getAnalytics(), properties));
-}
-
-export async function analyticsInstanceId(): Promise<string | null> {
-  const current = revision;
-  try {
-    await applying;
-    if (!enabled || current !== revision) return null;
-    const id = await getAppInstanceId(getAnalytics());
-    return enabled && current === revision ? id : null;
-  } catch {
-    return null;
-  }
 }
