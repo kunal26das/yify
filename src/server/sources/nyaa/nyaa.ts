@@ -234,7 +234,7 @@ async function readFeed(response: Response, signal: AbortSignal, now: number): P
 
 type Feed = ReturnType<typeof parseNyaaFeed>;
 interface PendingFeed {controller: AbortController; promise: Promise<Feed>; readers: number;}
-export interface NyaaTransport {load(params: ListAnimeParams, signal?: AbortSignal): Promise<Feed>;}
+export interface NyaaTransport {load(params: ListAnimeParams, signal?: AbortSignal, admit?: () => void): Promise<Feed>;}
 
 export function createNyaaTransport(options: {
   fetch?: typeof fetch; spacingMs?: number; timeoutMs?: number; now?: () => number;
@@ -251,12 +251,13 @@ export function createNyaaTransport(options: {
     if (seconds > 0) throw new NyaaFeedError('rate_limited', 429, seconds);
   };
   let queue: Promise<void> = Promise.resolve();
-  return {async load(params, signal) {
+  return {async load(params, signal, admit) {
     assertCatalogActive(signal);
     const url = nyaaFeedUrl(params);
     assertOutsideCooldown();
     let current = pending.get(url);
     if (!current || current.controller.signal.aborted) {
+      admit?.();
       const controller = new AbortController();
       const start = queue.then(async () => {
         assertOutsideCooldown();
@@ -314,6 +315,7 @@ export interface NyaaAnimeOptions {
   fetch?: typeof fetch;
   onResponse?: (body: unknown) => void;
   transport?: NyaaTransport;
+  admit?: () => void;
 }
 
 export class NyaaAnimeRepository implements AnimeRepository {
@@ -326,7 +328,7 @@ export class NyaaAnimeRepository implements AnimeRepository {
   }
 
   async listAnime(params: ListAnimeParams): Promise<ListAnimeResult> {
-    const feed = await this.transport.load(params, this.options.signal);
+    const feed = await this.transport.load(params, this.options.signal, this.options.admit);
     assertCatalogActive(this.options.signal);
     this.options.onResponse?.({source: 'nyaa', items: feed.records});
     return {releases: feed.releases, limit: NYAA_FEED_LIMIT};

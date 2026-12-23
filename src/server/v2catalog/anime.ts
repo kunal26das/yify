@@ -29,9 +29,10 @@ export function animeFailure(error: unknown): unknown {
 }
 
 export async function loadAnime(params: ListAnimeParams, context: AnimeContext): Promise<{body: AnimeResponse}> {
-  spend(context.budget);
   try {
-    const repository = new NyaaAnimeRepository({signal: context.signal, fetch: context.fetch, transport: context.transport});
+    const repository = new NyaaAnimeRepository({
+      signal: context.signal, fetch: context.fetch, transport: context.transport, admit: () => spend(context.budget),
+    });
     return {body: {v: 2, releases: animeReleases(await repository.listAnime(params))}};
   } catch (error) {
     throw animeFailure(error);
