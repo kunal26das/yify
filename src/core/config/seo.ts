@@ -40,6 +40,23 @@ export const SHOW_NOT_FOUND = {
   retry: 'Try again',
 } as const;
 
+export const SHOW_UNAVAILABLE = {
+  documentTitle: SHOW_NOT_FOUND.documentTitle,
+  heading: 'Series information couldn’t load',
+  body: 'We couldn’t check this series right now. Check your connection and try again.',
+  browse: SHOW_NOT_FOUND.browse,
+  retry: SHOW_NOT_FOUND.retry,
+  retryLabel: 'Retry series information',
+} as const;
+
+export const MOVIE_NOT_FOUND = {
+  documentTitle: APP_NAME,
+  heading: "Couldn't load this movie",
+  body: 'This movie is no longer available in the catalog.',
+  retry: 'Try again',
+  home: 'Go to Home',
+} as const;
+
 export const INDEXABLE_HOST = SITE_ORIGIN.replace(/^https:\/\//, '');
 export const OG_IMAGE_URL = `${SITE_ORIGIN}/og-card.png`;
 export const HOME_TITLE = `${APP_NAME} — find where to watch movies and TV`;

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {APP_NAME, PLUS_NAME} from './app';
 import {
-  HOME_DESCRIPTION, HOME_TITLE, isIndexableHost, pageTitle, SHOW_NOT_FOUND, showDocumentTitle, staticMetadata, staticPageTitle, titleDocumentTitle,
+  HOME_DESCRIPTION, HOME_TITLE, isIndexableHost, MOVIE_NOT_FOUND, pageTitle, SHOW_NOT_FOUND, SHOW_UNAVAILABLE, showDocumentTitle, staticMetadata,
+  staticPageTitle, titleDocumentTitle,
 } from './seo';
 
 test('document titles follow the metadata table', () => {
@@ -27,6 +28,28 @@ test('a missing show reads as v1 did, with the title v1 gave every series page',
     browse: 'Browse shows',
     retry: 'Try again',
   });
+});
+
+test('a show whose scan failed reads as v1 did, with its curly apostrophes, Try again and Browse shows', () => {
+  assert.deepEqual(SHOW_UNAVAILABLE, {
+    documentTitle: `Series — ${APP_NAME}`,
+    heading: 'Series information couldn\u2019t load',
+    body: 'We couldn\u2019t check this series right now. Check your connection and try again.',
+    browse: 'Browse shows',
+    retry: 'Try again',
+    retryLabel: 'Retry series information',
+  });
+});
+
+test('a missing movie reads as v1 did, under the bare app name v1 gave a movie page without details', () => {
+  assert.deepEqual(MOVIE_NOT_FOUND, {
+    documentTitle: 'Yify',
+    heading: 'Couldn\u0027t load this movie',
+    body: 'This movie is no longer available in the catalog.',
+    retry: 'Try again',
+    home: 'Go to Home',
+  });
+  assert.equal(MOVIE_NOT_FOUND.documentTitle, APP_NAME);
 });
 
 test('only the production host is indexable', () => {

@@ -1,5 +1,5 @@
 import type {JSX, ReactNode} from 'react';
-import {SHOW_NOT_FOUND} from '@/core/config/seo';
+import {MOVIE_NOT_FOUND, SHOW_NOT_FOUND, SHOW_UNAVAILABLE} from '@/core/config/seo';
 import {EmptyState} from '@/core/ui/components/EmptyState';
 import {ErrorState} from '@/core/ui/components/ErrorState';
 import {ScreenScaffold} from '@/core/ui/components/ScreenScaffold';
@@ -28,6 +28,22 @@ export function NotFoundPage({title, body}: {title: string; body: string}): JSX.
   );
 }
 
+export function MovieNotFoundPage({onRetry}: {onRetry?: () => void}): JSX.Element {
+  const home = {label: MOVIE_NOT_FOUND.home, href: '/'};
+  return (
+    <StateScaffold title={MOVIE_NOT_FOUND.heading} documentTitle={MOVIE_NOT_FOUND.documentTitle}>
+      <EmptyState
+        icon="movie"
+        title={MOVIE_NOT_FOUND.heading}
+        body={MOVIE_NOT_FOUND.body}
+        headingLevel={1}
+        primary={onRetry === undefined ? home : {label: MOVIE_NOT_FOUND.retry, onPress: onRetry}}
+        secondary={onRetry === undefined ? undefined : home}
+      />
+    </StateScaffold>
+  );
+}
+
 export function ShowNotFoundPage({onRetry}: {onRetry?: () => void}): JSX.Element {
   return (
     <StateScaffold title={SHOW_NOT_FOUND.heading} documentTitle={SHOW_NOT_FOUND.documentTitle}>
@@ -38,6 +54,22 @@ export function ShowNotFoundPage({onRetry}: {onRetry?: () => void}): JSX.Element
         headingLevel={1}
         primary={{label: SHOW_NOT_FOUND.browse, href: '/shows'}}
         secondary={onRetry === undefined ? undefined : {label: SHOW_NOT_FOUND.retry, onPress: onRetry}}
+      />
+    </StateScaffold>
+  );
+}
+
+export function ShowUnavailablePage({onRetry}: {onRetry: () => void}): JSX.Element {
+  return (
+    <StateScaffold title={SHOW_UNAVAILABLE.heading} documentTitle={SHOW_UNAVAILABLE.documentTitle}>
+      <ErrorState
+        size="page"
+        title={SHOW_UNAVAILABLE.heading}
+        body={SHOW_UNAVAILABLE.body}
+        headingLevel={1}
+        onRetry={onRetry}
+        retryLabel={SHOW_UNAVAILABLE.retryLabel}
+        secondary={{label: SHOW_UNAVAILABLE.browse, href: '/shows'}}
       />
     </StateScaffold>
   );

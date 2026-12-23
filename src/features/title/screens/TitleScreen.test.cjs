@@ -360,8 +360,10 @@ test('loading keeps the bar and shows busy skeletons; not found, error and offli
   assert.equal(findByProp(busy.root, 'aria-label', 'Navigate up').length, 1);
   const missing = setup({view: viewOf(null, {status: 'not_found'})});
   const notFound = render(missing.element());
-  assert.ok(texts(notFound.root).includes("We couldn't find this movie"));
+  assert.ok(texts(notFound.root).includes("Couldn't load this movie"));
   assert.ok(texts(notFound.root).includes('This movie is no longer available in the catalog.'));
+  press(hosts(notFound.root, 'Pressable').find((node) => texts(node).includes('Try again')));
+  assert.equal(missing.state.view.retry.calls.length, 1);
   const home = hosts(notFound.root, 'Pressable').find((node) => texts(node).includes('Go to Home'));
   press(home);
   assert.deepEqual(missing.kit.router.push.calls, [['/']]);
@@ -380,6 +382,17 @@ test('loading keeps the bar and shows busy skeletons; not found, error and offli
   assert.ok(texts(error.root).includes("Couldn't load this title"));
   press(hosts(error.root, 'Pressable').find((node) => texts(node).includes('Try again')));
   assert.equal(failed.state.view.retry.calls.length, 1);
+  const scan = setup({titleKey: 'tv:910001', view: viewOf(null, {key: 'tv:910001', status: 'error'})});
+  const scanView = render(scan.element());
+  const scanFailed = texts(scanView.root);
+  assert.ok(scanFailed.includes('Series information couldn\u2019t load'));
+  assert.ok(scanFailed.includes('We couldn\u2019t check this series right now. Check your connection and try again.'));
+  assert.equal(scanFailed.includes("Couldn't load this title"), false);
+  assert.deepEqual(hosts(scanView.root, 'title').map((node) => node.props.children), [`Series — ${APP_NAME}`]);
+  press(byLabel(scanView.root, 'Retry series information'));
+  assert.equal(scan.state.view.retry.calls.length, 1);
+  press(hosts(scanView.root, 'Pressable').find((node) => texts(node).includes('Browse shows')));
+  assert.deepEqual(scan.kit.router.push.calls, [['/shows']]);
   const offline = setup({view: viewOf(null, {status: 'offline'})});
   const away = render(offline.element());
   assert.ok(texts(away.root).includes('Open Library'));
@@ -417,9 +430,23 @@ test('the not-found page says so once, as the single H1, with no repeated title 
   const [bar] = hosts(view.root, 'View').filter((node) => node.props.dataSet?.topAppBar !== undefined);
   assert.ok(bar, 'no top app bar');
   assert.deepEqual(headings(bar), []);
-  assert.deepEqual(headings(view.root, 1), ["We couldn't find this movie"]);
-  assert.equal(texts(view.root).filter((text) => text === "We couldn't find this movie").length, 1);
+  assert.deepEqual(headings(view.root, 1), ["Couldn't load this movie"]);
+  assert.equal(texts(view.root).filter((text) => text === "Couldn't load this movie").length, 1);
   assert.equal(texts(view.root).some((text) => /Title not found/.test(text)), false);
+});
+
+test('a missing movie reads exactly as v1 did, under the title v1 gave it, with the same words as the server 404 page', async () => {
+  const {notFoundHtml} = require('../../../../tests/helpers/loadTs.cjs').loadTs('src/server/seo/notFoundHtml.ts');
+  const missing = setup({web: true, view: viewOf(null, {status: 'not_found'})});
+  const view = render(missing.element());
+  assert.deepEqual(hosts(view.root, 'title').map((node) => node.props.children), ['Yify']);
+  const shown = texts(view.root).filter((text) => text !== 'Navigate up');
+  assert.deepEqual(shown.slice(-4), ["Couldn't load this movie", 'This movie is no longer available in the catalog.', 'Try again', 'Go to Home']);
+  const html = notFoundHtml('movie', '/title/movie/999999');
+  const decoded = html.replace(/&#39;/g, "'");
+  assert.ok(decoded.includes('<title>Yify</title>'));
+  assert.ok(decoded.includes("<h1>Couldn't load this movie</h1><p>This movie is no longer available in the catalog.</p>"));
+  assert.ok(decoded.includes('<a href="/title/movie/999999">Try again</a><a href="/">Go to Home</a>'));
 });
 
 test('the error page has one H1 at every width: the bar keeps only Navigate up and the title shows once', () => {
@@ -432,10 +459,11 @@ test('the error page has one H1 at every width: the bar keeps only Navigate up a
       assert.ok(bar, `${label}: no top app bar`);
       assert.deepEqual(headings(bar), [], label);
       assert.equal(findByProp(bar, 'aria-label', 'Navigate up').length, 1, label);
-      assert.deepEqual(headings(view.root, 1), ["Couldn't load this title"], label);
-      assert.equal(texts(view.root).filter((text) => text === "Couldn't load this title").length, 1, label);
+      const heading = key.startsWith('tv:') ? 'Series information couldn\u2019t load' : "Couldn't load this title";
+      assert.deepEqual(headings(view.root, 1), [heading], label);
+      assert.equal(texts(view.root).filter((text) => text === heading).length, 1, label);
       const [alert] = findByProp(view.root, 'role', 'alert');
-      assert.deepEqual(headings(alert, 1), ["Couldn't load this title"], label);
+      assert.deepEqual(headings(alert, 1), [heading], label);
     }
   }
 });

@@ -107,7 +107,7 @@ export const CANONICAL_REDIRECTS = [
   {path: `/title/movie/${FIXTURE_MOVIE.id}-matrix?ref=share`, location: `${MOVIE_PATH}?ref=share`},
 ];
 export const NOT_FOUND_PATHS = [
-  {path: '/title/movie/999999', noindex: true, text: 'This movie is no longer available in the catalog.'},
+  {path: '/title/movie/999999', noindex: true, text: 'This movie is no longer available in the catalog.', title: APP_NAME, heading: "Couldn't load this movie"},
   {path: '/title/tv/abc', noindex: true},
   {path: '/title/tv/9999999', noindex: true, text: 'This series is not listed in the catalog. Browse other shows or try again.', title: `Series — ${APP_NAME}`},
   {path: '/person/6384-keanu-reeves', noindex: false},
@@ -986,7 +986,7 @@ async function checkSsrAccept(context, page, canonical) {
 }
 
 async function checkDocumentErrors(context) {
-  for (const {path, noindex, text, title} of NOT_FOUND_PATHS) {
+  for (const {path, noindex, text, title, heading} of NOT_FOUND_PATHS) {
     for (const accept of [null, API_CLIENT_ACCEPT, LOADER_DATA_ACCEPT]) {
       const label = accept === null ? path : `${path} with Accept: ${accept}`;
       const response = await context.fetchPage(path, accept === null ? {} : {headers: {accept}});
@@ -995,6 +995,7 @@ async function checkDocumentErrors(context) {
       if (!(response.headers.get('content-type') ?? '').includes('text/html') || !/<html/i.test(html)) context.failures.push(`${label}: the 404 has no HTML body`);
       if (noindex && !isNoindex(html, response.headers)) context.failures.push(`${label}: the 404 is not noindex`);
       if (text !== undefined && !visibleText(html).includes(text)) context.failures.push(`${label}: the 404 does not say "${text}"`);
+      if (heading !== undefined && !visibleText(html).includes(heading)) context.failures.push(`${label}: the 404 heading is not "${heading}"`);
       if (title !== undefined && documentTitle(html) !== title) context.failures.push(`${label}: the 404 <title> is "${documentTitle(html)}", expected "${title}"`);
       checkHeaders(context, label, response);
       context.rows.push({check: 'not found', path: accept === null ? path : `${path} [${accept}]`, status: response.status, detail: documentTitle(html) ?? '(no title)'});

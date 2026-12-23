@@ -33,7 +33,7 @@ import {TrailerFrame} from '@/features/player/public/TrailerFrame';
 import {DetailsList} from '../components/DetailsList';
 import {DownloadsNoticeSheet} from '../components/DownloadsNoticeSheet';
 import {ImageViewer} from '../components/ImageViewer';
-import {ErrorPage, NotFoundPage, OfflinePage, ShowNotFoundPage} from '../components/PageStates';
+import {ErrorPage, MovieNotFoundPage, OfflinePage, ShowNotFoundPage, ShowUnavailablePage} from '../components/PageStates';
 import {ReleaseGrid} from '../components/ReleaseGrid';
 import {SeasonRail, SeasonsUnavailable} from '../components/SeasonRail';
 import {SimilarList} from '../components/SimilarList';
@@ -350,7 +350,7 @@ export interface MovieScreenProps {
 
 export function MovieScreen({titleKey, initialData}: MovieScreenProps): JSX.Element {
   const view = useMovie(titleKey, initialData);
-  if (view.status === 'not_found') return <NotFoundPage title={TITLE_COPY.movieNotFoundTitle} body={TITLE_COPY.movieNotFoundBody}/>;
+  if (view.status === 'not_found') return <MovieNotFoundPage onRetry={view.retry}/>;
   if (view.status === 'error') return <ErrorPage title={TITLE_COPY.pageError} onRetry={view.retry}/>;
   if (view.status === 'offline' && view.details === null && view.summary === null) return <OfflinePage/>;
   return <TitlePage model={movieModel(view)}/>;
@@ -361,7 +361,7 @@ export function ShowScreen({titleKey}: {titleKey: TitleKey}): JSX.Element {
   const show = view.details;
   const artworks = useShowArtwork(show === null ? [] : [show.imdbId]);
   if (view.status === 'not_found') return <ShowNotFoundPage onRetry={view.retry}/>;
-  if (view.status === 'error') return <ErrorPage title={TITLE_COPY.pageError} onRetry={view.retry}/>;
+  if (view.status === 'error') return <ShowUnavailablePage onRetry={view.retry}/>;
   if (view.status === 'offline' && show === null && view.summary === null) return <OfflinePage/>;
   const artwork = show === null ? null : artworks.get(show.imdbId) ?? null;
   const header = show === null ? view.summary : showTitleSummary(show, artwork);

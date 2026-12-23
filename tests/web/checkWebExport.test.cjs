@@ -81,7 +81,9 @@ test('the page expectations come from the committed fixtures: a noindex movie pa
     {path: '/title/movie/38698', location: '/title/movie/38698-the-matrix-resurrections'},
     {path: '/title/movie/38698-matrix?ref=share', location: '/title/movie/38698-the-matrix-resurrections?ref=share'},
   ]);
-  assert.equal(NOT_FOUND_PATHS[0].text, 'This movie is no longer available in the catalog.');
+  assert.deepEqual(NOT_FOUND_PATHS[0], {
+    path: '/title/movie/999999', noindex: true, text: 'This movie is no longer available in the catalog.', title: 'Yify', heading: "Couldn't load this movie",
+  });
   assert.deepEqual(NOT_FOUND_PATHS.find((row) => row.path === '/title/tv/9999999'), {
     path: '/title/tv/9999999', noindex: true, text: 'This series is not listed in the catalog. Browse other shows or try again.', title: 'Series — Yify',
   });

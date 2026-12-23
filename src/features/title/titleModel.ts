@@ -75,8 +75,6 @@ export const TITLE_COPY = {
   images: 'Images',
   details: 'Details',
   copyLink: 'Copy link',
-  movieNotFoundTitle: "We couldn't find this movie",
-  movieNotFoundBody: 'This movie is no longer available in the catalog.',
   goHome: 'Go to Home',
   pageError: "Couldn't load this title",
   loadingTitle: 'Loading title',

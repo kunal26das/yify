@@ -65,7 +65,7 @@ export function redirectResponse(location: string): Response {
   return new Response(null, {status: 301, headers: {'Location': location, 'Cache-Control': REDIRECT_CACHE_CONTROL}});
 }
 
-export function notFoundResponse(kind: PageKind, request?: PageRequest): Response {
+export function notFoundResponse(kind: PageKind, request: PageRequest): Response {
   return new Response(notFoundHtml(kind, requestPath(request)), {status: 404, headers: notFoundHeaders()});
 }
 
