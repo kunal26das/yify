@@ -6,19 +6,19 @@
       "selector": "eas-cli/minimatch",
       "name": "minimatch",
       "current": "5.1.9",
-      "latest": "11.0.13",
-      "newestStable": "11.0.13",
+      "latest": "11.0.22",
+      "newestStable": "11.0.22",
       "sameMajor": "5.1.9",
       "consumers": [
         {
           "file": "tools/eas-cli/package.json",
           "section": "dependencies",
           "name": "eas-cli",
-          "version": "27.11.0"
+          "version": "28.5.0"
         }
       ],
-      "reason": "EAS CLI 27.11.0 validates iOS provisioning-profile bundle identifiers with __importDefault(require('minimatch')).default; minimatch 11.0.13 still marks its CommonJS build as an ES module without a default export, so that call would throw. 5.1.9 is below the GHSA-g3hv-75wg-m249 range (7.0.0 to 11.0.0) and outside GHSA-3924-r96c-gp9w (11.0.6 to 11.0.9).",
-      "evidence": "docs/dependency-pin-review.md#22-december-2026-eas-cli-installation-review"
+      "reason": "EAS CLI 28.5.0 validates iOS provisioning-profile bundle identifiers with __importDefault(require('minimatch')).default; minimatch 11.0.22 resolves to its ES module build through the module-sync condition, which has no default export, so under Node 24 that call throws. 5.1.9 is below the GHSA-g3hv-75wg-m249 range (7.0.0 to 11.0.0) and outside GHSA-3924-r96c-gp9w (11.0.6 to 11.0.9).",
+      "evidence": "docs/dependency-pin-review.md#23-december-2026-dependency-integration-review"
     },
     {
       "file": "tooling/package.json",

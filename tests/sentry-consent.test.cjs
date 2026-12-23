@@ -199,6 +199,7 @@ test('installed native SDK does not select replay or profiling for the app feedb
     const profiling = loadTypeScript(
         require.resolve('@sentry/react-native/dist/js/profiling/uiProfilingIntegration.js'), {
             'react-native': {Platform: {OS: 'android', Version: 36}},
+            '../tracing/span': {SPAN_THREAD_ID: 'thread.id'},
             '../utils/environment': {isHermesEnabled: () => true},
             '../wrapper': {NATIVE: new Proxy({}, {get: (_, name) => () => assert.fail(`Unexpected native profiling: ${name}`)})},
             './hermesProfileChunk': {HERMES_CHUNK_THREAD_ID: '0', createHermesProfileChunk: () => assert.fail('Unexpected Hermes profile chunk')},
