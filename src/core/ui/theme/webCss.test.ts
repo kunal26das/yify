@@ -110,10 +110,24 @@ test('desktop rules make frosted windows transparent and give the macOS top bar 
   assert.ok(css.includes(`@media (min-width:600px) and (max-width:839.98px){${mac} [data-nav="rail"]{padding-top:72px!important}}`));
   assert.ok(css.includes(`@media (max-width:599.98px){${mac} [data-top-app-bar]{padding-left:88px}}`));
   const selectors = topLevelSelectors(css);
-  assert.equal(selectors.length, 11);
+  assert.equal(selectors.length, 12);
   assert.deepEqual(selectors.filter((selector) => !selector.startsWith(':root[data-desktop="')), []);
   assert.equal(css.includes('linux'), false);
   assert.ok(webDocumentCss().endsWith(css));
+});
+
+test('an open dialog is never a macOS drag region, so the top bar under its scrim cannot swallow its clicks', () => {
+  const css = webDesktopCss();
+  const mac = ':root[data-desktop="darwin"]';
+  const dialog = `${mac} [aria-modal=true]{-webkit-app-region:no-drag;app-region:no-drag}`;
+  assert.ok(css.includes(dialog));
+  assert.equal(css.includes(':root[data-desktop="win32"] [aria-modal'), false);
+  assert.doesNotMatch(webDocumentCss(), /aria-modal="true"/);
+  const modules = join(ROOT, 'node_modules/react-native-web/dist/exports/Modal');
+  const content = readFileSync(join(modules, 'ModalContent.js'), 'utf8');
+  assert.match(content, /"aria-modal": true/);
+  assert.match(content, /position: 'fixed',\s*top: 0,\s*right: 0,\s*bottom: 0,\s*left: 0/);
+  assert.match(readFileSync(join(modules, 'ModalPortal.js'), 'utf8'), /document\.body\.appendChild\(element\)/);
 });
 
 test('theme-color follows the surface of each scheme and the module carries no colour literal of its own', () => {
