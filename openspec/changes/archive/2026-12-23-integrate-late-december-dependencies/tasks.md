@@ -20,8 +20,8 @@
 - [x] 3.1 Pass local gates: exact pins, typecheck, app and workspace tests, the update channel, the online Expo doctor, both web export checks, the locked EAS CLI tests and strict specs.
 - [x] 3.2 Build a debug-signed arm64-v8a release APK and AAB, check version, runtime, channel and signer in both, pass the native-library check on the APK and the bundletool split APKs, and cold-launch the APK and the split set on API 37 and API 25 emulators with their network blocked.
 - [x] 3.3 Serve the Hosting export with `expo serve`, pass the preview preflight with the shows routes sent through a same-origin proxy (the local server cannot reach the EZTV host from this network), and load Home, Movies and Shows in headless Edge at 1280 and 390 px with every outside host blocked.
-- [ ] 3.4 Pass the required checks and compile-only Android QA on the final PR head.
-- [ ] 3.5 Merge, confirm each proposal's pin on main and close #1146–#1152 as superseded.
+- [x] 3.4 Pass the required checks and compile-only Android QA on the final PR head: on `ddc43b9`, CI run 51262094602 passed every required check, and compile-only Android QA 51262094517 and the HSDP dependency check 51262094490 passed.
+- [x] 3.5 Merge, confirm each proposal's pin on main and close #1146–#1152 as superseded: #1166 merged as `f6247e3`, and main CI 51275866977, Pages deployment 51276444060 and Hosting deployment 51276444074 passed. Each proposal's pin is on main as proposed, or at the newer or held version this change records. Dependabot closed #1146–#1148 and #1150–#1152 after the merge, and #1149 was closed as superseded at 07:47 UTC. Both sites served the new bundles and rendered at 1280 and 390 px in a headless browser with outside hosts blocked, and `node scripts/check-web-preview.mjs https://yify.expo.app/` passes.
 
 ## 4. Remaining gates
 
