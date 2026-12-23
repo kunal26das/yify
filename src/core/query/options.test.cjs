@@ -127,8 +127,67 @@ test('catalog list queries send the v1 filters as their API parameters', async (
   await client.fetchQuery(genrePage);
   assert.deepEqual(calls.map((url) => `${url.pathname}${url.search}`), [
     '/api/v2/discover?genre=action&order=asc&page=1&quality=2160p&rating=7&sort=like_count',
+    '/api/v2/discover?genre=action&order=asc&page=2&quality=2160p&rating=7&sort=like_count',
     '/api/v2/search?order=desc&page=1&q=tt10838180&sort=date_added',
+    '/api/v2/search?order=desc&page=2&q=tt10838180&sort=date_added',
     '/api/v2/discover?genre=horror&order=desc&page=3&sort=download_count',
   ]);
   client.clear();
+});
+
+function movieItem(id) {
+  return {key: `movie:${id}`, type: 'movie', id, slug: `title-${id}`, title: `Title ${id}`, originalTitle: `Title ${id}`, year: 2001, releaseDate: null,
+    overview: '', posterPath: null, backdropPath: null, rating: null, voteCount: null, genres: [], originalLanguage: 'en'};
+}
+
+function listPage(url, ids, hasMore) {
+  const page = Number(url.searchParams.get('page'));
+  const q = url.searchParams.get('q');
+  return {v: 2, ...(q === null ? {} : {q}), page, totalPages: 5, totalResults: 240, hasMore, results: ids.map(movieItem)};
+}
+
+test('browse and search load two pages of 50 at once, as v1 did, and merge them into one batch', async () => {
+  const {options} = load();
+  const pages = {1: [[1, 2, 3], true], 2: [[3, 4], true], 3: [[5], true], 4: [[], false]};
+  const calls = serve((url) => listPage(url, ...pages[Number(url.searchParams.get('page'))]));
+  const discover = options.discoverQueryOptions(DEFAULT_FILTERS);
+  const first = new QueryClient();
+  const both = new QueryClient();
+  const searched = new QueryClient();
+  try {
+    const one = await first.fetchInfiniteQuery(discover);
+    assert.deepEqual(one.pages.map((batch) => batch.results.map((movie) => movie.id)), [[1, 2, 3, 4]]);
+    assert.deepEqual(one.pages.map(({v, page, totalPages, totalResults, hasMore}) => ({v, page, totalPages, totalResults, hasMore})), [{v: 2, page: 2, totalPages: 5, totalResults: 240, hasMore: true}]);
+    assert.equal(discover.getNextPageParam(one.pages[0]), 3);
+    assert.deepEqual(calls.splice(0).map((url) => url.searchParams.get('page')).sort(), ['1', '2']);
+    const two = await both.fetchInfiniteQuery({...discover, pages: 2});
+    assert.deepEqual(two.pageParams, [1, 3]);
+    assert.deepEqual(two.pages.map((batch) => batch.results.map((movie) => movie.id)), [[1, 2, 3, 4], [5]]);
+    assert.equal(two.pages[1].hasMore, false);
+    assert.equal(discover.getNextPageParam(two.pages[1]), undefined);
+    assert.deepEqual(calls.splice(0).map((url) => url.searchParams.get('page')).sort(), ['1', '2', '3', '4']);
+    const search = await searched.fetchInfiniteQuery(options.searchQueryOptions('Title', DEFAULT_FILTERS));
+    assert.deepEqual(search.pages.map(({q, page, results}) => ({q, page, ids: results.map((movie) => movie.id)})), [{q: 'title', page: 2, ids: [1, 2, 3, 4]}]);
+    assert.deepEqual(calls.map((url) => `${url.pathname}?page=${url.searchParams.get('page')}`).sort(), ['/api/v2/search?page=1', '/api/v2/search?page=2']);
+  } finally {
+    for (const client of [first, both, searched]) client.clear();
+  }
+});
+
+test('a batch fails when either of its pages fails, as v1 did', async () => {
+  const {options} = load();
+  const calls = [];
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    calls.push(url.searchParams.get('page'));
+    if (url.searchParams.get('page') === '2') return Response.json({error: {code: 'upstream_unavailable', message: 'Unavailable.'}}, {status: 502});
+    return Response.json(listPage(url, [1, 2], true));
+  };
+  const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
+  try {
+    await assert.rejects(client.fetchInfiniteQuery(options.discoverQueryOptions(DEFAULT_FILTERS)), (error) => error.status === 502);
+    assert.deepEqual(calls.sort(), ['1', '2']);
+  } finally {
+    client.clear();
+  }
 });

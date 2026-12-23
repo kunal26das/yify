@@ -16,7 +16,8 @@ import {
   loadAvailability,
   normalizeSearchQuery,
 } from '@/core/api/endpoints';
-import type {CatalogFilters, CatalogHomeResponse, CatalogListResponse, CatalogSearchResponse, ShowsResponse} from '@/core/domain/catalog';
+import type {CatalogFilters, CatalogHomeResponse, CatalogListResponse, CatalogPage, CatalogSearchResponse, MovieSummary, ShowsResponse} from '@/core/domain/catalog';
+import {catalogBatchPages, mergeCatalogBatch} from '@/core/domain/catalog';
 import type {TitleKey} from '@/core/domain/keys';
 import type {Region, RegionCode} from '@/core/domain/providers';
 import {HYDRATES} from '@/core/platform/hydration';
@@ -122,10 +123,15 @@ export function homeQueryOptions() {
   });
 }
 
+async function fetchBatch<P extends CatalogPage<MovieSummary>>(firstPage: number, fetchPage: (page: number) => Promise<P>): Promise<P> {
+  const [first, ...rest] = await Promise.all(catalogBatchPages(firstPage).map(fetchPage));
+  return {...first, ...mergeCatalogBatch([first, ...rest])};
+}
+
 export function discoverQueryOptions(filters: CatalogFilters) {
   return infiniteQueryOptions({
     queryKey: queryKeys.discover(filters),
-    queryFn: ({pageParam, signal}) => fetchCatalogList(filters, pageParam, signal),
+    queryFn: ({pageParam, signal}) => fetchBatch(pageParam, (page) => fetchCatalogList(filters, page, signal)),
     initialPageParam: 1,
     getNextPageParam: (last: CatalogListResponse) => (last.hasMore ? last.page + 1 : undefined),
     placeholderData: keepPreviousData,
@@ -145,7 +151,7 @@ export function searchQueryOptions(q: string, filters: CatalogFilters) {
   const query = normalizeSearchQuery(q);
   return infiniteQueryOptions({
     queryKey: queryKeys.search(query, filters),
-    queryFn: ({pageParam, signal}) => fetchSearch(query, filters, pageParam, signal),
+    queryFn: ({pageParam, signal}) => fetchBatch(pageParam, (page) => fetchSearch(query, filters, page, signal)),
     initialPageParam: 1,
     getNextPageParam: (last: CatalogSearchResponse) => (last.hasMore ? last.page + 1 : undefined),
     placeholderData: keepPreviousData,

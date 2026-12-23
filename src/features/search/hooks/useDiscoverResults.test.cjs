@@ -13,6 +13,7 @@ const WINDOW = {useWindowDimensions: () => ({width: 1280, height: 900, scale: 1,
 const SERVER_LINE = 'loading · 0';
 const FILTERED = {genre: 'action', quality: '2160p', rating: '7', sort: 'like_count', order: 'asc'};
 const DISCOVER = LISTS['page=1&limit=50&sort_by=like_count&order_by=desc'];
+const DISCOVER_END = {...DISCOVER, page: 2, hasMore: false, results: []};
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
@@ -58,7 +59,7 @@ function count(html, line) {
   return html.split(line).length - 1;
 }
 
-test('web: a document load of a filtered Browse URL hydrates every reader and requests one catalog list with the v1 filters', async () => {
+test('web: a document load of a filtered Browse URL hydrates every reader and requests one v1 batch of two catalog pages with the v1 filters', async () => {
   const requests = deferredFetch();
   const clients = [];
   let view = null;
@@ -77,9 +78,13 @@ test('web: a document load of a filtered Browse URL hydrates every reader and re
     assert.deepEqual(view.errors, []);
     assert.deepEqual(view.warnings, []);
     assert.equal(count(view.html(), SERVER_LINE), 3);
-    assert.deepEqual(requests.map(({url}) => `${url.pathname}${url.search}`), ['/api/v2/discover?genre=action&order=asc&page=1&quality=2160p&rating=7&sort=like_count']);
+    assert.deepEqual(requests.map(({url}) => `${url.pathname}${url.search}`), [
+      '/api/v2/discover?genre=action&order=asc&page=1&quality=2160p&rating=7&sort=like_count',
+      '/api/v2/discover?genre=action&order=asc&page=2&quality=2160p&rating=7&sort=like_count',
+    ]);
     await view.act(async () => {
       requests[0].resolve(DISCOVER);
+      requests[1].resolve(DISCOVER_END);
       for (let turn = 0; turn < 10; turn += 1) await new Promise((resolve) => setTimeout(resolve, 0));
     });
     assert.equal(count(view.html(), `ready · ${DISCOVER.results.length}`), 3);
