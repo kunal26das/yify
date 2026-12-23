@@ -655,9 +655,9 @@ The fix stage's stage T. Nothing users see changes.
 
 - K4 found the subscriber authorizer holding a `Date.now` captured when its module loaded. Every other `Date.now` passed as a value now reads the clock when it is called: the API health tracker, the consent, preferences, welcome and detected-region stores, the consent prompt's visible-time watcher, the ad session and ad runtime, the Plus runtime, the purchases adapter, the catalog admission limiter, the Nyaa transport and the availability check. Behaviour doesn't change. Each settings store has a test that builds it without a clock and moves the wall clock afterwards; those tests fail without the change.
 - Architecture test 11 fails on a `Date.now` that isn't called where it is written and on a top-level declaration that reads the clock.
-- Two clock reads remain that a test clock set later can't reach, and neither changes behaviour:
-  - the catalog admission limiter stamps its token buckets when the catalog route modules load; the buckets start full and refill by elapsed time, which never goes negative;
-  - the API client times each request for telemetry with `Date.now()` and uses only the difference.
+- Two clock reads stay as they are, and neither changes behaviour:
+  - the catalog admission limiter reads the clock once while the catalog route modules load, to stamp its token buckets; the buckets start full and refill by elapsed time, which never goes negative;
+  - the API client reads the wall clock, not an injected clock, to time each request for telemetry, and uses only the difference.
 
 ### T: the availability check's clock
 
