@@ -123,9 +123,10 @@ export function HomeScreen() {
     return <WatchlistSection title={block.title} seeAll={block.seeAll} entries={watchlist} watched={watched} mounted={blockMounted} onOpen={open}/>;
   };
 
+  const pageError = home.page === 'error';
   let body: ReactNode;
-  if (home.page === 'error') {
-    body = <ErrorState size="page" title={HOME_COPY.errorTitle} body={HOME_COPY.errorBody} onRetry={home.retry}/>;
+  if (pageError) {
+    body = <ErrorState size="page" title={HOME_COPY.errorTitle} body={HOME_COPY.errorBody} headingLevel={1} onRetry={home.retry}/>;
   } else if (home.page === 'offline') {
     body = <EmptyState icon="cloud_off" title={HOME_COPY.offlineTitle} body={HOME_COPY.offlineBody} primary={{label: HOME_COPY.openLibrary, href: LIBRARY_HREF}}/>;
   } else {
@@ -137,7 +138,12 @@ export function HomeScreen() {
   }
 
   return (
-    <ScreenScaffold title={HOME_COPY.screenTitle} documentTitle={HOME_TITLE} topBar={<TopAppBar variant="small" wordmark scrollY={scrollY} actions={anime === null ? [] : [anime]}/>}>
+    <ScreenScaffold
+      title={HOME_COPY.screenTitle}
+      documentTitle={HOME_TITLE}
+      heading={pageError ? 'screen' : 'scaffold'}
+      topBar={<TopAppBar variant="small" wordmark heading={!pageError} scrollY={scrollY} actions={anime === null ? [] : [anime]}/>}
+    >
       <ScrollView ref={scrollRef} onScroll={onScroll} onLayout={onLayout} scrollEventThrottle={SCROLL_THROTTLE_MS}>
         <View onLayout={onLeadLayout}>
           <HomeNotice notice={home.notice} onRetry={home.retry}/>

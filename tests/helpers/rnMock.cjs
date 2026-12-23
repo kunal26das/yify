@@ -44,12 +44,23 @@ function createRnMock() {
     const appState = createSubscribable('active');
     const appStateListeners = new Map();
 
+    const listPart = (component) => {
+        if (component === null || component === undefined) return null;
+        return React.isValidElement(component) ? component : React.createElement(component);
+    };
+
     const FlatList = React.forwardRef(function FlatList(props, ref) {
-        const {data = [], renderItem, keyExtractor} = props;
+        const {data = [], renderItem, keyExtractor, ListHeaderComponent, ListEmptyComponent, ListFooterComponent} = props;
         const items = renderItem ? data.map((item, index) => React.createElement(React.Fragment, {
             key: keyExtractor ? keyExtractor(item, index) : String(item?.key ?? index),
         }, renderItem({item, index, separators: {}}))) : null;
-        return React.createElement('FlatList', {...props, ref}, items);
+        return React.createElement(
+            'FlatList',
+            {...props, ref},
+            listPart(ListHeaderComponent),
+            data.length === 0 ? listPart(ListEmptyComponent) : items,
+            listPart(ListFooterComponent),
+        );
     });
 
     const AccessibilityInfo = {

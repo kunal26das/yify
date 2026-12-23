@@ -20,6 +20,7 @@ const FROSTED_DESKTOPS = [MAC_DESKTOP, ':root[data-desktop="win32"]'];
 const MAC_CONTROLS_INSET = 88;
 const MAC_TITLE_BAR_HEIGHT = 48;
 const FULLSCREEN_SHEET_HEADER = '[data-sheet-header="fullscreen"]';
+const MEDIA_SCOPE = '[data-media-scope]';
 const TOP_BARS = `:is([data-nav="header"],[data-top-app-bar],${FULLSCREEN_SHEET_HEADER})`;
 const INTERACTIVE = ':is([data-focusable],[data-text-input],a,button,input,textarea,select,[role="button"],[role="link"],[role="searchbox"])';
 const OPEN_DIALOG = '[aria-modal=true]';
@@ -80,12 +81,19 @@ function accentRules(accent: AccentName): string {
   ].join('');
 }
 
+function mediaAccentRule(accent: AccentName): string {
+  if (accent === 'default') return '';
+  return rule(`[data-accent="${accent}"] ${MEDIA_SCOPE}`, declarations(tokens.accents[accent].dark));
+}
+
 export function webThemeCss(): string {
   return [
     rule(':root', schemeBody('dark')),
     rule('[data-theme="light"]', schemeBody('light')),
     media(LIGHT, rule('[data-theme="system"]', schemeBody('light'))),
     ...ACCENT_NAMES.map(accentRules),
+    rule(MEDIA_SCOPE, schemeBody('dark')),
+    ...ACCENT_NAMES.map(mediaAccentRule),
     rule('html,body', 'background-color:var(--c-surface);color:var(--c-onSurface)'),
   ].join('');
 }
@@ -102,7 +110,7 @@ export function webChromeCss(): string {
     scopedRule('[data-nav="bar"]', `left:0;right:0;bottom:0;height:${barHeight}`),
     media(`(max-width:${COMPACT_MAX}px)`, `${scopedRule('[data-nav="header"],[data-nav="rail"]', 'display:none')}${scopedRule('[data-screen]', `padding-bottom:${barHeight}`)}`),
     media(`(min-width:600px) and (max-width:${MEDIUM_MAX}px)`, `${scopedRule('[data-nav="header"],[data-nav="bar"]', 'display:none')}${scopedRule('[data-screen]', `padding-left:${rail}px`)}`),
-    media('(min-width:840px)', `${scopedRule('[data-nav="rail"],[data-nav="bar"]', 'display:none')}${scopedRule('[data-top-app-bar]', 'display:none')}${scopedRule('[data-page-title]', 'display:flex')}`),
+    media('(min-width:840px)', `${scopedRule('[data-nav="rail"],[data-nav="bar"]', 'display:none')}${scopedRule('[data-top-app-bar],[data-narrow-title]', 'display:none')}${scopedRule('[data-page-title]', 'display:flex')}`),
     rule('html', 'scroll-padding-bottom:var(--overlay-height,0px)'),
     media(`(max-width:${COMPACT_MAX}px)`, rule('html', `scroll-padding-bottom:calc(${barInset} + var(--overlay-height,0px))`)),
   ].join('');

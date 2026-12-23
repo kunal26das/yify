@@ -56,13 +56,8 @@ function libraryUi(options = {}) {
     },
   };
   const snackbar = kit.load('src/core/ui/components/SnackbarHost.tsx');
-  const FlatList = React.forwardRef(function FlatList(props, ref) {
-    const {data = [], renderItem, keyExtractor, ListHeaderComponent, ListEmptyComponent, ListFooterComponent} = props;
-    const items = data.map((item, index) => React.createElement(React.Fragment, {key: keyExtractor ? keyExtractor(item, index) : String(index)}, renderItem({item, index, separators: {}})));
-    return React.createElement('FlatList', {...props, ref}, ListHeaderComponent ?? null, items.length > 0 ? items : ListEmptyComponent ?? null, ListFooterComponent ?? null);
-  });
   const mocks = {
-    'react-native': {...kit.rn, FlatList},
+    'react-native': kit.rn,
     '@/core/storage/kv': {kv},
     'expo-sqlite/kv-store': kv.module,
     './clock': clocks,
@@ -84,7 +79,7 @@ function libraryUi(options = {}) {
     '@/core/api/summaryCache': {getSummary: () => null},
     '@/core/platform/share': {shareLink},
     '@/features/title/public/useOpenMedia': {useOpenMedia: () => openMedia},
-    '@/features/settings/public/region': {useEffectiveRegion: () => 'US'},
+    '@/features/settings/public/region': {useEffectiveRegion: () => 'US', useResolvedRegion: () => 'US'},
     '@/features/settings/public/streaming': {useMyServices: () => options.services ?? []},
     '@/features/settings/public/preferences': {
       usePreferences: (select) => select(React.useSyncExternalStore(preferences.subscribe, preferences.get, preferences.get)),

@@ -120,7 +120,7 @@ function setup(options = {}) {
     '@/features/library/public/DiarySheet': {DiarySheet: stub('DiarySheet', sheets.diary)},
     '@/features/library/public/AddToListSheet': {AddToListSheet: stub('AddToListSheet', sheets.list)},
     '@/features/player/public/TrailerFrame': {TrailerFrame: stub('TrailerFrame', sheets.trailer)},
-    '@/features/settings/public/region': {useEffectiveRegion: () => 'IN'},
+    '@/features/settings/public/region': {useEffectiveRegion: () => 'IN', useResolvedRegion: () => 'IN'},
     '@/features/settings/public/streaming': {useMyServices: () => options.services ?? [], useRegions: () => ({regions: [{code: 'IN', name: 'India'}], status: 'ready', retry: () => undefined})},
     '@/features/settings/public/CountryPickerSheet': {CountryPickerSheet: stub('CountryPickerSheet', sheets.countries)},
     '@/features/settings/public/ServicesPickerSheet': {ServicesPickerSheet: stub('ServicesPickerSheet', sheets.services)},
@@ -217,14 +217,20 @@ test('the first signed-out watchlist add shows the sign-in hint once; the next a
   assert.deepEqual(calls.track.calls[0][0].params, {content_type: 'movie', content_id: 'movie:38698', surface: 'other'});
 });
 
-test('a signed-in add never shows the hint, and a full watchlist says so', () => {
+test('a signed-in add never shows the hint, and a full watchlist or diary leaves the one limit message to the library', () => {
   const signedIn = setup({account: {uid: 'u1'}, view: viewOf(MOVIE)});
   press(byLabel(render(signedIn.element()).root, 'Watchlist'));
   assert.deepEqual(snackbars(signedIn.calls), [{message: 'Added to Watchlist', duration: 'short'}]);
   const full = setup({toggle: 'full', view: viewOf(MOVIE)});
   press(byLabel(render(full.element()).root, 'Watchlist'));
-  assert.equal(snackbars(full.calls)[0].message, 'Your watchlist is full (2,000 titles). Remove some titles to add more.');
+  assert.equal(full.calls.toggleWatchlist.calls.length, 1);
+  assert.deepEqual(snackbars(full.calls), []);
   assert.equal(full.calls.track.calls.length, 0);
+  const diaryFull = setup({logResult: 'full', view: viewOf(MOVIE)});
+  press(byLabel(render(diaryFull.element()).root, 'Mark watched'));
+  assert.equal(diaryFull.calls.logWatch.calls.length, 1);
+  assert.deepEqual(snackbars(diaryFull.calls), []);
+  assert.equal(diaryFull.calls.track.calls.length, 0);
 });
 
 test('removing from the watchlist offers Undo that restores the same entry', () => {

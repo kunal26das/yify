@@ -174,16 +174,15 @@ test('a first page that fails says Shows couldn’t load with v1 copy, Try again
 test('an empty feed says No series listed yet, and a later page that fails offers Try again in place', async () => {
   const empty = setup({pages: {1: page(1, [], false)}});
   await settle();
-  assert.ok(texts(render(grid(empty.view).props.ListEmptyComponent).root).includes('No series listed yet'));
-  assert.ok(texts(render(grid(empty.view).props.ListEmptyComponent).root).includes('The catalog returned no series. Check again for new listings.'));
+  assert.ok(texts(empty.view.root).includes('No series listed yet'));
+  assert.ok(texts(empty.view.root).includes('The catalog returned no series. Check again for new listings.'));
   const later = setup({pages: {1: page(1, SHOWS.slice(0, 2)), 2: page(2, SHOWS.slice(2, 3), false)}, failPages: [2]});
   await settle();
   act(() => grid(later.view).props.onEndReached());
   await settle();
-  const footer = render(grid(later.view).props.ListFooterComponent);
-  assert.equal(findByProp(footer.root, 'role', 'alert').length, 1);
+  assert.equal(findByProp(later.view.root, 'role', 'alert').length, 1);
   later.failPages.splice(0);
-  press(hosts(footer.root, 'Pressable').find((node) => texts(node).includes('Try again')));
+  press(hosts(later.view.root, 'Pressable').find((node) => texts(node).includes('Try again')));
   await settle();
   assert.equal(grid(later.view).props.data.length, 3);
 });

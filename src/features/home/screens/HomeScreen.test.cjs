@@ -317,10 +317,24 @@ test('error with no snapshot: a failed first load shows the page error, and Try 
   assert.ok(shown.includes('Check your connection and try again.'));
   assert.equal(findByProp(view.root, 'role', 'alert').length, 1);
   assert.equal(shown.includes('Loading Featured titles'), false);
-  assert.deepEqual(headings(view), [appName]);
+  assert.deepEqual(headings(view), ["Couldn't load Home"]);
+  assert.ok(shown.includes(appName));
   press(button(view, 'Try again'));
   await until(() => calls.length === 2);
   assert.deepEqual(calls, ['/api/v2/home', '/api/v2/home']);
+});
+
+test('the page error is the one level-1 heading on web too, inside the alert, in place of the page title and the wordmark heading', async () => {
+  const {appName, HomeScreen} = loadHome({web: true});
+  serve(() => json({error: {code: 'upstream', message: 'Upstream failed'}}, 503));
+  const view = mount(HomeScreen);
+  await until(() => texts(view.root).includes("Couldn't load Home"));
+  const levelOne = hosts(view.root, 'Text').filter((node) => node.props.role === 'heading' && node.props['aria-level'] === 1);
+  assert.deepEqual(levelOne.map((node) => node.props.children), ["Couldn't load Home"]);
+  const [alert] = findByProp(view.root, 'role', 'alert');
+  assert.equal(hosts(alert, 'Text')[0], levelOne[0]);
+  assert.ok(texts(view.root).includes(appName));
+  assert.equal(texts(view.root).includes('Home'), false);
 });
 
 test('offline with no snapshot: Home points to the library instead of loading forever', async () => {

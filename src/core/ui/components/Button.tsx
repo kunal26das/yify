@@ -80,7 +80,7 @@ export function Button({
       href={href}
       disabled={disabled || loading}
       aria-label={accessibilityLabel}
-      aria-busy={loading || undefined}
+      aria-busy={loading}
       focusable={focusable}
       testID={testID}
       contentColor={colors.content}

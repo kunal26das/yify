@@ -33,6 +33,7 @@ export interface TopAppBarProps {
   variant: 'small' | 'overlay' | 'search';
   title?: string;
   wordmark?: boolean;
+  heading?: boolean;
   back?: boolean;
   actions?: readonly TopAppBarAction[];
   overflow?: readonly TopAppBarOverflowAction[];
@@ -60,7 +61,7 @@ function useScrolled(scrollY: SharedValue<number> | undefined, threshold: number
   return past;
 }
 
-export function TopAppBar({variant, title, wordmark = false, back = false, actions = [], overflow = [], search, scrollY, revealAfter = 0}: TopAppBarProps) {
+export function TopAppBar({variant, title, wordmark = false, heading = true, back = false, actions = [], overflow = [], search, scrollY, revealAfter = 0}: TopAppBarProps) {
   const theme = useTheme();
   const router = useRouter();
   const canGoBack = useCanGoBack();
@@ -84,19 +85,24 @@ export function TopAppBar({variant, title, wordmark = false, back = false, actio
   const visibleActions = actions.slice(0, MAX_ACTIONS);
   const label = wordmark ? APP_NAME : title;
 
-  let middle: ReactNode = null;
+  let middle: ReactNode = <View style={styles.grow}/>;
   if (variant === 'search') {
     middle = <View style={styles.grow}>{search}</View>;
   } else if (overlay) {
-    middle = solid && title ? (
-      <View style={styles.grow} aria-hidden>
-        <Text variant="titleLarge" numberOfLines={1}>{title}</Text>
-      </View>
-    ) : <View style={styles.grow}/>;
+    if (solid && title) {
+      middle = (
+        <View style={styles.grow} aria-hidden>
+          <Text variant="titleLarge" numberOfLines={1}>{title}</Text>
+        </View>
+      );
+    }
   } else if (label) {
+    const labelVariant = wordmark ? 'headlineSmall' : 'titleLarge';
     middle = (
       <View style={styles.grow}>
-        <Heading level={1} variant={wordmark ? 'headlineSmall' : 'titleLarge'} numberOfLines={2} aria-label={label}>{label}</Heading>
+        {heading
+          ? <Heading level={1} variant={labelVariant} numberOfLines={2} aria-label={label}>{label}</Heading>
+          : <Text variant={labelVariant} numberOfLines={2}>{label}</Text>}
       </View>
     );
   }

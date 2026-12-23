@@ -73,6 +73,22 @@ test('the react-native mock keeps props on host components and records spy calls
     assert.equal(rn.AppState.currentState, 'active');
 });
 
+test('the FlatList mock renders its header, its empty state when there is no data, and its footer', () => {
+    const rn = createRnMock();
+    const Header = () => React.createElement(rn.Text, null, 'Header');
+    const list = (data) => React.createElement(rn.FlatList, {
+        data,
+        keyExtractor: (item) => item.id,
+        renderItem: ({item}) => React.createElement(rn.Text, null, item.id),
+        ListHeaderComponent: Header,
+        ListEmptyComponent: React.createElement(rn.Text, null, 'Empty'),
+        ListFooterComponent: React.createElement(rn.Text, null, 'Footer'),
+    });
+    const textsOf = (view) => view.root.findAll((node) => node.type === 'Text').map((node) => node.props.children);
+    assert.deepEqual(textsOf(render(list([{id: 'a'}, {id: 'b'}]))), ['Header', 'a', 'b', 'Footer']);
+    assert.deepEqual(textsOf(render(list([]))), ['Header', 'Empty', 'Footer']);
+});
+
 test('transpileTs keeps type-only imports out of the CommonJS output', () => {
     const code = transpileTs("import type {A} from './a';\nimport b from './b';\nexport const value: A = b;\n", 'probe.ts');
     assert.match(code, /require\("\.\/b"\)/);

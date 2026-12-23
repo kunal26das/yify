@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const {test} = require('node:test');
-const {React, act, createKit, hosts, press, render, spy, texts} = require('../testing/kit.cjs');
+const {React, act, createKit, hosts, press, render, spy, texts, touchableStyle} = require('../testing/kit.cjs');
 const {createReanimatedWebMock} = require('../testing/reanimatedWeb.cjs');
 const {assertHydrates} = require('../../../../tests/helpers/hydration.cjs');
 
@@ -59,11 +59,31 @@ test('the header names its presentation, so desktop rules can clear the window c
   kit.rn.setWindowDimensions({width: 1280, height: 800});
   const headerOf = (view) => hosts(view.root, 'View').find((node) => node.props.dataSet?.sheetHeader !== undefined);
   const fullscreen = headerOf(render(sheet(kit, {open: true, presentation: 'fullscreen'})));
-  assert.deepEqual(fullscreen.props.dataSet, {sheetHeader: 'fullscreen'});
+  assert.deepEqual(fullscreen.props.dataSet, {sheetHeader: 'fullscreen', mediaScope: ''});
   assert.ok(hosts(fullscreen, 'Pressable').some((node) => node.props['aria-label'] === 'Close'));
   assert.deepEqual(headerOf(render(sheet(kit, {open: true}))).props.dataSet, {sheetHeader: 'dialog'});
   kit.rn.setWindowDimensions({width: 390, height: 844});
   assert.deepEqual(headerOf(render(sheet(kit, {open: true}))).props.dataSet, {sheetHeader: 'sheet'});
+});
+
+test('in the light theme a fullscreen sheet keeps a light focus ring on its black header, and other sheets keep the theme ring', () => {
+  const kit = createKit();
+  const themeModule = kit.load('src/core/ui/theme/useTheme.ts');
+  const {Sheet} = kit.load('src/core/ui/components/Sheet.tsx', {'../theme/useTheme': themeModule, './useTheme': themeModule});
+  const {ThemeContext, createTheme} = themeModule;
+  const ringOf = (presentation) => {
+    const view = render(React.createElement(
+      ThemeContext.Provider,
+      {value: createTheme('light', 'accent1')},
+      React.createElement(Sheet, {open: true, onClose: spy(), title: '1 of 3', presentation}, React.createElement('Text', null, 'Body')),
+    ));
+    const close = () => hosts(view.root, 'Pressable').find((node) => node.props['aria-label'] === 'Close');
+    act(() => close().props.onFocus({}));
+    return touchableStyle(close()).outlineColor;
+  };
+  assert.equal(ringOf('fullscreen'), '#EEF1F6');
+  assert.equal(ringOf('dialog'), '#0F131A');
+  assert.equal(ringOf('sheet'), '#0F131A');
 });
 
 test('on web the modal is labelled by the title', () => {

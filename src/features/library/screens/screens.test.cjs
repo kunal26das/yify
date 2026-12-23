@@ -300,6 +300,24 @@ test('the insights teaser keeps the title count real and locks the rest, and an 
   assert.ok(textsOf(emptyView.root).includes('No watches logged in 1999'));
 });
 
+test('with more than three diary years the insights year chip stays at the start of its row', () => {
+  const kv = memoryKv();
+  seed(kv, KEYS.diary, diaryState([
+    diaryEntry('d_1', 'movie:603', 'The Matrix', '2026-03-12'),
+    diaryEntry('d_2', 'movie:604', 'The Matrix Reloaded', '2025-03-12'),
+    diaryEntry('d_3', 'movie:605', 'The Matrix Revolutions', '2024-03-12'),
+    diaryEntry('d_4', 'movie:624860', 'The Matrix Resurrections', '2023-03-12'),
+  ]));
+  const env = libraryUi({kv, plus: 'plus', pathname: '/library/watched', params: {view: 'insights', year: '2026'}});
+  const view = env.mount(React.createElement(env.lib.DiaryScreen));
+  const [chip] = pressablesNamed(view.root, 'Year: 2026');
+  assert.ok(chip);
+  const flat = (node) => Object.assign({}, ...[node.props.style].flat(Infinity).filter(Boolean));
+  let holder = chip.parent;
+  while (holder !== null && (holder.type !== 'View' || flat(holder).overflow === 'hidden')) holder = holder.parent;
+  assert.equal(flat(holder).alignItems, 'flex-start');
+});
+
 test('recent groups by day, removes with an undo, and shows the paused banner', () => {
   const kv = memoryKv();
   const now = Date.now();

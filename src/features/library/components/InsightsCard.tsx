@@ -27,6 +27,7 @@ export function InsightsCard({access, onOpenInsights}: InsightsCardProps) {
   const plus = usePlus();
   const year = new Date().getFullYear();
   const {insights} = useDiaryInsights('year', {year, facts: access === 'full'});
+  if (insights === null) return null;
   return (
     <View style={[styles.card, {gap: theme.space.md, padding: theme.space.lg, borderRadius: theme.shape.large, backgroundColor: theme.colors.surfaceContainerLow}]}>
       {access === 'full' ? (

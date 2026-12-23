@@ -23,7 +23,7 @@ export function RootErrorBoundary(props: ErrorBoundaryProps): JSX.Element {
   };
   return (
     <View style={[styles.root, {backgroundColor: theme.colors.surface}]}>
-      <ErrorState title={ROOT_ERROR_COPY.title} body={ROOT_ERROR_COPY.body} onRetry={tryAgain}/>
+      <ErrorState title={ROOT_ERROR_COPY.title} body={ROOT_ERROR_COPY.body} headingLevel={1} onRetry={tryAgain}/>
     </View>
   );
 }

@@ -13,7 +13,6 @@ export const HOME_COPY = {
   playLabel: 'Play featured titles',
   addedToWatchlist: 'Added to Watchlist',
   removedFromWatchlist: 'Removed from Watchlist',
-  watchlistFull: 'Your watchlist is full (2,000 titles). Remove some titles to add more.',
   errorTitle: "Couldn't load Home",
   errorBody: 'Check your connection and try again.',
   offlineTitle: "You're offline",

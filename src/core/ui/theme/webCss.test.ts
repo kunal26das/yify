@@ -4,7 +4,8 @@ import {join} from 'node:path';
 import {test} from 'node:test';
 import brand from '../../../../config/brand.json';
 import fontSubsets from './fontSubsets.json';
-import {tokens} from './tokens';
+import type {AccentName} from './tokens';
+import {ACCENT_NAMES, resolveColors, tokens} from './tokens';
 import {WEB_FONT_PRELOADS, themeColorFor, webChromeCss, webDesktopCss, webDocumentCss, webFontFaceCss, webInteractionCss, webThemeCss} from './webCss';
 
 const ROOT = join(import.meta.dirname, '..', '..', '..', '..');
@@ -33,6 +34,119 @@ test('the dark palette is the :root default and light, system and accent blocks 
   assert.equal(declarations(css, '[data-theme="light"][data-accent="accent3"]')['--c-primaryContainer'], '#0F131A');
   assert.equal(css.includes('[data-accent="default"]'), false);
   assert.ok(css.indexOf(':root[data-accent="accent1"]') > css.indexOf('[data-theme="light"]{'));
+});
+
+interface CssRule {
+  selector: string;
+  body: Record<string, string>;
+}
+
+interface Element {
+  tag: string;
+  attributes: Record<string, string>;
+  parent: Element | null;
+}
+
+function plainRules(css: string): CssRule[] {
+  const rules: CssRule[] = [];
+  let index = 0;
+  while (index < css.length) {
+    const open = css.indexOf('{', index);
+    if (open === -1) break;
+    const selector = css.slice(index, open);
+    if (selector.startsWith('@')) {
+      let depth = 1;
+      let cursor = open + 1;
+      while (depth > 0) {
+        if (css[cursor] === '{') depth += 1;
+        if (css[cursor] === '}') depth -= 1;
+        cursor += 1;
+      }
+      index = cursor;
+      continue;
+    }
+    const close = css.indexOf('}', open);
+    const body = Object.fromEntries(css.slice(open + 1, close).split(';').map((part) => part.split(':')).map(([key, ...value]) => [key, value.join(':')]));
+    for (const each of selector.split(',')) rules.push({selector: each, body});
+    index = close + 1;
+  }
+  return rules;
+}
+
+function compoundParts(compound: string): string[] | null {
+  const parts = compound.match(/:root|\[[^\]]+\]|[a-z]+/g) ?? [];
+  return parts.join('') === compound ? parts : null;
+}
+
+function matchesCompound(compound: string, element: Element): boolean {
+  const parts = compoundParts(compound);
+  if (parts === null) return false;
+  return parts.every((part) => {
+    if (part === ':root') return element.parent === null;
+    if (!part.startsWith('[')) return element.tag === part;
+    const [, name, value] = /^\[([\w-]+)(?:="([^"]*)")?\]$/.exec(part) ?? [];
+    return value === undefined ? Object.hasOwn(element.attributes, name) : element.attributes[name] === value;
+  });
+}
+
+function matches(selector: string, element: Element): boolean {
+  const compounds = selector.split(' ');
+  if (!matchesCompound(compounds.at(-1) ?? '', element)) return false;
+  let ancestor = element.parent;
+  for (const compound of compounds.slice(0, -1).reverse()) {
+    while (ancestor !== null && !matchesCompound(compound, ancestor)) ancestor = ancestor.parent;
+    if (ancestor === null) return false;
+    ancestor = ancestor.parent;
+  }
+  return true;
+}
+
+function specificity(selector: string): number {
+  const parts = selector.split(' ').flatMap((compound) => compoundParts(compound) ?? []);
+  return parts.filter((part) => part === ':root' || part.startsWith('[')).length * 100 + parts.filter((part) => /^[a-z]/.test(part)).length;
+}
+
+function computed(rules: readonly CssRule[], element: Element, property: string): string | undefined {
+  const winner = rules
+    .map((rule, order) => ({rule, order}))
+    .filter(({rule}) => property in rule.body && matches(rule.selector, element))
+    .sort((a, b) => specificity(a.rule.selector) - specificity(b.rule.selector) || a.order - b.order)
+    .at(-1);
+  if (winner) return winner.rule.body[property];
+  return element.parent === null ? undefined : computed(rules, element.parent, property);
+}
+
+function luminance(hex: string): number {
+  const [red, green, blue] = [1, 3, 5]
+    .map((start) => Number.parseInt(hex.slice(start, start + 2), 16) / 255)
+    .map((channel) => (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+function contrast(first: string, second: string): number {
+  const [light, dark] = [luminance(first), luminance(second)].sort((a, b) => b - a);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+test('a media scope takes the dark roles of the accent, so its focus ring reaches 3:1 on media in the light theme too', () => {
+  const rules = plainRules(webThemeCss());
+  const media = tokens.colors.dark.surfaceContainerLowest;
+  for (const accent of ACCENT_NAMES) {
+    for (const theme of ['light', 'dark'] as const) {
+      const html: Element = {tag: 'html', attributes: {'data-theme': theme, 'data-accent': accent}, parent: null};
+      const body: Element = {tag: 'body', attributes: {}, parent: html};
+      const scope: Element = {tag: 'div', attributes: {'data-media-scope': ''}, parent: body};
+      const inside: Element = {tag: 'div', attributes: {'data-focusable': ''}, parent: scope};
+      const outside: Element = {tag: 'div', attributes: {'data-focusable': ''}, parent: body};
+      const label = `${theme} ${accent}`;
+      const dark = resolveColors('dark', accent as AccentName);
+      for (const [role, value] of Object.entries(dark)) assert.equal(computed(rules, inside, `--c-${role}`), value, `${label} ${role}`);
+      assert.equal(computed(rules, inside, 'color-scheme'), 'dark', label);
+      assert.equal(computed(rules, outside, '--c-focusRing'), resolveColors(theme, accent as AccentName).focusRing, label);
+      const ring = computed(rules, inside, '--c-focusRing') ?? '';
+      assert.ok(contrast(ring, media) >= 3, `${label}: ${ring} on ${media} is ${contrast(ring, media).toFixed(2)}:1`);
+    }
+  }
 });
 
 test('every Archivo face declares latin, latin-ext and vietnamese subsets that exist in public/fonts', () => {
@@ -64,7 +178,8 @@ test('the chrome rules show exactly one navigation variant per window class', ()
   const css = webChromeCss();
   assert.match(css, /@media \(max-width:599\.98px\)\{:root \[data-nav="header"\],:root \[data-nav="rail"\]\{display:none\}/);
   assert.match(css, /@media \(min-width:600px\) and \(max-width:839\.98px\)\{:root \[data-nav="header"\],:root \[data-nav="bar"\]\{display:none\}:root \[data-screen\]\{padding-left:80px\}\}/);
-  assert.match(css, /@media \(min-width:840px\)\{:root \[data-nav="rail"\],:root \[data-nav="bar"\]\{display:none\}:root \[data-top-app-bar\]\{display:none\}:root \[data-page-title\]\{display:flex\}\}/);
+  assert.match(css, /@media \(min-width:840px\)\{:root \[data-nav="rail"\],:root \[data-nav="bar"\]\{display:none\}:root \[data-top-app-bar\],:root \[data-narrow-title\]\{display:none\}:root \[data-page-title\]\{display:flex\}\}/);
+  assert.equal(css.includes('[data-narrow-title]{display:flex}'), false);
   assert.ok(css.indexOf(':root [data-page-title]{display:none}') < css.indexOf(':root [data-page-title]{display:flex}'));
   assert.match(css, /calc\(64px \+ env\(safe-area-inset-bottom\) \+ var\(--overlay-height,0px\)\)/);
 });

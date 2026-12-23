@@ -6,7 +6,7 @@ import {parseTitleKey} from '@/core/domain/keys';
 import type {LibraryEntry} from '@/core/domain/library';
 import type {Provider, RegionAvailability} from '@/core/domain/providers';
 import {availabilityQueryOptions} from '@/core/query/options';
-import {useEffectiveRegion} from '@/features/settings/public/region';
+import {useEffectiveRegion, useResolvedRegion} from '@/features/settings/public/region';
 import {useMyServices} from '@/features/settings/public/streaming';
 
 export const SERVICES_CHECK_LIMIT = 50;
@@ -49,6 +49,7 @@ interface Combined {
 
 export function useWatchlistServices(entries: readonly LibraryEntry[]): WatchlistServices {
   const region = useEffectiveRegion();
+  const resolved = useResolvedRegion() !== null;
   const services = useMyServices(region);
   const keys = useMemo(() => servicesCheckKeys(entries), [entries]);
   const combine = useCallback((results: readonly UseQueryResult<RegionAvailability | null>[]): Combined => {
@@ -63,7 +64,7 @@ export function useWatchlistServices(entries: readonly LibraryEntry[]): Watchlis
     });
     return {providers, updatedAt};
   }, [keys, services]);
-  const combined = useQueries({queries: keys.map((key) => availabilityQueryOptions(region, key)), combine});
+  const combined = useQueries({queries: keys.map((key) => ({...availabilityQueryOptions(region, key), enabled: resolved})), combine});
   return useMemo(() => ({
     providerFor: (key: EntryKey) => combined.providers.get(key) ?? null,
     onServices: (key: EntryKey) => combined.providers.has(key),
