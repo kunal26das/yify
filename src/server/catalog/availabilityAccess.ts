@@ -1,5 +1,6 @@
 import {availabilityEnvironment} from '@/server/env';
 import type {AvailabilityEnvironment} from '@/server/env';
+import {clock} from '@/server/http/clock';
 import {SubscriberAccessError} from './subscribers/errors';
 import {createFirebaseTokenVerifier} from './subscribers/firebase';
 import {verifyRecurringSubscription} from './subscribers/revenuecat';
@@ -12,7 +13,7 @@ export interface AvailabilityAccessOptions {
 
 export function createAvailabilityAccessHandler(options: AvailabilityAccessOptions = {}): (request: Request) => Promise<Response> {
   const environment = options.environment ?? availabilityEnvironment;
-  const verifyIdentity = options.verifyIdentity ?? createFirebaseTokenVerifier({fetch, now: Date.now, timeoutMs: 5000});
+  const verifyIdentity = options.verifyIdentity ?? createFirebaseTokenVerifier({fetch, now: () => clock().now(), timeoutMs: 5000});
   return async (request: Request): Promise<Response> => {
     const headers = new Headers({
       'Content-Type': 'application/json', 'Cache-Control': 'private, no-store',
@@ -45,7 +46,7 @@ export function createAvailabilityAccessHandler(options: AvailabilityAccessOptio
         const products = (env.YIFY_SUBSCRIBER_REVENUECAT_PRODUCT_IDS ?? '').split(',').map(value => value.trim());
         if (!apiKey || !/^sk_[a-zA-Z\d_-]{16,500}$/.test(apiKey) || !products.length || products.length > 16 ||
           products.some(id => !/^prod[a-zA-Z\d]{4,60}$/.test(id))) return respond(503);
-        await verifyRecurringSubscription(uid, {apiKey, productIds: new Set(products), fetch, now: Date.now, timeoutMs: 5000}, controller.signal);
+        await verifyRecurringSubscription(uid, {apiKey, productIds: new Set(products), fetch, now: () => clock().now(), timeoutMs: 5000}, controller.signal);
       }
       return respond(controller.signal.aborted ? 503 : 200, !controller.signal.aborted);
     } catch (error) {
