@@ -86,7 +86,7 @@ function fixture(t, {tag = true} = {}) {
     write(cwd, 'src/core/ui/icons/YifyIcons.ttf', FONT);
     write(cwd, 'assets/images/icon.png', PNG);
     write(cwd, 'assets/images/favicon.png', PNG);
-    write(cwd, 'assets/images/google-play-badge.png', PNG);
+    write(cwd, 'assets/images/unreferenced.png', PNG);
     write(cwd, 'src/screen.ts', 'export const title = 1;\n');
     write(cwd, 'android/app/build.gradle', 'android {}\n');
     write(cwd, '.gitignore', 'android/app/build/\nnode_modules/\n');
@@ -160,7 +160,7 @@ test('web-only, iOS-only and unreferenced files stay compatible', (t) => {
     write(cwd, 'config/legacy-redirects.json', '[{"source": "/movies", "destination": "/"}]\n');
     write(cwd, 'config/ios/GoogleService-Info.plist', '<plist version="1.0"><dict><key>A</key></dict></plist>\n');
     write(cwd, 'assets/images/favicon.png', Buffer.concat([PNG, Buffer.from([1])]));
-    write(cwd, 'assets/images/google-play-badge.png', Buffer.concat([PNG, Buffer.from([2])]));
+    write(cwd, 'assets/images/unreferenced.png', Buffer.concat([PNG, Buffer.from([2])]));
     commit(cwd, 'Web and iOS only');
     assert.equal(checkOtaCompat({cwd}).ok, true);
 });

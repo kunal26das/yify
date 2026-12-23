@@ -163,8 +163,8 @@ test('external links open in a new tab through the browser, and native hands the
   assert.equal(isExternalHref('/title/movie/603-the-matrix'), false);
   const android = createKit();
   const {Touchable: NativeTouchable} = android.load('src/core/ui/components/Touchable.tsx');
-  press(pressable(render(React.createElement(NativeTouchable, {href: 'https://play.google.com/store/apps/details?id=io.github.kunal26das.yify'}, 'x'))));
-  assert.deepEqual(android.router.push.calls, [['https://play.google.com/store/apps/details?id=io.github.kunal26das.yify']]);
+  press(pressable(render(React.createElement(NativeTouchable, {href: 'https://example.com/page'}, 'x'))));
+  assert.deepEqual(android.router.push.calls, [['https://example.com/page']]);
 });
 
 test('on Android a rounded bounded ripple is clipped by a wrapper that takes the placement styles', () => {
