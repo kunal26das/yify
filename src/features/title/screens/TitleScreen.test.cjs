@@ -328,7 +328,9 @@ test('a show takes its name, poster, overview and rating from the TMDB find look
   assert.deepEqual(headings(view.root, 1), ['Lantern Street (2024)']);
   assert.ok(headings(view.root, 2).includes('Overview'));
   assert.ok(texts(view.root).some((text) => text.includes('Neighbours keep the lamps lit.')));
-  assert.ok(texts(view.root).includes('7.4/10'));
+  assert.ok(texts(view.root).includes('7.4'));
+  assert.equal(texts(view.root).includes('7.4/10'), false);
+  assert.equal(findByProp(view.root, 'aria-label', 'Rated 7.4 out of 10').length, 1);
   assert.equal(findByProp(view.root, 'aria-label', 'Poster for Lantern Street (2024)').length, 1);
   assert.deepEqual(calls.recordView.calls.at(-1)[1].posterPath, '/lantern.jpg');
 });
