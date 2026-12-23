@@ -8,14 +8,13 @@ import {TITLE_COPY} from '../titleModel';
 
 interface StateScaffoldProps {
   title: string;
-  barTitle?: string;
   documentTitle?: string;
   children: ReactNode;
 }
 
-function StateScaffold({title, barTitle, documentTitle, children}: StateScaffoldProps) {
+function StateScaffold({title, documentTitle, children}: StateScaffoldProps) {
   return (
-    <ScreenScaffold title={title} documentTitle={documentTitle} heading="screen" topBar={<TopAppBar variant="small" title={barTitle} back/>}>
+    <ScreenScaffold title={title} documentTitle={documentTitle} heading="screen" topBar={<TopAppBar variant="small" back/>}>
       {children}
     </ScreenScaffold>
   );
@@ -46,8 +45,8 @@ export function ShowNotFoundPage({onRetry}: {onRetry?: () => void}): JSX.Element
 
 export function ErrorPage({title, onRetry}: {title: string; onRetry: () => void}): JSX.Element {
   return (
-    <StateScaffold title={title} barTitle={title}>
-      <ErrorState size="page" title={title} onRetry={onRetry}/>
+    <StateScaffold title={title}>
+      <ErrorState size="page" title={title} headingLevel={1} onRetry={onRetry}/>
     </StateScaffold>
   );
 }

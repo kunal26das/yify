@@ -34,3 +34,17 @@ test('on Android the error title is announced once, and on web the alert role an
   assert.equal(findByProp(page.root, 'role', 'alert').length, 1);
   assert.equal(web.rn.AccessibilityInfo.announceForAccessibility.calls.length, 0);
 });
+
+test('a page error can carry its title as a heading inside the alert, and stays plain text otherwise', () => {
+  const web = createKit({web: true});
+  const {ErrorState} = web.load('src/core/ui/components/ErrorState.tsx');
+  const headings = (root) => hosts(root, 'Text').filter((node) => node.props.role === 'heading').map((node) => [node.props['aria-level'], texts(node).join('')]);
+  const titled = render(React.createElement(ErrorState, {size: 'page', title: "Couldn't load this title", headingLevel: 1, onRetry: spy()}));
+  const [alert] = findByProp(titled.root, 'role', 'alert');
+  assert.deepEqual(headings(alert), [[1, "Couldn't load this title"]]);
+  assert.equal(texts(titled.root).filter((text) => text === "Couldn't load this title").length, 1);
+  const plain = render(React.createElement(ErrorState, {size: 'page', title: "Couldn't load this title", onRetry: spy()}));
+  assert.deepEqual(headings(plain.root), []);
+  const section = render(React.createElement(ErrorState, {size: 'section', title: "Couldn't load Trending", headingLevel: 2, onRetry: spy()}));
+  assert.deepEqual(headings(section.root), [[2, "Couldn't load Trending"]]);
+});

@@ -409,6 +409,24 @@ test('the not-found page says so once, as the single H1, with no repeated title 
   assert.equal(texts(view.root).some((text) => /Title not found/.test(text)), false);
 });
 
+test('the error page has one H1 at every width: the bar keeps only Navigate up and the title shows once', () => {
+  for (const size of [{width: 390, height: 844}, {width: 1280, height: 800}]) {
+    for (const [titleKey, key] of [[undefined, 'movie:38698'], ['tv:910001', 'tv:910001']]) {
+      const failed = setup({web: true, size, titleKey, view: viewOf(null, {key, status: 'error'})});
+      const view = render(failed.element());
+      const label = `${key} at ${size.width}px`;
+      const [bar] = hosts(view.root, 'View').filter((node) => node.props.dataSet?.topAppBar !== undefined);
+      assert.ok(bar, `${label}: no top app bar`);
+      assert.deepEqual(headings(bar), [], label);
+      assert.equal(findByProp(bar, 'aria-label', 'Navigate up').length, 1, label);
+      assert.deepEqual(headings(view.root, 1), ["Couldn't load this title"], label);
+      assert.equal(texts(view.root).filter((text) => text === "Couldn't load this title").length, 1, label);
+      const [alert] = findByProp(view.root, 'role', 'alert');
+      assert.deepEqual(headings(alert, 1), ["Couldn't load this title"], label);
+    }
+  }
+});
+
 test('a failed background refresh keeps the page and shows a short snackbar', () => {
   const {element, calls} = setup({view: viewOf(MOVIE, {refreshFailed: true})});
   const view = render(element());
