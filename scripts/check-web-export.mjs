@@ -19,11 +19,11 @@ export const MOVIE_PATH = `/title/movie/${FIXTURE_MOVIE.id}-${FIXTURE_MOVIE.slug
 export const SHOW_PATH = `/title/tv/${FIXTURE_SHOW.id}`;
 export const SEASON_PATH = `${SHOW_PATH}/season/2`;
 export const SHOW_TITLE = `${FIXTURE_SHOW.title} (TV series) — trailer & where to watch | ${APP_NAME}`;
-export const HTML_ROUTES = ['/', '/search', '/library', '/you', '/plus', '/settings/browse', MOVIE_PATH, SHOW_PATH];
+export const HTML_ROUTES = ['/', '/search', '/library', '/you', '/plus', '/settings/browse', '/anime', MOVIE_PATH, SHOW_PATH];
 export const CLIENT_MARKERS = ['api.themoviedb.org', 'TMDB_API_KEY', 'YIFY_API_FIXTURES', 'RNGoogleMobileAds'];
 export const TMDB_KEY_FILE = 'src/server/tmdb/key.ts';
 export const LEGAL_PAGES = new Set(['privacy.html', 'privacy/index.html']);
-export const MANIFEST_HTML_ROUTES = ['/', '/search', '/library', '/you', '/plus', '/settings/browse', '/title/movie/[id]', '/title/tv/[id]', '/title/tv/[id]/season/[season]'];
+export const MANIFEST_HTML_ROUTES = ['/', '/search', '/library', '/you', '/plus', '/settings/browse', '/anime', '/title/movie/[id]', '/title/tv/[id]', '/title/tv/[id]/season/[season]'];
 export const MANIFEST_API_ROUTES = [
   '/sitemap.xml',
   '/sitemaps/[name]',
@@ -69,6 +69,7 @@ export const STATIC_PAGES = [
   {path: '/', title: `${APP_NAME} — find where to watch movies and TV`, indexable: true},
   {path: '/search', title: `Search | ${APP_NAME}`, indexable: false},
   {path: '/plus', title: `${APP_NAME} Plus | ${APP_NAME}`, indexable: false},
+  {path: '/anime', title: `Anime | ${APP_NAME}`, indexable: false},
 ];
 export const NOINDEX_PAGES = [
   {path: SHOW_PATH, title: SHOW_TITLE, canonical: `${SITE_ORIGIN}${SHOW_PATH}`},
@@ -129,11 +130,17 @@ export const BUNDLED_FIXTURE_ALLOWANCE = 'bundled-fixtures';
 export const RENDER_P50_BUDGET_MS = 150;
 export const NAV_WIDTHS = [{width: 360, nav: 'bar'}, {width: 700, nav: 'rail'}, {width: 1280, nav: 'header'}];
 export const TELEMETRY_HOSTS = ['*.ingest.us.sentry.io', '*.google-analytics.com', '*.analytics.google.com', 'www.googletagmanager.com'];
+export const SERVICE_HOSTS = [...TELEMETRY_HOSTS, '*.googleapis.com', '*.firebaseapp.com', '*.firebaseio.com', '*.revenuecat.com'];
+export const PROGRAMMATIC_REQUEST_TYPES = new Set(['Fetch', 'XHR', 'EventSource', 'WebSocket', 'Ping', 'Preflight']);
+export const WELCOME_KEY = 'v2.welcome';
+export const WELCOME_LINES = [`Welcome to ${APP_NAME}`, `${APP_NAME} is for adults aged 18 and over.`, 'I am 18 or older', 'Usage analytics', 'Privacy policy', 'Terms and conditions', `About ${APP_NAME}`, 'Continue'];
 
 const TEXT_FILE = /\.(?:js|mjs|cjs|map|css|html|json|txt|xml|webmanifest|svg)$/;
 const READY_TIMEOUT_MS = 90_000;
 const THEME_SETTLE_MS = 1000;
 const THEME_SCRIPT_DELAY_MS = 750;
+const WELCOME_HOLD_MS = 2500;
+const WELCOME_RESUME_MS = 15_000;
 const REQUEST_TIMEOUT_MS = 30_000;
 const RENDER_SAMPLES = 15;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
@@ -147,6 +154,32 @@ function readJson(path) {
 
 function delay(ms) {
   return new Promise((done) => setTimeout(done, ms));
+}
+
+function hostMatches(hostname, pattern) {
+  return pattern.startsWith('*.') ? hostname.endsWith(pattern.slice(1)) : hostname === pattern;
+}
+
+export function serviceRequests(entries, origin) {
+  const local = new URL(origin).origin;
+  return entries.filter(({url, type}) => {
+    let parsed;
+    try {
+      parsed = new URL(url);
+    } catch {
+      return false;
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    if (PROGRAMMATIC_REQUEST_TYPES.has(type)) return true;
+    if (parsed.origin !== local) return SERVICE_HOSTS.some((pattern) => hostMatches(parsed.hostname, pattern));
+    const path = parsed.pathname;
+    return path.startsWith('/_expo/loaders/') || path.startsWith('/__/') || (path.startsWith('/api/') && !path.startsWith('/api/v2/img/'));
+  }).map(({url}) => url);
+}
+
+export function apiRequests(entries, origin) {
+  const local = new URL(origin).origin;
+  return entries.filter(({url, type}) => PROGRAMMATIC_REQUEST_TYPES.has(type) && url.startsWith(`${local}/api/`)).map(({url}) => url);
 }
 
 export function freePort() {
@@ -1195,7 +1228,7 @@ async function openTab(devTools, origin, {width = 1280, height = 800, scripts = 
   const {targetId} = await devTools.send('Target.createTarget', {url: 'about:blank'});
   const {sessionId} = await devTools.send('Target.attachToTarget', {targetId, flatten: true});
   const send = (method, params = {}) => devTools.send(method, params, sessionId);
-  const log = {requests: [], blocked: [], console: [], exceptions: []};
+  const log = {requests: [], network: [], blocked: [], console: [], exceptions: []};
   const waiters = new Set();
   const local = new URL(origin).origin;
   const stop = devTools.listen((message) => {
@@ -1222,7 +1255,10 @@ async function openTab(devTools, origin, {width = 1280, height = 800, scripts = 
         log.blocked.push(params.request.url);
         send('Fetch.failRequest', {requestId: params.requestId, errorReason: 'BlockedByClient'}).catch(() => undefined);
       }
-    } else if (method === 'Network.requestWillBeSent') log.requests.push(params.request.url);
+    } else if (method === 'Network.requestWillBeSent') {
+      log.requests.push(params.request.url);
+      log.network.push({url: params.request.url, type: params.type ?? 'Other'});
+    }
     else if (method === 'Runtime.consoleAPICalled' && ['error', 'warning', 'assert'].includes(params.type)) {
       log.console.push(`${params.type}: ${params.args.map((argument) => argument.value ?? argument.description ?? '').join(' ')}`);
     } else if (method === 'Runtime.exceptionThrown') {
@@ -1346,6 +1382,28 @@ const GUIDE_STATE = `(() => {
   };
 })()`;
 const LIGHT_PREFERENCES = JSON.stringify({v: 1, d: {values: {theme: 'light'}, stamps: {theme: 1}}});
+const WELCOME_STATE = `(() => {
+  const panel = document.querySelector('[data-testid="welcome"]');
+  const main = document.getElementById('main');
+  return {
+    open: panel !== null,
+    modal: panel !== null && panel.closest('[role="dialog"][aria-modal="true"]') !== null,
+    text: panel?.innerText ?? '',
+    main: main?.textContent ?? '',
+    stored: localStorage.getItem(${JSON.stringify(WELCOME_KEY)}),
+  };
+})()`;
+
+function welcomeControl(role, label) {
+  return `(() => {
+    const panel = document.querySelector('[data-testid="welcome"]');
+    const node = panel ? [...panel.querySelectorAll('[role="${role}"]')].find((candidate) => candidate.textContent.includes(${JSON.stringify(label)})) : undefined;
+    if (!node) return null;
+    node.scrollIntoView({block: 'center'});
+    const box = node.getBoundingClientRect();
+    return {x: box.left + box.width / 2, y: box.top + box.height / 2, checked: node.getAttribute('aria-checked'), disabled: node.getAttribute('aria-disabled') === 'true'};
+  })()`;
+}
 
 function shotPath(shots, name) {
   return shots === null ? null : join(shots, `${name}.png`);
@@ -1360,6 +1418,88 @@ function reportConsole(context, label, tab) {
   for (const line of tab.log.console) {
     if (HYDRATION_ERROR.test(line)) context.failures.push(`${label}: hydration error: ${line.slice(0, 200)}`);
     else context.notes.push(`${label}: console ${line.slice(0, 200)}`);
+  }
+}
+
+async function click(tab, point) {
+  await tab.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x: point.x, y: point.y});
+  await tab.send('Input.dispatchMouseEvent', {type: 'mousePressed', x: point.x, y: point.y, button: 'left', clickCount: 1});
+  await tab.send('Input.dispatchMouseEvent', {type: 'mouseReleased', x: point.x, y: point.y, button: 'left', clickCount: 1});
+}
+
+async function confirmWelcomeIn(tab, label) {
+  const adult = await tab.waitUntil(welcomeControl('switch', 'I am 18 or older'), 5000, `${label}: the age switch`);
+  const held = await tab.evaluate(welcomeControl('button', 'Continue'));
+  await click(tab, adult);
+  await tab.waitUntil(`(${welcomeControl('switch', 'I am 18 or older')})?.checked === 'true'`, 5000, `${label}: the age switch turning on`);
+  const proceed = await tab.waitUntil(`(() => { const control = ${welcomeControl('button', 'Continue')}; return control && !control.disabled ? control : null; })()`, 5000, `${label}: Continue enabling`);
+  await click(tab, proceed);
+  await tab.waitUntil(`document.querySelector('[data-testid="welcome"]') === null`, 10_000, `${label}: the welcome closing`);
+  return {heldBack: held?.disabled === true};
+}
+
+async function seedWelcome(devTools, origin) {
+  const tab = await openTab(devTools, origin);
+  try {
+    await tab.navigate('/robots.txt');
+    await tab.evaluate(`localStorage.setItem(${JSON.stringify(WELCOME_KEY)}, ${JSON.stringify(JSON.stringify({v: 1, d: {confirmedAt: new Date(0).toISOString()}}))}); true`);
+  } finally {
+    await tab.close();
+  }
+}
+
+async function browserWelcome(context, devTools, shots) {
+  const page = SSR_PAGES[0];
+  const label = 'first visit';
+  const first = await openTab(devTools, context.origin);
+  try {
+    await first.navigate('/robots.txt');
+    await first.evaluate('localStorage.clear(); sessionStorage.clear(); true');
+    await first.navigate(page.path);
+    await first.waitUntil(HYDRATED, 20_000, `${label} hydration`);
+    await first.waitUntil(`(${WELCOME_STATE}).open`, 10_000, `${label}: the welcome`);
+    await delay(WELCOME_HOLD_MS);
+    const state = await first.evaluate(WELCOME_STATE);
+    const early = serviceRequests(first.log.network, context.origin);
+    if (!state.modal) context.failures.push(`${label}: the welcome is not a modal dialog (role="dialog" with aria-modal)`);
+    for (const line of WELCOME_LINES) if (!state.text.includes(line)) context.failures.push(`${label}: the welcome does not show "${line}"`);
+    if (!state.main.includes(page.name)) context.failures.push(`${label}: the server-rendered title "${page.name}" is not in the page under the welcome`);
+    if (!state.main.includes(page.synopsis)) context.failures.push(`${label}: the server-rendered synopsis is not in the page under the welcome`);
+    if (state.stored !== null) context.failures.push(`${label}: ${WELCOME_KEY} was already stored before the welcome was answered`);
+    if (early.length > 0) context.failures.push(`${label}: requested ${early.join(', ')} before the welcome was confirmed`);
+    reportConsole(context, label, first);
+    await first.screenshot(shotPath(shots, 'welcome-first-visit'));
+    const mark = first.log.network.length;
+    const {heldBack} = await confirmWelcomeIn(first, label);
+    if (!heldBack) context.failures.push(`${label}: Continue was enabled before the age switch was on`);
+    const stored = await first.evaluate(`localStorage.getItem(${JSON.stringify(WELCOME_KEY)})`);
+    if (stored === null) context.failures.push(`${label}: confirming did not store ${WELCOME_KEY}`);
+    let resumed = [];
+    const deadline = Date.now() + WELCOME_RESUME_MS;
+    while (resumed.length === 0 && Date.now() < deadline) {
+      resumed = apiRequests(first.log.network.slice(mark), context.origin);
+      if (resumed.length === 0) await delay(150);
+    }
+    if (resumed.length === 0) context.failures.push(`${label}: no API request started within ${WELCOME_RESUME_MS} ms of confirming the welcome`);
+    context.rows.push({check: 'browser welcome', path: page.path, status: state.open && early.length === 0 ? 'held' : 'leaked', detail: `${early.length} service requests before confirming, ${resumed.length} API requests after (${resumed.slice(0, 2).map((url) => new URL(url).pathname).join(' ') || 'none'})`});
+  } catch (error) {
+    context.failures.push(`${label}: ${error.message}`);
+  } finally {
+    await first.close();
+  }
+  const next = await openTab(devTools, context.origin);
+  try {
+    await next.navigate('/');
+    await next.waitUntil(HYDRATED, 20_000, 'next visit hydration');
+    await delay(1500);
+    const state = await next.evaluate(WELCOME_STATE);
+    if (state.open) context.failures.push('next visit: the welcome showed again after it was confirmed');
+    if (state.stored === null) await seedWelcome(devTools, context.origin);
+    reportConsole(context, 'next visit', next);
+    await next.screenshot(shotPath(shots, 'welcome-next-visit'));
+    context.rows.push({check: 'browser welcome', path: '/', status: state.open ? 'shown again' : 'dismissed', detail: `${WELCOME_KEY} ${state.stored === null ? 'missing' : 'stored'}`});
+  } finally {
+    await next.close();
   }
 }
 
@@ -1574,6 +1714,7 @@ async function browserChecks(context, {browser, profile, shots}) {
   if (shots !== null) mkdirSync(shots, {recursive: true});
   const chrome = await launchBrowser(browser, profile);
   try {
+    await browserWelcome(context, chrome.devTools, shots);
     await browserColdLoads(context, chrome.devTools, shots);
     await browserClientNavigation(context, chrome.devTools, shots);
     await browserNoScriptNavigation(context, chrome.devTools, shots);
