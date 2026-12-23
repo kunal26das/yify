@@ -76,6 +76,19 @@ test('a signed Firebase identity plus a current production recurring subscriptio
   assert.ok(calls.every(call => call.init.redirect === 'manual' && call.init.cache === 'no-store' && call.init.credentials === 'omit'));
 });
 
+test('an authorizer built without a clock reads Date.now at each request, not when it is created', async () => {
+  const {authorize} = fixture({now: undefined});
+  const original = Date.now;
+  try {
+    Date.now = () => NOW;
+    assert.deepEqual(await authorize(request(await token()), new AbortController().signal), {uid: UID});
+    Date.now = () => NOW + 2 * 3_600_000;
+    await denies(authorize(request(await token()), new AbortController().signal), 401);
+  } finally {
+    Date.now = original;
+  }
+});
+
 test('the configured owner requires verified Firebase identity but no RevenueCat configuration or purchase', async () => {
   const {authorize, calls} = fixture({ownerUid: UID, revenueCatApiKey: '', revenueCatProductIds: []});
   assert.deepEqual(await authorize(request(await token()), new AbortController().signal), {uid: UID});

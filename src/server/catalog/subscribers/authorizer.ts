@@ -19,7 +19,7 @@ export interface SubscriberAuthorizerOptions {
 
 export function createSubscriberAuthorizer(options: SubscriberAuthorizerOptions = {}): SubscriberAuthorizer {
   const fetcher: typeof fetch = options.fetch ?? ((input, init) => fetch(input, init));
-  const now = options.now ?? Date.now;
+  const now = options.now ?? (() => Date.now());
   const timeoutMs = options.timeoutMs ?? 5000;
   const verifyToken = createFirebaseTokenVerifier({fetch: fetcher, now, timeoutMs});
   return async (request, signal) => {
