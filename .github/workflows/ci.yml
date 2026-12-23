@@ -28,6 +28,8 @@ jobs:
         run: yarn install --frozen-lockfile
       - name: Exact dependency pins and Firebase alignment
         run: yarn check:pins
+      - name: Final brand assets
+        run: yarn check:release
       - name: Typecheck
         run: yarn typecheck
       - name: Lint, boundaries and no-comments rule
