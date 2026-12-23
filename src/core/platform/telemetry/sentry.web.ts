@@ -1,4 +1,5 @@
 import {SENTRY_DSN} from '@/core/config/telemetry';
+import {desktopApiOrigin, isDesktopApp} from '@/core/platform/desktop';
 import type {Attributes} from './privacy';
 import type {ErrorContext, TelemetryPlatform} from './sentry';
 
@@ -11,7 +12,7 @@ interface PendingError {
   tags: Record<string, string>;
 }
 
-export const TELEMETRY_PLATFORM: TelemetryPlatform = 'web';
+export const TELEMETRY_PLATFORM: TelemetryPlatform = isDesktopApp() ? 'desktop' : 'web';
 export const ERROR_BUFFER_SIZE = 10;
 export const IDLE_LOAD_TIMEOUT_MS = 3000;
 
@@ -39,13 +40,21 @@ function detachBufferListeners(): void {
   window.removeEventListener('unhandledrejection', onUnhandledRejection);
 }
 
+function environmentHost(desktop: boolean): string | undefined {
+  if (!desktop) return window.location.hostname;
+  const origin = desktopApiOrigin();
+  return origin === '' ? undefined : new URL(origin).hostname;
+}
+
 async function initialize(): Promise<BrowserSdk | null> {
   if (typeof window === 'undefined') return null;
   const [browser, privacy, filter] = await Promise.all([import('@sentry/browser'), import('./privacy'), import('./consentFilter')]);
   const allowEvent = privacy.createEventCap();
+  const desktop = TELEMETRY_PLATFORM === 'desktop';
   browser.init({
     dsn: SENTRY_DSN,
-    environment: privacy.webEnvironment(window.location.hostname),
+    environment: privacy.webEnvironment(environmentHost(desktop)),
+    initialScope: {tags: {platform: TELEMETRY_PLATFORM}},
     sendDefaultPii: false,
     defaultIntegrations: false,
     integrations: [
@@ -53,7 +62,7 @@ async function initialize(): Promise<BrowserSdk | null> {
       browser.globalHandlersIntegration(),
       browser.linkedErrorsIntegration(),
       browser.dedupeIntegration(),
-      browser.httpContextIntegration(),
+      ...(desktop ? [] : [browser.httpContextIntegration()]),
       browser.eventFiltersIntegration(),
       filter.sentryConsentIntegration(),
     ],
@@ -65,7 +74,9 @@ async function initialize(): Promise<BrowserSdk | null> {
     beforeBreadcrumb: privacy.sanitizeBreadcrumb,
     beforeSend: (event, hint) => {
       if (privacy.isBrowserExtensionError(hint.originalException)) return null;
-      return allowEvent() ? privacy.sanitizeErrorEvent(event) : null;
+      if (!allowEvent()) return null;
+      const clean = privacy.sanitizeErrorEvent(event);
+      return desktop ? {...clean, request: undefined} : clean;
     },
     beforeSendMetric: (metric) => filter.consentedMetric(privacy.sanitizeMetric(metric)),
   });

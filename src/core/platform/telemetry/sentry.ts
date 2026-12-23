@@ -14,7 +14,7 @@ import {
   sanitizeTransaction,
 } from './privacy';
 
-export type TelemetryPlatform = 'android' | 'web';
+export type TelemetryPlatform = 'android' | 'web' | 'desktop';
 export interface ErrorContext {
   boundary?: string;
   tags?: Record<string, string>;

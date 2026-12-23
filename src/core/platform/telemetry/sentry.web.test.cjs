@@ -40,6 +40,7 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 afterEach(() => {
   delete globalThis.window;
   delete globalThis.__DEV__;
+  delete globalThis.yifyDesktop;
 });
 
 test('web buffers early errors, loads Sentry when idle and replays the buffer', async () => {
@@ -62,7 +63,9 @@ test('web buffers early errors, loads Sentry when idle and replays the buffer', 
   assert.equal(options.enableMetrics, true);
   assert.deepEqual(options.integrations.map((item) => item.name), ['Breadcrumbs', 'GlobalHandlers', 'LinkedErrors', 'Dedupe', 'HttpContext', 'EventFilters', 'YifyTelemetryConsent']);
   assert.deepEqual(options.integrations[0].options, {console: false, dom: false});
+  assert.deepEqual(options.initialScope, {tags: {platform: 'web'}});
   assert.equal(options.beforeSend({message: 'x'}, {originalException: {stack: 'at chrome-extension://abc/x.js:1:1'}}), null);
+  assert.deepEqual(options.beforeSend({message: 'x', request: {url: 'https://yify--v2.expo.app/title/movie/38698?q=a', method: 'GET'}}, {}).request, {url: 'https://yify--v2.expo.app', method: 'GET'});
   assert.deepEqual(browser.calls.capture.map(([error, context]) => [error.message, context.tags]), [['early', {boundary: 'root'}], ['window', {}]]);
   assert.equal(globalThis.window.listeners.has('error'), false);
   sentry.reportError(new Error('late'));
@@ -91,4 +94,35 @@ test('production is only the canonical host, and nothing loads during server ren
   local.reportError(new Error('dev'));
   await flush();
   assert.equal(dev.calls.init.length, 0);
+});
+
+test('the desktop app reports as desktop, takes its environment from the API origin and never sends the local page URL', async () => {
+  globalThis.__DEV__ = false;
+  globalThis.window = fakeWindow('127.0.0.1');
+  globalThis.yifyDesktop = {isDesktop: true, platform: 'darwin', apiOrigin: 'https://yify.expo.app'};
+  const browser = browserMock();
+  const sentry = loadTs('src/core/platform/telemetry/sentry.web.ts', {'@sentry/browser': browser.module});
+  assert.equal(sentry.TELEMETRY_PLATFORM, 'desktop');
+  await sentry.loadSentry();
+  const options = browser.calls.init[0];
+  assert.equal(options.environment, 'production');
+  assert.deepEqual(options.initialScope, {tags: {platform: 'desktop'}});
+  assert.deepEqual(options.integrations.map((item) => item.name), ['Breadcrumbs', 'GlobalHandlers', 'LinkedErrors', 'Dedupe', 'EventFilters', 'YifyTelemetryConsent']);
+  const sent = options.beforeSend({
+    message: 'Failed to load http://127.0.0.1:41783/title/movie/38698',
+    request: {url: 'http://127.0.0.1:41783/title/movie/38698', method: 'GET', headers: {Referer: 'http://127.0.0.1:41783/'}},
+    tags: {platform: 'desktop', route: 'title'},
+  }, {});
+  assert.equal(sent.request, undefined);
+  assert.deepEqual(sent.tags, {platform: 'desktop', route: 'title'});
+  assert.equal(sent.message, 'Failed to load http://127.0.0.1:41783');
+
+  globalThis.yifyDesktop = {isDesktop: true, platform: 'darwin', apiOrigin: 'http://127.0.0.1:8790'};
+  const local = browserMock();
+  await loadTs('src/core/platform/telemetry/sentry.web.ts', {'@sentry/browser': local.module}).loadSentry();
+  assert.equal(local.calls.init[0].environment, 'preview');
+  globalThis.yifyDesktop = {isDesktop: true, platform: 'linux', apiOrigin: 'ftp://example.com'};
+  const invalid = browserMock();
+  await loadTs('src/core/platform/telemetry/sentry.web.ts', {'@sentry/browser': invalid.module}).loadSentry();
+  assert.equal(invalid.calls.init[0].environment, 'preview');
 });

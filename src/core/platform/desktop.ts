@@ -1,11 +1,19 @@
 const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
-function bridgeApiOrigin(bridge: unknown): unknown {
-  return typeof bridge === 'object' && bridge !== null ? (bridge as {apiOrigin?: unknown}).apiOrigin : undefined;
+function installedBridge(): unknown {
+  return (globalThis as {yifyDesktop?: unknown}).yifyDesktop;
 }
 
-export function desktopApiOrigin(bridge: unknown = (globalThis as {yifyDesktop?: unknown}).yifyDesktop): string {
-  const value = bridgeApiOrigin(bridge);
+function bridgeField(bridge: unknown, field: 'apiOrigin' | 'isDesktop'): unknown {
+  return typeof bridge === 'object' && bridge !== null ? Reflect.get(bridge, field) : undefined;
+}
+
+export function isDesktopApp(bridge: unknown = installedBridge()): boolean {
+  return bridgeField(bridge, 'isDesktop') === true;
+}
+
+export function desktopApiOrigin(bridge: unknown = installedBridge()): string {
+  const value = bridgeField(bridge, 'apiOrigin');
   if (typeof value !== 'string' || value === '') return '';
   let url: URL;
   try {

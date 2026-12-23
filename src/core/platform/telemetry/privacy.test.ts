@@ -71,6 +71,7 @@ test('only the operation metric with known attributes survives', () => {
     operation: 'api.home', outcome: 'http_5xx', platform: 'android', ms: 120, sdk_code: 'PURCHASE_CANCELLED',
   }});
   assert.deepEqual(sanitizeDiagnosticAttributes({operation: 'not an op', count: 2}), {count: 2});
+  assert.deepEqual(sanitizeMetric({name: 'yify.operation', value: 1, type: 'counter', attributes: {operation: 'api.home', outcome: 'ok', platform: 'desktop'}})?.attributes, {operation: 'api.home', outcome: 'ok', platform: 'desktop'});
 });
 
 test('extension errors, the event cap and the web environment', () => {

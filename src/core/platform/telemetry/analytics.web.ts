@@ -1,4 +1,6 @@
 import type {Analytics} from 'firebase/analytics';
+import {SITE_ORIGIN} from '@/core/config/app';
+import {isDesktopApp} from '@/core/platform/desktop';
 import {getFirebaseMeasurementId, loadFirebaseApp} from '@/core/platform/firebase/webApp';
 
 export type AnalyticsParams = Record<string, string | number>;
@@ -12,8 +14,15 @@ let analytics: Analytics | null = null;
 let enabled = false;
 let revision = 0;
 
-function pageContext(): {page_location: string; page_referrer: string} {
+interface PageContext {
+  page_location: string;
+  page_referrer: string;
+  app_platform?: 'desktop';
+}
+
+function pageContext(): PageContext {
   if (typeof window === 'undefined') return {page_location: '', page_referrer: ''};
+  if (isDesktopApp()) return {page_location: `${SITE_ORIGIN}${window.location.pathname}`, page_referrer: '', app_platform: 'desktop'};
   return {page_location: `${window.location.origin}${window.location.pathname}`, page_referrer: ''};
 }
 

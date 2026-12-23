@@ -7498,6 +7498,7 @@ Port from `instrumentation/sentry-config.ts`, `sentry-consent.ts`, `optional-tel
   - `denyUrls: [/^chrome-extension:/, /^moz-extension:/, /^safari(-web)?-extension:/]`
 
   Then it replays the buffer through `captureException`.
+- Every event carries a `platform` tag: `web`, or `desktop` when the Electron preload bridge is present (stage D2). The desktop app takes `environment` from its API origin (`production` only for `https://yify.expo.app`), omits `httpContextIntegration()` and drops `request`, so the local `http://127.0.0.1:41783` origin is never reported. Desktop analytics reports `page_location` on the site origin with `app_platform: desktop`.
 - The Sentry Metro config injects debug IDs into web bundles, so source maps match without a `release` string.
 - Error boundaries (`app/_layout.tsx` and route `ErrorBoundary` exports) call `reportError(error, {boundary})` from the telemetry facade. That facade buffers until Sentry has loaded.
 
