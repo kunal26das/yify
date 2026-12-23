@@ -18,6 +18,7 @@ function launchDesktop({ownsLock = true, startServer, env = {}, platform = 'linu
     const written = [];
     const checks = [];
     const opened = [];
+    const notifierOptions = [];
     const menus = {};
     const permissionHandlers = {};
     let quits = 0;
@@ -123,24 +124,27 @@ function launchDesktop({ownsLock = true, startServer, env = {}, platform = 'linu
                 }}, port: DESKTOP_PORT};
             },
         },
-        createNotifier: () => ({
-            writeSettings: (value) => written.push(value),
-            checkForNewMovies: async (onClick, force) => {
-                checks.push(force);
-                clickHandler = onClick;
-                return 0;
-            },
-            startNewMoviesNotifier: (onClick) => {
-                clickHandler = onClick;
-                return () => {
-                    stops += 1;
-                };
-            },
-        }),
+        createNotifier: (options) => {
+            notifierOptions.push(options);
+            return {
+                writeSettings: (value) => written.push(value),
+                checkForNewMovies: async (onClick, force) => {
+                    checks.push(force);
+                    clickHandler = onClick;
+                    return 0;
+                },
+                startNewMoviesNotifier: (onClick) => {
+                    clickHandler = onClick;
+                    return () => {
+                        stops += 1;
+                    };
+                },
+            };
+        },
     });
 
     return {
-        app, desktop, windows, serverCalls, errors, warnings, written, checks, opened, menus, permissionHandlers, ipcMain, finishReady,
+        app, desktop, windows, serverCalls, errors, warnings, written, checks, opened, notifierOptions, menus, permissionHandlers, ipcMain, finishReady,
         click: (id) => clickHandler(id),
         get quits() {
             return quits;
@@ -329,6 +333,15 @@ test('the API origin can point at a test server, and unsafe overrides fall back 
     const unsafe = launchDesktop({env: {YIFY_DESKTOP_API_ORIGIN: 'http://evil.example'}});
     assert.equal(unsafe.desktop.apiOrigin, 'https://yify.expo.app');
     assert.match(unsafe.warnings[0], /ignoring YIFY_DESKTOP_API_ORIGIN/);
+});
+
+test('the notifier reads the newest movies through the same API origin as the window', () => {
+    const local = launchDesktop({env: {YIFY_DESKTOP_API_ORIGIN: 'http://127.0.0.1:18790'}});
+    assert.equal(local.notifierOptions.length, 1);
+    assert.equal(local.notifierOptions[0].apiOrigin, 'http://127.0.0.1:18790');
+    assert.equal(local.notifierOptions[0].userDataPath(), '/user/userData');
+    const canonical = launchDesktop();
+    assert.equal(canonical.notifierOptions[0].apiOrigin, 'https://yify.expo.app');
 });
 
 test('packaged builds serve the export from resources and development serves dist-desktop', () => {

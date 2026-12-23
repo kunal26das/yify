@@ -1,7 +1,8 @@
 const fs = require('fs');
 const path = require('path');
+const {CANONICAL_API_ORIGIN} = require('./security');
 
-const BASE_URL = 'https://movies-api.accel.li/api/v2';
+const DISCOVER_PATH = '/api/v2/discover';
 const PAGE_SIZE = 50;
 const REQUEST_TIMEOUT_MS = 15000;
 const STARTUP_DELAY_MS = 10_000;
@@ -50,11 +51,17 @@ function isWithinQuietHours(now, startHour, endHour) {
     return hour >= startHour || hour < endHour;
 }
 
+function genreLabels(genre) {
+    if (typeof genre === 'string') return [genre];
+    if (!genre || typeof genre !== 'object') return [];
+    return [genre.name, genre.slug].filter((value) => typeof value === 'string');
+}
+
 function matchesFilter(movie, settings) {
     if (settings.minimumRating > 0 && (movie.rating || 0) < settings.minimumRating) return false;
     const genre = settings.genre.trim().toLowerCase();
     if (!genre) return true;
-    return (movie.genres || []).some((value) => String(value).trim().toLowerCase() === genre);
+    return (movie.genres || []).some((value) => genreLabels(value).some((label) => label.trim().toLowerCase() === genre));
 }
 
 function localDateKey(date) {
@@ -64,8 +71,29 @@ function localDateKey(date) {
     return `${y}-${m}-${d}`;
 }
 
-function listUrl(quality) {
-    return `${BASE_URL}/list_movies.json?page=1&limit=${PAGE_SIZE}${quality ? `&quality=${encodeURIComponent(quality)}` : ''}`;
+function listUrl(apiOrigin, quality) {
+    const query = new URLSearchParams({order: 'desc', page: '1'});
+    if (quality) query.set('quality', quality);
+    query.set('sort', 'date_added');
+    return `${apiOrigin}${DISCOVER_PATH}?${query}`;
+}
+
+function movieFrom(item) {
+    if (!item || typeof item !== 'object' || item.type !== 'movie') return null;
+    if (!Number.isSafeInteger(item.id) || item.id <= 0 || typeof item.title !== 'string' || item.title === '') return null;
+    return {
+        id: item.id,
+        title: item.title,
+        rating: typeof item.rating === 'number' ? item.rating : 0,
+        genres: Array.isArray(item.genres) ? item.genres : [],
+    };
+}
+
+function moviesFrom(body) {
+    if (!body || typeof body !== 'object' || body.v !== 2 || !Array.isArray(body.results)) {
+        throw new Error('API error: unexpected response');
+    }
+    return body.results.map(movieFrom).filter((movie) => movie !== null).slice(0, PAGE_SIZE);
 }
 
 function buildNotificationContent(newMovies) {
@@ -86,6 +114,7 @@ function buildNotificationBatch(newMovies, perTitle) {
 function createNewMoviesNotifier({
     Notification,
     userDataPath,
+    apiOrigin = CANONICAL_API_ORIGIN,
     fetch: request = fetch,
     now = () => new Date(),
     timers = {setTimeout, clearTimeout, setInterval, clearInterval},
@@ -139,11 +168,13 @@ function createNewMoviesNotifier({
         const controller = new AbortController();
         const timeout = timers.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
         try {
-            const res = await request(listUrl(quality), {signal: controller.signal});
+            const res = await request(listUrl(apiOrigin, quality), {
+                headers: {Accept: 'application/json'},
+                redirect: 'error',
+                signal: controller.signal,
+            });
             if (!res.ok) throw new Error(`API error: ${res.status}`);
-            const json = await res.json();
-            if (json.status !== 'ok') throw new Error(json.status_message || 'Unknown API error');
-            return (json.data && json.data.movies) || [];
+            return moviesFrom(await res.json());
         } finally {
             timers.clearTimeout(timeout);
         }
@@ -206,9 +237,9 @@ function createNewMoviesNotifier({
 }
 
 module.exports = {
-    BASE_URL,
     BURST_LIMIT,
     DEFAULT_SETTINGS,
+    DISCOVER_PATH,
     PAGE_SIZE,
     POLL_MS,
     REQUEST_TIMEOUT_MS,
@@ -219,5 +250,6 @@ module.exports = {
     listUrl,
     localDateKey,
     matchesFilter,
+    moviesFrom,
     parseSettingsPayload,
 };

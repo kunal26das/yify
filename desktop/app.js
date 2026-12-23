@@ -47,7 +47,7 @@ function startDesktop({
     if (configuredApiOrigin === null) log.warn(`[desktop] ignoring YIFY_DESKTOP_API_ORIGIN; using ${CANONICAL_API_ORIGIN}`);
     const apiOrigin = configuredApiOrigin ?? CANONICAL_API_ORIGIN;
     const distDir = distDirectory(app, processInfo, dirname);
-    const notifier = createNotifier({Notification, userDataPath: () => app.getPath('userData')});
+    const notifier = createNotifier({Notification, apiOrigin, userDataPath: () => app.getPath('userData')});
 
     let mainWindow = null;
     let staticHandle = null;

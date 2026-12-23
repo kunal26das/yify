@@ -4,13 +4,15 @@ const os = require('node:os');
 const path = require('node:path');
 const {test} = require('node:test');
 const notifierModule = require('./new-movies-notifier');
-const {responses} = require('../src/server/sources/fixtures/recordings.json');
+const lists = require('../src/server/fixtures/v2/lists.json');
 
-const LATEST = responses.find((entry) => entry.url === 'https://movies-api.accel.li/api/v2/list_movies.json?page=1&limit=4');
-const RECORDED_IDS = LATEST.json.data.movies.map((movie) => movie.id);
+const NEWEST = lists['page=1&limit=50&sort_by=date_added&order_by=desc'];
+const LATEST = {status: 200, contentType: 'application/json; charset=utf-8', json: NEWEST};
+const RECORDED_IDS = NEWEST.results.map((movie) => movie.id);
 const EVENING = new Date(2026, 11, 22, 18, 30);
+const DISCOVER = 'https://yify.expo.app/api/v2/discover';
 
-function setup(t, {settings, cache, now = EVENING, supported = true, response = LATEST} = {}) {
+function setup(t, {settings, cache, now = EVENING, supported = true, response = LATEST, apiOrigin} = {}) {
     const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'yify-notifier-'));
     t.after(() => fs.rmSync(userData, {recursive: true, force: true}));
     if (settings) fs.writeFileSync(path.join(userData, 'notification-settings.json'), JSON.stringify(settings));
@@ -35,10 +37,11 @@ function setup(t, {settings, cache, now = EVENING, supported = true, response = 
     const notifier = notifierModule.createNewMoviesNotifier({
         Notification,
         userDataPath: () => userData,
+        ...(apiOrigin === undefined ? {} : {apiOrigin}),
         now: () => now,
         warn: () => undefined,
         fetch: async (url, init) => {
-            requests.push({url, signal: init.signal});
+            requests.push({url, init});
             const body = response.text ?? JSON.stringify(response.json);
             return new Response(body, {status: response.status, headers: {'Content-Type': response.contentType}});
         },
@@ -48,12 +51,16 @@ function setup(t, {settings, cache, now = EVENING, supported = true, response = 
 }
 
 const knownExceptNewest = (signature = 'q:all') => ({ids: RECORDED_IDS.slice(1), lastRunDate: '2026-12-21', signature});
+const knownOldest = (count) => ({ids: RECORDED_IDS.slice(-count), lastRunDate: '2026-12-21', signature: 'q:all'});
 
 test('a title new since the last poll raises one native notification that opens the movie', async (t) => {
     const s = setup(t, {settings: {quality: ''}, cache: knownExceptNewest()});
     const opened = [];
     assert.equal(await s.notifier.checkForNewMovies((id) => opened.push(id)), 1);
-    assert.deepEqual(s.requests.map((request) => request.url), ['https://movies-api.accel.li/api/v2/list_movies.json?page=1&limit=50']);
+    assert.deepEqual(s.requests.map((request) => request.url), [`${DISCOVER}?order=desc&page=1&sort=date_added`]);
+    assert.deepEqual(s.requests[0].init.headers, {Accept: 'application/json'});
+    assert.equal(s.requests[0].init.redirect, 'error');
+    assert.ok(s.requests[0].init.signal instanceof AbortSignal);
     assert.equal(s.shown.length, 1);
     assert.deepEqual(s.shown[0].options, {title: 'New movie added', body: 'Club Kid'});
     s.shown[0].handlers.click();
@@ -62,13 +69,17 @@ test('a title new since the last poll raises one native notification that opens 
 });
 
 test('several new titles collapse into one summary unless each title is asked for', async (t) => {
-    const summary = setup(t, {settings: {quality: ''}, cache: {ids: [1], lastRunDate: '2026-12-21', signature: 'q:all'}});
+    const summary = setup(t, {settings: {quality: ''}, cache: knownOldest(2)});
     assert.equal(await summary.notifier.checkForNewMovies(() => undefined), 4);
     assert.deepEqual(summary.shown.map((n) => n.options), [{title: '4 new movies', body: 'Club Kid, Días de agosto, Blades in the Darkness'}]);
 
-    const perTitle = setup(t, {settings: {quality: '', perTitle: true}, cache: {ids: [1], lastRunDate: '2026-12-21', signature: 'q:all'}});
+    const perTitle = setup(t, {settings: {quality: '', perTitle: true}, cache: knownOldest(2)});
     assert.equal(await perTitle.notifier.checkForNewMovies(() => undefined), 4);
     assert.deepEqual(perTitle.shown.map((n) => n.options.body), ['Club Kid', 'Días de agosto', 'Blades in the Darkness', 'Rassvet']);
+
+    const burst = setup(t, {settings: {quality: '', perTitle: true}, cache: {ids: [1], lastRunDate: '2026-12-21', signature: 'q:all'}});
+    assert.equal(await burst.notifier.checkForNewMovies(() => undefined), 6);
+    assert.deepEqual(burst.shown.map((n) => n.options), [{title: '6 new movies', body: 'Club Kid, Días de agosto, Blades in the Darkness'}]);
 });
 
 test('the first poll and a changed quality filter only seed the cache', async (t) => {
@@ -80,14 +91,36 @@ test('the first poll and a changed quality filter only seed the cache', async (t
     const changed = setup(t, {settings: {quality: '1080p'}, cache: knownExceptNewest('q:2160p')});
     assert.equal(await changed.notifier.checkForNewMovies(() => undefined), 0);
     assert.equal(changed.shown.length, 0);
-    assert.match(changed.requests[0].url, /&quality=1080p$/);
+    assert.equal(changed.requests[0].url, `${DISCOVER}?order=desc&page=1&quality=1080p&sort=date_added`);
     assert.equal(changed.readCache().signature, 'q:1080p');
 });
 
 test('a cache without a signature is treated as the default 2160p filter', async (t) => {
     const s = setup(t, {cache: {ids: RECORDED_IDS.slice(1), lastRunDate: '2026-12-21'}});
     assert.equal(await s.notifier.checkForNewMovies(() => undefined), 1);
-    assert.match(s.requests[0].url, /&quality=2160p$/);
+    assert.equal(s.requests[0].url, `${DISCOVER}?order=desc&page=1&quality=2160p&sort=date_added`);
+});
+
+test('the newest movies come from the configured app API origin, never an upstream host', async (t) => {
+    const local = setup(t, {settings: {quality: '1080p.x265'}, apiOrigin: 'http://127.0.0.1:18790'});
+    await local.notifier.checkForNewMovies(() => undefined);
+    assert.deepEqual(local.requests.map((request) => request.url), ['http://127.0.0.1:18790/api/v2/discover?order=desc&page=1&quality=1080p.x265&sort=date_added']);
+    assert.equal(notifierModule.listUrl('https://yify.expo.app', '3D'), `${DISCOVER}?order=desc&page=1&quality=3D&sort=date_added`);
+    assert.equal(notifierModule.DISCOVER_PATH, '/api/v2/discover');
+});
+
+test('only well-formed movie summaries are kept from the API page', () => {
+    const [first] = NEWEST.results;
+    const movies = notifierModule.moviesFrom({
+        ...NEWEST,
+        results: [first, {...first, id: 0}, {...first, id: '80691'}, {...first, title: ''}, {...first, type: 'tv', key: 'tv:1'}, null, {...first, id: 7, rating: null, genres: 'Drama'}],
+    });
+    assert.deepEqual(movies, [
+        {id: 80691, title: 'Club Kid', rating: 8.1, genres: first.genres},
+        {id: 7, title: 'Club Kid', rating: 0, genres: []},
+    ]);
+    assert.throws(() => notifierModule.moviesFrom({status: 'ok', data: {movies: [first]}}), /unexpected response/);
+    assert.throws(() => notifierModule.moviesFrom({v: 1, results: []}), /unexpected response/);
 });
 
 test('rating and genre filters apply to the new titles', async (t) => {
@@ -98,6 +131,13 @@ test('rating and genre filters apply to the new titles', async (t) => {
     const horror = setup(t, {settings: {quality: '', genre: ' Horror '}, cache: {ids: [1], lastRunDate: '2026-12-21', signature: 'q:all'}});
     assert.equal(await horror.notifier.checkForNewMovies(() => undefined), 2);
     assert.deepEqual(horror.shown[0].options, {title: '2 new movies', body: 'Blades in the Darkness, Rassvet'});
+
+    const slug = setup(t, {settings: {quality: '', genre: 'documentary'}, cache: {ids: [1], lastRunDate: '2026-12-21', signature: 'q:all'}});
+    assert.equal(await slug.notifier.checkForNewMovies(() => undefined), 2);
+    assert.deepEqual(slug.shown[0].options, {title: '2 new movies', body: 'Matrix: Generation, The Living Matrix'});
+    assert.equal(notifierModule.matchesFilter({rating: 7, genres: [{name: 'Science Fiction', slug: 'sci-fi'}]}, {minimumRating: 0, genre: 'sci-fi'}), true);
+    assert.equal(notifierModule.matchesFilter({rating: 7, genres: [{name: 'Music', slug: null}]}, {minimumRating: 0, genre: 'music'}), true);
+    assert.equal(notifierModule.matchesFilter({rating: 7, genres: ['Horror']}, {minimumRating: 0, genre: 'horror'}), true);
 });
 
 test('one poll a day, quiet hours and disabled alerts stay silent unless the check is forced', async (t) => {
@@ -124,8 +164,11 @@ test('an API failure is reported and leaves the cache untouched', async (t) => {
     const failing = setup(t, {settings: {quality: ''}, cache: knownExceptNewest(), response: {status: 503, contentType: 'text/plain', text: 'down'}});
     await assert.rejects(failing.notifier.checkForNewMovies(() => undefined), /API error: 503/);
     assert.deepEqual(failing.readCache(), knownExceptNewest());
-    const notOk = setup(t, {settings: {quality: ''}, cache: knownExceptNewest(), response: {status: 200, contentType: 'application/json', json: {status: 'error', status_message: 'Bad query'}}});
-    await assert.rejects(notOk.notifier.checkForNewMovies(() => undefined), /Bad query/);
+    const rejected = setup(t, {settings: {quality: ''}, cache: knownExceptNewest(), response: {status: 400, contentType: 'application/json', json: {error: {code: 'bad_request', message: 'Unknown parameter.'}}}});
+    await assert.rejects(rejected.notifier.checkForNewMovies(() => undefined), /API error: 400/);
+    const unexpected = setup(t, {settings: {quality: ''}, cache: knownExceptNewest(), response: {status: 200, contentType: 'application/json', json: {status: 'ok', data: {movies: []}}}});
+    await assert.rejects(unexpected.notifier.checkForNewMovies(() => undefined), /unexpected response/);
+    assert.deepEqual(unexpected.readCache(), knownExceptNewest());
 });
 
 test('settings from the renderer keep only known keys with the right types', (t) => {
