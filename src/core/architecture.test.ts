@@ -35,6 +35,7 @@ const STATIC_METADATA: Readonly<Record<string, string>> = {
   'app/(tabs)/(you)/settings/privacy.tsx': 'privacy',
   'app/(tabs)/(you)/settings/account.tsx': 'account',
   'app/(tabs)/(you)/settings/about.tsx': 'about',
+  'app/(tabs)/(home,search,library,you)/anime.tsx': 'anime',
 };
 
 const APP_FILES = [

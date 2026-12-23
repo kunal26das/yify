@@ -92,6 +92,7 @@ function createRnMock() {
         Modal: 'Modal',
         Image: 'Image',
         ActivityIndicator: 'ActivityIndicator',
+        RefreshControl: 'RefreshControl',
         KeyboardAvoidingView: 'KeyboardAvoidingView',
         StyleSheet: {
             create: (styles) => styles,
