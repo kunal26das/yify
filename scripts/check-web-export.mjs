@@ -91,7 +91,7 @@ export const STATIC_PAGES = [
   {path: '/', title: `${APP_NAME} — find where to watch movies and TV`, indexable: true},
   {path: '/search', title: `Search | ${APP_NAME}`, indexable: false},
   {path: '/plus', title: `${APP_NAME} Plus | ${APP_NAME}`, indexable: false},
-  {path: '/anime', title: `Anime | ${APP_NAME}`, indexable: false},
+  {path: '/anime', title: `Anime | ${APP_NAME}`, indexable: false, nofollow: true},
   {path: SHOWS_PATH, title: SHOWS_TITLE, indexable: false},
 ];
 export const NOINDEX_PAGES = [
@@ -903,6 +903,7 @@ async function checkHtmlRoutes(context) {
     const html = await response.text();
     if (documentTitle(html) !== page.title) context.failures.push(`${page.path}: <title> is "${documentTitle(html)}", expected "${page.title}" from its synchronous generateMetadata`);
     if (isNoindex(html, response.headers) === page.indexable) context.failures.push(`${page.path}: expected ${page.indexable ? 'an indexable page' : 'robots noindex'}`);
+    if (page.nofollow && !/nofollow/.test(metaContent(html, 'robots') ?? '')) context.failures.push(`${page.path}: expected robots noindex, nofollow on the production host`);
   }
 }
 

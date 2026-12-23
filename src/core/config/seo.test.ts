@@ -74,3 +74,9 @@ test('home metadata is canonical and shareable, and app pages are never indexed'
   assert.deepEqual(staticMetadata('shows', null), {title: `Shows | ${APP_NAME}`, robots: {index: false, follow: true}});
   assert.deepEqual(staticMetadata('recent', 'yify--v2.expo.app'), {title: `Recently viewed | ${APP_NAME}`, robots: {index: false, follow: false}});
 });
+
+test('the anime page is noindex,nofollow on every host, as v1 had it', () => {
+  assert.deepEqual(staticMetadata('anime', 'yify.expo.app'), {title: `Anime | ${APP_NAME}`, robots: {index: false, follow: false}});
+  assert.deepEqual(staticMetadata('anime', null).robots, {index: false, follow: false});
+  assert.deepEqual(staticMetadata('anime', 'yify--v2.expo.app').robots, {index: false, follow: false});
+});

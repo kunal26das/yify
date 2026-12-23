@@ -108,10 +108,12 @@ export function staticPageTitle(page: StaticPage): string {
   return page === 'home' ? HOME_TITLE : pageTitle(STATIC_PAGE_NAMES[page]);
 }
 
+const NOFOLLOW_PAGES: ReadonlySet<StaticPage> = new Set(['anime']);
+
 export function staticMetadata(page: StaticPage, host: string | null): PageMetadata {
   const indexable = isIndexableHost(host);
   if (page !== 'home') {
-    return {title: staticPageTitle(page), robots: {index: false, follow: indexable}};
+    return {title: staticPageTitle(page), robots: {index: false, follow: indexable && !NOFOLLOW_PAGES.has(page)}};
   }
   const canonical = `${SITE_ORIGIN}/`;
   return {
