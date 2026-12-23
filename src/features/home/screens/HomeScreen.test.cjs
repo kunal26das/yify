@@ -512,6 +512,27 @@ test('under reduced motion the hero never rotates and offers no pause control, b
   assert.equal(hosts(view.root, 'TrailerFrame').length, 0);
 });
 
+test('on web only the shown slide keeps its controls in the tab order, and the tab stops follow the selection', async () => {
+  const {kit, HomeScreen} = loadHome({web: true});
+  seedSnapshot(kit, Date.now());
+  serve(catalog());
+  const view = mount(HomeScreen);
+  await settle();
+  layoutHero(view, 360);
+  await settle();
+  const tabStops = () => findByProp(view.root, 'role', 'group')
+    .filter((node) => /^\d+ of \d+$/.test(node.props['aria-label']))
+    .map((slide) => {
+      const controls = hosts(slide, 'Pressable');
+      const reachable = controls.filter((node) => node.props.tabIndex !== -1).length;
+      return `${slide.props['aria-label']}${slide.props['aria-hidden'] ? ' hidden' : ''}: ${reachable} of ${controls.length}`;
+    });
+  assert.deepEqual(tabStops(), ['1 of 2: 4 of 4', '2 of 2 hidden: 0 of 3', '1 of 2 hidden: 0 of 4']);
+  press(button(view, 'Next featured movie'));
+  await settle();
+  assert.deepEqual(tabStops(), ['1 of 2 hidden: 0 of 4', '2 of 2: 3 of 3', '1 of 2 hidden: 0 of 4']);
+});
+
 test('genre rails make no request until they near the viewport, then load one at a time in v1 order', async () => {
   const {kit, HomeScreen} = loadHome();
   seedSnapshot(kit, Date.now());

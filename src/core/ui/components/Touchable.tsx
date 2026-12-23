@@ -164,10 +164,12 @@ export function Touchable({
   const corner = typeof flat?.borderRadius === 'number' ? flat.borderRadius : radius;
   const clipped = !IS_WEB && ripple === 'bounded' && corner > 0 ? splitClipStyle(style, radius) : null;
   const {onLayout, ...pressableRest} = rest;
+  const tabStop = IS_WEB && rest.focusable === false && rest.tabIndex === undefined ? {tabIndex: -1 as const} : {};
 
   const pressable = (
     <Pressable
       {...pressableRest}
+      {...tabStop}
       {...anchor}
       {...keyboard}
       onLayout={clipped ? undefined : onLayout}
