@@ -64,6 +64,7 @@ test('only the API endpoints, the legacy redirects, the movie page SEO and the f
     .sort();
   assert.deepEqual(importers.filter((path) => !path.startsWith('src/server/')), []);
   assert.deepEqual(importers, [
+    'src/server/endpoints/anime.ts',
     'src/server/endpoints/availability.ts',
     'src/server/endpoints/catalogList.ts',
     'src/server/endpoints/find.ts',
