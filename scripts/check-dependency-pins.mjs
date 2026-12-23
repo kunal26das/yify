@@ -6,7 +6,8 @@ import {applyCompatibility} from './expo-native-compat.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const exactVersion = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 const packageAlias = /^npm:(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*@(.+)$/;
-const manifests = ['package.json', 'tooling/package.json'];
+const manifests = ['package.json', 'tooling/package.json', 'tools/eas-cli/package.json'];
+export const easCliManifest = 'tools/eas-cli/package.json';
 const firebaseScope = '@react-native-firebase/';
 const firebaseApp = `${firebaseScope}app`;
 export const securityRecord = 'scripts/security-overrides.json';
@@ -49,6 +50,23 @@ export function checkSecurityOverrides(pkg, record, filename = 'package.json') {
     return record.overrides.length;
 }
 
+export function checkEasCliOverrides(pkg, record, filename = easCliManifest) {
+    const resolutions = pkg.resolutions ?? {};
+    const recorded = new Map(record.easCli.map((override) => [override.selector, override]));
+    for (const [selector, version] of Object.entries(resolutions)) {
+        if (!recorded.has(selector)) throw new Error(`${filename}: resolutions["${selector}"] is not recorded in the easCli section of ${securityRecord}.`);
+        if (recorded.get(selector).version !== version) {
+            throw new Error(`${filename}: resolutions["${selector}"] must be ${recorded.get(selector).version}, as ${securityRecord} records.`);
+        }
+    }
+    for (const override of record.easCli) {
+        if (!Object.hasOwn(resolutions, override.selector)) throw new Error(`${filename}: resolutions["${override.selector}"] is recorded in ${securityRecord} but missing.`);
+        const unknown = override.advisories.filter((id) => !Object.hasOwn(record.advisories, id));
+        if (unknown.length > 0) throw new Error(`${securityRecord}: ${override.selector} cites unrecorded advisories ${unknown.join(', ')}.`);
+    }
+    return record.easCli.length;
+}
+
 export function checkPins(pkg, filename) {
     for (const section of ['dependencies', 'devDependencies', 'resolutions']) {
         for (const [name, version] of Object.entries(pkg[section] ?? {})) {
@@ -83,14 +101,16 @@ export async function main({manifestsOnly = false} = {}) {
     for (const filename of manifests) {
         checkPins(await readJson(join(root, filename)), filename);
     }
-    const overrides = checkSecurityOverrides(await readJson(join(root, 'package.json')), await readJson(join(root, securityRecord)));
+    const record = await readJson(join(root, securityRecord));
+    const overrides = checkSecurityOverrides(await readJson(join(root, 'package.json')), record);
+    const easCli = checkEasCliOverrides(await readJson(join(root, easCliManifest)), record);
     if (manifestsOnly) {
-        console.log(`Application and tooling dependencies use exact versions; ${overrides} security overrides are recorded.`);
+        console.log(`Application, tooling and EAS CLI dependencies use exact versions; ${overrides} security overrides and ${easCli} EAS CLI overrides are recorded.`);
         return;
     }
     const firebase = await checkFirebaseAlignment(root);
     await applyCompatibility({check: true});
-    console.log(`Application and tooling dependencies use exact versions; ${overrides} security overrides are recorded; ${firebase.modules.length} React Native Firebase modules share ${firebase.version} with firebase ${firebase.firebase}; Expo native patches are applied.`);
+    console.log(`Application, tooling and EAS CLI dependencies use exact versions; ${overrides} security overrides and ${easCli} EAS CLI overrides are recorded; ${firebase.modules.length} React Native Firebase modules share ${firebase.version} with firebase ${firebase.firebase}; Expo native patches are applied.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

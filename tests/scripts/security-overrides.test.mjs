@@ -6,7 +6,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import {test} from 'node:test';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {checkSecurityOverrides, overrideTarget, securityRecord} from '../../scripts/check-dependency-pins.mjs';
+import {checkEasCliOverrides, checkSecurityOverrides, easCliManifest, overrideTarget, securityRecord} from '../../scripts/check-dependency-pins.mjs';
 
 const repository = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const rootRequire = createRequire(path.join(repository, 'package.json'));
@@ -158,6 +158,53 @@ test('no locked version falls inside a recorded advisory range', () => {
     assert.deepEqual(advisoryFindings(locked, record.advisories, record.unaffected), []);
     const vulnerable = lockedPackages('"semver@^7.1.3", "semver@^7.7.4":\n  version "7.8.5"\n\n"tooling@npm:ws@^8":\n  version "8.22.0"\n');
     assert.deepEqual(advisoryFindings(vulnerable, record.advisories), ['semver@7.8.5 GHSA-rfgr-cjwv-66j6', 'ws@8.22.0 GHSA-37g9-w4hg-h9qr']);
+});
+
+test('the EAS CLI overrides match tools/eas-cli/package.json, and drift or an unrecorded override fails', () => {
+    const easCli = readJson(path.join(repository, easCliManifest));
+    assert.equal(checkEasCliOverrides(easCli, record), Object.keys(easCli.resolutions).length);
+    const [first] = record.easCli;
+    assert.throws(() => checkEasCliOverrides({...easCli, resolutions: {...easCli.resolutions, [first.selector]: '0.0.1'}}, record), /must be/);
+    const missing = {...easCli, resolutions: {...easCli.resolutions}};
+    delete missing.resolutions[first.selector];
+    assert.throws(() => checkEasCliOverrides(missing, record), /but missing/);
+    assert.throws(() => checkEasCliOverrides({...easCli, resolutions: {...easCli.resolutions, 'left-pad': '1.3.0'}}, record), /not recorded/);
+    const uncited = {...record, easCli: [{...first, advisories: ['GHSA-0000-0000-0000']}, ...record.easCli.slice(1)]};
+    assert.throws(() => checkEasCliOverrides(easCli, uncited), /unrecorded advisories/);
+});
+
+test('each EAS CLI override leaves its cited advisories and names an existing test for every consumer it forces', () => {
+    const titles = new Set();
+    for (const file of fs.readdirSync(path.join(repository, 'tools/eas-cli')).filter((name) => name.endsWith('.test.mjs'))) {
+        for (const match of fs.readFileSync(path.join(repository, 'tools/eas-cli', file), 'utf8').matchAll(/^test\('((?:[^'\\]|\\.)*)'/gm)) {
+            titles.add(`${file}: ${match[1].replace(/\\'/g, "'")}`);
+        }
+    }
+    assert.ok(titles.size >= 20);
+    for (const override of record.easCli) {
+        const {name, parent} = overrideTarget(override.selector);
+        for (const id of override.advisories) {
+            const advisory = record.advisories[id];
+            assert.equal(advisory.package, name, `${override.selector} cites ${id}`);
+            assert.equal(advisory.vulnerable.some((range) => semver.satisfies(override.version, range)), false, `${override.selector} ${override.version} is inside ${id}`);
+        }
+        for (const force of override.forces) {
+            if (parent !== null) assert.equal(force.consumer, parent, override.selector);
+            assert.equal(semver.satisfies(override.version, force.range), false, `${force.consumer} ${force.range} admits ${override.version}`);
+            assert.ok(titles.has(force.test), `${override.selector} for ${force.consumer}: ${force.test}`);
+        }
+    }
+});
+
+test('no version locked in tools/eas-cli/yarn.lock falls inside a recorded advisory range', () => {
+    const easLocked = lockedPackages(fs.readFileSync(path.join(repository, 'tools/eas-cli/yarn.lock'), 'utf8'));
+    assert.ok(easLocked.length > 300);
+    assert.ok(easLocked.some((entry) => entry.name === 'eas-cli'));
+    assert.deepEqual(advisoryFindings(easLocked, record.advisories, record.unaffected), []);
+    for (const override of record.easCli) {
+        const {name} = overrideTarget(override.selector);
+        assert.ok(easLocked.some((entry) => entry.name === name && entry.version === override.version), `${name}@${override.version} is not locked`);
+    }
 });
 
 test('each unaffected exception names a locked copy inside its advisory range', () => {

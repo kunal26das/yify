@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {execFileSync, spawnSync} from 'node:child_process';
 import fs from 'node:fs';
+import {createRequire} from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import {test} from 'node:test';
@@ -239,7 +240,9 @@ test('a version bump needs its own release tag', (t) => {
     assert.equal(result.tag, 'android-v2.0.1');
 });
 
-function wrapper(t, cwd) {
+const easStub = (via) => `#!/bin/sh\nprintf '%s\\n' ${via} "$@" > "$EAS_LOG"\n`;
+
+function wrapper(t, cwd, {locked = true, globalEas = false, isolated = false} = {}) {
     write(cwd, 'scripts/eas.sh', fs.readFileSync(path.join(repository, 'scripts/eas.sh'), 'utf8'));
     write(cwd, 'scripts/check-ota-compat.mjs', fs.readFileSync(path.join(repository, 'scripts/check-ota-compat.mjs'), 'utf8'));
     write(cwd, 'scripts/check-live-privacy.mjs', [
@@ -259,20 +262,29 @@ function wrapper(t, cwd) {
         fs.rmSync(bin, {recursive: true, force: true});
         fs.rmSync(home, {recursive: true, force: true});
     });
-    write(bin, 'npx', '#!/bin/sh\nprintf \'%s\\n\' "$@" > "$NPX_LOG"\n');
-    fs.chmodSync(path.join(bin, 'npx'), 0o755);
-    const npxLog = path.join(bin, 'npx.log');
+    if (locked) {
+        write(cwd, 'tools/eas-cli/node_modules/.bin/eas', easStub('locked'));
+        fs.chmodSync(path.join(cwd, 'tools/eas-cli/node_modules/.bin/eas'), 0o755);
+    }
+    if (globalEas) {
+        write(bin, 'eas', easStub('global'));
+        fs.chmodSync(path.join(bin, 'eas'), 0o755);
+    }
+    if (isolated) fs.symlinkSync(process.execPath, path.join(bin, 'node'));
+    const easLog = path.join(bin, 'eas.log');
     const privacyLog = path.join(bin, 'privacy.log');
     return (args, extra = {}) => {
-        fs.rmSync(npxLog, {force: true});
+        fs.rmSync(easLog, {force: true});
         fs.rmSync(privacyLog, {force: true});
-        const env = {...gitEnv, HOME: home, PATH: `${bin}${path.delimiter}${process.env.PATH}`, NPX_LOG: npxLog, PRIVACY_LOG: privacyLog, ...extra};
+        const env = {...gitEnv, HOME: home, PATH: isolated ? [bin, '/usr/bin', '/bin'].join(path.delimiter) : `${bin}${path.delimiter}${process.env.PATH}`, EAS_LOG: easLog, PRIVACY_LOG: privacyLog, ...extra};
         delete env.EXPO_TOKEN;
         const run = spawnSync('bash', ['scripts/eas.sh', ...args], {cwd, env, encoding: 'utf8'});
+        const lines = fs.existsSync(easLog) ? fs.readFileSync(easLog, 'utf8').trim().split('\n') : null;
         return {
             status: run.status,
             stderr: run.stderr,
-            npx: fs.existsSync(npxLog) ? fs.readFileSync(npxLog, 'utf8').trim().split('\n') : null,
+            via: lines?.[0] ?? null,
+            eas: lines?.slice(1) ?? null,
             privacy: fs.existsSync(privacyLog),
         };
     };
@@ -283,21 +295,22 @@ test('eas.sh runs the OTA guard before update and never reaches eas-cli when it 
     const eas = wrapper(t, cwd);
     const clean = eas(['update', '--channel', 'Production', '--platform', 'android']);
     assert.equal(clean.status, 0, clean.stderr);
-    assert.deepEqual(clean.npx, ['--yes', 'eas-cli@27.11.0', 'update', '--channel', 'Production', '--platform', 'android']);
+    assert.deepEqual(clean.eas, ['update', '--channel', 'Production', '--platform', 'android']);
+    assert.equal(clean.via, 'locked');
     write(cwd, 'plugins/withFixture.js', 'module.exports = (config) => ({...config, changed: true});\n');
     const blocked = eas(['update', '--channel', 'Production']);
     assert.notEqual(blocked.status, 0);
-    assert.equal(blocked.npx, null);
+    assert.equal(blocked.eas, null);
     assert.match(blocked.stderr, /Refusing to publish an update for runtime 2\.0\.0[\s\S]*plugins\/withFixture\.js/);
     write(cwd, 'plugins/withFixture.js', 'module.exports = (config) => config;\n');
     write(cwd, 'app.config.js', 'throw new Error(\'broken config\');\n');
     const unreadable = eas(['update', '--channel', 'Production']);
     assert.notEqual(unreadable.status, 0);
-    assert.equal(unreadable.npx, null);
+    assert.equal(unreadable.eas, null);
     assert.match(unreadable.stderr, /Cannot read the files the Expo config embeds/);
     const help = eas(['update', '--help']);
     assert.equal(help.status, 0, help.stderr);
-    assert.deepEqual(help.npx.slice(2), ['update', '--help']);
+    assert.deepEqual(help.eas, ['update', '--help']);
     const build = eas(['build', '--platform', 'android', '--profile', 'preview']);
     assert.equal(build.status, 0, build.stderr);
     assert.equal(build.privacy, false);
@@ -310,10 +323,10 @@ test('eas.sh runs the live privacy preflight before production builds and submis
         const passed = eas(args);
         assert.equal(passed.status, 0, passed.stderr);
         assert.equal(passed.privacy, true);
-        assert.deepEqual(passed.npx.slice(2), args);
+        assert.deepEqual(passed.eas, args);
         const failed = eas(args, {PRIVACY_FAILS: '1'});
         assert.notEqual(failed.status, 0);
-        assert.equal(failed.npx, null);
+        assert.equal(failed.eas, null);
         assert.match(failed.stderr, /Live privacy check failed/);
     }
     const development = eas(['build', '--platform', 'android', '--profile', 'development']);
@@ -321,12 +334,36 @@ test('eas.sh runs the live privacy preflight before production builds and submis
     assert.equal(development.status, 0, development.stderr);
 });
 
-test('the repository wrapper keeps the token lookup and the pinned eas-cli', () => {
+test('eas.sh falls back to an eas on PATH only without the locked CLI, and otherwise stops before any check', (t) => {
+    const args = ['build', '--platform', 'android', '--profile', 'production'];
+    const both = wrapper(t, fixture(t), {globalEas: true})(args);
+    assert.equal(both.status, 0, both.stderr);
+    assert.equal(both.via, 'locked');
+    const fallback = wrapper(t, fixture(t), {locked: false, globalEas: true, isolated: true})(args);
+    assert.equal(fallback.status, 0, fallback.stderr);
+    assert.equal(fallback.via, 'global');
+    assert.deepEqual(fallback.eas, args);
+    const missing = wrapper(t, fixture(t), {locked: false, isolated: true})(args);
+    assert.equal(missing.status, 1);
+    assert.equal(missing.eas, null);
+    assert.equal(missing.privacy, false);
+    assert.match(missing.stderr, /eas-cli is not installed\. Run: yarn --cwd tools\/eas-cli install --frozen-lockfile/);
+});
+
+test('the repository wrapper keeps the token lookup and runs the locked eas-cli', () => {
     const script = fs.readFileSync(path.join(repository, 'scripts/eas.sh'), 'utf8');
     assert.match(script, /^#!\/usr\/bin\/env bash\nset -euo pipefail\n/);
     assert.match(script, /\$HOME\/\.yify-release\.json/);
     assert.match(script, /node scripts\/check-ota-compat\.mjs/);
-    assert.match(script, /exec npx --yes eas-cli@27\.11\.0 "\$@"\n$/);
+    assert.match(script, /^EAS_BIN="\$ROOT\/tools\/eas-cli\/node_modules\/\.bin\/eas"$/m);
+    assert.match(script, /exec "\$EAS_BIN" "\$@"\n$/);
+    assert.doesNotMatch(script, /npx/);
     const pkg = JSON.parse(fs.readFileSync(path.join(repository, 'package.json'), 'utf8'));
     assert.equal(pkg.scripts['update:android'].startsWith('bash scripts/eas.sh update '), true);
+    const locked = JSON.parse(fs.readFileSync(path.join(repository, 'tools/eas-cli/package.json'), 'utf8'));
+    const version = locked.dependencies['eas-cli'];
+    assert.match(version, /^\d+\.\d+\.\d+$/);
+    const required = JSON.parse(fs.readFileSync(path.join(repository, 'eas.json'), 'utf8')).cli.version;
+    const semver = createRequire(path.join(repository, 'package.json'))('semver');
+    assert.equal(semver.satisfies(version, required), true, `eas.json requires ${required}`);
 });
