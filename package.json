@@ -1,8 +1,8 @@
 {
   "name": "yify",
   "main": "entry.ts",
-  "version": "1.8.34",
-  "versionCode": 116,
+  "version": "1.8.35",
+  "versionCode": 117,
   "private": true,
   "workspaces": [
     "crashreporting",
