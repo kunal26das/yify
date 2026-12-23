@@ -2272,6 +2272,8 @@ export interface AuthAdapter {
   getSession(): AuthSession;
   subscribe(listener: () => void): () => void;
   signIn(): Promise<boolean>;
+  signInOpensBrowser(): boolean;
+  cancelSignIn(): void;
   signOut(): Promise<void>;
   reauthenticate(): Promise<boolean>;
   deleteUser(): Promise<DeleteUserResult>;
@@ -2291,6 +2293,8 @@ export const auth: AuthAdapter;
 4. **Initialization** with `initializeAuth(app, {persistence: browserLocalPersistence, popupRedirectResolver: browserPopupRedirectResolver})` instead of `getAuth` plus `setPersistence` (verified `node_modules/@firebase/auth/dist/auth-public.d.ts:758,769,1627`). `browserLocalPersistence` keeps existing v1 web sessions, which v1 stored the same way (`FirebaseAuthRepositoryImpl.web.ts:89`).
 5. **Redirect only when needed.** Popup first; on `auth/popup-blocked`, `auth/operation-not-supported-in-this-environment` or `auth/cancelled-popup-request` set `sessionStorage['v2.auth.redirect'] = '1'` and call `signInWithRedirect`. `getRedirectResult` runs at load only when that flag is set, and the flag is then removed (v1 called it on every load, `FirebaseAuthRepositoryImpl.web.ts:95`).
 6. `reauthenticate()` uses `reauthenticateWithPopup`, falling back to `reauthenticateWithRedirect` with the same flag (verified `auth-public.d.ts:2835,2872`).
+
+**Desktop** (decision 8, stage D3; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). The desktop app runs the web adapter, but sign-in and the reauthentication before account deletion use Google's installed-app flow in the Electron main process (`desktop/google-sign-in.js`): a one-shot listener on `127.0.0.1` with a random port, Google's consent page in the system browser with PKCE S256 and a fresh state, and the code exchanged in the main process. Only the Google ID token crosses the preload bridge, and the renderer signs in with `signInWithCredential` (or `reauthenticateWithCredential`). `signInOpensBrowser()` is true on desktop when the flow is configured; the UI then shows a snackbar with Cancel, which calls `cancelSignIn()`. Cancel, refusal, timeout, a browser that cannot open and a failed exchange each leave the app signed out with one message. `yarn export:desktop` writes the git-ignored `desktop/google-sign-in.json` from `YIFY_DESKTOP_GOOGLE_CLIENT_ID` and `YIFY_DESKTOP_GOOGLE_CLIENT_SECRET` (an OAuth client of type "Desktop app", an owner action); without it sign-in stays hidden on desktop, including the Plus sign-in hint and button. Logs never carry a code, a token, the verifier or the secret.
 
 `src/features/account/auth/session.ts` replaces `data/services/AccountLink.ts`: it starts the adapter and mirrors the session into `sessionStore`. It never imports sync or monetization: both subscribe with `subscribeUid` (below), so there is no import cycle (Part 0, I-27). The analytics `login` event fires only after an interactive sign-in, not on cold starts with a restored session (DB-14).
 
@@ -5735,6 +5739,8 @@ Fates:
 
 Section A's §1 tree is authoritative for paths outside `src/core/ui/` and the screens.
 
+**Rebuild (2026-12-22).** F0 and the P streams completed this inventory. The rebuild then brought back some of what it deleted, in v2's own files rather than by restoring the old ones: Anime for entitled accounts (stage S8), the Shows list and the movie page's available qualities (stage S7), v1's Home layout with the rotating hero (stage H), new-movie alerts (stage N) and the desktop app (stage D); the store link components went with Google Play publishing ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). Rows below that say otherwise are annotated where it matters.
+
 | Old path | Fate | v2 path / reason |
 | --- | --- | --- |
 | `analytics/events.ts` | Rewrite | Section C `src/core/platform/telemetry/events.ts` (22 events) |
@@ -5778,7 +5784,7 @@ Section A's §1 tree is authoritative for paths outside `src/core/ui/` and the s
 | `movies/PreferencesScreen.tsx` (1,410 lines) | Rewrite | You plus `/settings/*` (§4.11) |
 | `movies/components/ChipBar.tsx`, `MovieFilterModal.tsx`, `PickerSheet.tsx` | Delete | `Chip` plus filter sheets |
 | `movies/components/DescriptionCard.tsx`, `DurationBadge.tsx`, `NewBadge.tsx`, `TopTenContext.tsx`, `ScrollProgress.tsx`, `SearchOverlay.tsx`, `SearchResultRow.tsx`, `Skeleton.tsx`, `VideoCard.tsx`, `VideoRow.tsx`, `ShowStrip.tsx`, `HomeFooter.tsx`, `TopBar.tsx`, `TopBarSlot.tsx`, `TorrentNoticeSheet.tsx`, `WatchActions.tsx`, `WatchlistControls.tsx`, `WatchlistStreamingControls.tsx`, `WatchlistStreamingBadge.tsx`, `providerLinks.ts`, `moviePosterLayout.ts` | Delete | Duplicates, dead code, torrent UI or replaced chrome |
-| `movies/components/HeroBillboard.tsx` (791), `HeroSkeleton.tsx`, `HeroTrailerLayer.tsx`, `YoutubePlayer(.web).tsx` | Delete | Rotating hero and hero autoplay (decision 8). Replaced by `FeaturedTitle` in `src/features/home/components/` |
+| `movies/components/HeroBillboard.tsx` (791), `HeroSkeleton.tsx`, `HeroTrailerLayer.tsx`, `YoutubePlayer(.web).tsx` | Delete (rebuild: rotating hero restored) | Rotating hero and hero autoplay (decision 8), first replaced by `FeaturedTitle`. Stage H brought back v1's rotating hero as `HeroBillboard`, `HeroSlide`, `HeroControls` and `HeroSkeleton` in `src/features/home/components/`, with trailers that play only on tap and no ambient player (decision 6, B4.1) |
 | `movies/components/HoverCard(.web).tsx` (488) | Delete | Quick actions do this job. `poster_hover_card` came from 38 web users in 90 days (`research/data-browser.md` §2.4) |
 | `movies/components/MoviePosterItem.tsx`, `MovieLandscapeItem.tsx`, `Thumbnail.tsx` | Rewrite | `MediaCard`, `Artwork`; port the accessible-name format |
 | `movies/components/MovieRail.tsx` | Rewrite | `Rail` |

@@ -369,7 +369,7 @@ Each stage merged into `redesign/v2` through its own pull request, in this order
 | D | K4 | | Kit, the only wave D stage that changes packages: `react-native-purchases` removed with the Billing permission, version code 118, main's December versions of the shared non-Expo packages, main's locked EAS CLI, and main's reviewed Expo doctor rule, under which a patch-only Expo recommendation is reported rather than failed |
 | D | B | | Server bundle budget: no fixture data in production server bundles, client-only SDKs kept out of the server render, and the 5,000,000-byte release gate restored |
 | D | C | | Docs, the legal pages, the licenses page and the store leftovers, rewritten for the original sources (see "Rebuild C" below) |
-| D | D3 | | Desktop sign-in through the system browser (decision 8) |
+| D | D3 | #1176 (`302caee`) | Desktop sign-in through the system browser (decision 8) |
 | D | U | | Kit and accessibility fixes, including the focus ring on media and one level-1 heading on error pages |
 | D | P | | v1 parity: the movie not-found copy, the Download pill, the show scan failure copy, hero details, alert analytics and the Settings bell glyph |
 | D | L | | Library snapshots keep v1's facts (backdrop, rating and genres), for the landscape watchlist rail and the daily picks |
