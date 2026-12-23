@@ -87,3 +87,17 @@ test('a small bar with no title still pushes its actions to the end', () => {
   assert.ok(spacer > 0);
   assert.ok(share > spacer);
 });
+
+test('a bar whose screen owns the heading keeps the wordmark as plain text', () => {
+  const kit = createKit({web: true});
+  const {TopAppBar} = kit.load('src/core/ui/components/TopAppBar.tsx');
+  const {APP_NAME} = kit.load('src/core/config/app.ts');
+  const view = render(React.createElement(TopAppBar, {variant: 'small', wordmark: true, heading: false}));
+  assert.equal(hosts(view.root, 'Text').filter((node) => node.props.role === 'heading').length, 0);
+  const wordmark = hosts(view.root, 'Text').find((node) => node.props.children === APP_NAME);
+  assert.equal(wordmark.props.numberOfLines, 2);
+  const withHeading = render(React.createElement(TopAppBar, {variant: 'small', wordmark: true}));
+  const heading = hosts(withHeading.root, 'Text').find((node) => node.props.role === 'heading');
+  assert.equal(heading.props['aria-level'], 1);
+  assert.deepEqual(Object.assign({}, ...[wordmark.props.style].flat(Infinity).filter(Boolean)), Object.assign({}, ...[heading.props.style].flat(Infinity).filter(Boolean)));
+});
