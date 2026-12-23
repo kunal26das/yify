@@ -2969,7 +2969,7 @@ Conventions used in this part:
 | `usePlus`, `usePaywall(placement)`, `openPaywall`, `canCreateCustomList`, `effectiveAccent`, paywall copy | C §1.9–1.11 | Plus page, Plus sheet, Lists, Accent |
 | `useOpenMedia(surface)` wrapping `openTitle(navigate, input)` (ads placement) | A4.4, C §2.6 | Every title link (§4.0.1, §5.4) |
 | Web trailer player on the YouTube IFrame API | C §3.7 | `TrailerFrame` (§5) |
-| GA4 event catalog (22 events) and `track()` | C §5.5 | Per-screen analytics (§4) |
+| GA4 event catalog (27 events) and `track()` | C §5.5 | Per-screen analytics (§4) |
 | Route map and route files | A7.1, A7.2 | §1.2 |
 | `app.json` splash and icon values (the store-update snackbars went with kit K2, C §4.5) | C §4.1 | Values in §2.12 |
 
@@ -4707,7 +4707,7 @@ Every title link goes through `useOpenMedia(surface)` (A4.4; Part W, F0.5), whic
 
 #### B4.0.2 Analytics
 
-Section C §5.5 owns the GA4 catalog (22 events) and `track()`. This section only says which event each screen fires, using C's names and params:
+Section C §5.5 owns the GA4 catalog (27 events) and `track()`. This section only says which event each screen fires, using C's names and params:
 
 - `select_content` (title opens);
 - `search`;
@@ -5743,7 +5743,7 @@ Section A's §1 tree is authoritative for paths outside `src/core/ui/` and the s
 
 | Old path | Fate | v2 path / reason |
 | --- | --- | --- |
-| `analytics/events.ts` | Rewrite | Section C `src/core/platform/telemetry/events.ts` (22 events) |
+| `analytics/events.ts` | Rewrite | Section C `src/core/platform/telemetry/events.ts` (27 events) |
 | `anime/*` (3) | Delete | Decision 2 |
 | `components/WebAdvertisement(.web).tsx` | Delete | No web ads (decision 6, C §2.10) |
 | `components/blur-target.tsx`, `liquid-glass-view.tsx` | Delete | Glass and blur (decision 8, DES-21) |
@@ -7525,7 +7525,7 @@ Operation names:
 - `updates.ota`, `updates.store`
 - `player.start`
 
-### C5.5 GA4 event catalog (v2): 22 events
+### C5.5 GA4 event catalog (v2): 27 events
 
 Rules:
 - Names are snake_case and ≤ 40 chars; there are ≤ 10 params per event.
@@ -7533,7 +7533,7 @@ Rules:
 - Ids are formatted `movie:603`.
 - **Never log a client-side `purchase` or `ad_impression`.** AdMob logs `ad_impression`, and purchase revenue is read in RevenueCat.
 
-**Rebuild (2026-12-22).** The catalog has 22 events. `play_store_open` became `web_checkout_open` with web checkout everywhere (stage M), `app_update` went with the Google Play in-app updates (K2), `library_migration` with phase B (S6), and person opens and the `all`, `tv` and `person` search scopes with the person pages and TV search (S4). `paywall_view.mode` is `web_checkout` on the website and `web_link` in the Android and desktop apps ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 7).
+**Rebuild (2026-12-22).** The catalog has 27 events. Stage P added `alert_open`, `release_tap`, `release_notice_dismiss`, `shows_impression` and `shows_unavailable`, and the Notifications switch and each alert preference to `setting_change`. `play_store_open` became `web_checkout_open` with web checkout everywhere (stage M), `app_update` went with the Google Play in-app updates (K2), `library_migration` with phase B (S6), and person opens and the `all`, `tv` and `person` search scopes with the person pages and TV search (S4). `paywall_view.mode` is `web_checkout` on the website and `web_link` in the Android and desktop apps ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 7).
 
 Implementation:
 - `src/core/platform/telemetry/analytics.ts` and `analytics.web.ts` port `data/datasources/analytics/FirebaseAnalyticsSink.ts` and `.web.ts`. The consent check becomes `choices.analytics`. On web, `firebase/analytics` moves behind `import()`.
@@ -8552,7 +8552,7 @@ export const DIAGNOSTICS_ENABLED: boolean;
 export function triggerDiagnostic(kind: DiagnosticKind): void;
 ```
 
-Kit K4 removed `getAppInstanceId()` with `react-native-purchases`. `AnalyticsEvent` is the discriminated union of the 22 events of C5.5 (`{name: 'watchlist_add'; params: {content_type: 'movie' | 'tv'; content_id: string; surface: CardSurface}}` and so on, ids formatted `movie:603`). `DIAGNOSTICS_ENABLED` is `process.env.EXPO_PUBLIC_DIAGNOSTICS === '1'`; the test buttons it guards are compiled out of production builds because the condition is inlined at build time.
+Kit K4 removed `getAppInstanceId()` with `react-native-purchases`. `AnalyticsEvent` is the discriminated union of the 27 events of C5.5 (`{name: 'watchlist_add'; params: {content_type: 'movie' | 'tv'; content_id: string; surface: CardSurface}}` and so on, ids formatted `movie:603`). `DIAGNOSTICS_ENABLED` is `process.env.EXPO_PUBLIC_DIAGNOSTICS === '1'`; the test buttons it guards are compiled out of production builds because the condition is inlined at build time.
 
 Fonts (I-23): `scripts/fonts/build-fonts.mjs` reads the three faces of `config/brand.json` `fonts` (`file`: today the placeholders `node_modules/@expo-google-fonts/{lora/600SemiBold/Lora_600SemiBold.ttf,hanken-grotesk/400Regular/HankenGrotesk_400Regular.ttf,hanken-grotesk/600SemiBold/HankenGrotesk_600SemiBold.ttf}`) and writes each face's `web` file (today `public/fonts/Lora-600.woff2`, `public/fonts/HankenGrotesk-400.woff2` and `public/fonts/HankenGrotesk-600.woff2`) with `subset-font` (`targetFormat: 'woff2'`), keeping Basic Latin, Latin-1 Supplement, Latin Extended-A, General Punctuation, `★` (U+2605), `½` (U+00BD), `–` and `—`. Glyphs outside the subset fall back to the CSS stacks of B2.4. `src/core/ui/theme/webCss.ts` emits one `@font-face` per face (`font-display: swap`, family names from `brand.fonts.*.family`); `WebDocument` preloads the body and display faces. Web never calls `useFonts`. Android embeds the TTFs through the `expo-font` plugin (C4.1), so no `useFonts` gate exists on any platform.
 

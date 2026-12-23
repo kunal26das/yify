@@ -51,7 +51,7 @@ Operations: `api.<route>` for every call to our API; `auth.initialize`, `auth.si
 
 ## Google Analytics events
 
-22 events, snake_case, at most 10 parameters each. `screen_view` is logged manually on route focus; automatic screen reporting stays off in `firebase.json`.
+27 events, snake_case, at most 10 parameters each. `screen_view` is logged manually on route focus; automatic screen reporting stays off in `firebase.json`.
 
 | Event | When | Parameters |
 | --- | --- | --- |
@@ -76,7 +76,12 @@ Operations: `api.<route>` for every call to our API; `auth.initialize`, `auth.si
 | `ad_shown` | the interstitial opened | `placement` (`title_open`), `open_ordinal` |
 | `ad_skipped` | a lost ad opportunity, or the ad failed to open in time (`show_timeout`) | `reason` |
 | `insights_view` | insights opened | `plus`, `period` (`month`, `year`) |
-| `setting_change` | region, theme, accent, services, analytics consent or trailer captions changed | `setting`, `value` |
+| `setting_change` | region, theme, accent, services, analytics consent or trailer captions changed, the Notifications switch turned on or off, or an alert preference changed | `setting` (v1's names for the alert settings: `notifications`, `notifications_daily_picks`, `notifications_daily_hour`, `notifications_quality`, `notifications_minimum_rating`, `notifications_genre`, `notifications_quiet_hours`, `notifications_quiet_start`, `notifications_quiet_end`, `notifications_per_title`), `value` (`on`, `off`, a number, a quality or genre ID, or `any`) |
+| `alert_open` | a notification tapped (GA4 reserves `notification_open`) | `alert_kind` (`daily_pick`, `new_release`, `availability`), `content_id` for a single-title alert |
+| `release_tap` | a movie's release card or the Download pill opens the downloads notice | `content_id`, `quality`, `release_type`, `size` |
+| `release_notice_dismiss` | the downloads notice closes | `content_id` |
+| `shows_impression` | the Shows page first shows series on a visit | `show_count` |
+| `shows_unavailable` | a Shows page load fails with no series on screen | none |
 
 - A test checks every catalog name against the names Firebase reserves.
 - User properties: `plus` and `signed_in` (`true` or `false`).
