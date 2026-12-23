@@ -5,10 +5,12 @@ import {createServer} from 'node:net';
 import {tmpdir} from 'node:os';
 import {dirname, join, relative, resolve, sep} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {createContext as createSandbox, runInContext} from 'node:vm';
 import {CASES} from '../tests/contracts/v1-goldens/harness.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const {bannedMatches} = createRequire(import.meta.url)('../tests/policy/bannedStrings.cjs');
+const {CLIENT_ONLY_MESSAGE, FIXTURE_FLAG, FIXTURE_STUB} = createRequire(import.meta.url)('./metro/serverBundles.cjs');
 const APP_NAME = readJson('config/brand.json').appName;
 
 export const SITE_ORIGIN = 'https://yify.expo.app';
@@ -43,7 +45,7 @@ export const NOTICE_TARGETS = [
   {path: SEASON_PATH, selector: `[role="button"][aria-label^="${episodeCode(FIXTURE_SEASON[0])}. "]`, texts: [episodeCode(FIXTURE_SEASON[0]), 'Episode']},
 ];
 export const HTML_ROUTES = ['/', '/search', '/library', '/you', '/plus', '/settings/browse', '/anime', MOVIE_PATH, SHOW_PATH, SHOWS_PATH];
-export const CLIENT_MARKERS = ['api.themoviedb.org', 'TMDB_API_KEY', 'YIFY_API_FIXTURES', 'RNGoogleMobileAds'];
+export const CLIENT_MARKERS = ['api.themoviedb.org', 'TMDB_API_KEY', 'YIFY_API_FIXTURES', 'RNGoogleMobileAds', FIXTURE_FLAG, CLIENT_ONLY_MESSAGE, 'scripts/metro/'];
 export const TMDB_KEY_FILE = 'src/server/tmdb/key.ts';
 export const LEGAL_PAGES = new Set(['privacy.html', 'privacy/index.html']);
 export const MANIFEST_HTML_ROUTES = ['/', '/search', '/library', '/you', '/plus', '/settings/browse', '/anime', '/shows', '/title/movie/[id]', '/title/tv/[id]', '/title/tv/[id]/season/[season]'];
@@ -149,13 +151,11 @@ export const BROWSER_PAGES = [
 ];
 export const BROWSER_WIDTHS = [1280, 390];
 export const SERVER_BUDGET_BYTES = 5_000_000;
-export const SERVER_INTEGRATION_CEILING_BYTES = 10_000_000;
-export const SERVER_BUDGET_DECISION = 'D10';
 export const SERVER_CONTRIBUTOR_LIMIT = 8;
 export const UNMAPPED_CONTRIBUTOR = '(unmapped)';
 export const RUNTIME_CONTRIBUTOR = '(runtime)';
-export const BUNDLED_FIXTURE_ALLOWANCE = 'bundled-fixtures';
 export const RENDER_P50_BUDGET_MS = 150;
+export const HOST_RESOLVER_RULES = 'MAP * ~NOTFOUND , EXCLUDE 127.0.0.1';
 export const GENRE_RAIL_REACH_SCREENS = 2;
 export const FIRST_GENRE_RAIL = 'Action';
 export const NAV_WIDTHS = [{width: 360, nav: 'bar'}, {width: 700, nav: 'rail'}, {width: 1280, nav: 'header'}];
@@ -279,7 +279,8 @@ export async function serveExport(distDirectory) {
   while (Date.now() < deadline) {
     if (exited !== null) throw new Error(`expo serve exited (${exited.code ?? exited.signal}) before it answered:\n${output.join('')}`);
     try {
-      await fetch(`${origin}/api/v2/health`, {signal: AbortSignal.timeout(2000)});
+      const response = await fetch(`${origin}/api/v2/health`, {headers: {connection: 'close'}, signal: AbortSignal.timeout(2000)});
+      await response.arrayBuffer();
       return {origin, dist, stop, output};
     } catch {
       await delay(250);
@@ -290,7 +291,23 @@ export async function serveExport(distDirectory) {
 }
 
 export async function request(origin, path, init = {}) {
-  return fetch(new URL(path, origin), {redirect: 'manual', ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)});
+  const headers = new Headers(init.headers);
+  headers.set('connection', 'close');
+  return fetch(new URL(path, origin), {redirect: 'manual', ...init, headers, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)});
+}
+
+export function describeError(error) {
+  const parts = [];
+  for (let current = error; current !== undefined && current !== null && parts.length < 8; current = current.cause) {
+    const message = current instanceof Error ? current.message : String(current);
+    const code = typeof current === 'object' && typeof current.code === 'string' && !message.includes(current.code) ? ` (${current.code})` : '';
+    parts.push(`${message}${code}`);
+  }
+  return parts.join(' <- ');
+}
+
+export function fixtureExportDirectory(distDirectory, fixtures = null) {
+  return fixtures ?? `${distDirectory.replace(/[\\/]+$/, '')}-fixtures`;
 }
 
 export function filesUnder(directory) {
@@ -435,21 +452,19 @@ export function percentile(values, fraction) {
 }
 
 export const FIXTURE_DIRECTORIES = ['src/server/fixtures/v2', 'src/server/sources/fixtures'];
+export const TEST_ONLY_FIXTURES = ['src/server/sources/fixtures/loaderRecordings.json'];
 
 export function fixtureFingerprints(directories = FIXTURE_DIRECTORIES.map((directory) => join(ROOT, directory))) {
-  const fingerprints = [];
-  for (const file of [directories].flat().flatMap((directory) => filesUnder(directory)).filter((path) => path.endsWith('.json'))) {
-    const strings = [];
-    const walk = (value) => {
-      if (typeof value === 'string') {
-        if (/^[A-Za-z0-9 ,.:;!?()-]{24,}$/.test(value)) strings.push(value);
-      } else if (Array.isArray(value)) value.forEach(walk);
-      else if (value !== null && typeof value === 'object') Object.values(value).forEach(walk);
-    };
-    walk(JSON.parse(readFileSync(file, 'utf8')));
-    fingerprints.push(...strings.sort((a, b) => b.length - a.length).slice(0, 3));
+  const fingerprints = new Map();
+  for (const file of [directories].flat().flatMap((directory) => filesUnder(directory)).filter((path) => path.endsWith('.json')).sort()) {
+    const canonical = JSON.stringify(JSON.parse(readFileSync(file, 'utf8')));
+    fingerprints.set(canonical, [...(fingerprints.get(canonical) ?? []), relative(ROOT, file).split(sep).join('/')]);
   }
-  return [...new Set(fingerprints)];
+  return fingerprints;
+}
+
+export function expectedFixtures(fingerprints = fixtureFingerprints()) {
+  return [...fingerprints.values()].flat().filter((name) => !TEST_ONLY_FIXTURES.includes(name)).sort();
 }
 
 function literalEnd(source, start) {
@@ -470,15 +485,30 @@ function literalEnd(source, start) {
   return source.length;
 }
 
-export function fixtureModuleBytes(source, fingerprints) {
-  const needles = fingerprints.map((value) => JSON.stringify(value));
-  let bytes = 0;
-  for (const match of source.matchAll(/__d\(function\((?:\w+,){4}(\w+)(?:,\w+)*\)\{\1\.exports=(?=[{[])/g)) {
+const JSON_MODULE = /__d\(function\((?:\w+,){4}(\w+)(?:,\w+)*\)\{\1\.exports=(?=[{[])/g;
+const LITERAL_SANDBOX = createSandbox(Object.create(null));
+
+function literalValue(literal) {
+  try {
+    return JSON.stringify(runInContext(`(${literal})`, LITERAL_SANDBOX, {timeout: 1000}));
+  } catch {
+    return null;
+  }
+}
+
+export function fixtureModules(source, fingerprints) {
+  const found = [];
+  for (const match of source.matchAll(JSON_MODULE)) {
     const start = match.index + match[0].length;
     const literal = source.slice(start, literalEnd(source, start));
-    if (needles.some((needle) => literal.includes(needle))) bytes += Buffer.byteLength(literal);
+    const names = fingerprints.get(literalValue(literal));
+    if (names !== undefined) found.push({names, bytes: Buffer.byteLength(literal)});
   }
-  return bytes;
+  return found;
+}
+
+export function fixtureModuleBytes(source, fingerprints) {
+  return fixtureModules(source, fingerprints).reduce((total, {bytes}) => total + bytes, 0);
 }
 
 export function serverBundleSize(dist, fingerprints = fixtureFingerprints()) {
@@ -486,6 +516,7 @@ export function serverBundleSize(dist, fingerprints = fixtureFingerprints()) {
   let maps = 0;
   let fixtureBytes = 0;
   let fixtureBundles = 0;
+  const fixtures = new Set();
   for (const file of filesUnder(join(dist, 'server'))) {
     const size = statSync(file).size;
     if (file.endsWith('.map')) {
@@ -494,35 +525,50 @@ export function serverBundleSize(dist, fingerprints = fixtureFingerprints()) {
     }
     bytes += size;
     if (!file.endsWith('.js')) continue;
-    const found = fixtureModuleBytes(readFileSync(file, 'utf8'), fingerprints);
-    if (found > 0) {
-      fixtureBytes += found;
-      fixtureBundles += 1;
+    const found = fixtureModules(readFileSync(file, 'utf8'), fingerprints);
+    if (found.length === 0) continue;
+    fixtureBundles += 1;
+    for (const module of found) {
+      fixtureBytes += module.bytes;
+      for (const name of module.names) fixtures.add(name);
     }
   }
-  return {bytes, maps, fixtureBytes, fixtureBundles};
+  return {bytes, maps, fixtureBytes, fixtureBundles, fixtures: [...fixtures].sort()};
 }
 
-export function strictServerBudget(strict, env = process.env) {
-  return strict === true || env.GITHUB_BASE_REF === 'main' || env.GITHUB_REF === 'refs/heads/main';
+export function contributorSummary(contributors, limit = SERVER_CONTRIBUTOR_LIMIT) {
+  return contributors.slice(0, limit).map(({name, bytes}) => `${name} ${bytes}`).join(', ') || 'none attributed';
 }
 
-export function serverBudgetVerdict(size, {strict = false, budget = SERVER_BUDGET_BYTES, ceiling = SERVER_INTEGRATION_CEILING_BYTES} = {}) {
-  const over = size.bytes - budget;
-  const withoutFixtures = size.bytes - size.fixtureBytes;
-  const overage = Math.max(0, withoutFixtures - budget);
-  const measured = `dist/server: ${size.bytes} bytes without source maps against the ${budget} byte budget of C3.3 S1-4`;
-  if (over <= 0) return {verdict: 'pass', message: measured, overage};
-  const fixtures = `${size.fixtureBytes} of them are fixture JSON from ${FIXTURE_DIRECTORIES.join(' and ')} in ${size.fixtureBundles} bundles (${withoutFixtures} bytes without it)`;
-  if (strict) {
-    if (size.fixtureBytes === 0) return {verdict: 'fail', message: `${measured}: ${over} bytes over; ${SERVER_BUDGET_DECISION} does not apply to main or with --strict`, overage};
-    if (overage > 0) return {verdict: 'fail', message: `${measured}: ${over} bytes over, and still over without fixture data; ${fixtures}; neither the ${BUNDLED_FIXTURE_ALLOWANCE} allowance nor ${SERVER_BUDGET_DECISION} applies to main or with --strict`, overage};
-    return {verdict: 'fail', message: `${measured}: ${over} bytes over; ${fixtures}; the ${BUNDLED_FIXTURE_ALLOWANCE} allowance does not apply to main or with --strict`, overage};
+export function serverBudgetFailure(size, contributors, {label = 'dist/server', budget = SERVER_BUDGET_BYTES, limit = SERVER_CONTRIBUTOR_LIMIT} = {}) {
+  if (size.bytes <= budget) return null;
+  return `${label}: ${size.bytes} bytes without source maps, ${size.bytes - budget} bytes over the ${budget} byte budget of C3.3 S1-4. Largest contributors, in bytes summed over every server bundle: ${contributorSummary(contributors, limit)}`;
+}
+
+export function productionFixtureFailure(size, label = 'dist/server') {
+  if (size.fixtures.length === 0) return null;
+  return `${label}: carries fixture data from ${size.fixtures.join(', ')} (${size.fixtureBytes} bytes in ${size.fixtureBundles} bundles); production exports resolve the fixture modules to ${FIXTURE_STUB} unless ${FIXTURE_FLAG}=1`;
+}
+
+export function fixtureExportFailure(size, expected, label = 'dist-fixtures/server') {
+  const missing = expected.filter((name) => !size.fixtures.includes(name));
+  if (missing.length === 0) return null;
+  return `${label}: lacks ${missing.length} of the ${expected.length} fixtures the page checks and the click-through read: ${missing.join(', ')}`;
+}
+
+export function clientDifferences(dist, fixtureDist) {
+  const listing = (root) => new Map(filesUnder(join(root, 'client')).map((file) => [relative(join(root, 'client'), file).split(sep).join('/'), file]));
+  const production = listing(dist);
+  const fixtures = listing(fixtureDist);
+  const differences = [];
+  for (const [path, file] of production) {
+    if (!fixtures.has(path)) differences.push(`${path} is only in the production export`);
+    else if (!readFileSync(file).equals(readFileSync(fixtures.get(path)))) differences.push(`${path} differs`);
   }
-  if (withoutFixtures > ceiling) return {verdict: 'fail', message: `${measured}: ${over} bytes over; without fixture data it is ${withoutFixtures} bytes, over the ${ceiling} byte integration ceiling of ${SERVER_BUDGET_DECISION}`, overage};
-  if (size.fixtureBytes === 0) return {verdict: 'noted', message: `${measured}: ${over} bytes over, noted under ${SERVER_BUDGET_DECISION} until the Kit 4 release-blocker pass`, overage};
-  const rest = overage > 0 ? `. The other ${overage} bytes over are noted under ${SERVER_BUDGET_DECISION} until the Kit 4 release-blocker pass` : '';
-  return {verdict: 'allowed', message: `${measured}: ${over} bytes over; ${fixtures}. Allowance ${BUNDLED_FIXTURE_ALLOWANCE} (D1) until Kit 4 keeps fixture JSON out of production server bundles; it never applies to main or with --strict${rest}`, overage};
+  for (const path of fixtures.keys()) {
+    if (!production.has(path)) differences.push(`${path} is only in the fixture export`);
+  }
+  return differences;
 }
 
 const VLQ_DIGITS = new Map([...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'].map((character, index) => [character, index]));
@@ -630,17 +676,6 @@ export function serverContributors(dist, fingerprints = fixtureFingerprints()) {
     for (const [name, bytes] of contributions) totals.set(name, (totals.get(name) ?? 0) + bytes);
   }
   return groupContributors(totals);
-}
-
-export function serverOverageNote(size, contributors, {strict = false, budget = SERVER_BUDGET_BYTES, ceiling = SERVER_INTEGRATION_CEILING_BYTES, limit = SERVER_CONTRIBUTOR_LIMIT} = {}) {
-  const withoutFixtures = size.bytes - size.fixtureBytes;
-  const overage = withoutFixtures - budget;
-  if (overage <= 0) return null;
-  const policy = strict
-    ? `${SERVER_BUDGET_DECISION} does not apply to main or with --strict, so S1-4 fails`
-    : `under ${SERVER_BUDGET_DECISION} this does not block integration merges until the Kit 4 release-blocker pass, and the check fails above the ${ceiling} byte integration ceiling`;
-  const largest = contributors.slice(0, limit).map(({name, bytes}) => `${name} ${bytes}`).join(', ');
-  return `${SERVER_BUDGET_DECISION}: dist/server is ${withoutFixtures} bytes without fixture data, ${overage} bytes over the ${budget} byte S1-4 budget; ${policy}. Largest contributors, in bytes summed over every server bundle: ${largest || 'none attributed'}`;
 }
 
 export function hexToRgb(hex) {
@@ -845,7 +880,6 @@ function adsPublisherId() {
 
 function createContext(origin, manifest) {
   const failures = [];
-  const allowed = [];
   const notes = [];
   const rows = [];
   const redirects = [];
@@ -869,7 +903,7 @@ function createContext(origin, manifest) {
       if (target.origin !== new URL(origin).origin) return {response, hops, url: target, body: ''};
     }
   };
-  return {origin, manifest, failures, allowed, notes, rows, redirects, fetchPage, follow};
+  return {origin, manifest, failures, notes, rows, redirects, fetchPage, follow};
 }
 
 function checkHeaders(context, path, response) {
@@ -1222,14 +1256,36 @@ async function checkUntitledRoutes(context) {
   }
 }
 
-async function measureRender(context, dist, strict) {
-  const fingerprints = fixtureFingerprints();
+export function checkProductionExport(dist, fixtureDist, fingerprints = fixtureFingerprints()) {
+  const failures = [];
+  const notes = [];
+  const rows = [];
+  const label = displayDirectory(dist);
+  const fixtureLabel = displayDirectory(fixtureDist);
   const size = serverBundleSize(dist, fingerprints);
-  const budget = serverBudgetVerdict(size, {strict});
-  context.rows.push({check: 'server bundle', path: 'dist/server', status: budget.verdict, detail: `${size.bytes} bytes without maps (${size.maps} in maps), ${size.fixtureBytes} fixture data in ${size.fixtureBundles} bundles, ${size.bytes - size.fixtureBytes} without it`});
-  if (budget.verdict === 'fail') context.failures.push(budget.message);
-  if (budget.verdict === 'allowed') context.allowed.push(budget.message);
-  if (budget.overage > 0) context.notes.push(serverOverageNote(size, serverContributors(dist, fingerprints), {strict}));
+  const contributors = serverContributors(dist, fingerprints);
+  const overBudget = serverBudgetFailure(size, contributors, {label: `${label}/server`});
+  if (overBudget !== null) failures.push(overBudget);
+  else notes.push(`${label}/server: ${size.bytes} bytes without source maps, ${SERVER_BUDGET_BYTES - size.bytes} under the ${SERVER_BUDGET_BYTES} byte budget of C3.3 S1-4. Largest contributors, in bytes summed over every server bundle: ${contributorSummary(contributors)}`);
+  rows.push({check: 'server bundle', path: `${label}/server`, status: overBudget === null ? 'pass' : 'fail', detail: `${size.bytes} bytes without maps (${size.maps} in maps) against ${SERVER_BUDGET_BYTES}`});
+  const leaked = productionFixtureFailure(size, `${label}/server`);
+  if (leaked !== null) failures.push(leaked);
+  rows.push({check: 'production fixtures', path: `${label}/server`, status: leaked === null ? 'none' : 'fail', detail: `${size.fixtures.length} fixture files, ${size.fixtureBytes} bytes`});
+  const fixtureSize = serverBundleSize(fixtureDist, fingerprints);
+  const incomplete = fixtureExportFailure(fixtureSize, expectedFixtures(fingerprints), `${fixtureLabel}/server`);
+  if (incomplete !== null) failures.push(incomplete);
+  rows.push({check: 'fixture export', path: `${fixtureLabel}/server`, status: incomplete === null ? 'complete' : 'fail', detail: `${fixtureSize.fixtures.length} fixture files, ${fixtureSize.fixtureBytes} bytes in ${fixtureSize.fixtureBundles} bundles`});
+  const differences = clientDifferences(dist, fixtureDist);
+  if (differences.length > 0) failures.push(`${fixtureLabel}/client differs from ${label}/client in ${differences.length} files (${differences.slice(0, 3).join('; ')}), so the page checks would not test the client that ships. Export both from one tree with yarn export:web`);
+  rows.push({check: 'client identity', path: `${label}/client`, status: differences.length === 0 ? 'identical' : 'fail', detail: `against ${fixtureLabel}/client`});
+  return {failures, notes, rows, size};
+}
+
+function displayDirectory(directory) {
+  return relative(ROOT, directory).split(sep).join('/') || directory;
+}
+
+async function measureRender(context) {
   const timings = [];
   for (const page of SSR_PAGES) {
     for (let warm = 0; warm < 3; warm += 1) await (await request(context.origin, page.path)).arrayBuffer();
@@ -1244,7 +1300,7 @@ async function measureRender(context, dist, strict) {
     if (p50 > RENDER_P50_BUDGET_MS) context.failures.push(`${page.path}: render p50 ${p50.toFixed(1)} ms is over ${RENDER_P50_BUDGET_MS} ms`);
     context.rows.push({check: 'render time', path: page.path, status: 200, detail: `p50 ${p50.toFixed(1)} ms, p90 ${percentile(samples, 0.9).toFixed(1)} ms over ${RENDER_SAMPLES}`});
   }
-  return {size, timings};
+  return {timings};
 }
 
 async function checkHealth(context) {
@@ -1360,6 +1416,7 @@ export async function launchBrowser(binary, profile = null) {
     '--disable-sync',
     '--mute-audio',
     '--hide-scrollbars',
+    `--host-resolver-rules=${HOST_RESOLVER_RULES}`,
     'about:blank',
   ], {stdio: ['ignore', 'ignore', 'pipe']});
   const stderr = [];
@@ -2214,9 +2271,7 @@ async function browserShowsDecoration(context, devTools, shots) {
       const pages = showsPagesRequested(tab.log.requests);
       if (pages.join() !== FIXTURE_SHOW_PAGE_NUMBERS.join()) context.failures.push(`${label}: requested show pages ${pages.join(', ') || 'none'}, expected ${FIXTURE_SHOW_PAGE_NUMBERS.join(', ')}`);
       const unattributed = offScreenLookups([first, second], looked);
-      if (unattributed.length > 0) {
-        context.notes.push(`${label}: ${unattributed.join(', ')} looked up without appearing on screen; Home stays mounted under a directly loaded ${SHOWS_PATH} and looks up its own shows rail, so these requests are not the grid's, whose limit to cards it has seen rests on ShowsScreen.test.cjs and PosterGrid.web.test.cjs`);
-      }
+      if (unattributed.length > 0) context.failures.push(`${label}: ${unattributed.join(', ')} looked up without appearing on screen; the grid looks up only the cards it has shown`);
       reportConsole(context, label, tab);
       context.rows.push({
         check: 'browser shows',
@@ -2344,12 +2399,21 @@ async function browserChecks(context, {browser, profile, shots}) {
   }
 }
 
-export async function checkWebExport(distDirectory, {browser = null, profile = null, shots = null, strict = false} = {}) {
-  const server = await serveExport(distDirectory);
+export async function checkWebExport(distDirectory, {fixtures = null, browser = null, profile = null, shots = null} = {}) {
+  const dist = resolve(ROOT, distDirectory);
+  if (!existsSync(join(dist, 'server')) || !existsSync(join(dist, 'client'))) {
+    throw new Error(`${displayDirectory(dist)} is not a server-output web export (expected client/ and server/). Run yarn export:web first.`);
+  }
+  const fixtureDirectory = fixtureExportDirectory(distDirectory, fixtures);
+  const server = await serveExport(fixtureDirectory);
   const manifest = JSON.parse(readFileSync(join(server.dist, 'server/_expo/routes.json'), 'utf8'));
   const context = createContext(server.origin, manifest);
   let metrics = null;
   try {
+    const production = checkProductionExport(dist, server.dist);
+    context.failures.push(...production.failures);
+    context.notes.push(...production.notes);
+    context.rows.push(...production.rows);
     checkManifest(context);
     await checkHealth(context);
     await checkV1Goldens(context);
@@ -2362,28 +2426,27 @@ export async function checkWebExport(distDirectory, {browser = null, profile = n
     await checkHosts(context);
     await checkLegacyRows(context);
     await checkUntitledRoutes(context);
-    metrics = await measureRender(context, server.dist, strictServerBudget(strict));
+    metrics = await measureRender(context);
     if (browser !== null) await browserChecks(context, {browser, profile, shots});
     checkRedirectLocations(context);
   } finally {
     await server.stop();
   }
-  const scanned = checkClientFiles(server.dist, context.failures, context.notes);
-  return {failures: context.failures, allowed: context.allowed, notes: context.notes, rows: context.rows, scanned, metrics};
+  const scanned = checkClientFiles(dist, context.failures, context.notes);
+  return {failures: context.failures, notes: context.notes, rows: context.rows, scanned, metrics};
 }
 
 export function parseArguments(argv) {
-  const options = {browser: null, profile: null, shots: null, strict: false};
+  const options = {fixtures: null, browser: null, profile: null, shots: null};
   const positional = [];
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
-    if (flag === '--browser' || flag === '--profile' || flag === '--shots') {
+    if (flag === '--fixtures' || flag === '--browser' || flag === '--profile' || flag === '--shots') {
       const value = argv[index + 1];
       if (value === undefined || value.startsWith('--')) return null;
       options[flag.slice(2)] = value;
       index += 1;
-    } else if (flag === '--strict') options.strict = true;
-    else if (flag.startsWith('--')) return null;
+    } else if (flag.startsWith('--')) return null;
     else positional.push(flag);
   }
   if (positional.length !== 1) return null;
@@ -2393,25 +2456,24 @@ export function parseArguments(argv) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const parsed = parseArguments(process.argv.slice(2));
   if (parsed === null) {
-    console.error('usage: node scripts/check-web-export.mjs <export-dir> [--strict] [--browser <chrome-binary>] [--profile <dir>] [--shots <dir>]');
+    console.error('usage: node scripts/check-web-export.mjs <export-dir> [--fixtures <fixture-export-dir>] [--browser <chrome-binary>] [--profile <dir>] [--shots <dir>]');
     process.exit(2);
   }
   try {
-    const {failures, allowed, notes, rows, scanned} = await checkWebExport(parsed.distDirectory, parsed);
+    const {failures, notes, rows, scanned} = await checkWebExport(parsed.distDirectory, parsed);
     console.table(rows);
     console.log(`Scanned ${scanned} text files in ${parsed.distDirectory}/client for banned strings and server-only markers.`);
-    if (parsed.browser !== null) console.log(`Browser checks blocked every request outside the export origin, including ${TELEMETRY_HOSTS.join(', ')}.`);
+    console.log(`Pages were served from ${fixtureExportDirectory(parsed.distDirectory, parsed.fixtures)}, the fixture export of the same tree.`);
+    if (parsed.browser !== null) console.log(`Browser checks blocked every request outside the export origin, including ${TELEMETRY_HOSTS.join(', ')}, and every host but 127.0.0.1 at the resolver.`);
     for (const note of notes) console.log(`note: ${note}`);
-    for (const failure of allowed) console.error(`FAIL (allowed: ${BUNDLED_FIXTURE_ALLOWANCE}) ${failure}`);
     if (failures.length > 0) {
       for (const failure of failures) console.error(`FAIL ${failure}`);
       process.exitCode = 1;
     } else {
-      const suffix = allowed.length === 0 ? '' : `, with ${allowed.length} allowed failure${allowed.length === 1 ? '' : 's'} that --strict and main reject`;
-      console.log(`Web export check passed (C3.8${parsed.browser === null ? '' : ' with browser checks'}${suffix}).`);
+      console.log(`Web export check passed (C3.8${parsed.browser === null ? '' : ' with browser checks'}).`);
     }
   } catch (error) {
-    console.error(`FAIL ${error.message}`);
+    console.error(`FAIL ${describeError(error)}`);
     process.exitCode = 1;
   }
 }

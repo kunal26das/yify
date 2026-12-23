@@ -1,8 +1,10 @@
 import {existsSync, readFileSync} from 'node:fs';
-import {join, normalize, relative, sep} from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {dirname, join, normalize, relative, resolve, sep} from 'node:path';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {brotliCompressSync, constants} from 'node:zlib';
-import {MOVIE_PATH, request, serveExport} from './check-web-export.mjs';
+import {describeError, fixtureExportDirectory, MOVIE_PATH, request, serveExport} from './check-web-export.mjs';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 export const BUDGET_ROUTES = ['/', '/search', MOVIE_PATH];
 export const ROUTE_BUDGET_BYTES = 750_000;
@@ -57,23 +59,28 @@ export function brotliSize(buffer) {
 export async function fetchPages(origin, routes) {
   const pages = [];
   for (const route of routes) {
-    const response = await request(origin, route);
-    pages.push({route, status: response.status, html: await response.text()});
+    try {
+      const response = await request(origin, route);
+      pages.push({route, status: response.status, html: await response.text()});
+    } catch (error) {
+      throw new Error(`${route} could not be fetched`, {cause: error});
+    }
   }
   return pages;
 }
 
-export async function checkWebBudget(distDirectory) {
+export async function checkWebBudget(distDirectory, {fixtures = null} = {}) {
   const failures = [];
   const report = [];
-  const server = await serveExport(distDirectory);
+  const client = join(resolve(ROOT, distDirectory), 'client');
+  if (!existsSync(client)) throw new Error(`${distDirectory}/client is missing. Run yarn export:web first.`);
+  const server = await serveExport(fixtureExportDirectory(distDirectory, fixtures));
   let pages;
   try {
     pages = await fetchPages(server.origin, BUDGET_ROUTES);
   } finally {
     await server.stop();
   }
-  const client = join(server.dist, 'client');
   const compressed = new Map();
   const sizeOf = (file) => {
     if (!compressed.has(file)) compressed.set(file, brotliSize(readFileSync(file)));
@@ -120,23 +127,32 @@ export async function checkWebBudget(distDirectory) {
   return {failures, report};
 }
 
+export function parseArguments(argv) {
+  const [distDirectory, ...rest] = argv;
+  if (!distDirectory || distDirectory.startsWith('--')) return null;
+  if (rest.length === 0) return {distDirectory, fixtures: null};
+  if (rest.length === 2 && rest[0] === '--fixtures' && !rest[1].startsWith('--')) return {distDirectory, fixtures: rest[1]};
+  return null;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [distDirectory, ...extra] = process.argv.slice(2);
-  if (!distDirectory || extra.length > 0) {
-    console.error('usage: node scripts/check-web-budget.mjs <export-dir>');
+  const parsed = parseArguments(process.argv.slice(2));
+  if (parsed === null) {
+    console.error('usage: node scripts/check-web-budget.mjs <export-dir> [--fixtures <fixture-export-dir>]');
     process.exit(2);
   }
+  const {distDirectory} = parsed;
   try {
-    const {failures, report} = await checkWebBudget(distDirectory);
+    const {failures, report} = await checkWebBudget(distDirectory, parsed);
     console.table(report);
     if (failures.length > 0) {
       for (const failure of failures) console.error(`FAIL ${failure}`);
       process.exitCode = 1;
     } else {
-      console.log(`Web budget check passed: every route is within ${ROUTE_BUDGET_BYTES} bytes of brotli JavaScript and ${FONT_BUDGET_BYTES} bytes of fonts.`);
+      console.log(`Web budget check passed: every route is within ${ROUTE_BUDGET_BYTES} bytes of brotli JavaScript and ${FONT_BUDGET_BYTES} bytes of fonts, measured in ${distDirectory}/client.`);
     }
   } catch (error) {
-    console.error(`FAIL ${error.message}`);
+    console.error(`FAIL ${describeError(error)}`);
     process.exitCode = 1;
   }
 }

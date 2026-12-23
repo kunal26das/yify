@@ -6,8 +6,9 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 
 export const DEFAULT_PORT = 18790;
 export const DEFAULT_BUILD = fileURLToPath(new URL('../../dist/server', import.meta.url));
+export const DEFAULT_FIXTURE_BUILD = fileURLToPath(new URL('../../dist-fixtures/server', import.meta.url));
 export const API_PREFIX = '/api/';
-export const USAGE = 'usage: node scripts/dev/serve-api.mjs [--port <port>] [--build <dist/server>] [--fixtures]';
+export const USAGE = 'usage: node scripts/dev/serve-api.mjs [--port <port>] [--build <server-export>] [--fixtures]';
 
 const TEXT_TYPE = 'text/plain; charset=utf-8';
 const rootRequire = createRequire(import.meta.url);
@@ -49,7 +50,7 @@ function logged(handler, log) {
   };
 }
 
-export function startApiServer({port = DEFAULT_PORT, host = '127.0.0.1', build = DEFAULT_BUILD, fixtures = false, log} = {}) {
+export function startApiServer({port = DEFAULT_PORT, host = '127.0.0.1', fixtures = false, build = fixtures ? DEFAULT_FIXTURE_BUILD : DEFAULT_BUILD, log} = {}) {
   if (fixtures) process.env.YIFY_API_FIXTURES = '1';
   const server = createServer(logged(createApiHandler({build}), log));
   return new Promise((done, fail) => {
@@ -68,7 +69,7 @@ export function startApiServer({port = DEFAULT_PORT, host = '127.0.0.1', build =
 }
 
 export function parseArguments(argv) {
-  const options = {port: DEFAULT_PORT, build: DEFAULT_BUILD, fixtures: false};
+  const options = {port: DEFAULT_PORT, build: null, fixtures: false};
   for (let index = 0; index < argv.length; index += 1) {
     const name = argv[index];
     if (name === '--fixtures') {
@@ -87,7 +88,7 @@ export function parseArguments(argv) {
       throw new Error(USAGE);
     }
   }
-  return options;
+  return {...options, build: options.build ?? (options.fixtures ? DEFAULT_FIXTURE_BUILD : DEFAULT_BUILD)};
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
