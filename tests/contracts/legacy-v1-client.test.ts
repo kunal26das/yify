@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import {afterEach, beforeEach, test} from 'node:test';
+import {handleAvailabilityAccessRequest} from '@/server/catalog/routes/availabilityAlerts';
 import {handleCatalogRequest} from '@/server/catalog/routes/catalog';
+import {handleNativeSubscriberCatalogRequest} from '@/server/catalog/routes/nativeSubscriberCatalog';
+import {handleSubscriberCatalogRequest} from '@/server/catalog/routes/subscriberCatalog';
 import type {FetchStub} from '@/server/testing/fetchStub';
 import {stubFetch} from '@/server/testing/fetchStub';
-import {checkLegacyContract, parseOrigin} from '../../scripts/check-legacy-contract.mjs';
+import {checkLegacyContract, parseOrigin, PREFLIGHT_ORIGIN, PRIVATE_ROUTE_CHECKS} from '../../scripts/check-legacy-contract.mjs';
 import {MISSING_MOVIE_ID, operationUrl, RECORDED_OPERATIONS} from './v1/operations';
 import type {CatalogEndpoint, ListMoviesResult, ListShowsResult, MovieDetails, ParentalGuide, ShowEpisode} from './v1/webCatalogParsers';
 import {parseCatalogResponse} from './v1/webCatalogParsers';
@@ -27,11 +30,21 @@ afterEach(() => {
   delete process.env.YIFY_API_FIXTURES;
 });
 
+const HANDLERS: readonly [string, (request: Request, operation: string) => Promise<Response>][] = [
+  ['/api/catalog/', handleCatalogRequest],
+  ['/api/subscriber-catalog/', handleSubscriberCatalogRequest],
+  ['/api/native-subscriber-catalog/', handleNativeSubscriberCatalogRequest],
+  ['/api/availability-alerts/status', (request) => handleAvailabilityAccessRequest(request)],
+];
+
 function route(request: Request): Promise<Response> {
   client += 1;
   const headers = new Headers(request.headers);
   headers.set('X-Real-IP', `203.0.113.${(client % 250) + 1}`);
-  return handleCatalogRequest(new Request(request, {headers}), new URL(request.url).pathname.split('/').at(-1) ?? '');
+  const {pathname} = new URL(request.url);
+  const handler = HANDLERS.find(([prefix]) => pathname.startsWith(prefix))?.[1];
+  if (handler === undefined) throw new Error(`no route for ${pathname}`);
+  return handler(new Request(request, {headers}), pathname.split('/').at(-1) ?? '');
 }
 
 async function call(endpoint: CatalogEndpoint, query: Record<string, string>, version: string | null = '2'): Promise<{response: Response; body: unknown}> {
@@ -101,12 +114,13 @@ test('shows and episodes carry the EZTV listing, with swarm counts only at v=2',
   assert.doesNotMatch(legacy + JSON.stringify(raw), /magnet|example\.invalid|0{40}/);
 });
 
-function inProcess(rewrite?: (endpoint: string, body: unknown) => unknown) {
+function inProcess(rewrite?: (endpoint: string, body: unknown) => unknown, tamper?: (request: Request, response: Response) => Response) {
   return async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const request = new Request(input, init);
     const endpoint = new URL(request.url).pathname.split('/').at(-1) ?? '';
     const response = await route(request);
-    if (rewrite === undefined || response.status !== 200) return response;
+    if (tamper !== undefined) return tamper(request, response);
+    if (rewrite === undefined || response.status !== 200 || !new URL(request.url).pathname.startsWith('/api/catalog/')) return response;
     return new Response(JSON.stringify(rewrite(endpoint, await response.json())), {status: 200, headers: response.headers});
   };
 }
@@ -118,7 +132,7 @@ test('the HTTP contract check passes on the route and names every rule a regress
     assert.throws(() => parseOrigin(bad), Error, JSON.stringify(bad));
   }
   const passing = await checkLegacyContract(ORIGIN, inProcess(), RECORDED_OPERATIONS);
-  assert.equal(passing.length, RECORDED_OPERATIONS.length * 2 + 4);
+  assert.equal(passing.length, RECORDED_OPERATIONS.length * 2 + 4 + PRIVATE_ROUTE_CHECKS.length);
   assert.deepEqual(passing.filter((result) => result.failures.length > 0), []);
   const broken = await checkLegacyContract(ORIGIN, inProcess((endpoint, body) => {
     if (endpoint === 'movie') return {...body as object, torrents: [], url: 'https://example.org'};
@@ -134,4 +148,59 @@ test('the HTTP contract check passes on the route and names every rule a regress
   assert.ok(failures.includes('/api/catalog/shows v=2 expected a non-empty shows list'));
   assert.ok(failures.includes('/api/catalog/episodes v=2 v=2 episodes must carry numeric seeds, peers and sizeBytes'));
   assert.ok(failures.includes('/api/catalog/episodes a body without v=2 must not carry torrent metadata'));
+});
+
+test('the private routes and preflights answer as v1 did, so installed apps and the Pages site keep working, and each regression is named', async () => {
+  const requests: Request[] = [];
+  const passing = await checkLegacyContract(ORIGIN, inProcess(undefined, (request, response) => {
+    requests.push(request);
+    return response;
+  }), []);
+  assert.equal(passing.length, 4 + PRIVATE_ROUTE_CHECKS.length);
+  assert.deepEqual(passing.filter((result) => result.failures.length > 0), []);
+  const preflights = requests.filter((request) => request.method === 'OPTIONS');
+  assert.equal(preflights.length, PRIVATE_ROUTE_CHECKS.filter((check) => check.method === 'OPTIONS').length);
+  assert.ok(preflights.every((request) => request.headers.get('origin') === PREFLIGHT_ORIGIN && request.headers.get('access-control-request-method') === 'GET'));
+  assert.deepEqual(passing.slice(4).map((result) => `${result.method} ${new URL(result.url).pathname} ${result.status}`), [
+    'GET /api/subscriber-catalog/movies 401',
+    'GET /api/native-subscriber-catalog/access 401',
+    'GET /api/native-subscriber-catalog/movies 400',
+    'GET /api/availability-alerts/status 200',
+    'OPTIONS /api/catalog/movies 204',
+    'OPTIONS /api/catalog/movies 400',
+    'OPTIONS /api/subscriber-catalog/movies 204',
+    'OPTIONS /api/native-subscriber-catalog/anime 204',
+    'OPTIONS /api/availability-alerts/status 204',
+  ]);
+
+  const hosted = await checkLegacyContract(ORIGIN, inProcess(undefined, (_request, response) => {
+    const headers = new Headers(response.headers);
+    if (headers.has('vary')) headers.set('vary', `${headers.get('vary')}, Accept-Encoding`);
+    headers.delete('cdn-cache-control');
+    if (response.status === 204) headers.delete('content-type');
+    return new Response(response.body, {status: response.status, headers});
+  }), []);
+  assert.deepEqual(hosted.filter((result) => result.failures.length > 0), []);
+
+  const broken = await checkLegacyContract(ORIGIN, inProcess(undefined, (request, response) => {
+    const {pathname} = new URL(request.url);
+    const headers = new Headers(response.headers);
+    if (request.method === 'OPTIONS' && pathname === '/api/subscriber-catalog/movies') {
+      headers.set('access-control-allow-headers', 'Accept, Content-Type');
+      headers.delete('vary');
+    }
+    if (request.method === 'OPTIONS' && pathname === '/api/availability-alerts/status') return new Response('{}', {status: 200, headers});
+    if (request.method === 'GET' && pathname === '/api/subscriber-catalog/movies') return new Response('[]', {status: 200, headers: {'content-type': 'application/json'}});
+    if (request.method === 'GET' && pathname === '/api/availability-alerts/status') return new Response(JSON.stringify({enabled: true, titleLimit: 20}), {status: 200, headers});
+    return new Response(response.body, {status: response.status, headers});
+  }), []);
+  const failures = broken.flatMap((result) => result.failures.map((failure) => `${result.method} ${new URL(result.url).pathname} ${failure}`));
+  assert.ok(failures.includes('GET /api/subscriber-catalog/movies expected 401, got 200'), failures.join('\n'));
+  assert.ok(failures.includes('GET /api/subscriber-catalog/movies expected cache-control: private, no-store, got none'));
+  assert.ok(failures.includes('GET /api/subscriber-catalog/movies expected Vary to include Authorization, got none'));
+  assert.ok(failures.includes('GET /api/availability-alerts/status expected {"enabled":false,"titleLimit":20}'));
+  assert.ok(failures.includes('OPTIONS /api/subscriber-catalog/movies expected access-control-allow-headers: Accept, Content-Type, Authorization, got Accept, Content-Type'));
+  assert.ok(failures.includes('OPTIONS /api/subscriber-catalog/movies expected Vary to include Authorization, got none'));
+  assert.ok(failures.includes('OPTIONS /api/availability-alerts/status expected 204, got 200'));
+  assert.ok(failures.includes('OPTIONS /api/availability-alerts/status expected an empty preflight body'));
 });
