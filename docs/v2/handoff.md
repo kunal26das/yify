@@ -202,7 +202,7 @@ These notes amend `docs/v2/SPEC.md`. Where they disagree with the spec, these no
     - Module ids are counted per environment, so client module numbering no longer depends on the server bundles and both exports serve the same client.
     - Measured against the base `d3243ff`: `dist/server` went from 11,015,316 bytes (8,678,623 without its 2,336,693 bytes of fixture data) to 4,639,500, 360,500 under the budget, and `render.js` from 6,140,191 to 2,071,703. With the same fixture data, the server HTML of 19 checked pages (Home, a movie, a show and `/plus` among them) and the whole client tree are byte-identical to the base's.
   - Spike S2 still confirms the final figure on workerd.
-  - **Rebuild (2026-12-22):** v1's adapters and the K1a packages add server code. Each rebuild stage that adds it reports the `dist/server` size change against these limits ("Rebuild on the original sources (2026-12-22)" below).
+  - **Rebuild (2026-12-22):** v1's adapters and the K1a packages (`jose` for the subscriber routes' token check and `@xmldom/xmldom` for the Nyaa feed, importable only from `src/server/catalog/subscribers/` and `src/server/sources/nyaa/`) add server code. Each rebuild stage that adds it reports the `dist/server` size change against these limits ("Rebuild on the original sources (2026-12-22)" below).
 
 ## Kit 3.2 (2026-12-22): Expo SDK 58.1.4 and the auto Sheet fix
 
