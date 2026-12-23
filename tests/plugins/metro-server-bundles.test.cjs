@@ -13,6 +13,7 @@ const {
     SERVER_STAND_INS,
     UNUSED_ON_SERVER,
     UNUSED_ON_SERVER_FILES,
+    createScopedModuleIdFactory,
     withServerBundles,
 } = require('../../scripts/metro/serverBundles.cjs');
 
@@ -114,8 +115,25 @@ test('the project resolver keeps running before Expo resolves, and its answers p
     assert.deepEqual(calls, ['react@web']);
 });
 
-test('metro.config.js applies the server bundle rules', () => {
+test('module ids count per environment, so the client numbering never depends on what the server bundles hold', () => {
+    const createModuleId = createScopedModuleIdFactory();
+    const node = {platform: 'web', environment: 'node'};
+    assert.equal(createModuleId('/render-only.js', node), 0);
+    assert.equal(createModuleId('/shared.js', node), 1);
+    assert.equal(createModuleId('/shared.js', {platform: 'web', environment: 'client'}), 0);
+    assert.equal(createModuleId('/client-only.js'), 1);
+    assert.equal(createModuleId('/shared.js', {platform: 'web'}), 0);
+    assert.equal(createModuleId('/shared.js', node), 1);
+    assert.equal(createModuleId('/shared.js', {platform: 'web', environment: 'react-server'}), 0);
+    assert.equal(createModuleId('/shared.js', {platform: 'ios', environment: 'node'}), 0);
+    assert.equal(createModuleId('/render-only.js', node), 0);
+    const fresh = createScopedModuleIdFactory();
+    assert.equal(fresh('/client-only.js', {platform: 'web'}), 0);
+});
+
+test('metro.config.js applies the server bundle rules and numbers modules per environment', () => {
     const config = loadConfig();
+    assert.equal(config.serializer.createModuleIdFactory, createScopedModuleIdFactory);
     assert.deepEqual(
         config.resolver.resolveRequest({dev: false, customResolverOptions: {environment: 'node'}, resolveRequest: () => assert.fail('Expo must not resolve a stand-in')}, 'react-native-reanimated', 'web'),
         sourceFile(SERVER_STAND_INS['react-native-reanimated']),

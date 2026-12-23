@@ -15,6 +15,18 @@ function isServerEnvironment(environment) {
   return environment === 'node' || environment === 'react-server';
 }
 
+function createScopedModuleIdFactory() {
+  const scopes = new Map();
+  return (modulePath, context) => {
+    const environment = context?.environment;
+    const scope = isServerEnvironment(environment) ? `${environment}:${context.platform}` : 'client';
+    if (!scopes.has(scope)) scopes.set(scope, new Map());
+    const ids = scopes.get(scope);
+    if (!ids.has(modulePath)) ids.set(modulePath, ids.size);
+    return ids.get(modulePath);
+  };
+}
+
 function withServerBundles(config, {root = config.projectRoot} = {}) {
   const unusedFiles = new Set(UNUSED_ON_SERVER_FILES.map((file) => path.join(root, file)));
   const clientOnlyStub = path.join(root, CLIENT_ONLY_STUB);
@@ -22,6 +34,7 @@ function withServerBundles(config, {root = config.projectRoot} = {}) {
   const upstream = config.resolver.resolveRequest;
   return {
     ...config,
+    serializer: {...config.serializer, createModuleIdFactory: createScopedModuleIdFactory},
     resolver: {
       ...config.resolver,
       resolveRequest(context, moduleName, platform) {
@@ -47,5 +60,6 @@ module.exports = {
   SERVER_STAND_INS,
   UNUSED_ON_SERVER,
   UNUSED_ON_SERVER_FILES,
+  createScopedModuleIdFactory,
   withServerBundles,
 };
