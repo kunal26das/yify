@@ -57,7 +57,7 @@ function mergeInto<S>(adapter: SectionAdapter<S>, converted: S | null): boolean 
   if (converted === null) return false;
   const local = adapter.read().state;
   const merged = adapter.normalize(adapter.merge(local, converted));
-  if (adapter.encode(merged) === adapter.encode(local)) return false;
+  if (adapter.same(merged, local)) return false;
   adapter.apply(merged, {dirty: true});
   return true;
 }

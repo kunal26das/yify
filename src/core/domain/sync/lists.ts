@@ -2,10 +2,11 @@ import type {EntryKey} from '../keys';
 import {isEntryKey} from '../keys';
 import type {ListItem, ListsState, TitleSnapshot, UserList} from '../library';
 import {LIMITS} from '../library';
-import {asRecord, canonicalJson, compareText, postersToDrop, readSectionPayload, utf8Bytes} from './canonical';
+import {asRecord, canonicalJson, compareText, readSectionPayload, utf8Bytes} from './canonical';
 import {clampStamp} from './clamp';
-import {decodeSnapshot, removedSnapshot} from './snapshot';
+import {decodeSnapshot, joinSnapshots, removedSnapshot} from './snapshot';
 import {isStamp, stampOr} from './stamps';
+import {fitSnapshots} from './trim';
 
 export const LISTS_SCHEMA = 2;
 export const LISTS_BUDGET_BYTES = 300_000;
@@ -99,8 +100,6 @@ interface PlacedItem {
 }
 
 export function fit(state: ListsState, budgetBytes: number = LISTS_BUDGET_BYTES): ListsState {
-  const over = utf8Bytes(encodeAll(state)) - budgetBytes;
-  if (over <= 0) return state;
   const placed: PlacedItem[] = [];
   for (const [listId, list] of Object.entries(state.lists)) {
     for (const key of Object.keys(list.items) as EntryKey[]) {
@@ -108,18 +107,25 @@ export function fit(state: ListsState, budgetBytes: number = LISTS_BUDGET_BYTES)
       if (item !== undefined) placed.push({listId, key, item});
     }
   }
-  placed.sort((a, b) => a.item.at - b.item.at || compareText(a.listId, b.listId) || compareText(a.key, b.key));
-  const dropped = postersToDrop(placed, over, (entry) => entry.item.snapshot.posterPath);
-  const lists: Record<string, UserList> = {...state.lists};
-  for (const {listId, key, item} of dropped) {
+  placed.sort((a, b) => b.item.at - a.item.at || compareText(b.listId, a.listId) || compareText(b.key, a.key));
+  const kept = fitSnapshots(placed.map((entry) => entry.item.snapshot), budgetBytes, utf8Bytes(encodeAll(state)));
+  let lists: Record<string, UserList> | null = null;
+  for (let index = 0; index < placed.length; index += 1) {
+    const {listId, key, item} = placed[index];
+    if (kept[index] === item.snapshot) continue;
+    lists ??= {...state.lists};
     const list = lists[listId];
-    lists[listId] = {...list, items: {...list.items, [key]: {...item, snapshot: {...item.snapshot, posterPath: null}}}};
+    lists[listId] = {...list, items: {...list.items, [key]: {...item, snapshot: kept[index]}}};
   }
-  return {lists, clearedAt: state.clearedAt};
+  return lists === null ? state : {lists, clearedAt: state.clearedAt};
 }
 
 export function encode(state: ListsState): string {
   return encodeAll(fit(state));
+}
+
+export function same(a: ListsState, b: ListsState): boolean {
+  return a === b || encodeAll(a) === encodeAll(b);
 }
 
 export function encodedBytes(state: ListsState): number {
@@ -131,7 +137,9 @@ function newerItem(a: ListItem | undefined, b: ListItem | undefined): ListItem |
   if (b === undefined) return a;
   if (a.at !== b.at) return a.at > b.at ? a : b;
   if (a.value !== b.value) return a.value ? b : a;
-  return compareText(canonicalJson(a), canonicalJson(b)) >= 0 ? a : b;
+  const snapshot = joinSnapshots(a.snapshot, b.snapshot);
+  if (snapshot === a.snapshot) return a;
+  return snapshot === b.snapshot ? b : {at: a.at, value: a.value, snapshot};
 }
 
 function mergeItems(a: Partial<Record<EntryKey, ListItem>>, b: Partial<Record<EntryKey, ListItem>>): Partial<Record<EntryKey, ListItem>> {

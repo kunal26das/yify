@@ -5,6 +5,9 @@ export interface TitleSnapshot {
   year: number | null;
   posterPath: string | null;
   slug: string;
+  backdropPath?: string;
+  rating?: number;
+  genres?: readonly string[];
 }
 
 export interface WatchlistEntry {

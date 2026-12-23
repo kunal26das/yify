@@ -415,3 +415,65 @@ test('an auth token outage reports offline or server rather than denied', async 
   const status = phone.engine.status();
   assert.equal(status.state === 'error' && status.failure, 'offline');
 });
+
+const BACKDROP = 'https://images.filmhost.net/assets/images/movies/heat_1995/background.jpg';
+const POSTER = 'https://images.filmhost.net/assets/images/movies/heat_1995/medium-cover.jpg';
+
+function commits(fake: FakeFirestore): number {
+  return fake.requests.filter((request) => request.path === ':commit').length;
+}
+
+function factsWatchlist(facts: boolean, rating = 8.3): WatchlistState {
+  const entries: WatchlistState['entries'] = {};
+  for (let index = 1; index <= 30; index += 1) {
+    const bare = {title: `Heat ${index}`, year: 1995, posterPath: POSTER, slug: `heat-${index}`};
+    entries[`movie:${index}`] = {addedAt: START - index * 60_000, snapshot: facts ? {...bare, backdropPath: BACKDROP, rating, genres: ['Crime', 'Drama']} : bare};
+  }
+  return {entries, removed: {}};
+}
+
+test('two devices holding different facts for the same entries converge and then stop writing', async () => {
+  const fake = createFakeFirestore(START);
+  const phone = device(fake);
+  phone.watchlist.set(() => factsWatchlist(true));
+  await signIn(phone);
+  const laptop = device(fake);
+  const laptopState = factsWatchlist(false);
+  laptopState.entries['movie:1'] = {addedAt: START - 60_000, snapshot: {title: 'Heat 1', year: 1995, posterPath: POSTER, slug: 'heat-1', rating: 9.1}};
+  laptop.watchlist.set(() => laptopState);
+  await signIn(laptop);
+  await phone.engine.trigger('manual');
+  await laptop.engine.trigger('manual');
+  const settled = commits(fake);
+  const expected = {title: 'Heat 1', year: 1995, posterPath: POSTER, slug: 'heat-1', backdropPath: BACKDROP, rating: 9.1, genres: ['Crime', 'Drama']};
+  assert.deepEqual(phone.watchlist.state().entries['movie:1']?.snapshot, expected);
+  assert.deepEqual(laptop.watchlist.state().entries['movie:1']?.snapshot, expected);
+  assert.equal(watchlist.encode(phone.watchlist.state()), fake.payload(`users/${UID}/sections/watchlist`));
+  assert.equal(watchlist.encode(laptop.watchlist.state()), fake.payload(`users/${UID}/sections/watchlist`));
+  assert.equal(laptop.watchlist.state().entries['movie:30']?.snapshot.backdropPath, BACKDROP);
+  for (const target of [phone, laptop, phone, laptop]) await target.engine.trigger('manual');
+  assert.equal(commits(fake), settled);
+  assert.equal(phone.engine.status().state, 'idle');
+});
+
+test('a payload from an older client without facts keeps the local facts, which go back up once', async () => {
+  const fake = createFakeFirestore(START);
+  const phone = device(fake);
+  phone.watchlist.set(() => factsWatchlist(true));
+  await signIn(phone);
+  const pushed = commits(fake);
+  const olderClient = factsWatchlist(false);
+  olderClient.entries['movie:99'] = {addedAt: START - 30_000, snapshot: {title: 'Ronin', year: 1998, posterPath: null, slug: ''}};
+  fake.put(`users/${UID}/sections/watchlist`, {payload: {stringValue: watchlist.encode(olderClient)}, schema: {integerValue: '1'}});
+  await phone.engine.trigger('manual');
+  const local = phone.watchlist.state();
+  assert.ok(local.entries['movie:99']);
+  assert.equal(local.entries['movie:5']?.snapshot.backdropPath, BACKDROP);
+  assert.equal(commits(fake), pushed + 1);
+  const remote = watchlist.decode(fake.payload(`users/${UID}/sections/watchlist`) ?? '');
+  assert.deepEqual(remote?.entries['movie:5']?.snapshot.genres, ['Crime', 'Drama']);
+  assert.ok(remote?.entries['movie:99']);
+  await phone.engine.trigger('manual');
+  await phone.engine.trigger('manual');
+  assert.equal(commits(fake), pushed + 1);
+});

@@ -275,6 +275,24 @@ test('library sections drop invalid records and keep the valid ones', () => {
   });
 });
 
+test('stored snapshots from before the facts read unchanged, and stored facts read back when valid', () => {
+  const withFacts: TitleSnapshot = {...matrix, backdropPath: 'https://images.filmhost.net/assets/images/movies/the_matrix_1999/background.jpg', rating: 8.7, genres: ['Action', 'Sci-Fi']};
+  const stored = (snapshot: unknown) => decodeData(CODECS.watchlist, {rev: 1, state: {entries: {'movie:603': {addedAt: 5, snapshot}}, removed: {}}})?.state.entries['movie:603']?.snapshot;
+  assert.deepEqual(stored(matrix), matrix);
+  assert.deepEqual(Object.keys(stored(matrix) ?? {}).sort(), ['posterPath', 'slug', 'title', 'year']);
+  assert.deepEqual(stored(withFacts), withFacts);
+  assert.deepEqual(stored({...matrix, backdropPath: 'javascript:alert(1)', rating: 42, genres: ['<script>']}), matrix);
+  assert.deepEqual(roundTrip(CODECS.recent, {rev: 2, state: {entries: {'movie:603': {viewedAt: 8, snapshot: withFacts}}, removed: {}, clearedAt: 0}}), {
+    rev: 2, state: {entries: {'movie:603': {viewedAt: 8, snapshot: withFacts}}, removed: {}, clearedAt: 0},
+  });
+  const entry = {id: 'd_1', key: 'movie:603', snapshot: withFacts, watchedOn: '2026-02-28', rating: 9, note: '', rewatch: false, createdAt: 1, updatedAt: 1, deletedAt: 0};
+  assert.deepEqual(decodeData(CODECS.diary, {rev: 1, state: {clearedAt: 0, entries: {d_1: entry}}})?.state.entries.d_1.snapshot, withFacts);
+  const lists = decodeData(CODECS.lists, {rev: 1, state: {clearedAt: 0, lists: {
+    l_1: {id: 'l_1', name: 'Keep', createdAt: 1, updatedAt: 1, removedAt: 0, items: {'movie:603': {at: 1, value: true, snapshot: withFacts}}},
+  }}});
+  assert.deepEqual(lists?.state.lists.l_1.items['movie:603']?.snapshot, withFacts);
+});
+
 test('stored library sections reject entries, items and tombstones keyed by a v1 id or an IMDb code', () => {
   const old = ['v1:8462', 'imdb:tt0133093'];
   const keyed = <T>(value: T): Record<string, T> => Object.fromEntries([...old, 'movie:603'].map((key) => [key, value]));

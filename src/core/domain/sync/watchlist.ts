@@ -2,10 +2,11 @@ import type {EntryKey} from '../keys';
 import {isEntryKey} from '../keys';
 import type {LibraryEntry, WatchlistEntry, WatchlistState} from '../library';
 import {LIMITS} from '../library';
-import {asRecord, canonicalJson, compareText, postersToDrop, readSectionPayload, utf8Bytes} from './canonical';
+import {asRecord, canonicalJson, compareText, readSectionPayload, utf8Bytes} from './canonical';
 import {clampStamp, clampStamps} from './clamp';
-import {decodeSnapshot} from './snapshot';
+import {decodeSnapshot, joinSnapshots} from './snapshot';
 import {isStamp, maxOf} from './stamps';
+import {fitSnapshots} from './trim';
 
 export const WATCHLIST_SCHEMA = 2;
 export const WATCHLIST_BUDGET_BYTES = 400_000;
@@ -46,27 +47,33 @@ function encodeAll(state: WatchlistState): string {
 }
 
 export function fit(state: WatchlistState, budgetBytes: number = WATCHLIST_BUDGET_BYTES): WatchlistState {
-  const over = utf8Bytes(encodeAll(state)) - budgetBytes;
-  if (over <= 0) return state;
-  const oldestFirst = liveEntries(state).reverse();
-  const dropped = new Set([...postersToDrop(oldestFirst, over, (entry) => entry.snapshot.posterPath)].map((entry) => entry.key));
-  const entries: Partial<Record<EntryKey, WatchlistEntry>> = {};
-  for (const key of Object.keys(state.entries) as EntryKey[]) {
-    const entry = state.entries[key];
-    if (entry !== undefined) entries[key] = dropped.has(key) ? {...entry, snapshot: {...entry.snapshot, posterPath: null}} : entry;
+  const ordered = liveEntries(state);
+  const kept = fitSnapshots(ordered.map((entry) => entry.snapshot), budgetBytes, utf8Bytes(encodeAll(state)));
+  let entries: Partial<Record<EntryKey, WatchlistEntry>> | null = null;
+  for (let index = 0; index < ordered.length; index += 1) {
+    const entry = ordered[index];
+    if (kept[index] === entry.snapshot) continue;
+    entries ??= {...state.entries};
+    entries[entry.key] = {addedAt: entry.addedAt, snapshot: kept[index]};
   }
-  return {entries, removed: state.removed};
+  return entries === null ? state : {entries, removed: state.removed};
 }
 
 export function encode(state: WatchlistState): string {
   return encodeAll(fit(state));
 }
 
+export function same(a: WatchlistState, b: WatchlistState): boolean {
+  return a === b || encodeAll(a) === encodeAll(b);
+}
+
 function newerEntry(a: WatchlistEntry | undefined, b: WatchlistEntry | undefined): WatchlistEntry | undefined {
   if (a === undefined) return b;
   if (b === undefined) return a;
   if (a.addedAt !== b.addedAt) return a.addedAt > b.addedAt ? a : b;
-  return compareText(canonicalJson(a), canonicalJson(b)) >= 0 ? a : b;
+  const snapshot = joinSnapshots(a.snapshot, b.snapshot);
+  if (snapshot === a.snapshot) return a;
+  return snapshot === b.snapshot ? b : {addedAt: a.addedAt, snapshot};
 }
 
 function newerTombstone(a: number | undefined, b: number | undefined): number | undefined {
