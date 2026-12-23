@@ -63,6 +63,19 @@ test('loading shows a spinner in place of the icon and marks the button busy', (
   assert.deepEqual(texts(view.root), ['Saving']);
 });
 
+test('a finished load sends busy false, so Android recomputes the description instead of keeping a stale busy', () => {
+  const kit = createKit();
+  const {Button} = kit.load('src/core/ui/components/Button.tsx');
+  const view = render(React.createElement(Button, {label: 'Sign in', loading: true, onPress: spy()}));
+  assert.equal(hosts(view.root, 'Pressable')[0].props['aria-busy'], true);
+  view.update(React.createElement(Button, {label: 'Sign in', loading: false, onPress: spy()}));
+  const [pressable] = hosts(view.root, 'Pressable');
+  assert.equal(pressable.props['aria-busy'], false);
+  assert.equal(pressable.props['aria-disabled'], undefined);
+  const idle = render(React.createElement(Button, {label: 'Save', onPress: spy()}));
+  assert.equal(hosts(idle.root, 'Pressable')[0].props['aria-busy'], false);
+});
+
 test('disabled buttons dim content to 0.38, tint the container at 0.12 and set aria-disabled', () => {
   const kit = createKit();
   const {Button} = kit.load('src/core/ui/components/Button.tsx');
