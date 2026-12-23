@@ -1,0 +1,51 @@
+const path = require('node:path');
+
+const CLIENT_ONLY_PACKAGES = ['@revenuecat/purchases-js', '@sentry/browser', 'firebase/app', 'firebase/auth', 'firebase/analytics'];
+const CLIENT_ONLY_STUB = 'scripts/metro/clientOnly.cjs';
+const CLIENT_ONLY_MESSAGE = 'This client-only SDK is left out of server bundles.';
+const SERVER_STAND_INS = {
+  'react-native-reanimated': 'scripts/metro/server/reanimated.js',
+  'react-native-gesture-handler': 'scripts/metro/server/gestureHandler.js',
+  'react-native-worklets': 'scripts/metro/server/worklets.js',
+};
+const UNUSED_ON_SERVER = ['react-dom/client'];
+const UNUSED_ON_SERVER_FILES = ['node_modules/react-dom/cjs/react-dom-server-legacy.node.production.js'];
+
+function isServerEnvironment(environment) {
+  return environment === 'node' || environment === 'react-server';
+}
+
+function withServerBundles(config, {root = config.projectRoot} = {}) {
+  const unusedFiles = new Set(UNUSED_ON_SERVER_FILES.map((file) => path.join(root, file)));
+  const clientOnlyStub = path.join(root, CLIENT_ONLY_STUB);
+  const standIns = new Map(Object.entries(SERVER_STAND_INS).map(([name, file]) => [name, path.join(root, file)]));
+  const upstream = config.resolver.resolveRequest;
+  return {
+    ...config,
+    resolver: {
+      ...config.resolver,
+      resolveRequest(context, moduleName, platform) {
+        const resolve = upstream ?? context.resolveRequest;
+        if (context.dev) return resolve(context, moduleName, platform);
+        const server = isServerEnvironment(context.customResolverOptions?.environment);
+        if (server && CLIENT_ONLY_PACKAGES.includes(moduleName)) return {type: 'sourceFile', filePath: clientOnlyStub};
+        if (server && standIns.has(moduleName)) return {type: 'sourceFile', filePath: standIns.get(moduleName)};
+        if (server && UNUSED_ON_SERVER.includes(moduleName)) return {type: 'empty'};
+        const resolution = resolve(context, moduleName, platform);
+        if (resolution?.type !== 'sourceFile') return resolution;
+        if (server && unusedFiles.has(resolution.filePath)) return {type: 'empty'};
+        return resolution;
+      },
+    },
+  };
+}
+
+module.exports = {
+  CLIENT_ONLY_MESSAGE,
+  CLIENT_ONLY_PACKAGES,
+  CLIENT_ONLY_STUB,
+  SERVER_STAND_INS,
+  UNUSED_ON_SERVER,
+  UNUSED_ON_SERVER_FILES,
+  withServerBundles,
+};

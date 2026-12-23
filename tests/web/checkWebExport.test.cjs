@@ -3,6 +3,7 @@ const {mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync} = require('n
 const {tmpdir} = require('node:os');
 const {join} = require('node:path');
 const {test} = require('node:test');
+const {CLIENT_ONLY_MESSAGE} = require('../../scripts/metro/serverBundles.cjs');
 
 const checker = import('../../scripts/check-web-export.mjs');
 
@@ -706,9 +707,9 @@ test('the guide check needs the guide itself within one redirect, not Home or an
   assert.deepEqual(guideFailures('/guide.html', {status: 200, contentType: '', html: guide}), ['/guide.html: expected the guide as a 200 HTML page within one redirect, received 200 without a content type']);
 });
 
-test('the client scan bans the ads SDK, the server-only markers and the TMDB key read from its one server file', async () => {
+test('the client scan bans the ads SDK, the server-only markers, the server stand-ins and the TMDB key read from its one server file', async () => {
   const {CLIENT_MARKERS, LEGAL_PAGES, NAV_WIDTHS, TMDB_KEY_FILE, tmdbPublicKey} = await checker;
-  assert.deepEqual(CLIENT_MARKERS, ['api.themoviedb.org', 'TMDB_API_KEY', 'YIFY_API_FIXTURES', 'RNGoogleMobileAds']);
+  assert.deepEqual(CLIENT_MARKERS, ['api.themoviedb.org', 'TMDB_API_KEY', 'YIFY_API_FIXTURES', 'RNGoogleMobileAds', CLIENT_ONLY_MESSAGE, 'scripts/metro/']);
   assert.equal(TMDB_KEY_FILE, 'src/server/tmdb/key.ts');
   assert.match(tmdbPublicKey(), /^[0-9a-f]{32}$/);
   assert.equal(tmdbPublicKey("export const TMDB_PUBLIC_KEY = '0123456789abcdef0123456789abcdef';\n"), '0123456789abcdef0123456789abcdef');

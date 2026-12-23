@@ -9,6 +9,7 @@ import {CASES} from '../tests/contracts/v1-goldens/harness.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const {bannedMatches} = createRequire(import.meta.url)('../tests/policy/bannedStrings.cjs');
+const {CLIENT_ONLY_MESSAGE} = createRequire(import.meta.url)('./metro/serverBundles.cjs');
 const APP_NAME = readJson('config/brand.json').appName;
 
 export const SITE_ORIGIN = 'https://yify.expo.app';
@@ -43,7 +44,7 @@ export const NOTICE_TARGETS = [
   {path: SEASON_PATH, selector: `[role="button"][aria-label^="${episodeCode(FIXTURE_SEASON[0])}. "]`, texts: [episodeCode(FIXTURE_SEASON[0]), 'Episode']},
 ];
 export const HTML_ROUTES = ['/', '/search', '/library', '/you', '/plus', '/settings/browse', '/anime', MOVIE_PATH, SHOW_PATH, SHOWS_PATH];
-export const CLIENT_MARKERS = ['api.themoviedb.org', 'TMDB_API_KEY', 'YIFY_API_FIXTURES', 'RNGoogleMobileAds'];
+export const CLIENT_MARKERS = ['api.themoviedb.org', 'TMDB_API_KEY', 'YIFY_API_FIXTURES', 'RNGoogleMobileAds', CLIENT_ONLY_MESSAGE, 'scripts/metro/'];
 export const TMDB_KEY_FILE = 'src/server/tmdb/key.ts';
 export const LEGAL_PAGES = new Set(['privacy.html', 'privacy/index.html']);
 export const MANIFEST_HTML_ROUTES = ['/', '/search', '/library', '/you', '/plus', '/settings/browse', '/anime', '/shows', '/title/movie/[id]', '/title/tv/[id]', '/title/tv/[id]/season/[season]'];
