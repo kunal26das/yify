@@ -17,6 +17,7 @@ export interface SearchFieldProps {
   autoFocus?: boolean;
   inputRef?: Ref<TextInputInstance>;
   placeholder?: string;
+  maxLength?: number;
 }
 
 export const SEARCH_LABEL = 'Search movies';
@@ -25,7 +26,7 @@ export const SEARCH_SHORTCUT = '/';
 const HEIGHT = {appBar: 56, header: 44} as const;
 const HEADER_MAX_WIDTH = 560;
 
-export function SearchField({value, onChangeText, onSubmit, onFocus, variant, autoFocus = false, inputRef, placeholder = SEARCH_LABEL}: SearchFieldProps) {
+export function SearchField({value, onChangeText, onSubmit, onFocus, variant, autoFocus = false, inputRef, placeholder = SEARCH_LABEL, maxLength}: SearchFieldProps) {
   const theme = useTheme();
   const [focused, setFocused] = useState(false);
   const shortcut = (variant === 'header' && IS_WEB ? {'aria-keyshortcuts': SEARCH_SHORTCUT} : {}) as Partial<TextInputProps>;
@@ -67,6 +68,7 @@ export function SearchField({value, onChangeText, onSubmit, onFocus, variant, au
         onBlur={() => setFocused(false)}
         autoFocus={autoFocus}
         placeholder={placeholder}
+        maxLength={maxLength}
         placeholderTextColor={theme.colors.onSurfaceVariant}
         selectionColor={theme.colors.primary}
         cursorColor={theme.colors.onSurface}

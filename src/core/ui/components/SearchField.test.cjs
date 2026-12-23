@@ -30,6 +30,9 @@ test('a field with its own placeholder is named by that placeholder', () => {
   const [input] = hosts(view.root, 'TextInput');
   assert.equal(input.props['aria-label'], 'Search your library');
   assert.equal(input.props.placeholder, 'Search your library');
+  assert.equal(input.props.maxLength, undefined);
+  view.update(React.createElement(SearchField, {variant: 'header', value: '', onChangeText: spy(), placeholder: 'Search anime releases', maxLength: 200}));
+  assert.equal(hosts(view.root, 'TextInput')[0].props.maxLength, 200);
 });
 
 test('a value shows the clear button, and Escape or the button clears the text', () => {
