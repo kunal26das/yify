@@ -156,6 +156,7 @@ export const UNMAPPED_CONTRIBUTOR = '(unmapped)';
 export const RUNTIME_CONTRIBUTOR = '(runtime)';
 export const BUNDLED_FIXTURE_ALLOWANCE = 'bundled-fixtures';
 export const RENDER_P50_BUDGET_MS = 150;
+export const HOST_RESOLVER_RULES = 'MAP * ~NOTFOUND , EXCLUDE 127.0.0.1';
 export const GENRE_RAIL_REACH_SCREENS = 2;
 export const FIRST_GENRE_RAIL = 'Action';
 export const NAV_WIDTHS = [{width: 360, nav: 'bar'}, {width: 700, nav: 'rail'}, {width: 1280, nav: 'header'}];
@@ -1373,6 +1374,7 @@ export async function launchBrowser(binary, profile = null) {
     '--disable-sync',
     '--mute-audio',
     '--hide-scrollbars',
+    `--host-resolver-rules=${HOST_RESOLVER_RULES}`,
     'about:blank',
   ], {stdio: ['ignore', 'ignore', 'pipe']});
   const stderr = [];
@@ -2413,7 +2415,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const {failures, allowed, notes, rows, scanned} = await checkWebExport(parsed.distDirectory, parsed);
     console.table(rows);
     console.log(`Scanned ${scanned} text files in ${parsed.distDirectory}/client for banned strings and server-only markers.`);
-    if (parsed.browser !== null) console.log(`Browser checks blocked every request outside the export origin, including ${TELEMETRY_HOSTS.join(', ')}.`);
+    if (parsed.browser !== null) console.log(`Browser checks blocked every request outside the export origin, including ${TELEMETRY_HOSTS.join(', ')}, and every host but 127.0.0.1 at the resolver.`);
     for (const note of notes) console.log(`note: ${note}`);
     for (const failure of allowed) console.error(`FAIL (allowed: ${BUNDLED_FIXTURE_ALLOWANCE}) ${failure}`);
     if (failures.length > 0) {

@@ -6,6 +6,12 @@ const {test} = require('node:test');
 
 const checker = import('../../scripts/check-web-export.mjs');
 
+function scratch(t) {
+  const directory = mkdtempSync(join(tmpdir(), 'yify-web-export-'));
+  t.after(() => rmSync(directory, {recursive: true, force: true}));
+  return directory;
+}
+
 const TITLE_HTML = [
   '<!DOCTYPE html><html lang="en"><head><meta charSet="utf-8"/>',
   '<title>The Matrix (1999) — trailer, cast &amp; where to watch | Yify</title>',
@@ -401,6 +407,20 @@ test('error chains are printed down to the socket error that caused them', async
   assert.equal(describeError(new Error('/ could not be fetched', {cause: new TypeError('fetch failed', {cause: socket})})), '/ could not be fetched <- fetch failed <- read ECONNRESET');
   assert.equal(describeError(Object.assign(new Error('other side closed'), {code: 'UND_ERR_SOCKET'})), 'other side closed (UND_ERR_SOCKET)');
   assert.equal(describeError('plain'), 'plain');
+});
+
+test('every browser check blocks every host but loopback at the resolver', async (t) => {
+  const {HOST_RESOLVER_RULES, launchBrowser} = await checker;
+  assert.equal(HOST_RESOLVER_RULES, 'MAP * ~NOTFOUND , EXCLUDE 127.0.0.1');
+  const directory = scratch(t);
+  const binary = join(directory, 'browser');
+  const recorded = join(directory, 'arguments');
+  writeFileSync(binary, `#!/bin/sh\nprintf '%s\\n' "$@" > '${recorded}'\nexit 3\n`, {mode: 0o755});
+  await assert.rejects(launchBrowser(binary, join(directory, 'profile')), /did not open a DevTools port/);
+  const argv = readFileSync(recorded, 'utf8').trimEnd().split('\n');
+  assert.ok(argv.includes(`--host-resolver-rules=${HOST_RESOLVER_RULES}`), argv.join(' '));
+  assert.ok(argv.includes('--headless=new'));
+  assert.equal(argv.at(-1), 'about:blank');
 });
 
 const VLQ_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
