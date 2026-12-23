@@ -88,6 +88,24 @@ test('stamping renames app-name spans and the title suffix only on branded pages
     assert.equal(stampHtml(unbranded, 'New'), unbranded);
 });
 
+test('stamping sets the theme-color of each colour scheme to its surface', async () => {
+    const {stampHtml} = await stamp;
+    const head = '<meta name="theme-color" content="#000000" media="(prefers-color-scheme: light)">'
+        + '<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: dark)"><span class="app-name">Old</span>';
+    const colors = {light: {surface: '#F5F6F9'}, dark: {surface: '#0B0D13'}};
+    assert.equal(stampHtml(head, 'New', colors),
+        '<meta name="theme-color" content="#F5F6F9" media="(prefers-color-scheme: light)">'
+        + '<meta name="theme-color" content="#0B0D13" media="(prefers-color-scheme: dark)"><span class="app-name">New</span>');
+    assert.equal(stampHtml(head, 'Old'), head);
+    const pages = fs.readdirSync(path.join(root, 'public'), {recursive: true}).filter((file) => String(file).endsWith('.html'));
+    for (const file of pages) {
+        const html = fs.readFileSync(path.join(root, 'public', String(file)), 'utf8');
+        if (!html.includes('<span class="app-name">')) continue;
+        const metas = [...html.matchAll(/<meta name="theme-color" content="([^"]+)" media="\(prefers-color-scheme: (light|dark)\)">/g)];
+        assert.deepEqual(metas.map((match) => [match[2], match[1]]), [['light', brand.colors.light.surface], ['dark', brand.colors.dark.surface]], String(file));
+    }
+});
+
 test('release checks require final values, no banned colours and byte-identical icons', async (t) => {
     const {checkRelease} = await stamp;
     const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'yify-brand-'));
