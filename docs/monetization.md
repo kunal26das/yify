@@ -1,7 +1,7 @@
 # Monetization
 
-Yify earns from two things: Yify Plus, a subscription, and one paced full-screen ad in the
-Android app. The website and the desktop app show no ads.
+Yify has two paid parts: Yify Plus, a subscription, and one paced full-screen ad in the Android
+app. The website and the desktop app show no ads.
 
 ## Yify Plus
 
