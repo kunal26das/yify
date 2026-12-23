@@ -73,3 +73,12 @@ test('the Android icon fonts map every glyph, and the filled font maps the fille
   assert.deepEqual([...outline].sort(), ICON_NAMES.map((name) => codepoints[name]).sort());
   assert.deepEqual([...filled].sort(), FILLED_ICON_NAMES.map((name) => codepoints[name]).sort());
 });
+
+test('the Android project embeds the generated icon fonts byte for byte, so a native build draws every glyph', () => {
+  for (const font of ['YifyIcons.ttf', 'YifyIconsFilled.ttf']) {
+    const embedded = readFileSync(join(ROOT, 'android/app/src/main/assets/fonts', font));
+    assert.ok(embedded.equals(readFileSync(join(ROOT, 'src/core/ui/icons', font))), `${font}: run yarn prebuild and commit android/`);
+  }
+  const codepoints = glyphMap as Record<string, number>;
+  assert.ok(cmapCodepoints(join(ROOT, 'android/app/src/main/assets/fonts/YifyIcons.ttf')).has(codepoints.notifications));
+});
