@@ -6,10 +6,11 @@ React Native and TypeScript for the web, Android and the desktop.
 [Open Yify](https://yify.expo.app/). It runs in the browser and installs as a web app. Google
 Play publishing has ended.
 
-This branch rebuilds Yify as version 2.0.0 on version 1's catalog sources.
-[`docs/v2/SPEC.md`](docs/v2/SPEC.md) is the implementation contract,
-[`docs/v2/handoff.md`](docs/v2/handoff.md) records the decisions that amend it, and
-[`CLAUDE.md`](CLAUDE.md) lists the commands and rules. Version 1 is at the `v1-baseline` tag.
+This is Yify 2.0.0, built on version 1's catalog sources. [`CLAUDE.md`](CLAUDE.md) lists the
+commands and rules, [`docs/releases.md`](docs/releases.md) covers deployment,
+[`docs/v2/SPEC.md`](docs/v2/SPEC.md) is the design record and
+[`docs/v2/handoff.md`](docs/v2/handoff.md) records the decisions that amend it. Version 1's last
+state is at the `v1-final` tag.
 
 ## What it does
 
@@ -74,3 +75,11 @@ yarn check:expo
 yarn check:release
 yarn export:web && yarn check:web
 ```
+
+## Deployment
+
+Every pull request and every push to `main` runs CI. When CI passes on `main`, the "Deploy web to
+EAS Hosting" workflow exports the website, uploads its source maps to Sentry and removes them from
+the build, deploys the website and its API to `https://yify.expo.app`, and checks the live site.
+A manual run of the same workflow deploys a noindex preview to `https://yify--v2.expo.app`.
+[`docs/releases.md`](docs/releases.md) has the details and the rollback steps.

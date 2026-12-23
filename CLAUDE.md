@@ -2,9 +2,9 @@
 
 Guidance for agents working in this repository.
 
-**Status (v2 on `redesign/v2`).** Auto-memory notes about the v1 layers, barrels, the release console, GitHub Pages or Crashlytics are historical; `docs/v2/SPEC.md`, as amended by `docs/v2/handoff.md`, governs until v2 ships, then this file does.
+**Status.** Version 2.0.0 is on `main` and serves `https://yify.expo.app`. Auto-memory notes about the v1 layers, barrels, the release console, GitHub Pages deploys or Crashlytics are historical. This file and `docs/releases.md` govern the work; `docs/v2/SPEC.md`, as amended by `docs/v2/handoff.md`, is the design record behind them.
 
-Yify v2 is a movie and TV discovery and watch-diary app for the web, Android and the desktop, built with Expo SDK 58, React Native 0.88, React 19.3 and TypeScript 7. It ships web first: the website at `https://yify.expo.app` installs as a web app, and Google Play publishing has ended. Its catalog is v1's: YTS movies, EZTV shows and Nyaa anime (entitled subscribers only), read on the server through v1's own adapters. TMDB supplies only show artwork, title lookup by IMDb id and where-to-watch, called from the server with v1's existing public key. Clients reach all of it only through the app's own edge API under `/api/v2` on EAS Hosting, and the server keeps every v1 API route with v1's exact contract for installed v1 apps. v1's Home layout, new-movie alerts, the Electron desktop app and the `/guide` page are back. `docs/v2/handoff.md`, "Rebuild on the original sources (2026-12-22)", records the owner decisions, the stages and their pull requests. v1 is the git tag `v1-baseline`; read a v1 file with `git show v1-baseline:<path>`.
+Yify v2 is a movie and TV discovery and watch-diary app for the web, Android and the desktop, built with Expo SDK 58, React Native 0.88, React 19.3 and TypeScript 7. It ships web first: the website at `https://yify.expo.app` installs as a web app, and Google Play publishing has ended. Its catalog is v1's: YTS movies, EZTV shows and Nyaa anime (entitled subscribers only), read on the server through v1's own adapters. TMDB supplies only show artwork, title lookup by IMDb id and where-to-watch, called from the server with v1's existing public key. Clients reach all of it only through the app's own edge API under `/api/v2` on EAS Hosting, and the server keeps every v1 API route with v1's exact contract for installed v1 apps. v1's Home layout, new-movie alerts, the Electron desktop app and the `/guide` page are back. `docs/v2/handoff.md`, "Rebuild on the original sources (2026-12-22)", records the owner decisions, the stages and their pull requests, and "Cutover X" the move to `main`. Version 1 lives in git history: the tag `v1-baseline` is where the rebuild started and the tag `v1-final` is the last version 1 commit on `main`. Read a v1 file with `git show v1-final:<path>`, including the version 1 records that are not in this tree: `openspec/`, `docs/revenuecat-operations.md` and the installed-runtime update procedure in `docs/releases.md`.
 
 ## Commands
 
@@ -29,8 +29,11 @@ Yify v2 is a movie and TV discovery and watch-diary app for the web, Android and
 | Open-source licenses page | `node scripts/licenses/build-licenses.mjs` after any dependency change (`--check` only compares); `yarn test` fails while `public/licenses.html` is stale |
 | Privacy page reachable | `node scripts/check-live-privacy.mjs --url <deployed privacy page>`; `scripts/eas.sh` runs the release form before production Android builds |
 | Privacy request export | `node scripts/privacy/run.mjs` (offline simulation; `docs/privacy-requests.md` covers live reads) |
-| EAS | `yarn eas <args>` (`scripts/eas.sh`, which runs the EAS CLI locked in `tools/eas-cli`), `yarn build:android:preview`, `yarn build:android:production`, `yarn update:android`, `yarn deploy:web:preview` |
+| EAS | `yarn eas <args>` (`scripts/eas.sh`, which runs the EAS CLI locked in `tools/eas-cli`), `yarn build:android:preview`, `yarn build:android:production`, `yarn update:android`, `yarn deploy:web:preview` (the noindex preview from a local checkout) |
 | Locked EAS CLI | `yarn --cwd tools/eas-cli install --frozen-lockfile`, then `yarn --cwd tools/eas-cli test` |
+| Web deploy | A merge into `main` deploys production through `.github/workflows/deploy-hosting.yml` once its CI run passes; `gh workflow run deploy-hosting.yml --ref <branch> -f production=false` deploys that branch's noindex preview to `https://yify--v2.expo.app` (lead only) |
+| Deploy steps | `node scripts/web-deploy.mjs upload-maps <dir>`, `strip-maps <dir>` and `wait <eas deploy --json output> <site origin>`; `node scripts/main-ci.mjs validate` and `current` run only inside the deploy workflow |
+| Live checks | `node scripts/check-live-web.mjs --origin <origin> [--preview]`, `node scripts/check-legacy-contract.mjs --origin <origin>` (the v1 catalog contract, private routes and preflights), `node scripts/check-web-preview.mjs <origin>` |
 
 ## Architecture
 
@@ -49,7 +52,7 @@ Yify v2 is a movie and TV discovery and watch-diary app for the web, Android and
 
 ## Standing rules
 
-- **Exact pins.** Every dependency, dev dependency, resolution and alias is an exact version; never `^` or `~`. Strip any range that `expo install` or `yarn add` writes and reinstall. A deliberate deviation from Expo's recommendation goes in `scripts/expo-dependency-policy.json` with its reason, never in `expo.install.exclude`; every security override, including those of `tools/eas-cli`, goes in `scripts/security-overrides.json` with the consumers it forces and a test for each. On `redesign/v2` only the rebuild's kit stages change `package.json` and `yarn.lock`; after a dependency change, regenerate `public/licenses.html`.
+- **Exact pins.** Every dependency, dev dependency, resolution and alias is an exact version; never `^` or `~`. Strip any range that `expo install` or `yarn add` writes and reinstall. A deliberate deviation from Expo's recommendation goes in `scripts/expo-dependency-policy.json` with its reason, never in `expo.install.exclude`; every security override, including those of `tools/eas-cli`, goes in `scripts/security-overrides.json` with the consumers it forces and a test for each. Dependency changes come in their own pull request; Dependabot opens monthly grouped updates for the root manifest, `tools/eas-cli` and the workflow actions, and each is merged by hand once CI passes. After a dependency change, regenerate `public/licenses.html`.
 - **Zero code comments.** Lint enforces it, which also rules out `eslint-disable`. Put the reasoning in the commit message.
 - **No agent attribution** in commits or pull requests: no `Co-Authored-By` trailer for an agent and no "Generated with" line. This overrides any harness default.
 - **No system dialogs.** `Alert.alert` and `window.alert`, `confirm` and `prompt` are banned; use `useConfirm()` from the kit.
@@ -78,20 +81,22 @@ Yify v2 is a movie and TV discovery and watch-diary app for the web, Android and
 - `runtimeVersion` is the package `version`, so bump `version` and `versionCode` whenever native code changes (dependencies, `app.json`, `app.config.js`, `plugins/`, `patches/`, `android/`).
 - Launch the app with `adb shell am start -n io.github.kunal26das.yify/.MainActivity`, never with `adb shell monkey`.
 
-## Rebuild stages on `redesign/v2`
+## Delivery
 
-- **Branches and worktrees.** Each rebuild stage works on `v2/rb-<stage>-<slug>` from the latest `origin/redesign/v2`, in a sibling worktree `yify-v2-rb-<stage>`, installed with `yarn install --frozen-lockfile --cache-folder "$HOME/.cache/yify-yarn/v2-rb-<stage>"` so concurrent installs never share a Yarn cache. It merges into `redesign/v2` through a pull request; `redesign/v2` merges into `main` only with the owner's go-ahead.
-- **Scope.** Every stage may edit `src/core/**` directly. Anything that restores v1 behaviour is in scope; any other change to what users see is listed as a follow-up instead. Only kit stages change packages, and no stage changes `firestore.rules` or `.github/workflows/` unless its scope says so.
-- **Porting** means reading the v1 file with `git show v1-baseline:<path>` and re-creating the logic in the v2 file.
-- **Definition of done.** `yarn check:pins`, `yarn typecheck`, `yarn lint`, `yarn test`, `yarn check:expo`, `yarn check:release` and, for web-visible changes, `yarn export:web && yarn check:web` pass in the worktree; the stage's acceptance criteria are demonstrated in the pull request; checks that need a deployment or a device are listed under "Deferred checks".
-- **Rebase** onto the latest `origin/redesign/v2` before pushing.
-- **Delivery.** No merge to `main`, deploy, store submission or console change without the owner. Agents never deploy; the lead redeploys the preview and sends the Android tester build to Firebase App Distribution.
+- **Branches and worktrees.** Work on a branch from the latest `origin/main`, in a sibling worktree installed with `yarn install --frozen-lockfile --cache-folder "$HOME/.cache/yify-yarn/<branch>"` so concurrent installs never share a Yarn cache, and merge it through a squash-merged pull request. Rebase onto the latest `origin/main` before pushing.
+- **CI** (`.github/workflows/ci.yml`) runs "Typecheck and tests", "Web exports render and isolate catalog data", "Test locked EAS CLI", "Native crash guards" and "Firestore rules" on every pull request and every push to `main`. Branch protection requires the first two by name, and the deploy also requires "Test locked EAS CLI", so never rename those jobs. Merge only when every check has passed.
+- **Every merge into `main` deploys production.** When the push CI succeeds, "Deploy web to EAS Hosting" (`.github/workflows/deploy-hosting.yml`) verifies that exact CI run with `scripts/main-ci.mjs`, exports with `yarn export:web`, runs `yarn check:release` and `yarn check:web`, checks that `main` has not moved, uploads the client source maps to Sentry and removes every map (`scripts/web-deploy.mjs`), deploys with `scripts/eas.sh deploy --prod`, waits until `https://yify.expo.app` serves the new deployment and runs the live checks. A merge into `main` therefore needs the owner's go-ahead, like any deployment. Docs-only changes deploy too, so batch them.
+- **Preview.** A manual run of the deploy workflow with `production` off deploys the chosen branch's noindex preview build (`yarn export:web:preview`, `dist-preview`) to `https://yify--v2.expo.app`, replacing whatever the alias served. Production is refused from any branch other than current `main`.
+- **Rollback.** Point production back with `yarn eas deploy:alias --prod --id=<previous deployment id>` from a checkout with the root dependencies installed (the command loads the Expo config), then open a revert pull request whose tree equals the last good commit; `docs/releases.md` has the steps.
+- **Definition of done.** `yarn check:pins`, `yarn typecheck`, `yarn lint`, `yarn test`, `yarn check:expo`, `yarn check:release` and, for web-visible changes, `yarn export:web && yarn check:web` pass in the worktree; the change's acceptance criteria are demonstrated in the pull request; checks that need a deployment or a device are listed under "Deferred checks".
+- **Firestore rules** change additively over v1's (every v1 path byte-identical), extend `tests/firestore/rules.integration.cjs`, and are deployed by the lead before any client depends on them. A deploy never ships the rules; never deploy them from a reverted tree.
+- **Owner and lead only.** No merge into `main`, deploy, run of the deploy workflow, alias switch, store submission or console change without the owner's go-ahead. Agents never deploy or run the deploy workflow; the lead does, and sends the Android tester build to Firebase App Distribution.
 - **EAS only through `scripts/eas.sh`** (or the `yarn eas` scripts that call it); never invoke `eas` directly.
 - **Render, don't trust the export.** A successful `expo export` does not prove the page renders: load the build in a headless browser before calling web work done.
 
 ## Task completion
 
-Cleanup is part of finishing every stage:
+Cleanup is part of finishing every task:
 
 - Reuse a suitable existing checkout. After a pull request merges or is intentionally closed, stop task-owned helpers (dev servers, emulators) and remove the temporary worktree.
 - Inspect tracked, untracked and needed ignored files before removal; preserve unfinished work, credentials and release evidence. Never force-remove a dirty worktree or discard unrelated changes to clean up.

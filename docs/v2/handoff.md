@@ -1,6 +1,6 @@
 # Yify v2 integrator handoff
 
-These notes amend `docs/v2/SPEC.md`. Where they disagree with the spec, these notes win, and a later section wins over an earlier one. The integrator maintains this file through its own `v2/kit-<n>` pull requests; it is removed with `docs/v2/` in the release pull request. Streams read all of it before they start.
+These notes amend `docs/v2/SPEC.md`. Where they disagree with the spec, these notes win, and a later section wins over an earlier one. The integrator maintains this file through its own `v2/kit-<n>` pull requests. It stays in the repository with `docs/v2/` as the record of v2's decisions ([Cutover X](#cutover-x-2026-12-24-mains-workflows-records-and-deploy-for-v2)). Streams read all of it before they start.
 
 ## Charter overrides (technical)
 
@@ -342,7 +342,7 @@ Everything else restores v1 behaviour. These differ from v1 on purpose:
 
 ### Stages
 
-Each stage merged into `redesign/v2` through its own pull request, in this order within a wave. K2 and D were planned for wave C and landed in wave B; S10 joined K3, and D2 and Q were added in wave C. In wave D, D3 landed before K4. The fix stage of 2026-12-24 followed S9 with two stages, W and T.
+Each stage merged into `redesign/v2` through its own pull request, in this order within a wave. K2 and D were planned for wave C and landed in wave B; S10 joined K3, and D2 and Q were added in wave C. In wave D, D3 landed before K4. The fix stage of 2026-12-24 followed S9 with two stages, W and T, and the cutover stage X prepared the switch to `main`.
 
 | Wave | Stage | Pull request | Scope |
 | --- | --- | --- | --- |
@@ -376,6 +376,7 @@ Each stage merged into `redesign/v2` through its own pull request, in this order
 | D | Readiness | | Every gate, a fixture-mode click-through at 1280 and 390 px, the v1 goldens, the tester APK and offline API 37 and API 25 smoke runs, on the integrated branch |
 | D | S9 | | Run by the lead: the preview redeploy, hosted parity and the App Distribution upload (decision 4) |
 | Fix | T | #1183 | Clock-independent tests and pre-merge hygiene: tests on injected clocks, the `yarn test:future` sweep, no clock captured at module load, the availability check on the server clock, `check:expo`'s offline warning and this table (see "Rebuild T" below) |
+| Cutover | X | #1184 | Main's workflows, records and deploy for v2: "Test locked EAS CLI" in CI, the production deploy from `main` through `deploy-hosting.yml` checked by `scripts/main-ci.mjs`, the Sentry upload and map removal, the private-route and preflight probes, and the docs as `main` will carry them (see "Cutover X" below) |
 
 ### Rules for every rebuild stage
 
@@ -677,3 +678,63 @@ The fix stage's stage T. Nothing users see changes.
 - Read the time through the clock the code already has: `clock()` on the server, `src/features/library/stores/clock.ts` in the library, the controller's `now` in Plus, or an injected `now` option. Pass `() => Date.now()`, never `Date.now`.
 - Run `yarn test:future` after changing dates, expiries or test clocks.
 - `usePaywall`'s `currentTime()` and the ad runtime's entitlement check read the wall clock instead of the Plus controller's clock. In production they are the same clock, and no test depends on the difference.
+
+## Cutover X (2026-12-24): main's workflows, records and deploy for v2
+
+At the switch, the lead squash-merges into `main` a commit whose tree is exactly `redesign/v2`'s verified head, so `main` carries this tree and nothing else. Main's push CI then runs this tree's `ci.yml`, and its completion starts this tree's deploy. Stage X put into this tree what `main` needs after the switch. It merges nothing into `main` and deploys nothing.
+
+### X: lead decisions
+
+- **Production deploys from `main` through `.github/workflows/deploy-hosting.yml`,** main's workflow adapted to v2 and gated by `scripts/main-ci.mjs`, main's verifier with v2's required checks. This supersedes C6.2 (the lead deploying by hand), I-8 and the C6.4 entries for both files. Every merge into `main` deploys production, so decision 4's go-ahead applies to every merge into `main`.
+- **`docs/v2/` stays on `main`** as the design record. This amends release step (c), which removed it in the release pull request, and the first paragraph of this file: the switch's commit carries this tree unchanged, and `tests/scripts/analytics-catalog-docs.test.cjs` and `tests/scripts/fixture-export-docs.test.mjs` read `docs/v2/`.
+- **Version 1's own paths stay in history.** None of the paths only `main` has is carried into this tree; the tag `v1-final` marks the last version 1 commit on `main`, `2329d9d`. `CLAUDE.md` points there for `openspec/`, `docs/revenuecat-operations.md` and the installed-runtime update procedure.
+- **No update from this tree onto a 1.8.x runtime** (owner decision, `docs/releases.md`).
+- **GitHub Pages keeps its last version 1 deployment.** `deploy-pages.yml` does not come back, so nothing deploys Pages after the switch.
+
+### X: workflows
+
+| Main's workflow | Decision | Reason |
+| --- | --- | --- |
+| `ci.yml` (CI) | v2's file, plus "Test locked EAS CLI" and `yarn check:release` | The two required job names are unchanged and the deploy waits on the locked EAS CLI job. The setup-node pin moves to main's newer commit |
+| `deploy-hosting.yml` | ported and adapted | Same path and name, so it stays the registered deploy workflow. See below |
+| `deploy-pages.yml` | dropped | Pages keeps its last version 1 deployment |
+| `dependabot-maintenance.yml`, with CI's `dependabot-context` and `dependabot-clean-install` jobs | dropped | Disabled since 2026-11-26, and the charter has no auto-merge machinery (C6.3). Dependabot keeps v2's `.github/dependabot.yml`, and its pull requests are merged by hand once CI passes |
+| `dependency-watch.yml` | dropped | It reads main's pin-review record, which v2 replaced with `scripts/expo-dependency-policy.json` and `scripts/security-overrides.json` |
+| `availability-alerts.yml` | dropped | It runs version 1 paths; v2 keeps only the status route, which answers `enabled: false` |
+| `android-compile-only-qa.yml`, `verify-hsdp-dependency.yml` | dropped | They need main's `scripts/android-qa/` and `scripts/verify-hsdp.gradle` and test version 1's native build |
+| `.github/FUNDING.yml` | dropped | C6.4 |
+
+The deploy runs on a successful push CI run on `main` (or by hand). `scripts/main-ci.mjs validate` checks that exact run attempt and that "Typecheck and tests", "Web exports render and isolate catalog data" and "Test locked EAS CLI" each passed once. The job runs `yarn check:release`, `yarn export:web` and `yarn check:web` (for a preview also `yarn export:web:preview` and the `--preview-of dist` check), rechecks that `main` has not moved, uploads `<dir>/client` to Sentry with the uploader from `@sentry/react-native`, removes every map, deploys with `--environment production` (`dist` with `--prod`, or `dist-preview` to the alias `v2`), waits for the site to serve the new entry script on four reads in a row, checks that no map is public, and runs the live checks. `scripts/eas.sh` has no Sentry deployment plan, so none is recorded. A production run from any branch other than current `main` is refused. `tests/scripts/delivery-workflows.test.cjs` checks the workflow set, the SHA pins, the required job names, the gating and the step order.
+
+### X: main-only paths
+
+`git diff --diff-filter=A --name-only redesign/v2 main` lists 859 paths with rename detection and 868 without; the 9 extra paths are files v2 moved and already carries. Each group stays in history at `v1-final`.
+
+| Group | Decision | Reason |
+| --- | --- | --- |
+| `presentation/`, `data/`, `domain/`, `app/` (version 1 routes) | dropped | Version 1 application code; v2's `src/` and routes replace it, and each version 1 URL is a v2 route or a legacy redirect |
+| `tests/` (version 1 tests, helpers and fixtures) | dropped; `main-ci` and the delivery workflow tests ported | The ports are `tests/scripts/main-ci.test.mjs` and `tests/scripts/delivery-workflows.test.cjs` |
+| `instrumentation/`, `crashreporting/`, `plugins/withCrashlyticsNdk.js` | dropped | Version 1 crash reporting; v2 reports through `src/core/platform/telemetry` |
+| `openspec/`, `.agents/`, `docs/agents/`, `config/agent-team.json`, `scripts/check-agent-team.mjs` | dropped | There is no OpenSpec or agent-team process (AGENTS.md) |
+| 15 dated or version 1 operations docs in `docs/` | dropped | C6.4; `docs/monetization.md` and `docs/telemetry.md` cover the live parts |
+| 18 more scripts: the Dependabot automation and pin watch, version 1 Sentry release tooling, the Firebase lock, the store and signing scripts, the native library check, the update channel check (replaced by `check-ota-compat`), the subscription funnel report and the HSDP verification | dropped | C6.4 and the dropped workflows |
+| `scripts/main-ci.mjs` | ported and adapted | The deploy's verifier |
+| `scripts/android-qa/`, `scripts/availability-alerts/` | dropped | Their workflows are dropped |
+| `store-artifacts/`, version 1 icons and brand images, `ios/` files, the iOS sign-in patch and `patches/query-string-compat.md` | dropped | Store material, the earlier identity, and iOS, which is not a target |
+| `public/ads.txt`, `public/availability-worker.js`, `public/sitemap.xml` | dropped | v2 answers `/ads.txt` with 404 and serves `/app-ads.txt`; the worker was never registered in production; the sitemap is a route |
+| `electron-builder.yml` | dropped | Replaced by `electron-builder.cjs` |
+
+### X: returning visitors and installed apps
+
+- **Service worker:** version 1 ships none to its pages. Its only worker, the availability pilot's, registers under `/availability-push/` and only when the pilot is on, which it never was in production. v2 ships none, so nothing needs unregistering.
+- **Installed web app:** both manifests use `"id": "/"` at the origin root, so installed web apps update in place.
+- **Local data:** on the same origin, `prepareLocalState()` runs `migrateLocalNow()` (`src/features/library/legacy/migrateLocal.ts`, `src/core/storage/legacyV1.ts`) before the first-run welcome loads. It moves version 1's watchlist, diary, history, settings, recent searches and entitlement cache into v2's keys. The privacy choices and the 18+ confirmation carry over when version 1 recorded them under its current notice version, so those visitors do not see the welcome again. Retired keys are removed at once; the other version 1 keys stay for 30 days as a backup. The Firebase session key is the same, so signed-in visitors stay signed in. `src/features/library/legacy/migrateLocal.test.cjs` and `src/core/storage/legacyV1.test.cjs` cover it.
+- **Version 1 URLs:** `/movie/<id>`, `/show/<imdb id>` and `/movies?…` redirect in the middleware; `/watchlist`, `/history`, `/journal`, `/preferences`, `/upgrade` and `/browse` redirect through `config/legacy-redirects.json`; the legal pages and `/guide` redirect to their `.html` files. `check-web-export.mjs` checks them on the export and `check-live-web.mjs` on the site.
+- **Installed 1.8.x apps and the Pages site** keep calling version 1's API routes on `yify.expo.app`. `check-legacy-contract.mjs` now also checks the private routes without a token and the preflights, against the recorded goldens, after every deploy.
+
+### Earlier notes this section changes
+
+- **Charter overrides, release:** step (c) is a merge into `main`, which deploys; `docs/v2/` stays.
+- **Decision 4:** every merge into `main` is a production deployment and needs the owner's go-ahead.
+- **Rules for every rebuild stage:** they applied to stages on `redesign/v2`; `CLAUDE.md`'s "Delivery" section replaces them for work on `main`.
+- **SPEC C6.2, C6.4 and I-8:** superseded as above.

@@ -21,6 +21,34 @@ const REFUSALS = [
   {path: 'movies?v=1', status: 400, body: {error: 'Invalid catalog request'}},
   {path: `movie?id=${MISSING_MOVIE_ID}&v=2`, status: 404, body: {error: 'This movie is no longer available in the catalog.'}},
 ];
+export const PREFLIGHT_ORIGIN = 'https://kunal26das.github.io';
+const PRIVATE_CACHE = 'private, no-store';
+const CORS_METHODS = 'GET, OPTIONS';
+const PRIVATE_V1_HEADERS = Object.freeze({...V1_HEADERS, 'cache-control': PRIVATE_CACHE});
+const SIGN_IN = {error: 'Sign in to access subscriber catalog data'};
+const PREFLIGHT = (requestHeaders) => ({'Access-Control-Request-Method': 'GET', ...(requestHeaders ? {'Access-Control-Request-Headers': requestHeaders} : {})});
+const ALLOWED_PREFLIGHT = (allowHeaders, cache) => ({
+  'access-control-allow-origin': '*', 'access-control-allow-methods': CORS_METHODS, 'access-control-allow-headers': allowHeaders,
+  'access-control-max-age': '600', 'allow': CORS_METHODS, 'cache-control': cache,
+});
+export const PRIVATE_ROUTE_CHECKS = Object.freeze([
+  {path: '/api/subscriber-catalog/movies?limit=4&v=2', status: 401, headers: PRIVATE_V1_HEADERS, vary: 'Authorization', body: SIGN_IN},
+  {path: '/api/native-subscriber-catalog/access?v=2', status: 401, headers: PRIVATE_V1_HEADERS, vary: 'Authorization', body: SIGN_IN},
+  {path: '/api/native-subscriber-catalog/movies?v=2', status: 400, headers: PRIVATE_V1_HEADERS, vary: 'Authorization', body: {error: 'Invalid catalog request'}},
+  {path: '/api/availability-alerts/status', status: 200, vary: 'Authorization', body: {enabled: false, titleLimit: 20},
+    headers: {'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': PRIVATE_CACHE, 'x-content-type-options': 'nosniff'}},
+  {path: '/api/catalog/movies?v=2', method: 'OPTIONS', request: PREFLIGHT('accept, content-type'), status: 204,
+    headers: ALLOWED_PREFLIGHT('Accept, Content-Type', 'no-store')},
+  {path: '/api/catalog/movies?v=2', method: 'OPTIONS', request: PREFLIGHT('accept, authorization'), status: 400,
+    headers: {...V1_HEADERS, 'cache-control': 'no-store'}, body: {error: 'Headers are not allowed'}},
+  {path: '/api/subscriber-catalog/movies?v=2', method: 'OPTIONS', request: PREFLIGHT('Authorization, Accept'), status: 204, vary: 'Authorization',
+    headers: ALLOWED_PREFLIGHT('Accept, Content-Type, Authorization', PRIVATE_CACHE)},
+  {path: '/api/native-subscriber-catalog/anime?v=2', method: 'OPTIONS', request: PREFLIGHT('authorization'), status: 204, vary: 'Authorization',
+    headers: ALLOWED_PREFLIGHT('Accept, Content-Type, Authorization', PRIVATE_CACHE)},
+  {path: '/api/availability-alerts/status', method: 'OPTIONS', request: PREFLIGHT(), status: 204, vary: 'Authorization', headers: {
+    'access-control-allow-origin': '*', 'access-control-allow-methods': CORS_METHODS, 'access-control-allow-headers': 'Authorization, Accept', 'cache-control': PRIVATE_CACHE,
+  }},
+]);
 
 export function parseOrigin(argv) {
   const index = argv.indexOf('--origin');
@@ -34,8 +62,9 @@ export function parseOrigin(argv) {
   return url.origin;
 }
 
-async function request(url, fetchImpl) {
-  const response = await fetchImpl(url, {headers: {'Accept': 'application/json'}, redirect: 'manual', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)});
+async function request(url, fetchImpl, method = 'GET', extraHeaders = {}) {
+  const headers = method === 'OPTIONS' ? {'Origin': PREFLIGHT_ORIGIN, ...extraHeaders} : {'Accept': 'application/json', ...extraHeaders};
+  const response = await fetchImpl(url, {method, headers, redirect: 'manual', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)});
   const text = await response.text();
   let body;
   try {
@@ -99,17 +128,31 @@ function bodyFailures(operation, version, response) {
   return failures;
 }
 
-async function check(url, fetchImpl, evaluate) {
+async function check(url, fetchImpl, evaluate, method = 'GET', headers = {}) {
   let status = 0;
   let failures;
   try {
-    const response = await request(url, fetchImpl);
+    const response = await request(url, fetchImpl, method, headers);
     status = response.status;
     failures = evaluate(response);
   } catch (error) {
     failures = [`request failed: ${error.message}`];
   }
-  return {url, status, failures};
+  return {method, url, status, failures};
+}
+
+function privateRouteFailures(expected, response) {
+  const failures = headerFailures(response.headers, expected.headers);
+  if (response.status !== expected.status) failures.unshift(`expected ${expected.status}, got ${response.status}`);
+  if (expected.vary && !(response.headers.get('vary') ?? '').split(/,\s*/).some((token) => token.toLowerCase() === expected.vary.toLowerCase())) {
+    failures.push(`expected Vary to include ${expected.vary}, got ${response.headers.get('vary') ?? 'none'}`);
+  }
+  if (expected.body === undefined) {
+    if (response.text !== '') failures.push('expected an empty preflight body');
+  } else if (JSON.stringify(response.body) !== JSON.stringify(expected.body)) {
+    failures.push(`expected ${JSON.stringify(expected.body)}`);
+  }
+  return failures;
 }
 
 export async function checkLegacyContract(origin, fetchImpl = fetch, operations = LEGACY_OPERATIONS) {
@@ -134,6 +177,9 @@ export async function checkLegacyContract(origin, fetchImpl = fetch, operations 
       return failures;
     }));
   }
+  for (const expected of PRIVATE_ROUTE_CHECKS) {
+    results.push(await check(`${origin}${expected.path}`, fetchImpl, (response) => privateRouteFailures(expected, response), expected.method, expected.request));
+  }
   return results;
 }
 
@@ -142,7 +188,7 @@ async function main() {
   const results = await checkLegacyContract(origin);
   const failed = results.filter((result) => result.failures.length > 0);
   for (const result of failed) {
-    for (const failure of result.failures) console.error(`FAIL ${result.url} (${result.status}): ${failure}`);
+    for (const failure of result.failures) console.error(`FAIL ${result.method === 'GET' ? '' : `${result.method} `}${result.url} (${result.status}): ${failure}`);
   }
   console.log(`${results.length - failed.length}/${results.length} v1 catalog contract checks passed on ${origin}`);
   if (failed.length > 0) process.exitCode = 1;

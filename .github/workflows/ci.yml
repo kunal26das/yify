@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 24
           cache: yarn
@@ -28,6 +28,8 @@ jobs:
         run: yarn install --frozen-lockfile
       - name: Exact dependency pins and Firebase alignment
         run: yarn check:pins
+      - name: Final brand assets
+        run: yarn check:release
       - name: Typecheck
         run: yarn typecheck
       - name: Lint, boundaries and no-comments rule
@@ -43,7 +45,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 24
           cache: yarn
@@ -53,6 +55,26 @@ jobs:
         run: yarn export:web
       - name: Render, metadata, headers, client data boundary and budget
         run: yarn check:web
+
+  eas-cli:
+    name: Test locked EAS CLI
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+      - name: Install locked EAS CLI
+        run: yarn install --frozen-lockfile --non-interactive
+        working-directory: tools/eas-cli
+      - name: EAS CLI dependency compatibility
+        run: yarn test
+        working-directory: tools/eas-cli
+      - name: Locked version through the EAS wrapper
+        env:
+          EXPO_TOKEN: dummy
+        run: bash scripts/eas.sh --version | grep -F "eas-cli/$(node -p "require('./tools/eas-cli/package.json').dependencies['eas-cli']") "
 
   native-guards:
     name: Native crash guards
@@ -73,7 +95,7 @@ jobs:
           else
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         if: steps.changes.outputs.run == 'true'
         with:
           node-version: 24
@@ -116,7 +138,7 @@ jobs:
           else
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         if: steps.changes.outputs.run == 'true'
         with:
           node-version: 24

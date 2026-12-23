@@ -1,0 +1,156 @@
+name: Deploy web to EAS Hosting
+
+on:
+  workflow_run:
+    workflows: [CI]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      production:
+        description: Promote the deployment to production (main only); otherwise deploy the noindex preview to the v2 alias
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  verify:
+    name: Verify deployment source
+    if: >-
+      github.repository == 'kunal26das/yify' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        contains(fromJSON('["push","workflow_dispatch"]'), github.event.workflow_run.event) &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      ready: ${{ github.event_name == 'workflow_dispatch' || steps.ci.outputs.ready == 'true' }}
+      head: ${{ steps.ci.outputs.head || github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Verify the exact successful main CI attempt
+        id: ci
+        if: github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOURCE_RUN_ID: ${{ github.event.workflow_run.id }}
+          SOURCE_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: node scripts/main-ci.mjs validate
+      - name: Refuse a production dispatch from anything but current main
+        if: github.event_name == 'workflow_dispatch' && inputs.production
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHECK_CURRENT_MAIN: 'true'
+        run: node scripts/main-ci.mjs current
+
+  deploy:
+    name: Export, check and deploy
+    needs: verify
+    if: needs.verify.outputs.ready == 'true'
+    concurrency:
+      group: eas-hosting-publish
+      cancel-in-progress: false
+      queue: max
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PROMOTE: ${{ github.event_name == 'workflow_run' || inputs.production }}
+      EXPORT_DIR: ${{ (github.event_name == 'workflow_run' || inputs.production) && 'dist' || 'dist-preview' }}
+      SITE: ${{ (github.event_name == 'workflow_run' || inputs.production) && 'https://yify.expo.app' || 'https://yify--v2.expo.app' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.verify.outputs.head }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+          cache: yarn
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile --non-interactive
+      - name: Install locked EAS CLI
+        run: yarn install --frozen-lockfile --non-interactive
+        working-directory: tools/eas-cli
+      - name: Final brand assets
+        run: yarn check:release
+      - name: Export the production build
+        env:
+          EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.EXPO_PUBLIC_FIREBASE_API_KEY }}
+          EXPO_PUBLIC_FIREBASE_PROJECT_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_PROJECT_ID }}
+          EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET: ${{ secrets.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET }}
+          EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }}
+          EXPO_PUBLIC_FIREBASE_APP_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_APP_ID }}
+          EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID }}
+          EXPO_PUBLIC_REVENUECAT_WEB_KEY: ${{ secrets.EXPO_PUBLIC_REVENUECAT_WEB_KEY }}
+        run: yarn export:web
+      - name: Check the production build
+        run: yarn check:web
+      - name: Export the noindex preview build
+        if: env.PROMOTE != 'true'
+        env:
+          EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.EXPO_PUBLIC_FIREBASE_API_KEY }}
+          EXPO_PUBLIC_FIREBASE_PROJECT_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_PROJECT_ID }}
+          EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET: ${{ secrets.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET }}
+          EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }}
+          EXPO_PUBLIC_FIREBASE_APP_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_APP_ID }}
+          EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID }}
+          EXPO_PUBLIC_REVENUECAT_WEB_KEY: ${{ secrets.EXPO_PUBLIC_REVENUECAT_WEB_KEY }}
+        run: yarn export:web:preview
+      - name: Check the preview build against the production build
+        if: env.PROMOTE != 'true'
+        run: node scripts/check-web-export.mjs dist-preview --preview-of dist
+      - name: Recheck current main before production promotion
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOURCE_RUN_ID: ${{ github.event.workflow_run.id }}
+          SOURCE_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          CHECK_CURRENT_MAIN: ${{ env.PROMOTE }}
+        run: node scripts/main-ci.mjs current
+      - name: Upload client source maps to Sentry
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_URL: https://sentry.io/
+        run: node scripts/web-deploy.mjs upload-maps "$EXPORT_DIR"
+      - name: Remove every source map from the deployment
+        run: node scripts/web-deploy.mjs strip-maps "$EXPORT_DIR"
+      - name: Deploy and promote to production
+        if: env.PROMOTE == 'true'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          bash scripts/eas.sh deploy --export-dir "$EXPORT_DIR" --environment production --non-interactive --json --prod > "$RUNNER_TEMP/deployment.json"
+          cat "$RUNNER_TEMP/deployment.json"
+      - name: Deploy to the preview alias
+        if: env.PROMOTE != 'true'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          bash scripts/eas.sh deploy --export-dir "$EXPORT_DIR" --environment production --non-interactive --json --alias v2 > "$RUNNER_TEMP/deployment.json"
+          cat "$RUNNER_TEMP/deployment.json"
+      - name: Wait for the site to serve the deployment, with no public source map
+        id: served
+        run: node scripts/web-deploy.mjs wait "$RUNNER_TEMP/deployment.json" "$SITE"
+      - name: Live web checks
+        if: ${{ !cancelled() && steps.served.outcome == 'success' }}
+        run: node scripts/check-live-web.mjs --origin "$SITE" ${{ env.PROMOTE != 'true' && '--preview' || '' }}
+      - name: v1 catalog contract, private routes and preflights
+        if: ${{ !cancelled() && steps.served.outcome == 'success' }}
+        run: node scripts/check-legacy-contract.mjs --origin "$SITE"
+      - name: Published privacy policy
+        if: ${{ !cancelled() && steps.served.outcome == 'success' && env.PROMOTE == 'true' }}
+        run: node scripts/check-live-privacy.mjs
+      - name: Preview pages before browser QA
+        if: ${{ !cancelled() && steps.served.outcome == 'success' && env.PROMOTE != 'true' }}
+        run: node scripts/check-web-preview.mjs "$SITE"
