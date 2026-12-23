@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const {test} = require('node:test');
 const {createKit, spy} = require('../../core/ui/testing/kit.cjs');
 
-const HERO = {key: 'movie:171802', type: 'movie', id: 171802, title: 'Blade Runner 2099', year: 2026, posterPath: '/poster.jpg', slug: 'blade-runner-2099'};
+const HERO = {key: 'movie:171802', type: 'movie', id: 171802, title: 'Blade Runner 2099', year: 2026, posterPath: '/poster.jpg', backdropPath: '/backdrop.jpg', rating: 7.4, genres: [{name: 'Science Fiction', slug: 'sci-fi'}], slug: 'blade-runner-2099'};
 
 function load(result) {
   const kit = createKit();
@@ -20,7 +20,7 @@ function load(result) {
 test('a full watchlist leaves the one limit message to the library and tracks nothing', () => {
   const full = load('full');
   full.toggleFeaturedWatchlist(HERO, false);
-  assert.deepEqual(full.toggleWatchlist.calls, [['movie:171802', {title: 'Blade Runner 2099', year: 2026, posterPath: '/poster.jpg', slug: 'blade-runner-2099'}]]);
+  assert.deepEqual(full.toggleWatchlist.calls, [['movie:171802', {title: 'Blade Runner 2099', year: 2026, posterPath: '/poster.jpg', slug: 'blade-runner-2099', backdropPath: '/backdrop.jpg', rating: 7.4, genres: ['Science Fiction']}]]);
   assert.deepEqual(full.showSnackbar.calls, []);
   assert.deepEqual(full.track.calls, []);
   const added = load('added');
