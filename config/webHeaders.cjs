@@ -39,8 +39,9 @@ const HTML_CACHE = 'public, max-age=0, s-maxage=600, stale-while-revalidate=600'
 const NOINDEX = 'noindex';
 
 const pageHeaders = [
-    {source: '/title/movie/[id]', headers: {'Cache-Control': HTML_CACHE, 'X-Robots-Tag': NOINDEX}},
-    {source: '/title/tv/[id]', headers: {'Cache-Control': HTML_CACHE, 'X-Robots-Tag': NOINDEX}},
+    {source: '/[...path]', headers: {'Cache-Control': HTML_CACHE}},
+    {source: '/title/movie/[id]', headers: {'X-Robots-Tag': NOINDEX}},
+    {source: '/title/tv/[id]', headers: {'X-Robots-Tag': NOINDEX}},
     {source: '/title/tv/[id]/season/[season]', headers: {'X-Robots-Tag': NOINDEX}},
     {source: '/shows', headers: {'X-Robots-Tag': NOINDEX}},
     {source: '/anime', headers: {'X-Robots-Tag': NOINDEX}},

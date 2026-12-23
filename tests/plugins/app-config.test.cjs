@@ -10,7 +10,7 @@ const appJson = require('../../app.json');
 const brand = require('../../config/brand.json');
 const legacyRedirects = require('../../config/legacy-redirects.json');
 const sentry = require('../../sentry.options.json');
-const {ENFORCED_CSP, pageHeaders} = require('../../config/webHeaders.cjs');
+const {ENFORCED_CSP, HTML_CACHE, NOINDEX, pageHeaders} = require('../../config/webHeaders.cjs');
 const raster = import('../../scripts/brand/raster.mjs');
 
 const ENV_KEYS = ['EXPO_UPDATE_CHANNEL'];
@@ -144,6 +144,23 @@ test('the router serves the legacy redirects and the page headers from config/',
     assert.deepEqual(router.redirects, legacyRedirects);
     assert.deepEqual(router.pageHeaders, pageHeaders);
     assert.equal(router.headOrigin, 'https://yify.expo.app');
+});
+
+test('the web export prerenders every page, and only the API routes and the middleware run per request', () => {
+    const config = loadConfig();
+    const router = pluginOptions(config, 'expo-router');
+    assert.equal(config.web.output, 'static');
+    assert.equal(router.apiRoutes, true);
+    assert.equal(router.sitemap, false);
+});
+
+test('every prerendered page gets one deliberate Cache-Control first, and the robots rules after it only add X-Robots-Tag', () => {
+    const [everyPage, ...robots] = pageHeaders;
+    assert.deepEqual(everyPage, {source: '/[...path]', headers: {'Cache-Control': HTML_CACHE}});
+    assert.equal(HTML_CACHE, 'public, max-age=0, s-maxage=600, stale-while-revalidate=600');
+    assert.deepEqual(robots.map((rule) => rule.source), ['/title/movie/[id]', '/title/tv/[id]', '/title/tv/[id]/season/[season]', '/shows', '/anime']);
+    for (const rule of robots) assert.deepEqual(rule.headers, {'X-Robots-Tag': NOINDEX}, rule.source);
+    assert.equal(NOINDEX, 'noindex');
 });
 
 test('no plugin entry names a removed package', () => {
