@@ -17,7 +17,7 @@
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/setup/register.mjs --test 'src/**/*.test.ts' 'src/**/*.test.cjs' 'desktop/**/*.test.cjs' 'tests/*/**/*.test.ts' 'tests/*/**/*.test.cjs' 'tests/*/**/*.test.mjs'",
     "check:pins": "node scripts/check-dependency-pins.mjs",
     "check:release": "node scripts/brand/stamp-public.mjs --check --require-final",
-    "check:expo": "expo install --check",
+    "check:expo": "node scripts/check-expo-doctor.mjs",
     "export:web": "NODE_OPTIONS=--max-old-space-size=8192 expo export --platform web --clear --source-maps --output-dir dist",
     "check:web": "node scripts/check-web-export.mjs dist && node scripts/check-web-budget.mjs dist",
     "serve:web": "expo serve dist --port 8790",
@@ -154,9 +154,6 @@
     "**/@sentry/bundler-plugins/glob": "14.0.6"
   },
   "expo": {
-    "install": {
-      "exclude": ["typescript", "@babel/core", "react", "react-dom", "@sentry/react-native", "react-native-reanimated", "react-native-worklets", "react-native-gesture-handler"]
-    },
     "autolinking": {"android": {"buildFromSource": [".*"]}}
   }
 }
