@@ -27,15 +27,24 @@ function library({watched = {}, collections = {}, memberships = {}, clearedAt = 
 }
 
 const DELETED_KEYS = [
-  'settings:notifications', 'settings:confirmWatchlistRemoval', 'settings:notify',
+  'settings:confirmWatchlistRemoval',
   'watchlist:funnel_saved_milestones_v1', 'library:mutationBlocked', 'purchases:app_user_id',
   'nudge:state', 'nudge:discovery_dismissed', 'nudge:first_home_visit',
   'streaming:tmdb-availability-v1', 'streaming:tmdb-catalog-v1', 'streaming:tmdb-regions-v1',
   'availability-alerts:device', 'availability-alerts:owner', 'availability-alerts:country', 'availability-alerts:consent',
-  'new-movies:daily-pick-ledger', 'new-movies:daily-pick-history', 'new-movies:daily-last-active-date', 'new-movies:last-run-date',
-  'new-movies:cached-ids', 'new-movies:query-signature', 'new-movies:notification-catalog:1080p',
-  'notification-delivery:last-daily-date', 'notification-delivery:last-arrival-id',
 ];
+
+const ALERT_BOOKKEEPING = {
+  'new-movies:daily-pick-ledger': '[]',
+  'new-movies:daily-pick-history': '[]',
+  'new-movies:daily-last-active-date': '2026-11-30',
+  'new-movies:last-run-date': '2026-11-30',
+  'new-movies:cached-ids': '[8462,77]',
+  'new-movies:query-signature': 'q:1080p',
+  'new-movies:notification-catalog:1080p': '{"fetchedAt":1,"movies":[]}',
+  'notification-delivery:last-daily-date': '2026-11-30',
+  'notification-delivery:last-arrival-id': 'yify-new-movies:1a2b',
+};
 
 function v1Device(overrides = {}) {
   const values = {
@@ -46,6 +55,9 @@ function v1Device(overrides = {}) {
     'settings:historyPaused': 'true',
     'settings:playback': JSON.stringify({trailerCaptions: true, autoplay: false}),
     'settings:browseDefaults': JSON.stringify({sort_by: 'seeds', order_by: 'asc', quality: '2160p', genre: 'sci-fi', minimum_rating: 6}),
+    'settings:notifications': 'false',
+    'settings:notify': JSON.stringify({dailyPicks: false, dailyHour: 20, quality: '1080p', minimumRating: 7, genre: 'drama', quietHours: true, quietStartHour: 23, quietEndHour: 7, perTitle: true}),
+    ...ALERT_BOOKKEEPING,
     'watchlist:items': JSON.stringify([MATRIX, HEAT]),
     'sync:watchlistMarks': JSON.stringify({version: 2, items: [], marks: {8462: {at: NOW - 5 * DAY, deleted: false}, 999: {at: NOW - 4 * DAY, deleted: true}}}),
     'library:state': library({
@@ -91,9 +103,10 @@ test('1. every v1 source is read and only the removed-feature and cache keys are
   const env = device(v1Device());
   env.runner.migrateLocalNow();
   for (const key of DELETED_KEYS) assert.equal(env.kv.data.has(key), false, key);
-  for (const key of ['journal:account:A', 'sync:linkedUid', 'library:state', 'watchlist:items', 'purchases:ads_removed:v2:A', 'privacy:choices', 'sync:lastSyncedAt', 'settings:browseDefaults']) {
+  for (const key of ['journal:account:A', 'sync:linkedUid', 'library:state', 'watchlist:items', 'purchases:ads_removed:v2:A', 'privacy:choices', 'sync:lastSyncedAt', 'settings:browseDefaults', 'settings:notifications', 'settings:notify']) {
     assert.equal(env.kv.data.has(key), true, key);
   }
+  for (const [key, text] of Object.entries(ALERT_BOOKKEEPING)) assert.equal(env.kv.data.get(key), text, key);
   assert.deepEqual(value(env.kv, 'v2.consent'), {analytics: true, youtube: false, noticeVersion: '2026-09-25-v2', decidedAt: '2026-10-01T10:00:00.000Z'});
   assert.deepEqual(value(env.kv, 'v2.welcome'), {confirmedAt: '2026-10-01T10:00:00.000Z'});
   const prefs = value(env.kv, 'v2.prefs');
@@ -114,11 +127,44 @@ test('1. every v1 source is read and only the removed-feature and cache keys are
   assert.deepEqual([migration.localV1, migration.completedAt, migration.v1CleanupAt], ['done', NOW, NOW + 30 * DAY]);
 });
 
+test('the v1 alert settings migrate: the switch stays on this device and the preferences join the synced preferences', () => {
+  const env = device(v1Device());
+  env.runner.migrateLocalNow();
+  assert.deepEqual(value(env.kv, 'v2.alerts'), {enabled: false});
+  const prefs = value(env.kv, 'v2.prefs');
+  assert.deepEqual(prefs.values.alerts, {dailyPicks: false, dailyHour: 20, quality: '1080p', minimumRating: 7, genre: 'drama', quietHours: true, quietStartHour: 23, quietEndHour: 7, perTitle: true});
+  assert.equal(prefs.stamps.alerts, NOW - 20 * DAY);
+
+  const on = device(v1Device({'settings:notifications': 'true', 'settings:notify': JSON.stringify({quality: '', genre: '', dailyHour: 99})}));
+  on.runner.migrateLocalNow();
+  assert.deepEqual(value(on.kv, 'v2.alerts'), {enabled: true});
+  assert.deepEqual(value(on.kv, 'v2.prefs').values.alerts, {dailyPicks: true, dailyHour: 19, quality: null, minimumRating: 0, genre: null, quietHours: false, quietStartHour: 22, quietEndHour: 8, perTitle: false});
+
+  const untouched = v1Device();
+  delete untouched['settings:notifications'];
+  delete untouched['settings:notify'];
+  const fresh = device(untouched);
+  fresh.runner.migrateLocalNow();
+  assert.equal(value(fresh.kv, 'v2.alerts'), null);
+  assert.equal(value(fresh.kv, 'v2.prefs').stamps.alerts, 0);
+
+  const chosen = device({...v1Device(), 'v2.alerts': JSON.stringify({v: 1, d: {enabled: true}})});
+  chosen.runner.migrateLocalNow();
+  assert.deepEqual(value(chosen.kv, 'v2.alerts'), {enabled: true});
+});
+
 test('a device without v1 keys records none and touches nothing else', () => {
   const env = device({'v2.ui.title': JSON.stringify({v: 1, d: {signInHintShown: true}})});
   env.runner.migrateLocalNow();
   assert.equal(value(env.kv, 'v2.migration').localV1, 'none');
   assert.deepEqual([...env.kv.data.keys()].sort(), ['v2.migration', 'v2.ui.title']);
+});
+
+test('alert bookkeeping written by v2 itself is not mistaken for a v1 device', () => {
+  const env = device({...ALERT_BOOKKEEPING, 'v2.ui.title': JSON.stringify({v: 1, d: {signInHintShown: true}})});
+  env.runner.migrateLocalNow();
+  assert.equal(value(env.kv, 'v2.migration').localV1, 'none');
+  assert.deepEqual([...env.kv.data.keys()].sort(), [...Object.keys(ALERT_BOOKKEEPING), 'v2.migration', 'v2.ui.title'].sort());
 });
 
 test('2. running phase A again yields byte-identical v2 values', () => {
@@ -282,6 +328,7 @@ test('the v1 backup is removed at v1CleanupAt and not before', () => {
   assert.ok(later.kv.data.has('journal:account:A'));
   const due = device(Object.fromEntries(later.kv.data), {now: NOW + 30 * DAY});
   due.runner.migrateLocalNow();
-  assert.deepEqual([...due.kv.data.keys()].filter((key) => !key.startsWith('v2.')), ['purchases:ads_removed:v2:A']);
+  assert.deepEqual([...due.kv.data.keys()].filter((key) => !key.startsWith('v2.')).sort(), ['purchases:ads_removed:v2:A', ...Object.keys(ALERT_BOOKKEEPING)].sort());
+  assert.deepEqual(value(due.kv, 'v2.alerts'), {enabled: false});
   assert.equal(value(due.kv, 'v2.migration').v1CleanupAt, null);
 });

@@ -72,13 +72,17 @@ const V1_DEVICE = {
   'firebase:host': 'unrelated',
 };
 
-test('v1 data is detected by its namespaces only', () => {
-  const {hasV1Data, V1_KEY_PATTERN} = load();
+test('v1 data is detected by its namespaces only, and the alert bookkeeping that v2 also writes does not count', () => {
+  const {hasV1Data, V1_KEY_PATTERN, ALERT_KEY_PREFIXES} = load();
   assert.equal(hasV1Data(memoryStore(V1_DEVICE)), true);
   assert.equal(hasV1Data(memoryStore({'v2.prefs': '{}', 'plus.entitlement.v1': '{}', 'firebase:host': 'x', 'settings': 'x'})), false);
-  for (const key of Object.keys(V1_DEVICE).filter((name) => name.includes(':') && !name.startsWith('firebase:'))) {
+  const alertKeys = Object.keys(V1_DEVICE).filter((name) => Object.values(ALERT_KEY_PREFIXES).some((prefix) => name.startsWith(prefix)));
+  assert.equal(alertKeys.length, 4);
+  for (const key of Object.keys(V1_DEVICE).filter((name) => name.includes(':') && !name.startsWith('firebase:') && !alertKeys.includes(name))) {
     assert.match(key, V1_KEY_PATTERN, key);
   }
+  for (const key of alertKeys) assert.doesNotMatch(key, V1_KEY_PATTERN, key);
+  assert.equal(hasV1Data(memoryStore(Object.fromEntries(alertKeys.map((key) => [key, V1_DEVICE[key]])))), false);
 });
 
 test('the v1 snapshot reads every source and enumerates account-scoped keys', () => {
@@ -92,6 +96,8 @@ test('the v1 snapshot reads every source and enumerates account-scoped keys', ()
     historyPaused: 'false',
     playback: '{"trailerCaptions":true}',
     browseDefaults: '{"sort_by":"seeds"}',
+    notifications: '{}',
+    notify: '{}',
     watchlistItems: '[]',
     watchlistMarks: '{"version":2}',
     library: '{"version":1}',
@@ -112,7 +118,7 @@ test('the v1 snapshot reads every source and enumerates account-scoped keys', ()
   assert.deepEqual(readV1Snapshot(memoryStore({'journal:account:': '{}'})), {values: {}, journals: [], libraryAccounts: [], deletedJournals: [], deletedAccounts: []});
 });
 
-test('phase A frees only removed-feature and cache keys and keeps the imported browse defaults as backup', () => {
+test('phase A frees only removed-feature and cache keys, keeps the imported settings as backup and keeps the alerts bookkeeping', () => {
   const {removeRetiredV1Keys} = load();
   const store = memoryStore(V1_DEVICE);
   removeRetiredV1Keys(store);
@@ -124,12 +130,18 @@ test('phase A frees only removed-feature and cache keys and keeps the imported b
     'journal:deleted:uidB',
     'journal:deleted:uidC',
     'library:state',
+    'new-movies:daily-pick-ledger',
+    'new-movies:notification-catalog:1080p',
+    'notification-delivery:last-arrival-id',
+    'notification-delivery:last-daily-date',
     'plus.entitlement.v1',
     'privacy:choices',
     'purchases:ads_removed:v2:uidA',
     'search:search.recents',
     'settings:browseDefaults',
     'settings:historyPaused',
+    'settings:notifications',
+    'settings:notify',
     'settings:playback',
     'settings:streamingServices',
     'settings:theme',
@@ -147,12 +159,18 @@ test('phase A frees only removed-feature and cache keys and keeps the imported b
   ]);
 });
 
-test('the 30-day cleanup removes the v1 backup but leaves purchases and v2 data', () => {
+test('the 30-day cleanup removes the v1 backup but leaves purchases, the alerts bookkeeping and v2 data', () => {
   const {removeV1Backup, removeV1PurchaseKeys} = load();
   const store = memoryStore(V1_DEVICE);
   removeV1Backup(store);
   const remaining = [...store.data.keys()].filter((key) => /^(privacy|settings|library|watchlist|history|journal|search|sync):/.test(key));
   assert.deepEqual(remaining, []);
+  assert.deepEqual([...store.data.keys()].filter((key) => /^(new-movies|notification-delivery):/.test(key)).sort(), [
+    'new-movies:daily-pick-ledger',
+    'new-movies:notification-catalog:1080p',
+    'notification-delivery:last-arrival-id',
+    'notification-delivery:last-daily-date',
+  ]);
   assert.equal(store.data.has('purchases:ads_removed:v2:uidA'), true);
   assert.equal(store.data.has('v2.prefs'), true);
   assert.equal(store.data.has('plus.entitlement.v1'), true);

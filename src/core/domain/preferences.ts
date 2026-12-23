@@ -1,3 +1,5 @@
+import type {AlertPreferences} from './alerts';
+import {DEFAULT_ALERT_PREFERENCES} from './alerts';
 import type {CatalogFilters} from './catalog';
 import {DEFAULT_CATALOG_FILTERS} from './catalog';
 import type {MyServices, RegionCode} from './providers';
@@ -13,6 +15,7 @@ export interface Preferences {
   recentPaused: boolean;
   trailerCaptions: boolean;
   browseDefaults: CatalogFilters;
+  alerts: AlertPreferences;
 }
 
 export type PreferenceStamps = Record<keyof Preferences, number>;
@@ -30,6 +33,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   recentPaused: false,
   trailerCaptions: false,
   browseDefaults: DEFAULT_CATALOG_FILTERS,
+  alerts: DEFAULT_ALERT_PREFERENCES,
 };
 
 export interface Consent {

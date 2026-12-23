@@ -1,7 +1,9 @@
 import type {KeyValueStore} from './kv';
 import {kv} from './kv';
 
-export const V1_KEY_PATTERN = /^(privacy|settings|library|watchlist|history|journal|purchases|sync|nudge|streaming|search|availability-alerts|new-movies|notification-delivery):/;
+export const V1_KEY_PATTERN = /^(privacy|settings|library|watchlist|history|journal|purchases|sync|nudge|streaming|search|availability-alerts):/;
+
+export const ALERT_KEY_PREFIXES = {seen: 'new-movies:', delivery: 'notification-delivery:'} as const;
 
 export const V1_KEYS = {
   privacyChoices: 'privacy:choices',
@@ -11,6 +13,8 @@ export const V1_KEYS = {
   historyPaused: 'settings:historyPaused',
   playback: 'settings:playback',
   browseDefaults: 'settings:browseDefaults',
+  notifications: 'settings:notifications',
+  notify: 'settings:notify',
   watchlistItems: 'watchlist:items',
   watchlistMarks: 'sync:watchlistMarks',
   library: 'library:state',
@@ -50,15 +54,13 @@ export interface V1EntitlementCache {
 }
 
 const RETIRED_V1_KEYS: readonly string[] = [
-  'settings:notifications',
   'settings:confirmWatchlistRemoval',
-  'settings:notify',
   'watchlist:funnel_saved_milestones_v1',
   'library:mutationBlocked',
   'purchases:app_user_id',
 ];
 
-const RETIRED_V1_PREFIXES: readonly string[] = ['nudge:', 'streaming:', 'availability-alerts:', 'new-movies:', 'notification-delivery:'];
+const RETIRED_V1_PREFIXES: readonly string[] = ['nudge:', 'streaming:', 'availability-alerts:'];
 
 const BACKUP_V1_PREFIXES: readonly string[] = ['privacy:', 'settings:', 'watchlist:', 'library:', 'history:', 'journal:', 'search:', 'sync:'];
 
