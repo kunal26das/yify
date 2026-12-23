@@ -45,6 +45,8 @@ export const MANIFEST_API_ROUTES = [
   '/api/v2/availability',
   '/api/v2/find/[imdbId]',
   '/api/v2/img/[size]/[file]',
+  '/api/v2/anime',
+  '/api/v2/anime/access',
   '/__/auth/[...path]',
   '/__/firebase/[...path]',
 ];

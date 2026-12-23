@@ -53,7 +53,7 @@ test('the route manifest check names every missing HTML and API route and every 
   assert.deepEqual(MANIFEST_API_ROUTES.filter((route) => route.startsWith('/api/v2/')), [
     '/api/v2/home', '/api/v2/discover', '/api/v2/search', '/api/v2/shows', '/api/v2/providers', '/api/v2/regions', '/api/v2/geo', '/api/v2/health',
     '/api/v2/title/[type]/[id]', '/api/v2/title/[type]/[id]/releases', '/api/v2/title/[type]/[id]/season/[season]',
-    '/api/v2/availability', '/api/v2/find/[imdbId]', '/api/v2/img/[size]/[file]',
+    '/api/v2/availability', '/api/v2/find/[imdbId]', '/api/v2/img/[size]/[file]', '/api/v2/anime', '/api/v2/anime/access',
   ]);
   assert.deepEqual(REMOVED_ROUTES, ['/person/[id]', '/api/v2/genres', '/api/v2/person/[id]']);
   const stale = {htmlRoutes: [...complete.htmlRoutes, {page: '/(tabs)/(home)/person/[id]'}], apiRoutes: [...complete.apiRoutes, {page: '/api/v2/genres'}]};
