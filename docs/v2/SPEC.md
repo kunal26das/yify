@@ -4,13 +4,13 @@ Status: integrated and final for implementation, 2026-11-26, then revised the sa
 
 Repository: `kunal26das/yify`. Work branch: `redesign/v2`, cut from the current `main` (`3c6d6c1` on 2026-11-26). `3c6d6c1` is `0f7a9ab` plus the YIFY-36 Browse hotfix (#1110, `d00ad7d`) and the monthly grouped Dependabot config (#1111), so every `path:line` citation of the v1 tree that says `0f7a9ab` still applies, except in `app/movies.tsx`, `.github/dependabot.yml`, `tests/dependabot-config.test.cjs`, `docs/dependency-automation.md` and `docs/releases.md`. All v1 sources are deleted from `redesign/v2` by F0 (Part W); read them with `git show v1-baseline:<path>`. The tag `v1-baseline` marks `3c6d6c1` (W0); `main` keeps moving during v2 work (monthly Dependabot), so every v1 citation refers to the tag, not to `main`.
 
-Toolchain that does not change (decision 12): Expo SDK 58 (`expo` 58.0.26), React Native 0.88.1, React 19.3.1, expo-router 58.0.32, Reanimated 4.8.0, react-native-worklets 0.14.0, TypeScript 7.0.2, Babel 8 for tests, ESLint 10. Library versions that v2 keeps exactly: react-native-purchases 11.0.4, @revenuecat/purchases-js 1.78.0, react-native-google-mobile-ads 17.4.0, @sentry/react-native 8.36.0, react-native-youtube-iframe 2.4.1, expo-sqlite 58.0.18. The one deliberate version change is the owner-requested Firebase alignment of decision 12: `@react-native-firebase/*` 27.2.0 with `firebase` 13.3.0 (Part 0, I-6).
+Toolchain that does not change (decision 12): Expo SDK 58 (`expo` 58.0.26), React Native 0.88.1, React 19.3.1, expo-router 58.0.32, Reanimated 4.8.0, react-native-worklets 0.14.0, TypeScript 7.0.2, Babel 8 for tests, ESLint 10. Library versions that v2 keeps exactly: react-native-purchases 11.0.4, @revenuecat/purchases-js 1.78.0, react-native-google-mobile-ads 17.4.0, @sentry/react-native 8.36.0, react-native-youtube-iframe 2.4.1, expo-sqlite 58.0.18. The one deliberate version change is the owner-requested Firebase alignment of decision 12: `@react-native-firebase/*` 27.2.0 with `firebase` 13.3.0 (Part 0, I-6). **Rebuild (2026-12-23).** The kits since moved these exact versions: `expo` 58.1.5, React Native 0.88.2 and expo-router 58.1.2 by kit K3, and Reanimated 4.8.1, TypeScript 7.1.2, `@revenuecat/purchases-js` 1.84.1, react-native-google-mobile-ads 17.6.1 and `@sentry/react-native` 8.40.1 by kit K4, which also removed `react-native-purchases` ([K4](handoff.md#rebuild-k4-2026-12-23-packages-version-code-118-the-locked-eas-cli-and-the-expo-patch-rule)). `package.json` is authoritative.
 
 ## How to read this document
 
 - **Precedence.** Part 0 (charter and conflict resolutions) overrides Parts A, B and C. Within Parts A to C, the text has already been edited to match Part 0; where a sentence still disagrees with Part 0, Part 0 wins and the sentence is a defect in this document.
 - **Rebuild on the original sources (2026-12-22).** The owner decisions and lead amendments recorded under that heading in [`docs/v2/handoff.md`](handoff.md#rebuild-on-the-original-sources-2026-12-22) override this document, Part 0 included. Passages they change link there; any other sentence that disagrees with them is superseded. Google Play publishing has ended, so the steps, owner actions and checks that served it no longer apply.
-- **Parts.** Part A: architecture, domain, edge API, data layer, storage, migration, sync, routes. Part B: information architecture, design system, components, screens, copy, accessibility, store listing. Part C: monetization, ads, web platform, Android platform, telemetry, engineering system. Part W: the work breakdown (F0-A to F0-D, P1 to P9, C, I). Part Q: QA plan. Part O: owner actions. Part R: risk register. Appendix D: how each review point was handled. Appendix T: findings traceability.
+- **Parts.** Part A: architecture, domain, edge API, data layer, storage, migration, sync, routes. Part B: information architecture, design system, components, screens, copy, accessibility (its store listing section is withdrawn). Part C: monetization, ads, web platform, Android platform, telemetry, engineering system. Part W: the work breakdown (F0-A to F0-D, P1 to P9, C, I). Part Q: QA plan. Part O: owner actions. Part R: risk register. Appendix D: how each review point was handled. Appendix T: findings traceability.
 - **References.** Headings carry their part letter (`A4.6`, `B3.11`, `C2.6`). Inside a part, an unqualified "section 4.6" or "§4.6" means that part. "Section A", "A §4.6", "section C §2.6" and similar refer to the named part. "Decision N" is call N of the lead's charter (Part 0, §0.1).
 - **Normative code.** TypeScript, JSON, YAML and JavaScript blocks are contracts. They contain no comments, because the codebase forbids comments; explanations sit in the prose.
 - **Copy.** Strings marked as copy are final US English, sentence case. `{APP_NAME}` is the constant in `src/core/config/app.ts` (value `Yify`); `{PLUS_NAME}` is `{APP_NAME} Plus`.
@@ -48,7 +48,7 @@ Toolchain that does not change (decision 12): Expo SDK 58 (`expo` 58.0.26), Reac
   - [B5. Trailer UX](#b5-trailer-ux)
   - [B6. Accessibility and web keyboard behaviour](#b6-accessibility-and-web-keyboard-behaviour)
   - [B7. Delete and port inventory (`presentation/`, 152 files, 20,370 lines)](#b7-delete-and-port-inventory-presentation-152-files-20370-lines)
-  - [B8. Store listing (one validated Play edit at release step f)](#b8-store-listing-one-validated-play-edit-at-release-step-f)
+  - [B8. Store listing (withdrawn)](#b8-store-listing-withdrawn)
   - [B9. Open conflicts and owner decisions](#b9-open-conflicts-and-owner-decisions)
 - [Part C — Monetization, Android and web platform, telemetry, CI and process](#part-c--monetization-android-and-web-platform-telemetry-ci-and-process)
   - [C0. Contracts with other parts](#c0-contracts-with-other-parts)
@@ -58,7 +58,7 @@ Toolchain that does not change (decision 12): Expo SDK 58 (`expo` 58.0.26), Reac
   - [C4. Android](#c4-android)
   - [C5. Telemetry](#c5-telemetry)
   - [C6. Engineering system](#c6-engineering-system)
-  - [C7. Owner actions (consoles and stores only)](#c7-owner-actions-consoles-and-stores-only)
+  - [C7. Owner actions (consoles only)](#c7-owner-actions-consoles-only)
   - [C8. Open points](#c8-open-points)
 - [Part W — Work breakdown](#part-w--work-breakdown)
   - [W0. Protocol for every stream](#w0-protocol-for-every-stream)
@@ -97,7 +97,7 @@ Toolchain that does not change (decision 12): Expo SDK 58 (`expo` 58.0.26), Reac
   - [Q2. Web: local run and screenshots](#q2-web-local-run-and-screenshots)
   - [Q3. Android: release build and emulator smoke](#q3-android-release-build-and-emulator-smoke)
   - [Q4. Cross-platform flows](#q4-cross-platform-flows)
-  - [Q5. Upgrade from 1.8.33 with v1 data (release step d)](#q5-upgrade-from-1833-with-v1-data-release-step-d)
+  - [Q5. Upgrade from 1.8.33 with v1 data (tester build)](#q5-upgrade-from-1833-with-v1-data-tester-build)
   - [Q6. Policy checklist](#q6-policy-checklist)
   - [Q7. Budgets](#q7-budgets)
   - [Q8. Firestore rules](#q8-firestore-rules)
@@ -124,14 +124,14 @@ The lead's calls in `scratchpad/decisions.md` are final. This table states each 
 | 3 | Keep the name "Yify"; centralise the display name; recommend a rename in the final report. "YTS" stays out of client code and copy; only the server's v1 adapters name their sources ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 0). | `config/brand.json` read by `src/core/config/app.ts`, `app.config.js` and `scripts/brand/stamp-public.mjs` (Part 0 §0.4, I-4); neutral legacy identifiers (I-52); B conventions; Part O item O-20 |
 | 4 | v1's 18+ welcome returns with v1's copy as the single first-run sheet, on the web and on Android as v1's privacy gate did: it carries the analytics choice, the privacy policy and terms links and the "About Yify" link to the guide, and the consent prompt never shows as a second prompt beside it. No client service starts until the visitor confirms. On the web it is a modal over the server-rendered page, and the HTML keeps its content under it. AdMob UMP stays for EEA consent on Android ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), stage S8, R12). | B4.13 (prompt that can be deferred on Android, I-17), B5.2 (the first trailer tap is the YouTube agreement point, I-62), C2.4, C3.2 |
 | 5 | Android, web and the Electron desktop app (v1 `desktop/`; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 2, stages K2 and D). Delete GitHub Pages; the GitHub Pages switch needs a new owner go-ahead (rebuild decision 4). No iOS work; keep the iOS identifiers in `app.json`. CNG only if proven. | C3.1, C4.13 (`android/` and `ios/` leave git together, only if P-CNG passes; I-41), Part W parts F0-A and P9 |
-| 6 | Yify Plus on the existing Play SKUs; anonymous Android purchase; paced Android interstitial on the title-open tap only; no web ads or checkout UI; web checkout behind `EXPO_PUBLIC_WEB_CHECKOUT`; no Buy-me-a-coffee. | C1, C2, B4.12, B5.4; the paywall opens only from the You card, `/plus` and the four contextual moments (I-15) |
+| 6 | Yify Plus through web checkout everywhere (owner decision, second round; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 7): the website sells it through RevenueCat Web Billing, with Stripe processing payments, and checkout needs a signed-in account; the Android and desktop apps open the website's `/plus` in the browser and read the account's entitlement, and never call Google Play billing. Prices, products and offerings are unchanged. Paced Android interstitial on the title-open tap only; no ads on the website or in the desktop app; no Buy-me-a-coffee. (Before the rebuild: the Play SKUs with anonymous Android purchase, and web checkout behind a build flag.) | C1, C2, B4.12, B5.4; the paywall opens only from the You card, `/plus` and the four contextual moments (I-15) |
 | 7 | Features kept: Home in v1's layout, movie Search, the unified Title page, Where to watch, TV seasons with v1's release rows, Shows, Anime for entitled accounts, Library (Watchlist, Watched diary, Lists, Recent), sign-in and sync, Plus, share links that unfurl, new-movie alerts, the Electron desktop app and the `/guide` page. Person pages, people search, TV search, the TMDB rails and the other TMDB-only extras are dropped ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decisions 1 and 2). | B4 (screens), A3.4 (data), C3.2 (unfurl) |
 | 8 | Features removed: availability alerts (their v1 status route stays, row 2), location permission, mini-player, queue, autoplay-next, PiP, glass and blur, scroll-progress pill, the in-app review prompt, Remote Config. Release lists, new-movie alerts with their background task, the rotating hero, the 15 genre rails and YTS image repair (on the server) are back ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decisions 0 and 2). | A8, B7, C4.9 |
 | 9 | Sentry is the single crash, error and metrics tool, with native init before Crashlytics is removed; remove Crashlytics, `@yify/crashreporting` and expo-insights; expected failures are metrics; GA4 behind consent with a small catalog. | C4.11, C5 |
 | 10 | Feature-sliced `src/`, direct imports, TanStack Query, one purchase state machine, twins only inside platform adapters, boundaries lint in CI, server code in `src/server`. | A1, A4.2, C1.5 |
 | 11 | Migrate v1's local and synced data idempotently by direct conversion: v1 movie ids are the YTS ids the catalog uses (`movie:<id>`), and v1 show ids become `tv:<IMDb number>`. There is no resolution step ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), stages S4 and S6). | A5.4, A6.6 |
-| 12 | One CI workflow whose jobs are named `Typecheck and tests` and `Web exports render and isolate catalog data`; delete Dependabot automation, tripwires, release console, OpenSpec, evidence logs and dead workflows; keep crash-fixing patches and plugins; toolchain stays; Firebase 27.2.0 / `firebase` 13.3.0 exception; staged rollout; flexible in-app updates; version-based runtime. | C6, Part W (F0, C), I-5, I-6 |
-| 13 | Google Play publishing has ended. v2 ships web first as version 2.0.0 (`versionCode` 116, runtime exactly `2.0.0`); release order (a) gates, (b) Firestore rules, (c) merge and web/API deploy verified live. Once the rebuilt v2 passes every check, the lead redeploys the unlisted preview and sends the Android tester build to the Firebase App Distribution group; the merge, the production alias switch and the GitHub Pages switch need a new owner go-ahead ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 4). Every v1 route keeps serving 1.8.x. No price or RevenueCat product changes. The new flat icon from `scratchpad/icons-v2/final/`. | C4.8, Part W (I.5, I.6), Part Q, Part O |
+| 12 | One CI workflow whose jobs are named `Typecheck and tests` and `Web exports render and isolate catalog data`; delete Dependabot automation, tripwires, release console, OpenSpec, evidence logs and dead workflows; keep crash-fixing patches and plugins; toolchain stays; Firebase 27.2.0 / `firebase` 13.3.0 exception; version-based runtime. The staged rollout and the flexible in-app updates went with Google Play publishing ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), K2). | C6, Part W (F0, C), I-5, I-6 |
+| 13 | Google Play publishing has ended. v2 ships web first as version 2.0.0 (runtime exactly `2.0.0`; `versionCode` 118 since stage K4, above main's 117); release order (a) gates, (b) Firestore rules, (c) merge and web/API deploy verified live. Once the rebuilt v2 passes every check, the lead redeploys the unlisted preview and sends the Android tester build to the Firebase App Distribution group; the merge, the production alias switch and the GitHub Pages switch need a new owner go-ahead ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 4). Every v1 route keeps serving 1.8.x. No price or RevenueCat product changes. The new flat icon from `scratchpad/icons-v2/final/`. | C4.8, Part W (I.5, I.6), Part Q, Part O |
 
 ## 0.2 What users will notice
 
@@ -144,9 +144,9 @@ The lead's calls in `scratchpad/decisions.md` are final. This table states each 
 - The Library brings together the Watchlist, a Watched diary with dates, half-star ratings, notes and rewatches, up to three custom lists for free, and Recently viewed. All of it works without signing in; signing in syncs it.
 - Existing watchlists, journals, collections and history move over automatically, keyed directly by their v1 ids ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 - Trailers only play when you tap them, and nothing covers the player. On Android an occasional full-screen ad can appear when you open a title, never in the first three opens and never around a trailer.
-- Yify Plus is an honest supporter plan on the same prices: no Yify ads on Android, unlimited lists, a year-in-review, and accent colours. It can be bought without an account on Android and shows up on the web after sign-in.
+- Yify Plus is an honest supporter plan on the same prices: no Yify ads on Android, unlimited lists, a year-in-review, and accent colours. It is bought on the website with a signed-in account, and the Android and desktop apps open the website to subscribe; Plus then shows up wherever that account signs in ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 7).
 - The web version loads several times less JavaScript, renders real content and link previews for titles, and returns real 404s ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
-- The app is smaller to download and install, crashes are reported to one place, and store updates download in the background and install when you tap Restart or while the app is in the background.
+- The app is smaller to download and install, and crashes are reported to one place. Google Play publishing has ended, so there are no store updates; the Android build reaches testers through Firebase App Distribution.
 - New-movie alerts return on Android, in an open browser tab and on desktop, and so do the Electron desktop app and the `/guide` page ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 - Yify has a fresh look and a new flat icon (the visual identity comes from the Identity step, §0.4).
 
@@ -159,19 +159,19 @@ Each row resolves a disagreement between the drafts, or between a draft and the 
 | I-1 | Navigation tree | A (A13) pushed detail routes above the tabs and built tabs with `expo-router/ui`; B kept detail routes inside each tab stack through shared routes and used `expo-router/js-tabs`. | **B's design.** `expo-router/js-tabs` `Tabs` with the custom `AppTabBar`; four tab stacks `(home)`, `(search)`, `(library)`, `(you)` with detail routes shared through the array group `(home,search,library,you)` (docs.expo.dev/router/advanced/shared-routes and router/basics/common-navigation-patterns, "One screen, two tabs"; anchors per group verified in `node_modules/expo-router/build/layoutAnchor.js`). Library sections use `expo-router/ui` headless tabs. URLs are unchanged. The final route tree is A7.1. |
 | I-2 | Feature folders | A: `account/sync`, `player`, `monetization`; B: `features/trailer`, `features/plus`. | Feature list: `shell`, `home`, `search`, `title`, `person`, `player`, `library`, `sync`, `account`, `settings`, `you`, `monetization`, `legacy`. Sync moves out of `account` into `src/features/sync/` (I-27). B's `trailer` is `player`; B's `plus` is `monetization`. |
 | I-3 | Twin placement | A allowed twins only in `src/core/platform/**`, `src/core/ui/**`, `src/features/*/platform/**`, three named core adapters and the route twins; C placed twins in `plus/`, `ads/` and `player/`. | **A's rule.** C's twins live in `src/features/monetization/platform/` (`purchasesAdapter`, `adConsent`, `interstitialGateway`, `openTitle`) and `src/features/player/platform/` (`TrailerPlayer`, `youtubeIframeApi`). Public entry points are files in each feature's `public/`. |
-| I-4 | Display-name constant | B: `src/core/config/brand.ts`; A and C: `src/core/config/app.ts`. | `config/brand.json` is the single source of the display name (`appName`) and of every brand value (§0.4). `src/core/config/brand.ts` types it; `src/core/config/app.ts` exports `APP_NAME` (from it), `PLUS_NAME`, `SITE_ORIGIN`, `PLAY_STORE_URL`, `PACKAGE_ID`, `APP_VERSION` and `AUTH_PROXY_HOSTS`. `app.config.js` sets `expo.name` from it; `scripts/brand/stamp-public.mjs` writes it into the static web files; `tests/scripts/brand.test.cjs` fails on a stray literal. A rename is one edit plus `yarn brand:stamp`. |
+| I-4 | Display-name constant | B: `src/core/config/brand.ts`; A and C: `src/core/config/app.ts`. | `config/brand.json` is the single source of the display name (`appName`) and of every brand value (§0.4). `src/core/config/brand.ts` types it; `src/core/config/app.ts` exports `APP_NAME` (from it), `PLUS_NAME`, `SITE_ORIGIN`, `PACKAGE_ID`, `APP_VERSION` and `AUTH_PROXY_HOSTS`; `PLAY_STORE_URL` went with the Google Play links in stage M ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). `app.config.js` sets `expo.name` from it; `scripts/brand/stamp-public.mjs` writes it into the static web files; `tests/scripts/brand.test.cjs` fails on a stray literal. A rename is one edit plus `yarn brand:stamp`. |
 | I-5 | Runtime and versionCode | C: fingerprint runtime, EAS remote `versionCode` with `autoIncrement`. | **Decision 13 wins.** `runtimeVersion` equals `package.json` `version` (exactly `2.0.0`, no environment override); `package.json` keeps `versionCode: 116`; `eas.json` keeps `appVersionSource: "local"`; no `autoIncrement`. The rule "bump `version` whenever native code changes" stays and is backed by the OTA guard (I-40). C4.1, C4.2, C4.8, C6.3 and C6.8 are rewritten accordingly. |
 | I-6 | Firebase versions | Task baseline: `@react-native-firebase/*` 27.1.1, `firebase` 13.1.0. | **Decision 12 exception.** `@react-native-firebase/app`, `auth` and `analytics` 27.2.0 (published 2026-11-25) with `firebase` 13.3.0 (published 2026-11-11), which `@react-native-firebase/app@27.2.0` declares as its exact `dependencies.firebase` (`npm view`). Dependabot PR #1097 is superseded and closes when v2 merges. `scripts/check-dependency-pins.mjs` asserts that every `@react-native-firebase/*` shares one version and that root `firebase` equals `@react-native-firebase/app`'s `dependencies.firebase`. |
 | I-7 | Required checks | C: the owner must remove `Typecheck and test release console` from branch protection. | Already done (decision 12, 2026-11-26). The v2 jobs keep the two required names; no owner action. |
-| I-8 | Web deploy trigger | C: manual-only `deploy-web.yml`. | Decision 13(c) says merging to `main` deploys. `deploy-web.yml` runs on `push` to `main` (docs-only changes ignored) and on manual dispatch, then runs live smoke checks (C6.2). Needs the `EXPO_TOKEN` repository secret (O-9). |
+| I-8 | Web deploy trigger | C: manual-only `deploy-web.yml`. | Decision 13(c) said merging to `main` deploys, through a `deploy-web.yml` on `push` to `main` (C6.2). Superseded: deployment is the lead's alone and needs the owner's go-ahead ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 4), the rebuild changes no workflow, and `ci.yml` stays the only workflow. The lead deploys through `scripts/eas.sh` (`yarn deploy:web:preview` for the preview alias) and loads the deployment before calling it live. |
 | I-9 | `TMDB_API_KEY` visibility | C: "secret"; A: "sensitive". | Withdrawn: there is no `TMDB_API_KEY` variable; the server uses v1's existing public key ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), R1). |
-| I-10 | App Links prefixes | C: `/title`, `/person`, `/movie`, `/show`; A added `/search`, `/plus`. | `/title`, `/search`, `/plus`, `/movie` and `/show`, in C4.1. Stage S4 removes the person pages, and the `/person` prefix leaves `app.json` in stage S10 ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). |
+| I-10 | App Links prefixes | C: `/title`, `/person`, `/movie`, `/show`; A added `/search`, `/plus`. | `/title`, `/search`, `/plus`, `/movie` and `/show`, in C4.1. Stage S4 removed the person pages, and the `/person` prefix left `app.json` in stage K3, which took over S10 ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). |
 | I-11 | `/guide` | A waited on a product call; C dropped the redirect. | The `/guide` "How Yify works" page returns from v1 `public/guide.html`, and the redirect to `/` goes (stage G; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 2). |
 | I-12 | "Unlimited lists" | C's copy says unlimited; A caps synced lists at 100 live lists, 200 list records and 2,000 items. | Decision 6 names the benefit "unlimited custom lists", so the headline stays. The caps are storage safeguards: they appear only when reached ("You've reached the maximum of 100 lists.") and in the Terms ("Plus list storage has a fair-use limit of 100 lists and 2,000 listed titles per account."). |
 | I-13 | Accent names | A placeholders `teal`, `indigo`, `gold`, `rose`; B: `rust` (free), `teal`, `plum`, `forest`, `cobalt`. | Stored accent ids are neutral so the identity can change without a data migration (they are synced): `default` (free), `accent1`, `accent2`, `accent3`, `accent4`. Display names and colours come from `config/brand.json` (placeholders until the Identity step, §0.4). |
 | I-14 | Home "Coming soon" | B left it out; A's `/home` has no upcoming rail. | Not in v2.0. Home follows v1's layout, without the eight-section limit (B4.1; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 2). |
 | I-15 | Paywall placements | C: `you_tab`, `plus_route`, `list_limit`, `insights`, `ad_free_row`, `accent_theme`; B added `home_card`, `you_card` and a web header link. | `PaywallPlacement = 'you_card' \| 'plus_route' \| 'list_limit' \| 'insights' \| 'ad_free_row' \| 'accent_theme'`. `you_tab` is dropped (the You tab's entry is the card). The Home Plus card and the expanded-web "Get Plus" header link are dropped: decision 6 lists the You tab, `/plus` and the contextual moments only. |
-| I-16 | Opening titles | C: `openTitle(navigate, {source, surface, contentType, contentId})` with prefetch by the caller; B drew the pre-ad screen with poster and title; B's `MediaCard` (in `core/ui`) called `openTitle` directly, which `core` may not import. | `OpenTitleInput` gains `title` and `posterPath`. Feature code opens titles only through `useOpenMedia(surface)` (`src/features/title/public/useOpenMedia.ts`), which prefetches `titleQueryOptions` and calls `openTitle`. Kit components take callbacks: `MediaCard.onOpen`, `PosterGrid.onOpen`, `Rail.onOpen`. |
+| I-16 | Opening titles | C: `openTitle(navigate, {source, surface, contentType, contentId})` with prefetch by the caller; B drew the pre-ad screen with poster and title; B's `MediaCard` (in `core/ui`) called `openTitle` directly, which `core` may not import. | `OpenTitleInput` gains `title` and `posterPath`. Feature code opens titles only through `useOpenMedia(surface)` (`src/features/title/public/useOpenMedia.ts`), which prefetches the movie or show query (`movieQueryOptions`, `showQueryOptions`) and calls `openTitle`. Kit components take callbacks: `MediaCard.onOpen`, `PosterGrid.onOpen`, `Rail.onOpen`. |
 | I-17 | Consent prompt cadence | B: re-shown until three dismissals. | Shown until answered once per `V2_NOTICE_VERSION`. "Allow", "Not now" and × all record a decision (× and "Not now" store `analytics: false`). `V2_NOTICE_VERSION = 'v3'`; a fresh install stores `noticeVersion: ''`, so the prompt is due (A2.7). An unanswered prompt is deferred after 60 s visible or three title pages: it hides for the session without recording an answer and returns on the next cold start. Answering or deferring resolves it for UMP (B4.13, C2.4), so an ignored card never blocks ads. |
 | I-18 | Sign-out and deletion copy | A and B wrote different strings; B's deletion text said device-only data stays, but A's deletion clears the account's data from the device. | Final copy is in B4.11. Deletion clears the account's synced data on the server and on the device (A6.7). |
 | I-19 | Entitlement cache key | C: `plus.entitlement.v1` on Android, `yify.plus.v1` on web. | `plus.entitlement.v1` on both platforms (raw JSON, no envelope), so no platform branch is needed and the web theme script reads one key. |
@@ -191,19 +191,19 @@ Each row resolves a disagreement between the drafts, or between a draft and the 
 | I-33 | Kit components used by one feature | B put `StarRating`, `DatePickerSheet`, `ImageViewer`, `ProviderRow` and `TrailerFrame` in `core/ui`. | They live in their only consumer: `StarRating` and `DatePickerSheet` in `src/features/library/components/`, `ImageViewer` and `ProviderRow` in `src/features/title/components/`, `TrailerFrame` in `src/features/player/public/`. Their contracts in B3 are unchanged. |
 | I-34 | Legacy redirect list | A: `LEGACY_REDIRECTS` in `app.config.js`; C: legal redirects in `app.json`. | One file, `config/legacy-redirects.json`, read by `app.config.js` and by tests. |
 | I-35 | Web headers | C: headers built in `app.config.js`; `frame-src` allowed `yify-2da67.firebaseapp.com`. | One module, `config/webHeaders.cjs`, used by `app.config.js`; `src/server/seo/securityHeaders.ts` repeats the enforced CSP and a test asserts equality. Because web auth is same-origin (A6.1), `frame-src` lists `'self'` instead of the firebaseapp host. |
-| I-36 | Parallel development without a server | — | F0 ships `/api/v2` route adapters backed by committed v2 fixtures (`src/server/fixtures/v2/`), so client streams work before P1 lands. It also ships `src/server/tmdb/titles.ts` with its final signatures answering from those fixtures, and stubs for every other adapter target (A3.8). P1 keeps fixture mode behind `YIFY_API_FIXTURES=1` for local development, tests and the CI web checks, which therefore never call TMDB; no EAS environment sets it. |
+| I-36 | Parallel development without a server | — | F0 ships `/api/v2` route adapters backed by committed v2 fixtures (`src/server/fixtures/v2/`), so client streams work before P1 lands. It also ships `src/server/tmdb/titles.ts` with its final signatures answering from those fixtures, and stubs for every other adapter target (A3.8). P1 keeps fixture mode behind `YIFY_API_FIXTURES=1` for local development, tests and the CI web checks, which therefore never call TMDB; no EAS environment sets it. After the rebuild, fixture mode answers every `/api/v2` route from `src/server/fixtures/v2/` (60 fixture files since stage Q) and the v1 routes' upstream requests from the recordings in `src/server/sources/fixtures/`, so it calls neither the catalog sources nor TMDB ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). |
 | I-37 | Notifications | C removes them; A asks for an orphaned-job check. | New-movie alerts return with v1's preferences on Android, in an open browser tab and on desktop (stages K2 and N; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 2). |
-| I-38 | Native-library packaging | C drops `useLegacyPackaging`, reversing 2026-09-29. | Accepted on C4.6's evidence, gated by the staged rollout and Sentry native events (R-3). |
+| I-38 | Native-library packaging | C drops `useLegacyPackaging`, reversing 2026-09-29. | Accepted on C4.6's evidence, watched through Sentry native events on the tester build (R-3). The staged rollout that was to gate it went with Google Play publishing ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). |
 | I-39 | Firestore rules tests | A: emulator tests in CI. | A separate job, `Firestore rules`, runs the emulator suite with `firebase-tools` 15.36.0 through `npx` when `firestore.rules` or its tests change. It is not a required check, but it must pass before the rules deploy (Q8). |
 | I-40 | OTA safety under a version-based runtime | — | `scripts/eas.sh update …` refuses to publish when native inputs (`package.json` dependency sections, `yarn.lock`, `app.json`, `app.config.js`, `plugins/`, `patches/`, `android/` if tracked) differ from the git tag `android-v<version>` created at the production build (C4.8). |
 | I-41 | `ios/` | Tracked and stale after v2's dependency changes. | Stays tracked, and outside every check, until the CNG proof gate passes; then `android/` and `ios/` leave git in the same commit (C4.13). Decision 5 makes untracking conditional on that proof. |
 | I-42 | Person opens in GA4 | C: `select_content` from `openTitle`. | Withdrawn: person pages are dropped ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 1). |
-| I-43 | `expo-doctor` | C deleted the doctor wrapper but kept the devDependency. | Removed. CI runs `expo install --check` with `expo.install.exclude`. |
+| I-43 | `expo-doctor` | C deleted the doctor wrapper but kept the devDependency. | Removed. CI runs `expo install --check` with `expo.install.exclude`. Since kit K4, `yarn check:expo` runs `scripts/check-expo-doctor.mjs` instead: Expo's online recommendations against the reviewed deviations in `scripts/expo-dependency-policy.json`, which replaces `expo.install.exclude`; a patch-only change is reported, and minor or major drift and unknown packages fail ([K4](handoff.md#rebuild-k4-2026-12-23-packages-version-code-118-the-locked-eas-cli-and-the-expo-patch-rule)). |
 | I-44 | `@xmldom/xmldom` | C removes it; `tests/expo-v2-proguard.test.cjs` used it for an iOS plist. | Kit K1a adds it back at 0.9.12 for the server's Nyaa parser ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)); the test keeps only its Android assertions (P9). |
 | I-45 | Account deletion order and copy | A reauthenticates first; B wrote the dialog. | A's order with the merged dialog (B4.11). |
 | I-46 | `HealthResponse.tmdbKey` | A: `'env' \| 'fallback'`. | Withdrawn: `/health` stops reporting a TMDB key source (stage S4; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), R2). |
 | I-47 | `fetchConfig` | A's endpoint list kept `fetchConfig` although `/config` is gone. | Replaced by `fetchHealth`. |
-| I-48 | Snackbars from non-React code | Updates (C4.5) and sync need snackbars outside components. | `showSnackbar(request)` is exported from `src/core/ui/components/SnackbarHost.tsx` next to `useSnackbar()`. |
+| I-48 | Snackbars from non-React code | Sync (and, before the rebuild, the in-app updates of C4.5) need snackbars outside components. | `showSnackbar(request)` is exported from `src/core/ui/components/SnackbarHost.tsx` next to `useSnackbar()`. |
 | I-49 | Trailer request signal for ad pacing | B: the trailer tap records the request time; C's policy reads it. | `reportTrailerState('requested' \| 'playing' \| 'stopped')` in `src/features/monetization/public/ads.ts`; the player calls it. |
 | I-50 | v1 tests | C deleted tooling tests; A kept domain tests by porting. | F0 deletes every v1 `tests/*.test.cjs` except eleven plugin and script tests, which move to `tests/plugins/` and `tests/scripts/` (Part W, F0.3). Ported domain tests move with their code. |
 | I-51 | Withdrawn | — | Google Play publishing has ended ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). |
@@ -211,12 +211,12 @@ Each row resolves a disagreement between the drafts, or between a draft and the 
 | I-53 | Firestore REST reads | One `batchGet` under v1's 850,000-character cap. | One `GET` per changed section, capped at `2 × budget + 65,536` characters; v1 documents read with a 2,162,688-character cap; an import failure never blocks section sync (A6.5, A6.6). |
 | I-54 | SSR loaders and HTML caching | Loaders threw the slug 301 and the 404 for every request and set `Cache-Control` on their JSON. | Canonical 301s (relative `Location`) and 404s only for document requests; loader-data requests (`Accept: application/json`) get `null` with `no-store`. HTML `Cache-Control` comes from the router plugin's `pageHeaders`. The public host comes from `X-Forwarded-Host` (C3.2). |
 | I-55 | Metadata outside the title and person twins | Only the three twins could export `generateMetadata`; `<title>` never changed after in-app navigation. | Static routes export a synchronous `generateMetadata` built from the pure `src/core/config/seo.ts`; `ScreenScaffold` sets the client-side title with `<Head>` from `expo-router/head` (C3.2, B3.27). |
-| I-56 | Flexible in-app updates | `expo-in-app-updates` 0.13.0 completes a downloaded update itself, restarting the app mid-task. | A one-line patch removes the automatic `completeUpdate()`; the app shows "Restart" or installs while it is in the background (C4.5). |
+| I-56 | Flexible in-app updates | `expo-in-app-updates` 0.13.0 completes a downloaded update itself, restarting the app mid-task. | Withdrawn: Google Play's in-app updates cannot work outside Google Play, so stage K2 removed the flow, the package patch and `storeUpdates` ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), R22). Builds update over the air within their runtime (C4.8) or by installing a new tester build (C4.5). |
 | I-57 | Server state across bundles | "Per isolate" caches and limiters could be duplicated, because each route, loader and the renderer is its own bundle. | All server singletons live in `getServerState()` on `globalThis` (A1.2, A3.3). |
 | I-58 | Foundation size and v1 instructions | One F0 agent; v1 `CLAUDE.md` in force until stream C merged last. | F0 splits into F0-A (reset, every deletion, CI, interim `CLAUDE.md` and `AGENTS.md`), F0-B (core and server skeleton), F0-C (design system) and F0-D (shell, contracts, routes); spike S1 runs before F0-D freezes the routes (Part W). |
 | I-59 | Caps and migrated data | Diary cap 2,000 against up to 2,500 migrated entries; Recent cut from 500 to 200. | Caps block new local additions and never evict on migration or merge. Diary 2,500 entries; Recent 500 entries with a 150,000-byte budget (A2.6, A6.2). |
-| I-60 | Privacy policy and Data safety during the rollout | v2-only texts at step (c). | The privacy policy keeps a "Yify 1.8 and earlier (Android)" section and Data safety keeps the 1.8.x declarations until 2.0.0 is at 100 % and no track distributes 1.8.x (C6.8, O-10). |
-| I-61 | Crash noise from emulator farms | Halt rules counted every Sentry user. | `plugins/withSentryInstallSource.js` tags `installer` and `split_count` natively; halt rules and alerts count only Play installs with split APKs (C4.11, I.5). |
+| I-60 | Privacy policy and Data safety during the rollout | v2-only texts at step (c). | Google Play publishing has ended, so there is no rollout and no Data safety form to keep ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). The privacy policy keeps a "Yify 1.8 and earlier (Android)" section for as long as installed 1.8 apps are served: what they still do on the device, what reaches our API, and factual guidance for people who bought Plus in them (C6.8 item 8). |
+| I-61 | Crash noise from emulator farms | Halt rules counted every Sentry user. | `plugins/withSentryInstallSource.js` tags `installer` and `split_count` natively, so triage can tell installs outside any store, and farm templates, from real devices (`docs/telemetry.md`). The rollout halt rules went with Google Play publishing ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). |
 | I-62 | YouTube API agreement | The trailer consent panel linked only YouTube's privacy policy. | The first-trailer panel is the agreement point: "By playing, you agree to the {APP_NAME} Privacy Policy and the YouTube Terms of Service", with three links (B5.2; YouTube API Services Developer Policies III.A.1 and III.A.2). |
 | I-63 | Default plan on the paywall | C1.8: monthly first and preselected; B4.12: yearly preselected. | C1.8 wins (only monthly has ever sold); B4.12 is edited to match. |
 
@@ -305,7 +305,7 @@ Conventions used in this part:
 | A1 | `src/` tree with `core/`, `features/<name>/`, `server/`; routes stay in root `app/`; `@/*` maps to `./src/*`; `src/app/` must never exist. | Decision 10. Root `app/` keeps expo-router auto-detection and the API route URLs. Expo uses `src/app` as the router root whenever that folder exists (`node_modules/@expo/cli/build/src/start/server/metro/router.js:151-157`). |
 | A2 | Cross-feature imports only through `src/features/<name>/public/**`; no `index.ts` barrels anywhere in `src/`. | Decision 10 (direct imports). Enforced with the installed `import/no-restricted-paths` (eslint-plugin-import 2.32.0) plus `no-restricted-syntax`. |
 | A3 | Platform twins (`*.web.ts[x]`) only in platform adapter folders: `src/core/platform/**`, `src/core/ui/**` and `src/features/<name>/platform/**`, plus three named core adapters (`core/api/baseUrl`, `core/query/lifecycle`, `core/storage/kv`) and the three SSR route twins (A7.1). | Decision 10 ("twins inside platform adapters"), checkable by folder. |
-| A4 | Title identity is `TitleKey` = `"movie:<tmdbId>"` or `"tv:<tmdbId>"`; unresolved v1 items use `LegacyKey` = `"imdb:tt…"` or `"v1:<id>"` (Part 0, I-52). | Decision 11; v1 history keys already use `movie:<v1 id>`, so v2 data lives under new storage keys to avoid ambiguity. |
+| A4 | Title identity is `TitleKey` = `"movie:<YTS id>"` or `"tv:<IMDb number>"`; v1 items convert directly, because v1's ids are the catalog's own (Part 0, I-52). | Decision 11; v1 history keys already use `movie:<v1 id>`, so v2 data lives under new storage keys to avoid ambiguity. |
 | A5 | One edge API under `/api/v2/*` on EAS Hosting; clients never call TMDB, YTS, EZTV or Nyaa. Home is one aggregate request. | Decision 1; fixes the 21-request home fan-out and the India/Russia TMDB blocks. |
 | A6 | Images load directly from `image.tmdb.org`; a device that fails to load TMDB images while online switches itself to `/api/v2/img/*` for 24 h. | Keeps EAS request cost near zero for unblocked users and survives ISP blocks. |
 | A7 | TanStack Query `@tanstack/react-query` **5.107.1** is the only new runtime dependency of this part. | Decision 10. Published 2026-11-06; 5.108.0 (2026-11-17) is under two weeks old. |
@@ -316,10 +316,10 @@ Conventions used in this part:
 | A12 | The diary works without sign-in (local first) and syncs after sign-in. "Watched" equals "has at least one live diary entry". | Merges v1 watched marks and journal into one model (DES-8). |
 | A13 | Navigation: `expo-router/js-tabs` with four tab stacks; detail routes are shared by the stacks through the array group `(home,search,library,you)` (Part 0, I-1). URL writes happen only in event handlers through `useUrlState().commit()`. | Fixes YIFY-36 by construction and keeps the bar, rail or web header visible on detail pages. |
 | A14 | Superseded: every v1 route keeps serving installed apps with v1's exact contract and no sunset (A3.7). | Rebuild decision 0 ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). |
-| A15 | Content URLs are `/title/movie/{id}-{slug}`, `/title/tv/{id}-{slug}` and `/person/{id}-{slug}`. `/movie/…` and `/show/…` are legacy-only paths that redirect. | v1 builds still installed claim `/movie` and `/show` App Links and would open a v2 share link in the old app, which cannot parse it; `/title` links open in the browser on those devices. It also removes the YTS/TMDB integer ambiguity. |
+| A15 | Content URLs are `/title/movie/{id}-{slug}`, `/title/tv/{id}-{slug}` and the season pages under them. `/movie/…` and `/show/…` are legacy-only paths that redirect. | v1 builds still installed claim `/movie` and `/show` App Links and would open a v2 share link in the old app, which cannot parse it; `/title` links open in the browser on those devices. |
 | A16 | Sync is its own feature, `src/features/sync/` (Part 0, I-27). | Account and sync are owned by different work streams and must not import each other in a cycle. |
 
-**Rebuild (2026-12-22).** Calls A4, A5, A6 and A15 change ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). A4: title keys become `movie:<YTS id>` and `tv:<IMDb number>` (stage S4), and `LegacyKey` goes in stage S6. A5: Home loads v1's hero query and first shelves in one request, and each genre rail in its own `/discover?genre=` request (R5). A6: catalog images load directly from the catalog hosts; the TMDB image rule applies to TMDB images only (A3.5). A15: `/person/{id}-{slug}` goes in stage S4.
+**Rebuild (2026-12-22).** Calls A4, A5, A6 and A15 change ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). A4: title keys were `movie:<tmdbId>` and `tv:<tmdbId>`, with a `LegacyKey` for unresolved v1 items; they became `movie:<YTS id>` and `tv:<IMDb number>` in stage S4, and `LegacyKey` went in stage S6. A5: Home loads v1's hero query and first shelves in one request, and each genre rail in its own `/discover?genre=` request (R5). A6: catalog images load directly from the catalog hosts; the TMDB image rule applies to TMDB images only (A3.5). A15: `/person/{id}-{slug}` goes in stage S4.
 
 ---
 
@@ -340,7 +340,7 @@ src/
       insights.ts                         diary insights (port of journalInsights.ts)                       P5
       sync/types.ts                       SectionName, SyncStatus, SyncedStoreAccess                        F0
       sync/*.ts (codecs, merges, clamp)   A6.4                                                              P5
-      legacy/                             v1 formats, conversion, rekey (A5.4)                              P5
+      legacy/                             v1 formats and direct conversion (A5.4)                           P5
     api/                                  client for /api/v2 (A4.1)                                         F0
       baseUrl.ts baseUrl.web.ts client.ts errors.ts decode.ts endpoints.ts batch.ts health.ts summaryCache.ts
     query/                                TanStack Query wiring (A4.2)                                      F0
@@ -364,13 +364,12 @@ src/
       firebase/webApp.ts webApp.web.ts                                                                      P6
       firestore/rest.ts                   Firestore REST transport                                          P5
       telemetry/                          Sentry, GA4, operations, diagnostics (C5)                         F0
-      updates/storeUpdates.ts storeUpdates.web.ts  Play in-app updates (C4.5)                               P9
     ui/                                   design system and navigation chrome (Part B)                      F0 (F0-C)
       theme/ components/ navigation/ icons/ layout/ media/
       images.ts imageHost.ts overlays.ts a11y.ts a11y.web.ts format.ts systemBars.ts systemBars.web.ts webProps.d.ts
       document/                           WebDocument.tsx, the web document that app/+html.tsx renders        P8
     config/                                                                                                 F0 (F0-A)
-      app.ts                              APP_NAME (from config/brand.json), PLUS_NAME, SITE_ORIGIN, PLAY_STORE_URL,
+      app.ts                              APP_NAME (from config/brand.json), PLUS_NAME, SITE_ORIGIN,
                                           PACKAGE_ID, APP_VERSION, AUTH_PROXY_HOSTS
       brand.ts                            typed view of config/brand.json (Part 0, §0.4)
       legal.ts                            PRIVACY_URL, TERMS_URL, DELETE_ACCOUNT_URL, SUPPORT_URL, SUPPORT_EMAIL
@@ -432,7 +431,7 @@ Additional rules:
 
 - `core/domain` and `core/config` may not import React, React Native, Expo, Firebase, Sentry or TanStack packages.
 - No `Platform.OS`, `typeof window`, `typeof document` or `typeof navigator` in features, routes or server code, except inside `src/features/<name>/platform/**`. Core is not restricted, but its twins stay in `core/platform`, `core/ui` and the three named adapters.
-- Third-party SDKs are contained (A1.5, check 7): ads, purchases and RevenueCat only in `src/features/monetization/platform/`; YouTube and WebView only in `src/features/player/platform/`; Sentry only in `src/core/platform/telemetry/`; Firebase packages only in `src/core/platform/{auth,firebase,telemetry}/`; Google Sign-In only in `src/core/platform/auth/`; `expo-sqlite` only in `src/core/storage/`; `expo-in-app-updates` and `expo-updates` only in `src/core/platform/{updates,telemetry}/`.
+- Third-party SDKs are contained (A1.5, check 7): ads, purchases and RevenueCat only in `src/features/monetization/platform/`; YouTube and WebView only in `src/features/player/platform/`; Sentry only in `src/core/platform/telemetry/`; Firebase packages only in `src/core/platform/{auth,firebase,telemetry}/`; Google Sign-In only in `src/core/platform/auth/`; `expo-sqlite` only in `src/core/storage/`; `expo-updates` only in `src/core/platform/{updates,telemetry}/`; the notification packages only in `src/features/alerts/platform/`; `electron` only in `desktop/`. Server code imports packages only where kit K1a allows them: `jose` in `src/server/catalog/subscribers/` and `@xmldom/xmldom` in `src/server/sources/nyaa/` ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). `expo-in-app-updates` went with the Google Play in-app updates in K2.
 - No global `router` import from `expo-router` anywhere (YIFY-2R). Inside `useEffect`, `useLayoutEffect` or `useInsertionEffect` callbacks: no `setParams`, no `replace`, `push`, `navigate`, `dismissTo` or `back` on a router or navigation object, and no `commit` on a URL-state object (YIFY-36).
 - No `index.ts` or `index.tsx` files under `src/`.
 - No module performs side effects at import time (no listeners, timers or network), except `src/core/platform/telemetry/sentry(.web).ts`, which `entry.ts` imports first, and `src/features/alerts/platform/backgroundTask.ts`, which `entry.ts` imports next because `expo-task-manager` must find the alerts task while the bundle evaluates, including headless launches (stage N, [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). Its web twin defines nothing. Everything else starts from `src/features/shell/start.ts` after mount (A4.6). This keeps web server rendering clean.
@@ -564,8 +563,8 @@ module.exports = defineConfig([
   expoConfig,
   {
     ignores: [
-      'android/**', 'ios/**', 'dist/**', 'dist-hosting/**', 'public/**', 'assets/**', '**/node_modules/**',
-      'desktop-dist/**', 'store-artifacts/**', 'store-listing/**', 'docs/**', '.claude/**', '.expo/**', 'expo-env.d.ts',
+      'android/**', 'ios/**', 'dist/**', 'dist-hosting/**', 'dist-desktop/**', 'public/**', 'assets/**', '**/node_modules/**',
+      'desktop-dist/**', 'store-artifacts/**', 'docs/**', '.claude/**', '.expo/**', 'expo-env.d.ts',
     ],
   },
   {
@@ -657,16 +656,20 @@ Notes for the implementer:
    | Package pattern | Allowed importer prefixes |
    |---|---|
    | `react-native-google-mobile-ads` | `src/features/monetization/platform/` |
-   | `react-native-purchases`, `@revenuecat/purchases-js` | `src/features/monetization/platform/` |
+   | `@revenuecat/purchases-js` (and `react-native-purchases` until kit K4 removed it) | `src/features/monetization/platform/` |
    | `react-native-youtube-iframe`, `react-native-webview` | `src/features/player/platform/` |
    | `@sentry/react-native`, `@sentry/browser` | `src/core/platform/telemetry/` |
    | `@react-native-firebase/*`, `firebase`, `firebase/*` | `src/core/platform/auth/`, `src/core/platform/firebase/`, `src/core/platform/telemetry/` |
    | `@react-native-google-signin/google-signin` | `src/core/platform/auth/` |
    | `expo-sqlite`, `expo-sqlite/*` | `src/core/storage/` |
-   | `expo-in-app-updates`, `expo-updates` | `src/core/platform/updates/`, `src/core/platform/telemetry/` |
+   | `expo-updates` | `src/core/platform/updates/`, `src/core/platform/telemetry/` |
+   | `expo-notifications`, `expo-task-manager`, `expo-background-task` | `src/features/alerts/platform/` |
+   | `electron` | `desktop/` |
+   | `jose` | `src/server/catalog/subscribers/` |
+   | `@xmldom/xmldom` | `src/server/sources/nyaa/` |
    | `expo-network`, `expo-localization`, `expo-web-browser`, `expo-linking`, `expo-haptics` | `src/core/platform/` |
    | `@tanstack/react-query` | `src/core/query/`, `src/core/api/`, `src/features/` |
-   | any package | never from `src/core/domain/` or `src/core/config/`; from `src/server/` only `import type … from 'expo-router/server'` (server code sets headers by returning `Response` objects and never imports `expo-server` at runtime) |
+   | any package | never from `src/core/domain/` or `src/core/config/`; from `src/server/` only `import type … from 'expo-router/server'` and the two server packages above, each in its own folder (server code sets headers by returning `Response` objects and never imports `expo-server` at runtime) |
 
 8. Banned strings. `tests/policy/bannedStrings.cjs` exports the one list that this test, `scripts/check-web-export.mjs` (C3.8) and Q6 share: `/\byts\b/i`, `/yts\.(mx|pw|lt|am|ag|to)/i`, `/img\.yts\./i`, `/accel\.li/i`, `/eztv/i`, `/nyaa/i`, `/wsrv\.nl/i`, `/torrent/i`, `/magnet:/i`, `/urn:btih:/i`, `/8b6ff243/`, `/buymeacoffee/i`, `/adsbygoogle/i` and `/googlesyndication/i`. Outside `src/server/legacy/**` and test files, no file under `src/` or `app/` matches any of them. Legacy identifiers are neutral (`v1:` keys, `/legacy/movie`, `ResolveRequest.v1`; Part 0, I-52), and the v1 parsers in `src/core/domain/legacy/` keep only the fields v2 converts, so no client file needs an exemption. No file under `src/` or `app/` contains `api.themoviedb.org` outside `src/server/**`.
 9. Every `src/features/*/public/*` file exports at least one symbol and imports no other feature's non-public file (a duplicate of the lint zone that also covers dynamic imports).
@@ -762,23 +765,20 @@ Rules: fixtures are synthetic (no real user data); tests never call the network 
 ```ts
 export type MediaType = 'movie' | 'tv';
 export type TitleKey = `movie:${number}` | `tv:${number}`;
-export type PersonKey = `person:${number}`;
-export type LegacyKey = `v1:${number}` | `imdb:tt${string}`;
-export type EntryKey = TitleKey | LegacyKey;
+export type EntryKey = TitleKey;
 
 export const TITLE_KEY_PATTERN = /^(movie|tv):([1-9]\d{0,9})$/;
-export const LEGACY_KEY_PATTERN = /^(?:v1:[1-9]\d{0,9}|imdb:tt\d{7,10})$/;
+export const MAX_TITLE_ID = 2147483647;
 
 export function titleKey(type: MediaType, id: number): TitleKey;
 export function parseTitleKey(value: string): {type: MediaType; id: number; key: TitleKey} | null;
-export function isLegacyKey(value: string): value is LegacyKey;
+export function titleKeyType(key: TitleKey): MediaType;
 export function isEntryKey(value: string): value is EntryKey;
-export function personKey(id: number): PersonKey;
 ```
 
-`parseTitleKey` rejects ids above 2147483647. `LegacyKey` values are produced only by the v1 migration (section 5.4). A `v1:<id>` key carries the numeric movie id that Yify 1.x stored; only the legacy lookup on the server understands it (Part 0, I-52).
+The numbers are source ids: `movie:<YTS movie id>` and `tv:<IMDb number>` (the digits of the show's `tt` id). `parseTitleKey` rejects ids above `MAX_TITLE_ID`, and `titleKey` throws `RangeError("Invalid title id: …")` for one. Every library entry is keyed by a `TitleKey`, so `EntryKey` is the same type.
 
-**Rebuild (2026-12-22).** Stage S4 makes the numbers source ids: `movie:<YTS movie id>` and `tv:<IMDb number>` (the digits of the show's `tt` id). It removes `PersonKey` with the person pages, and stage S6 removes `LegacyKey` and `EntryKey`'s legacy half, because v1 ids convert directly ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
+**Rebuild (2026-12-22).** Stage S4 made the numbers source ids and removed `PersonKey` with the person pages. Stage S6 removed `LegacyKey` (`v1:<id>` and `imdb:tt…` keys that only a server lookup understood), `LEGACY_KEY_PATTERN` and `isLegacyKey`, because v1's ids are the catalog's own and convert directly; stage Q renamed the id limit `MAX_TITLE_ID` ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 ### A2.2 Titles (`title.ts`)
 
@@ -1098,14 +1098,14 @@ export const LIMITS = {
 } as const;
 ```
 
-Caps block new local additions only (the store refuses the write and shows the limit copy of 5.2). Migration, `rekey` and sync merges never evict entries: v1 can hold 500 journal entries plus 2,000 watched marks, and two devices can each be near a cap. A section above its byte budget gets the `oversized` sync status (6.5) until the user removes items. Recently viewed is the one rolling list: `recordView` trims the oldest entries beyond `LIMITS.recent` and writes tombstones for them, so other devices drop them too (Part 0, I-59).
+Caps block new local additions only (the store refuses the write and shows the limit copy of 5.2). Migration and sync merges never evict entries: v1 can hold 500 journal entries plus 2,000 watched marks, and two devices can each be near a cap. A section above its byte budget gets the `oversized` sync status (6.5) until the user removes items. Recently viewed is the one rolling list: `recordView` trims the oldest entries beyond `LIMITS.recent` and writes tombstones for them, so other devices drop them too (Part 0, I-59).
 
 Naming: `LibraryEntry` is what watchlist selectors return (a `WatchlistEntry` plus its key; the stored map keeps the key only as the record key). The diary's `DiaryEntry` is the "watched entry"; custom lists are `UserList`; recently viewed items are `RecentEntry`.
 
 Rules:
 
 - `DiaryEntry.id` matches `^[A-Za-z0-9_-]{1,100}$`. New ids: `d_${stamp.toString(36)}_${random10}`. Migrated v1 journal ids (`j_…`) keep their id; migrated v1 watched marks get `w1_<v1 id>` (the numeric v1 movie id that keyed the mark), so every device derives the same id whatever it knew about IMDb codes.
-- The diary codec's `normalize` drops a migrated watched mark (`w1_…` with no date, rating or note) when another live entry has the same key after `rekey`, by setting its `deletedAt` to the larger `updatedAt` of the two entries, so devices converge on one entry (execution review, item 20).
+- The diary codec's `normalize` drops a migrated watched mark (`w1_…` with no date, rating or note) when another live entry has the same key, by setting its `deletedAt` to the larger `updatedAt` of the two entries, so devices converge on one entry (execution review, item 20).
 - `watchedOn` is a local calendar date `YYYY-MM-DD` (validated with the ported `isJournalDate`, `domain/policies/journal.ts:28-32`) not after today, or `null` when the date is unknown (only for migrated v1 watched marks).
 - `rating` is half-star units: `1` = 0.5 star, `10` = 5 stars (same encoding as v1 `domain/entities/Journal.ts:14`).
 - A title is "watched" when it has at least one entry with `deletedAt === 0` and `max(updatedAt, deletedAt) > clearedAt`. `rewatch` is set by the user, and set automatically on migration for every journal entry after the earliest one for the same key.
@@ -1368,7 +1368,8 @@ Never log query strings that contain the TMDB key, IP addresses, Firebase tokens
 | `YIFY_SUBSCRIBER_FIREBASE_PROJECT_ID`, `YIFY_SUBSCRIBER_OWNER_UID`, `YIFY_SUBSCRIBER_REVENUECAT_API_KEY`, `YIFY_SUBSCRIBER_REVENUECAT_PRODUCT_IDS` and the availability-alert variables that v1's `data/server/availability/access.ts` reads | as in v1 | as in v1 | v1's subscriber, native-subscriber and availability routes (section 3.7), and from stage S8 the anime routes; stage S1 reads them with v1's names ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)) |
 | `FIREBASE_AUTH_HOST` | plain | `yify-2da67.firebaseapp.com` | auth proxy target (section 6.1) |
 | `TMDB_API_BASE_URL` | plain | `https://api.themoviedb.org/3` | lets CI and the SSR spike point the client at a fixture server (section C contract) |
-| `YIFY_API_FIXTURES` | plain | unset | `1` answers every `/api/v2` route and every `src/server/tmdb/titles.ts` helper from `src/server/fixtures/v2/` (Part 0, I-36); local development, tests and the CI web checks only, never set in an EAS environment |
+| `YIFY_CATALOG_YTS_BASE_URL`, `YIFY_CATALOG_EZTV_BASE_URL` | plain | v1's hosts | v1's catalog source overrides, read by the v1 adapters for both the v1 routes and `/api/v2` (stage S1, [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)) |
+| `YIFY_API_FIXTURES` | plain | unset | `1` answers every `/api/v2` route from `src/server/fixtures/v2/` (read by `src/server/fixtures/catalog.ts`, `providers.ts` and `regions.ts`) and the v1 routes' upstream requests from the recordings in `src/server/sources/fixtures/` (Part 0, I-36; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)); local development, tests and the CI web checks only, never set in an EAS environment |
 
 **Rebuild (2026-12-22).** The server's TMDB credential is v1's existing public key: the `TMDB_FALLBACK_KEY` value in `git show v1-baseline:data/datasources/config/remoteConfigKeys.ts`, already public in this repository. It is a constant only under `src/server/tmdb/` and never reaches a client bundle; the spec does not reproduce it. There is no `TMDB_API_KEY` variable and no owner action for a key, and `/health` reports no key source. Fixture mode works without the key ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), R1 and R2).
 
@@ -1426,7 +1427,7 @@ export function popularPeople(page: number, signal: AbortSignal): Promise<Paged<
 
 **Rebuild (2026-12-22).** Stage S4 deletes the TMDB catalog helpers above (`getMovie`, `getTv`, `getPerson`, `discover` and `popularPeople`) and the TMDB discover and search calls. The client stays only for find by IMDb id, title watch providers, provider regions, provider lists and availability, with R1's key and the credential-free cache keys of step 1. Movie and show pages, server-rendered HTML and the catalog lists come from the loaders over v1's adapters (stage S3) ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 1, R1 and R2).
 
-F0-B creates this file with these final signatures, answering from `src/server/fixtures/v2/` (`title.movie.<id>.json`, `title.tv.<id>.json`, `person.<id>.json`, `discover.<type>.json` and `people.popular.json` for every page), so P8 codes against it before P1 lands (execution review, item 6). P1 replaces the bodies with TMDB calls and keeps the fixture answers whenever `YIFY_API_FIXTURES=1`, which the CI web checks set (C3.6, C3.8): SSR loaders and sitemaps then never call TMDB in CI.
+F0-B created this file with these signatures, answering from `src/server/fixtures/v2/`, so P8 could code against it before P1 landed (execution review, item 6). Since stage S4 the web route twins' `loader` and `generateMetadata` read the same catalog loaders as the endpoints (`src/server/v2catalog/`), and fixture mode answers them from `src/server/fixtures/v2/` (`title.movie.<id>.json`, `title.tv.<id>.json`, `season.tv.<id>.<season>.json`, `releases.movie.<id>.json`, `home.json`, `lists.json`, `search.json` and the reference files), which the CI web checks set (C3.6, C3.8): SSR loaders and sitemaps then never call an upstream in CI.
 
 #### A3.3.3 In-isolate cache and last-good fallback (`src/server/http/lastGood.ts`)
 
@@ -1529,7 +1530,7 @@ Withdrawn: person pages are dropped, and stage S4 deletes this endpoint ([rebuil
 
 #### A3.4.7 `GET /genres`
 
-Superseded: genres are v1's catalog genre list, not TMDB's genre lists ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 1; stage S4).
+Withdrawn: stage S4 deleted this endpoint. Genres are v1's fixed catalog list, `CATALOG_GENRES` in `src/core/domain/catalog.ts`, not TMDB's genre lists ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 1).
 
 #### A3.4.8 `GET /regions`
 
@@ -1567,9 +1568,9 @@ Withdrawn: the migration converts keys directly, with no resolution step. Stage 
 
 #### A3.4.15 `GET /health`
 
-Uptime probe for the monitor section C repoints (its §5.8). The handler calls TMDB `/configuration` at most once per 60 s per isolate (the outcome is cached in `getServerState()`) with a 3 s timeout. Until the legacy sunset (O-21) it also probes the legacy upstream the same way (`list_movies.json?limit=1` through `src/server/legacy/`), because most Android users keep using `/api/catalog` during the staged rollout. Healthy: `200 {"v":2,"ok":true,"upstream":"ok","legacy":"ok","tmdbKey":"env"}`; after the sunset `legacy` is `retired`. Either upstream failing: the standard `502 upstream_unavailable` envelope (3.2), so the uptime monitor alerts on a legacy outage too. In fixture mode it answers `{"v":2,"ok":true,"upstream":"ok","legacy":"ok","tmdbKey":"fixtures"}` without upstream calls. Policy `private`, so every probe sees the live state; the probe never touches the edge cache.
+Uptime probe for the monitor section C repoints (its §5.8). The handler probes the movie catalog, the upstream that both `/api/v2` and the v1 routes depend on, by listing one movie through the YTS adapter (`createMovieRepository(...).listMovies({page: 1, limit: 1})`), at most once per 60 s per isolate (the outcome is cached in `getServerState()`), with a 3 s timeout. Healthy: `200 {"v":2,"ok":true,"upstream":"ok"}` (`HealthResponse`). A failed probe gives the standard `502 upstream_unavailable` envelope (3.2) with `Retry-After: 30`, so the uptime monitor alerts on a catalog outage. In fixture mode it answers the healthy body without upstream calls. Policy `private`, so every probe sees the live state; the probe never touches the edge cache.
 
-**Rebuild (2026-12-22).** `/health` stops reporting a TMDB key source (stage S4, R2). The v1 routes have no sunset, so the catalog probe never reports `retired` ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
+**Rebuild (2026-12-22).** Before the rebuild the handler called TMDB `/configuration` and, until a legacy sunset, also probed the legacy catalog, reporting `legacy` (`ok` or `retired`) and a `tmdbKey` source. Stage S4 replaced both with the one catalog probe: TMDB no longer serves the catalog, the v1 routes have no sunset, and `/health` reports no key source (R2; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 There is no runtime configuration endpoint. v1 read two Remote Config values: `tmdb_api_key` moves server-side and `buy_me_a_coffee_url` goes with its feature. There is no ads flag (the owner's 2026-09-08 instruction; section C §2.1), so `@react-native-firebase/remote-config` is removed (decision 8).
 
@@ -1616,15 +1617,15 @@ Superseded by the full v1 contract with no sunset ([rebuild](handoff.md#rebuild-
 - The subscriber, native-subscriber and availability routes read v1's variables (3.3.1).
 - There is no `YIFY_LEGACY_CATALOG` switch, no `410` response and no sunset. Stage S1 deletes the stripped handler in `src/server/legacy/catalog/`.
 - Builds 1.8.16 and older are unchanged (O-31 is withdrawn).
-- **Rollback.** Before release step (c) the integrator records the id of the deployment serving v1 in production (EAS dashboard, Hosting). If the v2 deploy breaks 1.8.x or the web, `eas deploy:alias --prod --id=<v1DeploymentId>` restores it at once (docs.expo.dev/eas/hosting/deployments-and-aliases).
+- **Rollback.** Before release step (c) the lead records the id of the deployment serving v1 in production (EAS dashboard, Hosting). If the v2 deploy breaks 1.8.x or the web, `yarn eas deploy:alias --prod --id=<v1DeploymentId>` restores it at once (docs.expo.dev/eas/hosting/deployments-and-aliases).
 
 ### A3.8 Route adapters and handler wrapper
 
 `src/server/http/respond.ts`:
 
 ```ts
-export type RouteName = 'home' | 'discover' | 'search' | 'title' | 'season' | 'person' | 'genres' | 'regions'
-  | 'providers' | 'availability' | 'find' | 'legacy-movie' | 'resolve' | 'geo' | 'health' | 'img';
+export type RouteName = 'home' | 'list' | 'search' | 'title' | 'releases' | 'season' | 'shows' | 'regions'
+  | 'providers' | 'availability' | 'find' | 'geo' | 'health' | 'img' | 'anime' | 'anime-access';
 
 export interface ApiContext {
   request: Request;
@@ -1687,23 +1688,30 @@ app/api/v2/home+api.ts
 app/api/v2/discover+api.ts
 app/api/v2/search+api.ts
 app/api/v2/title/[type]/[id]+api.ts
+app/api/v2/title/[type]/[id]/releases+api.ts
 app/api/v2/title/[type]/[id]/season/[season]+api.ts
-app/api/v2/person/[id]+api.ts
-app/api/v2/genres+api.ts
+app/api/v2/shows+api.ts
 app/api/v2/regions+api.ts
 app/api/v2/providers+api.ts
 app/api/v2/availability+api.ts
 app/api/v2/find/[imdbId]+api.ts
-app/api/v2/legacy/movie/[v1Id]+api.ts
-app/api/v2/resolve+api.ts
 app/api/v2/geo+api.ts
 app/api/v2/health+api.ts
 app/api/v2/img/[size]/[file]+api.ts
+app/api/v2/anime+api.ts
+app/api/v2/anime/access+api.ts
 app/api/catalog/[operation]+api.ts
+app/api/subscriber-catalog/[operation]+api.ts
+app/api/native-subscriber-catalog/[operation]+api.ts
+app/api/availability-alerts/status+api.ts
 app/__/auth/[...path]+api.ts
 app/__/firebase/[...path]+api.ts
+app/sitemap.xml+api.ts
+app/sitemaps/[name]+api.ts
 app/+middleware.ts
 ```
+
+**Rebuild (2026-12-22).** Stage S4 removed `person/[id]` and `genres` (genres are v1's catalog list, a constant) and stage S6 removed `legacy/movie/[v1Id]` and `resolve`. Stage S1 added the three other v1 routes, stage S7 `title/[type]/[id]/releases` and `shows`, and stage S8 `anime` and `anime/access` ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). `src/core/architecture.test.ts` lists exactly these files.
 
 F0-B writes every module these adapters import, so the route files typecheck from F0-D on (execution review, item 4): the `/api/v2` endpoint functions answer from fixtures (F0.7); `src/server/legacy/catalog/handler.ts` answers `501 {"error":"rebuilding"}`; `src/server/auth/firebaseProxy.ts` answers 501; `src/server/middleware/legacyRedirects.ts` returns `undefined`; `src/server/seo/sitemaps.ts` returns an empty `<sitemapindex>`. P1 and P8 replace the bodies.
 
@@ -1883,37 +1891,41 @@ export function startQueryLifecycle(): void {
 
 ```ts
 export const queryKeys = {
-  home: (region: RegionCode) => ['v2', 'home', region] as const,
-  discover: (params: DiscoverParams) => ['v2', 'discover', canonicalDiscover(params)] as const,
-  search: (q: string, type: SearchType) => ['v2', 'search', type, q] as const,
-  title: (key: TitleKey, region: RegionCode) => ['v2', 'title', key, region] as const,
+  home: () => ['v2', 'home'] as const,
+  discover: (filters: CatalogFilters) => ['v2', 'discover', canonicalFilters(filters)] as const,
+  discoverPage: (filters: CatalogFilters, page: number) => ['v2', 'discover-page', canonicalFilters(filters), page] as const,
+  search: (q: string, filters: CatalogFilters) => ['v2', 'search', normalizeSearchQuery(q), canonicalFilters(filters)] as const,
+  title: (key: TitleKey) => ['v2', 'title', key] as const,
+  releases: (key: TitleKey) => ['v2', 'releases', key] as const,
   season: (key: TitleKey, season: number) => ['v2', 'season', key, season] as const,
-  person: (key: PersonKey) => ['v2', 'person', key] as const,
-  genres: () => ['v2', 'genres'] as const,
+  shows: () => ['v2', 'shows'] as const,
   regions: () => ['v2', 'regions'] as const,
   providers: (region: RegionCode) => ['v2', 'providers', region] as const,
   availability: (region: RegionCode, key: TitleKey) => ['v2', 'availability', region, key] as const,
   find: (imdbId: string) => ['v2', 'find', imdbId] as const,
-  legacyMovie: (v1Id: number) => ['v2', 'legacy-movie', v1Id] as const,
   geo: () => ['v2', 'geo'] as const,
 };
 ```
 
-`canonicalDiscover` sorts the arrays and drops defaults. Search `q` is normalized with `q.trim().replace(/\s+/g, ' ').toLowerCase()` before it enters a key or URL.
+`canonicalFilters` keeps only v1's filters that differ from the defaults (genre, quality, minimum rating, sort other than `date_added`, order other than `desc`). Search `q` is normalized by `normalizeSearchQuery` (trimmed, inner whitespace collapsed, lower case) before it enters a key or URL.
 
 | Query | `staleTime` | `gcTime` | Notes |
 |---|---|---|---|
 | home | 15 min | 24 h | `initialData`/`initialDataUpdatedAt` from the Home snapshot (4.5) |
-| discover | 10 min | 30 min | `useInfiniteQuery`, `getNextPageParam: last => last.page < last.totalPages ? last.page + 1 : undefined`, `placeholderData: keepPreviousData` |
-| search | 10 min | 30 min | infinite, `enabled: q.length >= 2`, `placeholderData: keepPreviousData`; input debounced 300 ms in the handler |
+| discover | 10 min | 30 min | `useInfiniteQuery`; each batch loads two pages of 50 and `getNextPageParam` follows `hasMore`; `placeholderData: keepPreviousData` |
+| discoverPage | 10 min | 30 min | one page, for the lazily loaded genre rails |
+| search | 10 min | 30 min | infinite like discover, `enabled` from two characters, `placeholderData: keepPreviousData`; input debounced 300 ms in the handler |
 | title | 30 min | 60 min | header renders from `summaryCache` while loading |
-| season | 30 min | 60 min | |
-| person | 60 min | 60 min | |
-| genres, regions | 24 h | `Infinity` | `initialData` from `v2.cache.reference` |
+| releases | 10 min | 30 min | the movie page's "Available qualities" |
+| season | 10 min | 60 min | |
+| shows | 10 min | 30 min | the Shows list |
+| regions | 24 h | `Infinity` | `initialData` from `v2.cache.reference` |
 | providers | 24 h | 24 h | |
 | availability | 6 h | 6 h | `queryFn` goes through the batcher |
-| find, legacyMovie | `Infinity` | 24 h | |
+| find | `Infinity` | 24 h | |
 | geo | 7 days | `Infinity` | web only |
+
+**Rebuild (2026-12-22).** The block above is the code. Before the rebuild the keys carried the region on `home` and `title`, discover and search took TMDB's parameters and a search type, and `person`, `genres` and `legacyMovie` existed; the original sources, the person pages' removal and stage S6 replaced them ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), stages S2, S4, S6, S7 and Q).
 
 ### A4.4 Hooks and public functions per feature
 
@@ -1921,27 +1933,25 @@ Exact signatures of every cross-feature module are in Part W, F0.5; this table m
 
 | Hook or function | Source | Location |
 |---|---|---|
-| `useHome()` | home query for the effective region | `features/home/hooks/useHome.ts` |
-| `useServicesRail()` | discover with the user's services for the region (`providers`, `monetization=stream,free,ads`, `sort=popular`); disabled when no services | `features/home/hooks/useServicesRail.ts` |
+| `useHome()` | home query (no region since the rebuild) | `features/home/hooks/useHome.ts` |
 | `useWatchlistOnServices()` | watchlist keys (first 50 by `addedAt`) + availability; returns entries with a `stream`, `free` or `ads` offer from my services (any provider when none chosen) | `features/home/hooks/useWatchlistOnServices.ts` |
-| `useSearchResults(q, type)` | search infinite query | `features/search/hooks/useSearchResults.ts` |
-| `useDiscoverResults(params)` | discover infinite query | `features/search/hooks/useDiscoverResults.ts` |
-| `useGenres()` | genres query (reference snapshot as `initialData`) | `features/search/public/useGenres.ts` |
+| `useSearchResults(q, filters)` | search infinite query with v1's filters | `features/search/hooks/useSearchResults.ts` |
+| `useDiscoverResults(filters)` | discover infinite query with v1's filters | `features/search/hooks/useDiscoverResults.ts` |
 | `useRecentSearches()`, `rememberSearch(term)`, `forgetSearch(term)`, `clearRecentSearches()` | `v2.search.recent` store | `features/search/recentSearches.ts` |
 | `registerSearchCommit(commit)`, `HeaderSearch` | expanded-web header field (Part 0, I-26) | `features/search/headerQuery.ts`, `features/search/public/HeaderSearch.tsx` |
-| `useTitle(key)` | title query + `summaryCache` | `features/title/hooks/useTitle.ts` |
+| `useMovie(key, initialData?)`, `useShow(key)` | movie and show queries + `summaryCache` | `features/title/hooks/useTitle.ts` |
+| `useReleases(key)`, `useShows()` | the movie's available qualities (stage S7) and the Shows page | `features/title/hooks/useReleases.ts`, `useShows.ts` |
 | `useSeason(key, n)` | season query | `features/title/hooks/useSeason.ts` |
-| `titleQueryOptions(key, region)` | `queryOptions` for the title query (prefetch while an interstitial shows) | `features/title/public/titleQuery.ts` |
-| `useOpenMedia(surface)` | the only way UI opens a title or a legacy entry (prefetch + `openTitle`, Part 0, I-16) | `features/title/public/useOpenMedia.ts` |
+| `movieQueryOptions(key)`, `showQueryOptions(key)` | `queryOptions` for the movie and show queries (prefetch while an interstitial shows); no region, because where to watch comes from `/availability` (stage S2, [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)) | `features/title/public/titleQuery.ts` (re-exported from `core/query/options.ts`) |
+| `useOpenMedia(surface)` | the only way UI opens a title (prefetch + `openTitle`, Part 0, I-16) | `features/title/public/useOpenMedia.ts` |
 | `useAvailability(key, region?)` | availability query through the batcher | `features/title/public/useAvailability.ts` |
-| `usePerson(key)` | person query | `features/person/hooks/usePerson.ts` |
 | `TrailerFrame` | trailer UX (B5) | `features/player/public/TrailerFrame.tsx` |
 | `useWatchlist(select)`, `useInWatchlist(key)`, `toggleWatchlist(key, snapshot)`, `removeFromWatchlist(key)`, `restoreWatchlistEntry(entry)` | watchlist store | `features/library/public/watchlist.ts` |
 | `useDiary(select)`, `useWatched(key)`, `logWatch(input)`, `updateEntry(id, patch)`, `removeEntry(id)`, `restoreEntry(entry)` | diary store | `features/library/public/diary.ts` |
 | `useLists(select)`, `useList(id)`, `useCustomListCount()`, `createList(name)`, `renameList(id, name)`, `removeList(id)`, `restoreList(list)`, `setListItem(id, key, snapshot, included)` | lists store | `features/library/public/lists.ts` |
 | `useRecent(select)`, `recordView(key, snapshot)`, `removeRecent(key)`, `restoreRecent(key, entry)`, `clearRecent()`, `restoreRecentState(state)` | recent store | `features/library/public/recent.ts` |
 | `DiarySheet`, `AddToListSheet` | shared sheets used by Title and Library | `features/library/public/DiarySheet.tsx`, `features/library/public/AddToListSheet.tsx` |
-| `migrateLocalV1()`, `startLegacyResolution()`, `retryLegacyResolution()`, `useLegacyMigrationStatus()` | `v2.migration` | `features/library/public/migration.ts` |
+| `migrateLocalV1()` | `v2.migration`; direct conversion of v1's local data (A5.4). Phase B's `startLegacyResolution()`, `retryLegacyResolution()` and `useLegacyMigrationStatus()` went in stage S6 ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)) | `features/library/public/migration.ts` |
 | `useDiaryInsights(period)` | `core/domain/insights.ts` over the diary | `features/library/hooks/useDiaryInsights.ts` |
 | `useSyncStatus()`, `syncNow()`, `startSync()`, `prepareSignOut(uid)`, `pauseSync()`, `resumeSync()`, `deleteRemoteAccountData(uid)`, `clearLocalAccountData(uid)`, `useV1ImportStatus()`, `importV1Again()` | sync engine | `features/sync/public/sync.ts` |
 | `usePreferences(select)`, `getPreferences()`, `setPreference(key, value)`, `preferencesSyncAccess` | preferences store | `features/settings/public/preferences.ts` |
@@ -1957,6 +1967,8 @@ Exact signatures of every cross-feature module are in Part W, F0.5; this table m
 | `startAds()`, `reportTrailerState(state)`, `useAdPrivacyOptions()` | C2 | `features/monetization/public/ads.ts` |
 | `PlusSheetHost`, `AdTransitionHost` | hosts mounted by `AppRoot` | `features/monetization/public/*.tsx` |
 | `useImageHostMode()` | image host store | `core/ui/imageHost.ts` |
+
+Before the rebuild the table also listed `useServicesRail()` (a discover rail of the user's services, which left with TMDB's discover) and `useGenres()` (the TMDB genres query; genres are now `CATALOG_GENRES`), and the search and discover hooks took a search type and TMDB's parameters ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), stage S4).
 
 Region detection (`features/settings/regionDetection.ts`, started once by the shell): if `v2.region.detected` is missing or older than 7 days, native stores `deviceRegion()` (port of `presentation/movies/components/watchRegion.ts:22-50`: locale `regionCode`, then `Intl` locale, then the time-zone table, then `US`); web first calls `GET /geo` and stores its country, falling back to `deviceRegion()`. Web prefers the server hint because desktop browsers commonly report `en-US` regardless of country (India is the top web country in the research). The user's explicit choice (`prefs.region`) always wins. No location permission (decision 8; Part 0, I-20).
 
@@ -2102,19 +2114,20 @@ All keys and codecs are declared in `src/core/storage/keys.ts`; no other file bu
 | `v2.library.owner` | 1 | `{uid: string \| null; settled: boolean}` | account | never |
 | `v2.sync.<uid>` | 1 | `{sections: Record<SectionName, {remoteUpdateTime: string \| null; syncedRev: number}>; lastSyncedAt: number \| null; deleted: boolean; importPending: {attempts: number; nextAttemptAt: number} \| null; v1CheckedAt: number \| null}` | account | never |
 | `v2.stash.<uid>` | 1 | `{savedAt: number; prefs?: …; watchlist?: …; diary?: …; lists?: …; recent?: …}` (unsynced data of a signed-out account) | account | never |
-| `v2.migration` | 1 | `{localV1: 'pending' \| 'done' \| 'none'; completedAt: number \| null; resolutions: Record<LegacyKey, ResolvedTitle \| {unresolved: true; attempts: number; nextAttemptAt: number; final: boolean}>; v1CleanupAt: number \| null; noticeShown: boolean}` | library | never |
-| `v2.cache.home.<REGION>` | 1 | `{savedAt: number; data: HomeResponse}` | home | never (evictable) |
-| `v2.cache.reference` | 1 | `{savedAt: number; genres: Genre[]; regions: Region[]}` | search/settings | never (evictable) |
+| `v2.migration` | 1 | `{localV1: 'pending' \| 'done' \| 'none'; completedAt: number \| null; v1CleanupAt: number \| null}` (stage S6 dropped phase B's `resolutions` and `noticeShown`, [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)) | library | never |
+| `v2.cache.home` | 1 | `{savedAt: number; data: CatalogHomeResponse}` (one cache, because Home no longer varies by region; stage S4) | home | never (evictable) |
+| `v2.cache.reference` | 1 | `{savedAt: number; regions: Region[]}` (genres are v1's constant list) | search/settings | never (evictable) |
+| `v2.catalog.epoch` | 1 | `2` (the local catalog epoch: on start, a missing or lower stored epoch clears the library sections and caches, so TMDB-keyed test data from earlier previews never meets the new keys; stage S4, R3) | library | never |
+| `v2.alerts` | 1 | `{enabled: boolean}` (this device's new-movie alert switch; stage N) | alerts | never |
 | `v2.image.host` | 1 | `{mode: 'direct' \| 'proxy'; until: number}` | core/ui | never |
-| `v2.ui.home` | 1 | `{popular: 'movie' \| 'tv'}` | home | never |
 | `v2.ui.title` | 1 | `{signInHintShown: boolean}` | title | never |
 | `v2.ui.library` | 1 | `{signInRowHidden: boolean}` | library | never |
-| `plus.entitlement.v1` (Android and web, Part 0 I-19) | — | raw JSON `PlusEntitlement` (C1.7) | monetization | never; kept on sign-out |
+| `plus.entitlement.v1` (Android and web, Part 0 I-19) | — | raw JSON `PlusEntitlement` (C1.7) | monetization | never; cleared on sign-out and account deletion, because Plus belongs to the account (stage M; before the rebuild it was kept on sign-out, for anonymous Android purchases) |
 | `ads.lastShownAt` | — | epoch ms (section C §2.3) | monetization | never |
-| `updates.prompted.<storeVersion>` | — | epoch ms (section C §4.5) | core/platform/updates | never |
-| `updates.downloaded.<storeVersion>` | — | epoch ms, written when a flexible update finished downloading (section C §4.5) | core/platform/updates | never |
 
-The last four rows use section C's names and formats; they are declared in `keys.ts` like every other key but bypass the codec envelope, and sign-out (6.7) and the v1 cleanup (5.4) never touch them.
+The `updates.prompted.<storeVersion>` and `updates.downloaded.<storeVersion>` keys of the Google Play in-app updates went with them in K2 ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), R22).
+
+The last two rows use section C's names and formats; they are declared in `keys.ts` like every other key but bypass the codec envelope. The v1 cleanup (5.4) never touches them, and of the two only the entitlement cache is cleared on sign-out, by the Plus controller.
 
 `rev` is a per-section mutation counter incremented by every local write. The sync engine compares it with `syncedRev` (section 6.5). The web theme script in `+html.tsx` (B2.11) reads `v2.prefs` for the theme and `plus.entitlement.v1` for the accent, instead of v1 `settings:theme` (`presentation/components/web-startup-placeholder.web.tsx:13`).
 
@@ -2171,22 +2184,22 @@ Native keys live in the `expo-sqlite/kv-store` default database; web keys in `lo
 
 ### A5.4 Migration
 
-**Rebuild (2026-12-22).** The migration converts directly ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). A v1 movie id is the catalog's YTS id and becomes `movie:<id>`. A v1 show id (`show:<imdbDigits>`) becomes `tv:<number>`, the IMDb digits read as a number. Snapshots keep v1's poster URLs when they pass the safe-image check, so the rule below that drops v1 image URLs is superseded. Stage S4 switches the conversion and bumps the import marker so phase A runs once more, and disables phase B. Stage S6 removes phase B, `rekey`, `resolveLegacy`, the migration banner and `LegacyKey`. Text below about legacy keys, resolution and phase B is superseded.
+**Rebuild (2026-12-22).** The migration converts directly ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). A v1 movie id is the catalog's YTS id and becomes `movie:<id>`; a v1 show id (`show:<imdbDigits>`) becomes `tv:<number>`, the IMDb digits read as a number. Before the rebuild, v1 items took a `LegacyKey` (`imdb:tt…` or `v1:<id>`) that an asynchronous phase B resolved to TMDB ids through `POST /api/v2/resolve`, with `rekey` rules, a retry schedule and a Watchlist banner for unmatched titles. Stage S4 switched the conversion, bumped the import marker so phase A ran once more and disabled phase B; stage S6 removed phase B, `rekey`, `resolveLegacy`, the banner and `LegacyKey`. Snapshots keep v1's poster URLs when they pass the safe-image check.
 
-Code: `src/core/domain/legacy/v1Formats.ts` (v1 types and parsers ported verbatim from `parseWatchlistState`, `parseLibraryState`/`normalizeLibraryState`, `parseHistoryState`, `parseJournalData`, `parseSyncedPreferences`, `readChoices`), `src/core/domain/legacy/convert.ts` (pure conversions), `src/core/domain/legacy/rekey.ts` (pure), `src/core/storage/legacyV1.ts` (reads v1 keys and enumerates `journal:account:*` etc. with `kv.keys()`), `src/features/library/legacy/migrateLocal.ts` (phase A), `src/features/library/legacy/resolveLegacy.ts` (phase B), `src/features/sync/importV1.ts` (remote import, 6.6).
+Code: `src/core/domain/legacy/v1Formats.ts` (v1 types and parsers ported verbatim from `parseWatchlistState`, `parseLibraryState`/`normalizeLibraryState`, `parseHistoryState`, `parseJournalData`, `parseSyncedPreferences`, `readChoices`), `src/core/domain/legacy/convert.ts` (pure conversions), `src/core/storage/legacyV1.ts` (reads v1 keys and enumerates `journal:account:*` etc. with `kv.keys()`), `src/features/library/legacy/migrateLocal.ts` and `migrationStore.ts` (phase A and the `v2.migration` record), `src/features/sync/importV1.ts` (remote import, 6.6).
 
-#### Legacy keys
+#### Keys and snapshots
 
-A **v1 id** is the numeric movie id Yify 1.x stored everywhere (it came from the retired catalog source). `legacyKeyFor(v1Id)`: `imdb:<code>` when any v1 source links that v1 id to an IMDb code matching `^tt\d{7,10}$` (watchlist `Movie.imdbCode`), else `v1:<id>`. v1 history `show:<digits>` becomes `imdb:tt<digits left-padded with zeros to 7>` (the v1 show feed stored the digits of the IMDb id without `tt`, `data/server/catalog/projections.ts:170-171`; IMDb ids have at least 7 digits). All sources referring to the same v1 id therefore collapse to one key on a device.
+A **v1 id** is the numeric movie id Yify 1.x stored everywhere; it is the catalog's YTS id, so `movieKeyFor(v1Id)` is `movie:<id>`. v1 history `show:<digits>` becomes `tv:<number>` through `showKeyFor` (the v1 show feed stored the digits of the IMDb id without `tt`, `data/server/catalog/projections.ts:170-171`). All sources referring to the same v1 id therefore share one key on a device and on every device.
 
-`LegacyIndex`: `Map<v1Id, {imdbCode?: string; title?: string; year?: number}>` built from watchlist items, journal movies and history entries, with title precedence watchlist, then journal, then history. It supplies snapshots for sources that only have ids (library marks).
+`LegacyIndex`: `Map<v1Id, {imdbCode?: string; title?: string; year?: number; posterUrl?: string}>` built from watchlist items, journal movies and history entries, with title precedence watchlist, then journal, then history. It supplies snapshots for sources that only have ids (library marks).
 
-Snapshots of legacy entries: `{title, year, posterPath: null, slug: ''}`. v1 image URLs are never carried over: the ported parsers in `v1Formats.ts` do not read image or torrent fields at all. An id with no title anywhere gets the title "Title unavailable".
+Snapshots of converted entries: `{title, year, posterPath, slug: ''}`, where `posterPath` is v1's poster URL when it passes the safe-image check and `null` otherwise. The ported parsers in `v1Formats.ts` read no release fields at all. An id with no title anywhere gets the title "Title unavailable".
 
 #### Phase A: local conversion (synchronous, before first render)
 
 1. If `v2.migration.localV1` is `done` or `none`, stop.
-2. If `kv.keys()` contains no key matching `^(privacy|settings|library|watchlist|history|journal|purchases|sync|nudge|streaming|search|availability-alerts|new-movies|notification-delivery):`, write `localV1: 'none'` and stop.
+2. If `kv.keys()` contains no key matching `V1_KEY_PATTERN`, `^(privacy|settings|library|watchlist|history|journal|purchases|sync|nudge|streaming|search|availability-alerts):`, write `localV1: 'none'` and stop. v1's alert bookkeeping (`new-movies:*`, `notification-delivery:*`) is not in the pattern, because v2 writes the same keys itself (stage N).
 3. **Free space first.** Delete the v1 keys that 5.3 marks "deleted" (removed features and caches only). On web this frees `localStorage` quota before the v2 copies are written. Account-scoped keys are never deleted here.
 4. Parse every source with the ported v1 parsers; a source that fails to parse is skipped (it stays on disk until the 30-day cleanup).
 5. **Owner.** The owner is `sync:libraryTransition.uid` when that key parses as `{uid: string, state: string}`, else `sync:libraryUid`, else `sync:linkedUid`, else `null`. The owner's library is `transition.state` when a transition exists, else `library:state` (v1's own recovery order, `AccountSyncImpl.ts:437-490`).
@@ -2194,12 +2207,13 @@ Snapshots of legacy entries: `{title, year, posterPath: null, slug: ''}`. v1 ima
 
 | Source | Conversion |
 |---|---|
-| watchlist items + marks | entry per item: key `legacyKeyFor(item.id)`, `addedAt = marks[id].at` when above 0, else `1000 + (items.length - index)` (keeps v1 order, newest first); tombstone per mark with `deleted: true` |
+| watchlist items + marks | entry per item: key `movieKeyFor(item.id)`, `addedAt = marks[id].at` when above 0, else `1000 + (items.length - index)` (keeps v1 order, newest first); tombstone per mark with `deleted: true` |
 | library watched marks | `value: true` and newer than `clearedAt` → diary entry id `w1_<v1 id>`, `watchedOn: null`, `rating: null`, `note: ''`, `rewatch: false`, `createdAt = updatedAt = at`; skipped when a journal entry exists for the same v1 id |
-| library collections + memberships | list per collection, same id (`c_…`), `createdAt = updatedAt`; item per membership mark (key via `legacyKeyFor`, snapshot from the index); removed collections become removed lists; `clearedAt` copied |
-| history | recent entry per v1 entry (`viewedAt = watchedAt`), tombstones and `clearedAt` copied; every entry kept (v1 kept at most 500, the v2 limit) |
-| owner's journal | diary entry per v1 entry, same id, `key = legacyKeyFor(movie.id)`, `watchedOn`, `rating`, `note`, `createdAt = updatedAt = entry.updatedAt`, `deletedAt`; entries after the earliest live entry of the same key get `rewatch: true` |
+| library collections + memberships | list per collection, same id (`c_…`), `createdAt = updatedAt`; item per membership mark (key via `movieKeyFor`, snapshot from the index); removed collections become removed lists; `clearedAt` copied |
+| history | recent entry per v1 entry (`viewedAt = watchedAt`, key through `historyKey`: `movie:<id>` or `tv:<number>`), tombstones and `clearedAt` copied; every entry kept (v1 kept at most 500, the v2 limit) |
+| owner's journal | diary entry per v1 entry, same id, `key = movieKeyFor(movie.id)`, `watchedOn`, `rating`, `note`, `createdAt = updatedAt = entry.updatedAt`, `deletedAt`; entries after the earliest live entry of the same key get `rewatch: true` |
 | settings, privacy, search | as in 5.3; preference stamps = `sync:preferencesUpdatedAt` or 1 |
+| alert settings (`settings:notifications`, `settings:notify`) | v1's alert preferences join the synced preferences and the device switch goes to `v2.alerts` (stage N, R14) |
 
 7. **Other accounts.** For every other uid that has `journal:account:<uid>` or `sync:libraryAccount:<uid>`, convert the same way and merge the result into `v2.stash.<uid>` (diary and lists). A6.7 merges a stash into the sections when that account signs in.
 8. Merge each converted section into the existing v2 value with the section's merge policy (6.4), then write it with `rev + 1` when the result differs.
@@ -2210,59 +2224,35 @@ Idempotency and crash safety: conversions are deterministic (same ids, same stam
 
 Owner settling (sync feature, on the first auth-ready event after migration): if the session uid equals `owner.uid`, keep it; if there is no session, set `owner.uid = null` (the user had signed out in v1 but kept their list, so it stays visible as guest data); if the session uid differs, apply the account-switch rule (6.7). Then set `settled: true`.
 
-#### Phase B: resolution to TMDB (asynchronous)
+#### Phase B (removed)
 
-`startLegacyResolution()` runs after the first render, then on every foreground while work remains:
-
-1. Collect `LegacyKey`s present in the four library sections whose resolution record is missing, or unresolved with `final: false` and `nextAttemptAt <= now`.
-2. Wait until online. Send `POST /api/v2/resolve` in batches of at most 12 ids (`imdb:` keys in `imdb`; `v1:` keys in `v1` with the title and year from the `LegacyIndex` or the entry's snapshot), one batch at a time. Twelve keeps a worst-case batch inside the server's 40-fetch budget (three upstream calls per `v1` id, A3.4.13).
-3. For each `ResolvedTitle`: record it, then apply `rekey` to all four sections (below) and bump their `rev`.
-4. For each `null`: record `{unresolved: true, final: true}`; the entries stay visible under their stored title.
-5. For each id in `failed` (or the whole batch on a network or 5xx error): `attempts + 1`, `nextAttemptAt = now + [1 h, 6 h, 24 h, 72 h, 7 days][min(attempts, 5) - 1]`, so later attempts stay 7 days apart. Transient failures never become final; only a definitive `null` does (execution review, item 21: a legacy-source outage longer than four days must not strand entries).
-6. `retryLegacyResolution()` (library public) sets every unresolved record to `final: false` and `nextAttemptAt = now`, then starts a run. The Watchlist migration banner offers it as "Try again" (B4.7).
-7. When nothing remains and at least one key is final-unresolved and `noticeShown` is false, the Watchlist shows the dismissible banner of B4.7 (Part 0, I-29):
-   - Copy: "Your library moved to the new catalog. {n} titles couldn't be matched; they're kept under their old names."
-   - Dismissing the banner sets `noticeShown: true`.
-
-`rekey` rules (`core/domain/legacy/rekey.ts`), for a legacy key `L` resolved to title key `T` with snapshot `S` built from the `ResolvedTitle`:
-
-| Section | Rule |
-|---|---|
-| watchlist | Tombstone `T` becomes `max(removed[T], removed[L])`. Entries of `L` and `T` merge to `addedAt = min` of the live ones, snapshot `S`. If the merged entry's `addedAt` is not newer than the merged tombstone, there is no entry. `L` disappears. |
-| diary | Every entry with `key = L` gets `key = T` and snapshot `S` (ids unchanged). |
-| lists | In every list, items of `L` and `T` merge last-writer-wins by `at` (tie: `value: false` wins), snapshot `S`; `L` disappears. |
-| recent | Same as watchlist with `viewedAt = max`. |
-
-The sync engine also applies the known resolutions to incoming remote data on every merge (6.5 step 4), so two devices that migrated the same v1 data converge even if only one of them has resolved a key so far; unknown legacy keys found in remote data join the phase B queue.
-
-Unresolved entries in the UI: title from the snapshot, no artwork, secondary line Copy: "Saved in an older version of Yify". Tapping one opens `/search?q=<title>` instead of a title page. They can be removed like any entry.
+Before the rebuild, an asynchronous phase B resolved legacy keys to TMDB ids after the first render (`startLegacyResolution()` and `retryLegacyResolution()`, `POST /api/v2/resolve` in batches of 12, `rekey` across the four sections, a backoff schedule, and the Watchlist banner "Your library moved to the new catalog…" for unmatched titles). Direct conversion leaves nothing to resolve, so stage S6 removed it ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). The sync engine has no resolution step either (6.5), and every converted entry opens its title page like any other.
 
 #### Cleanup
 
 - During phase A (step 3): only the v1 keys marked "deleted" in 5.3 (removed features and caches).
-- At `v1CleanupAt` (30 days after phase A, checked at startup): delete all remaining v1 keys (`privacy:*`, `settings:*`, `watchlist:*`, `library:*`, `history:*`, `journal:*`, `search:*`, `sync:*`). Until then they are an untouched backup that a fixed build could re-read by resetting `localV1` to `pending`.
+- At `v1CleanupAt` (30 days after phase A, checked at startup): delete all remaining v1 keys (`privacy:*`, `settings:*`, `watchlist:*`, `library:*`, `history:*`, `journal:*`, `search:*`, `sync:*`). The alert bookkeeping keys stay, because v2's alerts use them. Until then they are an untouched backup that a fixed build could re-read by resetting `localV1` to `pending`.
 - `purchases:*` keys are deleted by the monetization adapter after its first successful CustomerInfo.
 
-Native background work left by v1: the WorkManager job `yify-new-movies-check` and scheduled local notifications belong to modules that v2 removes (decision 8). P9 must verify on an upgraded device (Q5 step 6) (1.8.33 → 2.0.0) that the orphaned job neither crashes nor shows a notification; if it does, the first v2 binary must keep `expo-background-task` for one release to call `BackgroundTask.unregisterTaskAsync('yify-new-movies-check')` and `Notifications.cancelAllScheduledNotificationsAsync()`.
-
-**Rebuild (2026-12-22).** Superseded: new-movie alerts return in stage N with the packages that kit K2 adds, so stage N handles v1's job and scheduled notifications on upgrade ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 2 and R10).
+Native background work left by v1: new-movie alerts return in stage N with the packages kit K2 added, and v2 registers the same task name, `yify-new-movies-check` (`src/features/alerts/task.ts`), and owns notification identifiers matching `^yify-(daily-pick|new-movies):`, so v1's job and scheduled notifications continue as v2's on upgrade ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 2 and R10). Before the rebuild the plan was to remove the modules and verify that the orphaned job stayed silent.
 
 #### Tests (fixtures are synthetic; no real user data)
 
-`src/core/domain/legacy/convert.test.ts`, `rekey.test.ts`, and `src/features/library/legacy/migrateLocal.test.cjs` (`.cjs` because `migrateLocal.ts` reaches `expo-sqlite` through `kv.ts`; it runs through `loadTs.cjs` with an in-memory KV mock):
+`src/core/domain/legacy/convert.test.ts` and `src/features/library/legacy/migrateLocal.test.cjs` (`.cjs` because `migrateLocal.ts` reaches `expo-sqlite` through `kv.ts`; it runs through `loadTs.cjs` with an in-memory KV mock):
 
 1. Every v1 key in 5.3 is read; every "deleted" key is gone after phase A.
 2. Running phase A twice yields byte-identical v2 values; killing it after each step and re-running yields the same final state.
-3. A watchlist item with `imdbCode` and a journal entry for the same v1 id end up under one `imdb:` key.
-4. v1 image URLs never appear in any v2 value.
+3. A watchlist item and a journal entry for the same v1 id share one `movie:<id>` key.
+4. Safe v1 poster URLs carry over; unsafe image hosts and release data never reach v2.
 5. A library watched mark plus a journal entry for the same movie produce exactly the journal-derived diary entries.
-6. Rekey merges a legacy and a resolved entry, respects tombstones, and is idempotent.
-7. A `failed` resolution retries on the backoff schedule (7 days apart after the fourth attempt) and never becomes final; only a definitive `null` is final; final-unresolved entries remain visible; `retryLegacyResolution()` makes every unresolved key due at once.
+6. Converted v1 libraries carry only catalog keys and send nothing anywhere.
+7. Removed with phase B: the `rekey` and resolution-backoff tests.
 8. Corrupt JSON in any one v1 key does not stop the others from migrating.
 9. A `kv` write that returns `false` at any step leaves `localV1` unset, and the next run completes with the same final state as an uninterrupted run.
 10. A device with `journal:account:A`, `journal:account:B`, `sync:libraryAccount:B` and owner A: A's data lands in the sections, B's in `v2.stash.B`, and no account-scoped key is deleted before the 30-day cleanup.
 11. A pending `sync:libraryTransition {uid, state}` makes `uid` the owner and `state` its library.
-12. The same v1 watched mark migrated on two devices gets the id `w1_<v1 id>` on both; after `rekey`, a journal entry for the same title drops the mark through the diary `normalize` (A2.6).
+12. The same v1 watched mark migrated on two devices gets the id `w1_<v1 id>` and the key `movie:<v1 id>` on both; a journal entry for the same title drops the mark through the diary `normalize` (A2.6).
+13. After the catalog epoch clears the old v2 state, phase A runs again once from the v1 backup.
 
 ---
 
@@ -2282,6 +2272,8 @@ export interface AuthAdapter {
   getSession(): AuthSession;
   subscribe(listener: () => void): () => void;
   signIn(): Promise<boolean>;
+  signInOpensBrowser(): boolean;
+  cancelSignIn(): void;
   signOut(): Promise<void>;
   reauthenticate(): Promise<boolean>;
   deleteUser(): Promise<DeleteUserResult>;
@@ -2301,6 +2293,8 @@ export const auth: AuthAdapter;
 4. **Initialization** with `initializeAuth(app, {persistence: browserLocalPersistence, popupRedirectResolver: browserPopupRedirectResolver})` instead of `getAuth` plus `setPersistence` (verified `node_modules/@firebase/auth/dist/auth-public.d.ts:758,769,1627`). `browserLocalPersistence` keeps existing v1 web sessions, which v1 stored the same way (`FirebaseAuthRepositoryImpl.web.ts:89`).
 5. **Redirect only when needed.** Popup first; on `auth/popup-blocked`, `auth/operation-not-supported-in-this-environment` or `auth/cancelled-popup-request` set `sessionStorage['v2.auth.redirect'] = '1'` and call `signInWithRedirect`. `getRedirectResult` runs at load only when that flag is set, and the flag is then removed (v1 called it on every load, `FirebaseAuthRepositoryImpl.web.ts:95`).
 6. `reauthenticate()` uses `reauthenticateWithPopup`, falling back to `reauthenticateWithRedirect` with the same flag (verified `auth-public.d.ts:2835,2872`).
+
+**Desktop** (decision 8, stage D3; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). The desktop app runs the web adapter, but sign-in and the reauthentication before account deletion use Google's installed-app flow in the Electron main process (`desktop/google-sign-in.js`): a one-shot listener on `127.0.0.1` with a random port, Google's consent page in the system browser with PKCE S256 and a fresh state, and the code exchanged in the main process. Only the Google ID token crosses the preload bridge, and the renderer signs in with `signInWithCredential` (or `reauthenticateWithCredential`). `signInOpensBrowser()` is true on desktop when the flow is configured; the UI then shows a snackbar with Cancel, which calls `cancelSignIn()`. Cancel, refusal, timeout, a browser that cannot open and a failed exchange each leave the app signed out with one message. `yarn export:desktop` writes the git-ignored `desktop/google-sign-in.json` from `YIFY_DESKTOP_GOOGLE_CLIENT_ID` and `YIFY_DESKTOP_GOOGLE_CLIENT_SECRET` (an OAuth client of type "Desktop app", an owner action); without it sign-in stays hidden on desktop, including the Plus sign-in hint and button. Logs never carry a code, a token, the verifier or the secret.
 
 `src/features/account/auth/session.ts` replaces `data/services/AccountLink.ts`: it starts the adapter and mirrors the session into `sessionStore`. It never imports sync or monetization: both subscribe with `subscribeUid` (below), so there is no import cycle (Part 0, I-27). The analytics `login` event fires only after an interactive sign-in, not on cold starts with a restored session (DB-14).
 
@@ -2409,7 +2403,7 @@ Merges never evict to meet a cap; a merged section above its byte budget gets th
 
 Clamping (bounds the damage of a device clock set ahead, BE-7): before merging a remote section, every stamp in it above the document's `updateTime` (server time) is lowered to that `updateTime`. After a successful push, local stamps above the commit's `commitTime` are lowered to it.
 
-Every module exports `empty()`, `decode(payload): S | null` (tolerant, drops invalid records like the v1 normalizers), `encode(state): string` (canonical), `merge(local, remote)`, `clamp(state, ceilingMs)` and `normalize(state, resolutions)` (applies `rekey` for every known legacy resolution, 5.4).
+Every module exports `empty()`, `decode(payload): S | null` (tolerant, drops invalid records like the v1 normalizers), `encode(state): string` (canonical), `merge(local, remote)`, `clamp(state, ceilingMs)` and `normalize(state)` (each section's own invariants, such as the diary's watched-mark rule in 2.6). Before the rebuild `normalize` also took the known legacy resolutions and applied `rekey`; stage S6 removed both ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 ### A6.5 Sync engine (`src/features/sync/engine.ts`)
 
@@ -2512,14 +2506,14 @@ Section names in copy: watchlist "watchlist", diary "diary", lists "lists", rece
 
 1. `GET {base}/users/{uid}` and `GET {base}/journals/{uid}` with the 2,162,688-character cap (6.5); 404 means no data. A failure of any step records `importPending` (6.5 step 3) and is retried on a later run.
 2. If `journals/{uid}.deleting` is true, the account is being deleted: status `deleted`, stop.
-3. Convert with the phase A conversions (5.4): `watchlist` (v1 `{version:2, items: Movie[], marks}`), `history`, `library`, `preferences` (stamped with `preferencesUpdatedAt`), journal `payload`. Legacy keys come from a `LegacyIndex` built from these documents plus local data; known resolutions apply immediately.
+3. Convert with the phase A conversions (5.4): `watchlist` (v1 `{version:2, items: Movie[], marks}`), `history`, `library`, `preferences` (stamped with `preferencesUpdatedAt`), journal `payload`. Snapshots come from a `LegacyIndex` built from these documents plus local data, and keys convert directly (`movie:<id>`, `tv:<number>`).
 4. Merge into the local sections (union by each section's policy), bumping `rev` where anything changed.
 5. Commit `meta` with `{"v1Import":{"at":now,"usersUpdateTime":…,"journalUpdateTime":…}}` and `currentDocument: {exists: false}`. If it already exists (another device imported first), read it and continue; the merge is idempotent.
-6. New legacy keys join the phase B queue.
+6. Nothing further: before the rebuild, new legacy keys joined the phase B queue here.
 
-**Re-import while v1 devices are active.** At most once an hour per uid (`v1CheckedAt`), the run compares the `updateTime` of `users/{uid}` and `journals/{uid}` (masked `GET`s, 6.5) with `meta.v1Import.usersUpdateTime` and `journalUpdateTime`. When either is newer, steps 1 to 4 run again and `meta.v1Import` is updated. The stamped merges make the repeat safe, and v2 still never writes v1 documents. Web goes to v2 at release step (c) while Android rolls out over weeks, so without this a signed-in user's v1 edits would stop reaching v2 devices (execution review, item 22). The check stops after the legacy sunset (O-21).
+**Re-import while v1 devices are active.** At most once an hour per uid (`v1CheckedAt`), the run compares the `updateTime` of `users/{uid}` and `journals/{uid}` (masked `GET`s, 6.5) with `meta.v1Import.usersUpdateTime` and `journalUpdateTime`. When either is newer, steps 1 to 4 run again and `meta.v1Import` is updated. The stamped merges make the repeat safe, and v2 still never writes v1 documents. Installed 1.8 apps keep writing v1 documents while the website and v2 builds read them, so without this a signed-in user's v1 edits would stop reaching v2 devices (execution review, item 22). The check never stops, because the v1 routes have no sunset.
 
-**Rebuild (2026-12-22).** Steps 3 and 6 convert directly to `movie:` and `tv:` keys (5.4), so no key joins a resolution queue. With no sunset, the re-import check never stops for one; "The check stops after the legacy sunset (O-21)" is superseded ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), stages S4 and S6).
+**Rebuild (2026-12-22).** Steps 3 and 6 convert directly to `movie:` and `tv:` keys (5.4), so no key joins a resolution queue, and with no sunset the re-import check never stops ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), stages S4 and S6).
 
 Settings › Account offers the action "Import data from Yify 1.x" with the description "Copies your watchlist, lists, diary and history from the older Yify app on this account. Items already here are kept." It re-runs steps 1-4 and updates `meta.v1Import.at`. v2 never writes `users/{uid}` or `journals/{uid}` except for the deletion steps in 6.7.
 
@@ -2649,16 +2643,16 @@ export function mediaTarget(item: MediaCardItem):
 
 **Rebuild (2026-12-22).** From stage S4, movie ids in these paths are YTS ids and TV ids are IMDb numbers, and the person path and `personHref` go with the person pages ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
-`titleHref('movie:603', 'the-matrix')` is `/title/movie/603-the-matrix`; an empty slug gives `/title/movie/603`. v2 never emits `/movie/…` or `/show/…`. `shareUrl` prefixes `SITE_ORIGIN` (`https://yify.expo.app`, `core/config/app.ts`). The id is authoritative: on native and during in-app navigation on web, a stale or wrong slug still renders the title; on web a document request answers 301 to the canonical slug with a relative `Location` (section C, C3.2). UI code opens titles only through `useOpenMedia(surface)` (`features/title/public/useOpenMedia.ts`, Part W F0.5), which prefetches `titleQueryOptions(key, region)` and calls `openTitle` (C2.6).
+`titleHref('movie:603', 'the-matrix')` is `/title/movie/603-the-matrix`; an empty slug gives `/title/movie/603`. v2 never emits `/movie/…` or `/show/…`. `shareUrl` prefixes `SITE_ORIGIN` (`https://yify.expo.app`, `core/config/app.ts`). The id is authoritative: on native and during in-app navigation on web, a stale or wrong slug still renders the title; on web a document request answers 301 to the canonical slug with a relative `Location` (section C, C3.2). UI code opens titles only through `useOpenMedia(surface)` (`features/title/public/useOpenMedia.ts`, Part W F0.5), which prefetches `movieQueryOptions(key)` or `showQueryOptions(key)` and calls `openTitle` (C2.6).
 
 ### A7.3 Legacy URLs (every v1 URL)
 
 | v1 URL | v2 | Implemented by |
 |---|---|---|
 | `/movies?query&genre&quality&minimum_rating&sort_by&order_by&focus` | 301 to `/search` with mapped params | `app/movies.tsx` (`<Redirect>`) and `+middleware.ts` |
-| `/shows` | 301 to `/search?type=tv` | `app/shows.tsx` and middleware |
-| `/movie/{v1Id}` | resolve with `/legacy/movie`, 301 to `/title/movie/{id}-{slug}` (or `/title/tv/…`); unknown ids, non-numeric paths and every id after the legacy sunset show the old-link screen | `app/movie/[id].tsx` and middleware |
-| `/show/{imdbDigits}` | `find tt{digits zero-padded to 7}`, 301 to `/title/tv/{id}-{slug}`; unknown shows the old-link screen | `app/show/[imdbId].tsx` and middleware |
+| `/shows` | v1's Shows list from EZTV (`noindex`); before the rebuild a 301 to `/search?type=tv` | `app/(tabs)/(home,search,library,you)/shows.tsx` |
+| `/movie/{v1Id}` | the v1 id is the YTS id: 301 to `/title/movie/{id}-{slug}`, or to `/title/movie/{id}` when the slug lookup fails within 5 s, whose page answers 404 for an id the catalog no longer lists; a non-numeric path shows the old-link screen (stage S6 removed the `/legacy/movie` lookup and the sunset) | `app/movie/[id].tsx` and middleware |
+| `/show/{imdbDigits}` | 301 to `/title/tv/{number}`, the IMDb digits read as a number, whose page answers 404 for a show the catalog does not list; a path without digits shows the old-link screen (before the rebuild, a TMDB `find` lookup) | `app/show/[imdbId].tsx` and middleware |
 | `/anime` | the Anime screen for entitled accounts; everyone else is sent to `/` (stage S8) | `app/(tabs)/(home,search,library,you)/anime.tsx` |
 | `/watchlist` | 301 to `/library` | config redirect |
 | `/history` | 301 to `/library/recent` | config redirect |
@@ -2667,7 +2661,7 @@ export function mediaTarget(item: MediaCardItem):
 | `/upgrade` (`?source=website`) | 301 to `/plus` (query kept) | config redirect |
 | `/browse` | 301 to `/search` | config redirect |
 | `/privacy`, `/terms`, `/delete-account`, `/support` | 301 to `https://yify.expo.app/{page}.html` (unchanged) | config redirect |
-| `/guide` | the "How Yify works" page from v1 `public/guide.html` (stage G; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 2) | static page |
+| `/guide` | 301 to `https://yify.expo.app/guide.html`, the "How Yify works" page ported from v1 `public/guide.html` (stage G; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 2) | config redirect and static page |
 | `kunal26das.github.io/yify/*` | not served: the Pages site is unpublished (C3.1, O-16) | — |
 
 **Rebuild (2026-12-22).** `/movie/{v1Id}` resolves through the catalog's cached details, because v1 ids are YTS ids, and `/show/{imdbDigits}` converts directly to `/title/tv/{number}` (stage S4). `/movies` parameters map one to one onto v1's search filters, so the genre-id mapping table below is superseded (stage S4). `/shows` becomes the Shows screen again (stage S7), and `/anime` the Anime screen for entitled accounts (stage S8) ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
@@ -2719,7 +2713,6 @@ Client legacy screens (`features/legacy/screens/LegacyMovieRedirect.tsx`, `Legac
     "autoVerify": true,
     "data": [
       {"scheme": "https", "host": "yify.expo.app", "pathPrefix": "/title"},
-      {"scheme": "https", "host": "yify.expo.app", "pathPrefix": "/person"},
       {"scheme": "https", "host": "yify.expo.app", "pathPrefix": "/search"},
       {"scheme": "https", "host": "yify.expo.app", "pathPrefix": "/plus"},
       {"scheme": "https", "host": "yify.expo.app", "pathPrefix": "/movie"},
@@ -2730,18 +2723,24 @@ Client legacy screens (`features/legacy/screens/LegacyMovieRedirect.tsx`, `Legac
 ]
 ```
 
-- `/movie` and `/show` stay for links shared by v1; `/movie` also matches `/movies` (prefix match). The app redirects all three (7.3).
+- `/movie` and `/show` stay for links shared by v1; `/movie` also matches `/movies` and `/show` matches `/shows` (prefix match), as in v1's `app.json`. The app redirects the v1 movie and show links (7.3).
 - Devices still on v1 claim only `/movie` and `/show`, so v2 `/title/…` links open in the browser there instead of breaking inside the old app.
 - `/plus` and `/search` links shared from the web open in the installed app.
-- C4.1's `app.json` lists all six prefixes (Part 0, I-10).
+- C4.1's `app.json` lists these five prefixes (Part 0, I-10).
 - The custom scheme `yify` is unchanged. `ios.associatedDomains` is left as is (decision 5).
-- `public/.well-known/assetlinks.json` lists two SHA-256 fingerprints today. P9 confirms which is which. The Play App Signing certificate is proved by the Play-installed 1.8.33, which claims the same host: `adb shell pm get-app-links io.github.kunal26das.yify` must report `yify.expo.app: verified`. The upload-key fingerprint is checked with `keytool -list -v` on the upload keystore. With both listed, the bundletool APKs of release step (d), which are signed with the upload key, verify too.
+- `public/.well-known/assetlinks.json` is unchanged from v1 and lists v1's two SHA-256 fingerprints; a test pins it to the application id and those fingerprints. The Android tester build is signed with the debug key, which is neither of them, so its App Links never verify, even online: Android treats them as unverified links, which a user can turn on in the app's settings (handoff, K3).
 
-**Rebuild (2026-12-22).** Stage S4 removes the person pages, and the `/person` prefix leaves this list in stage S10 (Part 0, I-10; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
+**Rebuild (2026-12-22).** Stage S4 removed the person pages, and stage K3, which took over S10, removed the `/person` prefix from this list (Part 0, I-10; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 ---
 
 ## A8. Port and delete map
+
+**Rebuild (2026-12-22).** F0 completed this map; it stays as the record of what F0 did. The rebuild then reversed several of its deletions ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decisions 0 and 2):
+- The v1 API routes `api/subscriber-catalog`, `api/native-subscriber-catalog` and `api/availability-alerts/status` came back with v1's exact contract (stage S1), the Nyaa feed and the subscriber verifier with them (`src/server/sources/nyaa/`, `src/server/catalog/subscribers/`), and `anime.tsx` became the Anime screen for entitled accounts (stage S8).
+- v1's YTS and EZTV adapters were ported into `src/server/sources/` and `src/server/catalog/` instead of the stripped `src/server/legacy/` client, which stage S6 deleted.
+- The new-movie notification policies and v1's notifier came back as `src/features/alerts/` (stage N), the desktop app as `desktop/` (stage D) and the guide as `public/guide.html` (stage G).
+- Release lists (formerly torrent DTOs) came back as v1 shows them, without links (stages S4 and S7).
 
 Legend: **port** = move the logic (and its colocated test) with the named changes; **rewrite** = new implementation per the owning section, the old file is reference only; **delete** = removed with no replacement. "UI" rows are owned by Part B; the target path is fixed here so imports line up.
 
@@ -2970,9 +2969,9 @@ Conventions used in this part:
 | `usePlus`, `usePaywall(placement)`, `openPaywall`, `canCreateCustomList`, `effectiveAccent`, paywall copy | C §1.9–1.11 | Plus page, Plus sheet, Lists, Accent |
 | `useOpenMedia(surface)` wrapping `openTitle(navigate, input)` (ads placement) | A4.4, C §2.6 | Every title link (§4.0.1, §5.4) |
 | Web trailer player on the YouTube IFrame API | C §3.7 | `TrailerFrame` (§5) |
-| GA4 event catalog (24 events) and `track()` | C §5.5 | Per-screen analytics (§4) |
+| GA4 event catalog (27 events) and `track()` | C §5.5 | Per-screen analytics (§4) |
 | Route map and route files | A7.1, A7.2 | §1.2 |
-| Store-update snackbars, `app.json` splash and icon values | C §4.1, C §4.5 | Copy in `SnackbarHost`; values in §2.12 |
+| `app.json` splash and icon values (the store-update snackbars went with kit K2, C §4.5) | C §4.1 | Values in §2.12 |
 
 ## B1. Information architecture and adaptive navigation
 
@@ -4038,11 +4037,11 @@ interface SearchFieldProps {
 - The placeholder is `onSurfaceVariant` (≥ 5.19:1). Today it is `textFaint` on sunken at 4.17:1.
 - `TextInput` props:
   - `role="searchbox"`;
-  - `aria-label="Search movies, TV shows and people"`;
+  - `aria-label` equal to the placeholder, by default "Search movies" (`SEARCH_LABEL`);
   - `inputMode="search"`, `enterKeyHint="search"`, `returnKeyType="search"`;
   - `autoCapitalize="none"`, `autoCorrect={false}`.
 - The wrapper has `role="search"` (a landmark).
-- Default placeholder: "Search movies, TV shows and people".
+- Default placeholder: "Search movies" (search covers movies only since stage S4; before the rebuild "Search movies, TV shows and people"). A field with its own placeholder, such as "Search your library", is named by it.
 - Replaces four search UIs (DES-9): the `TopBar` pill, `SearchOverlay`, the Watchlist field and the Anime field.
 
 ### B3.6 `TextField`
@@ -4261,11 +4260,7 @@ interface MediaCardProps {
 }
 ```
 
-`kind: 'title'` comes from catalog responses (section A `TitleSummary`). `kind: 'entry'` comes from the library stores (`EntryKey` + `TitleSnapshot`). An entry whose key is a `LegacyKey` (v1 item not yet matched, section A §5.4) renders:
-
-- its stored title, with no artwork (the fallback block);
-- the meta line "Saved in an older version of {APP_NAME}";
-- a press that `useOpenMedia` routes to `searchHref({q: snapshot.title})` instead of a title page (A5.4).
+`kind: 'title'` comes from catalog responses (section A `TitleSummary`). `kind: 'entry'` comes from the library stores (`EntryKey` + `TitleSnapshot`). Every entry, migrated v1 items included, has a catalog key and opens its title page; an entry without a poster renders the fallback block. Before the rebuild, an entry keyed by a `LegacyKey` rendered its stored title with the meta line "Saved in an older version of {APP_NAME}" and opened Search instead; stage S6 removed that path ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 Variants:
 
@@ -4707,14 +4702,14 @@ interface ImageViewerProps {
 Every title link goes through `useOpenMedia(surface)` (A4.4; Part W, F0.5), which calls C's `openTitle(navigate, input)` (C2.6; C owns the ads logic) with `{source: 'tap', surface, contentType, contentId, title, posterPath}` and `navigate = () => router.push(titleHref(...))`.
 
 - Before calling it, the card primes the query cache. Section A's `summaryCache` (A §4.5) already holds the `TitleSummary`, so the Title page paints the backdrop, poster, title, year and rating at once. Today a bare spinner shows for 0.8–3 s (UXL-17).
-- `useOpenMedia` performs C's caller duty with `prefetchQuery(titleQueryOptions(...))` on press.
+- `useOpenMedia` performs C's caller duty with `prefetchQuery(movieQueryOptions(key))` or `prefetchQuery(showQueryOptions(key))` on press.
 - Person, season and list links navigate directly. They never show ads (C §2.3).
 
 #### B4.0.2 Analytics
 
-Section C §5.5 owns the GA4 catalog (24 events) and `track()`. This section only says which event each screen fires, using C's names and params:
+Section C §5.5 owns the GA4 catalog (27 events) and `track()`. This section only says which event each screen fires, using C's names and params:
 
-- `select_content` (title and person opens);
+- `select_content` (title opens);
 - `search`;
 - `trailer_start`;
 - `watchlist_add` / `watchlist_remove`;
@@ -4724,7 +4719,7 @@ Section C §5.5 owns the GA4 catalog (24 events) and `track()`. This section onl
 - `share`;
 - `login` / `sign_up`;
 - `paywall_view`, `purchase_*`, `restore_result`;
-- `play_store_open`;
+- `web_checkout_open` (the apps' "Get Plus on the website"; it replaced `play_store_open` in stage M);
 - `insights_view`;
 - `setting_change` (region, theme, accent, services, analytics consent, trailer captions, and from stage P the Notifications switch and alert preferences);
 - `alert_open`, `release_tap`, `release_notice_dismiss`, `shows_impression` and `shows_unavailable` (stage P, C §5.5);
@@ -4776,41 +4771,32 @@ Each shelf's "See all" opens Search with that shelf's query (its genre, quality,
 
 Upcoming stays out of v2.0 (Part 0, I-14). `src/features/home/homeSections.ts` is a typed const of the table above, ported from v1's `presentation/movies/constants/homeShelves.ts`. There is no footer on Android; web gets `SiteFooter` (§4.17).
 
-**Rebuild (2026-12-22).** The featured-card layouts below apply to each slide of the rotating hero (stage H). The hero rotates as v1's did and stops under reduced motion, so "There is no carousel, no auto-advance and no autoplay" is superseded for the rotation. Trailers stay tap-to-play (§5), and stage H keeps WCAG 2.2.2 for the moving hero ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
+**Rotating hero** (`src/features/home/components/HeroBillboard.tsx`, `HeroSlide.tsx`, `HeroControls.tsx` and `heroRotation.ts`; stage H, decision 6, [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). Before the rebuild, Home opened with one featured card and had no carousel, no auto-advance and no autoplay (DES-4); v2 restores v1's rotating hero and keeps WCAG 2.2.2 with a visible pause control.
 
-**Featured card, compact.**
-
-- `Artwork kind="backdrop"` (`w780`), full content width, 16:9, radius `medium`.
-- Then the eyebrow `labelMedium` `onSurfaceVariant` "Featured today", the title `headlineSmall` (max 2 lines), and the meta line `bodySmall` (`2024 · 2h 46m · PG-13 · ★ 8.2`; TV `2019– · TV`).
-- Then the actions:
-  - `Button filled icon=play_arrow` "Play trailer", only when `hero[0].trailer` is set;
-  - `Button tonal` toggle "Watchlist" / "On watchlist" (`bookmark_add` / filled `bookmark`).
-- The image and title form one link to the title. The buttons are siblings, not nested inside it.
-- No overview on compact.
-
-**Featured card, medium and expanded.** A row wrap:
-
-- a text column (`flexBasis` 360) on `surface`: `displaySmall` title and a 3-line `bodyLarge` overview;
-- the image (`flexBasis` 480, `flexGrow` 1) with a `Scrim direction="toRight"` fading its left edge.
-
-Text never sits on the image (§2.2 rule 2). There is no carousel, no auto-advance and no autoplay (fixes DES-4 and WCAG 2.2.2).
+- A region labelled "Featured titles" holds a horizontal pager of up to 10 slides from `hero[]`; each slide is a group labelled "{n} of {count}", and only the selected slide is exposed to assistive technology and keyboard focus.
+- **Rotation.** Every 6.5 s (`ROTATE_MS`), looping from the last slide back to the first. `heroRotates()` advances only while there is more than one slide, the hero is on screen, the screen has focus, the app is in the foreground, no trailer player is open, reduced motion is off, the visitor has not paused it, and no drag, pointer hover or keyboard focus is holding it. Under reduced motion it never advances.
+- **Controls.** A Pause or Play button ("Pause featured titles" or "Play featured titles"), previous and next buttons ("Previous featured movie", "Next featured movie") and one thumbnail per slide ("Featured: {title}").
+- **Compact slide.** `Artwork kind="backdrop"` (`w780`, the first screenshot when the details have one), full content width, 16:9; the title `headlineSmall` (max 2 lines), the meta row (the rating, then `featuredMetaParts`: year, runtime and certificate), the first two genres in `labelLarge` `primary` and a 3-line `bodyMedium` overview, together one link to the title; then the actions. Stage P shows the genres and the overview at every width, as v1's HeroBillboard did (R55).
+- **Medium and expanded slide.** A row: a text column with the `displaySmall` title (max 3 lines), the meta row, the genres in `labelLarge` `primary` and a 3-line `bodyLarge` overview, then the actions; beside it the image (44 % of the width, at most 520 px), a duplicate link hidden from assistive technology.
+- **Actions.** "Watch trailer" (filled, `play_arrow`; v1's label, restored in stage P, R55) only when the title has a trailer, opening it through the agreement panel (B5.2); "More info" (tonal) to the title page; and an outlined bookmark icon button, "Add {title} to Watchlist" or "Remove {title} from Watchlist". The buttons are siblings of the links, never nested inside them.
+- Text never sits on the image (§2.2 rule 2). Trailers start only on a tap; there is no ambient or hidden player.
 
 **Layout targets.**
 
 - Android 360×800 dp at font scale 1.0: the top of the first rail's posters is at or above 600 dp from the top of the screen. Today the first poster is at 843 px (UXL §2.2).
-- Web 1,280 px: the featured block and the first rail fit within the first 800 px.
+- Web 1,280 px: the hero and the first rail fit within the first 800 px.
 
 **States.**
 
 - Per section: skeleton rails, an inline `ErrorState` per rail with "Try again", and empty rails hidden.
-- A missing hero collapses the featured section.
+- A missing or empty `hero[]` collapses the hero; `HeroSkeleton` shows while Home loads.
 - Total failure with no snapshot: page `ErrorState` "Couldn't load Home" / "Check your connection and try again." / "Try again".
 
 **Analytics:**
 
 - `screen_view {screen_name: 'home'}`;
 - `select_content` (surface `home`) through `openTitle`;
-- `trailer_start` (from the featured card);
+- `trailer_start` (from a hero slide);
 - `watchlist_add` / `watchlist_remove`.
 
 ### B4.2 "See all"
@@ -4882,7 +4868,7 @@ Copy:
 
 | Key | String |
 | --- | --- |
-| placeholder | "Search movies, TV shows and people" |
+| placeholder | "Search movies" (before the rebuild "Search movies, TV shows and people") |
 | recent | "Recent searches"; "Clear all"; remove label "Remove {term} from recent searches" |
 | chips | "Type" ("All", "Movies", "TV shows", "People"); "Genre" ("Any genre"); "Year" ("Any year"); "Rating" ("5+" … "8+"); "On my services"; "Sort" (accessible name "Sort results, currently {option}") |
 | row meta | movie "{year} · Movie"; TV "{year} · TV"; person "{department} · {known for title}" |
@@ -5082,8 +5068,7 @@ The library is local-first and needs no sign-in (section A, A12). Signed-out use
 
 Migration (section A §5.4):
 
-- After the v1 → v2 migration with unmatched titles, the Watchlist shows a dismissible banner row (`surfaceContainerLow`, `info` icon): "Your library moved to the new catalog. {n} titles couldn't be matched; they're kept under their old names." It has a text button "Try again", which calls `retryLegacyResolution()` (A5.4 phase B, step 6), and a close button that sets `noticeShown`.
-- Unmatched entries render per §3.11: the meta line "Saved in an older version of {APP_NAME}", and a tap opens Search for the title.
+- Migrated v1 items convert directly to catalog keys, so there is no unmatched title, no migration banner and no "older version" meta line. Before the rebuild the Watchlist showed a dismissible banner, "Your library moved to the new catalog…", with "Try again" for phase B (I-29); stage S6 removed it ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 **Rebuild (2026-12-22).** Direct conversion leaves no unmatched entries, so stage S6 removes the banner, "Try again" and the unmatched-entry rendering (Part 0, I-29; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
@@ -5300,11 +5285,11 @@ Signed in:
 
 | State | Content |
 | --- | --- |
-| Non-member, Android | Title "{APP_NAME} Plus" with `Badge plus`. Bullets: "No {APP_NAME} ads", "Unlimited lists", "Your year in review", "Accent themes". Button "See Plus" → `/plus?source=you_card` |
-| Non-member, web | Title "{APP_NAME} Plus" with `Badge plus`. Bullets: "Unlimited lists", "Your year in review", "Accent themes" (no ads claim: the web has no ads). Button "See Plus" → `/plus?source=you_card` |
-| Member | `status.renews` "Plus is active. Renews on {date}." or `status.until` "Plus is active until {date}.", then "Manage subscription" |
-| Billing issue | `errorContainer` card with `status.billing` "There's a payment problem with your subscription. Update your payment method in Google Play to keep Plus." and "Manage subscription". The navigation "You" dot is shown. |
-| Web (`play_link`) | `web.cta.play` "Get {APP_NAME} Plus on Google Play" (Google Play badge; port `PlayStoreButton.tsx` and `assets/images/google-play-badge.png`). Signed out: `web.signIn` "Already a member? Sign in". Signed in: "Refresh status" |
+| Non-member, every platform | Title "{APP_NAME} Plus" with `Badge plus`. Bullets: "No {APP_NAME} ads", "Unlimited lists", "Your year in review", "Accent themes". Button "See Plus" → `/plus?source=you_card` (`src/features/you/components/PlusCard.tsx`) |
+| Member | `status.renews` "Plus is active. Renews on {date}.", `status.until` "Plus is active until {date}." or "Plus is active.", then "Manage subscription" when RevenueCat returns a management URL |
+| Billing issue | `errorContainer` card with `status.billing` "There's a payment problem with your subscription. Update your payment method to keep Plus." and "Manage subscription". The navigation "You" dot is shown. |
+
+Before stage M the web card left out the ads bullet and had a `play_link` row, "Get {APP_NAME} Plus on Google Play" with the Google Play badge; both went with web checkout everywhere ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 7).
 
 **`SettingsList`** (`ListItem`s with chevrons, grouped by `SectionHeader level=3`):
 
@@ -5321,7 +5306,7 @@ Removed from v1 Preferences (DES-14, UXL-14), taking about 40 rows down to 7 on 
 - Notifications (daily picks, quality, rating and genre filters, quiet hours);
 - the Search and Watchlist settings, including "Confirm removals";
 - Buy me a coffee (decision 6);
-- "Rate on Google Play".
+- "Rate on Google Play" (and Google Play publishing has since ended).
 
 **`/settings/appearance`** (`TopAppBar` "Appearance"):
 
@@ -5369,11 +5354,11 @@ The services picker sheet used by Search and Title is the same grid inside a `Sh
 - "Sign out" (`logout`). Signing out removes account-synced data from the device (section A, A11), so it always confirms:
   - `ConfirmDialog` "Sign out?" / "Your watchlist, diary, lists and settings stay saved to your {APP_NAME} account and come back when you sign in again. They will be removed from this device." / "Sign out" / "Cancel";
   - then the snackbar "Signed out";
-  - Plus stays on the device that paid (C §1.4).
+  - Plus belongs to the account, so it leaves the device with the account and comes back on sign-in (C §1.4; before stage M it stayed on the device that paid).
 - "Delete account" (destructive):
   - It opens a `Sheet presentation="dialog"` titled "Delete your account?" with two paragraphs:
     - "This permanently deletes your {APP_NAME} account and the watchlist, diary, lists, history and settings saved to it, on our servers and on this device."
-    - "If you have {APP_NAME} Plus, deleting your account does not cancel it. Cancel it in Google Play first."
+    - "If you have {APP_NAME} Plus, deleting your account does not cancel it. Cancel your subscription first." (stage M; it used to say "Cancel it in Google Play first.")
   - "Delete account" first asks Google to confirm the account (reauthentication, A6.7 step 2); cancelling it changes nothing.
   - Buttons: `Button destructive` "Delete account" and "Cancel".
   - While deleting (`deleteAccount()`), the button shows `loading` with "Deleting…".
@@ -5416,23 +5401,24 @@ Structure. Strings are C §1.9 keys with `{APP_NAME}` substituted.
 
 | Icon | Key |
 | --- | --- |
-| `workspace_premium` | `benefit.no_ads` (Android only; hidden on web, where there are no ads) |
+| `workspace_premium` | `benefit.no_ads` (every platform since stage M; its supporting text says the ads are in the Android app) |
 | `playlist_add_check` | `benefit.lists` |
 | `trending_up` | `benefit.insights` |
 | `palette` | `benefit.accents` |
 
    The `placement` decides which benefit leads: `list_limit` → lists, `insights` → insights, `accent_theme` → accents, `ad_free_row` → no ads.
 
-3. **Plans** (Android `store` mode, non-members).
+3. **Plans** (the website's `web_checkout` mode, signed-in non-members; before stage M, Android's `store` mode).
+   - Signed-out visitors see instead `checkoutSignInHint` and the `Button filled large` `checkoutSignIn` "Continue with Google".
+   - Without offers, `plansUnavailable` "Plans aren't available right now. Try again later." (with "Try again" after an error).
    - One `role="radio"` card per `PlusOffer`: `surfaceContainerLow` with a 1 dp `outline`, or a 2 dp `primary` border and a check icon when selected.
    - Labels: `offer.monthly` "Monthly · {price} / month"; `offer.annual` "Yearly · {price} / year ({perMonth} / month)" with `Badge primary` `savingsLabel`.
    - Monthly is listed first and preselected; yearly follows with the `Save {n}%` badge (C1.8 is authoritative; Part 0, I-63). Prices are never hard-coded (decision 6).
 4. **Primary CTA.**
    - `Button filled large fullWidth` `cta.subscribe` "Subscribe for {price} / {month|year}". It is `loading` while `busy === 'purchasing'` and disabled while a purchase is pending.
    - Below it, `bodySmall` `disclosure`.
-   - Signed-out Android users also see `android.signedOutNote`.
 5. **Secondary.**
-   - Text buttons: `restore` "Restore purchases" (with `restore.smallprint.signedIn` or `restore.smallprint.signedOut` under it) and, for members, `manage` "Manage subscription".
+   - The text button `restore` "Restore purchases", on the website when signed in.
    - Links: "Terms" and "Privacy policy" (`bodySmall`).
 6. **Messages.**
    - `message.*` strings render as an inline `bodyMedium` block above the CTA, with `role="alert"` for failures.
@@ -5440,11 +5426,13 @@ Structure. Strings are C §1.9 keys with `{APP_NAME}` substituted.
 7. **Member state.**
    - The hero subtitle becomes `statusLine`.
    - Benefits show check marks.
-   - The plan cards are replaced by `ListItem` "Your plan" with `statusLine` and "Manage subscription".
-8. **Web (`play_link`).**
-   - Instead of plans: `web.cta.play` "Get {APP_NAME} Plus on Google Play" (`Button filled large`; `track(play_store_open)` is C's).
-   - `web.signIn` when signed out.
-   - `web.refreshHint` and `refresh` "Refresh status" when signed in.
+   - The plan cards are replaced by `ListItem` "Your plan" with `statusLine`, "Manage subscription" when there is a management URL, and "Refresh status" in the apps.
+8. **Android and desktop apps (`web_link`).**
+   - Instead of plans: `checkoutLink` "Get Plus on the website" (`Button filled large`, `open_in_new`), which opens `/plus?source=<placement>` in the browser (a Custom Tab on Android, the system browser on desktop) and tracks `web_checkout_open`; without a checkout URL, `plansUnavailable`.
+   - Under it, `checkoutHint` when signed in or `checkoutSignedOut` when signed out.
+   - "Refresh status" when signed in, `webSignIn` "Already a member? Sign in" when signed out.
+
+Before stage M, item 8 was the website's `play_link` mode: "Get {APP_NAME} Plus on Google Play", tracked as `play_store_open`, with a hint for Android buyers ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 7).
 
 Replaces: `supporter-paywall.tsx` (437 lines), `supporter-benefits.tsx`, `supporter-discovery-card.tsx`, `UpgradeScreen.tsx`. The old `/upgrade` route was unreachable in-app (DES-13).
 
@@ -5519,17 +5507,19 @@ These are section A's `LegacyMovieRedirect` and `LegacyShowRedirect` (A §7.3). 
 
 ### B4.17 Site footer (web)
 
-`src/core/ui/components/SiteFooter.web.tsx`. The twin `SiteFooter.tsx` returns `null` on Android (the native `HomeFooter` is deleted, DES-22). It is rendered at the end of Home, Search start mode, You and About.
+`src/core/ui/components/SiteFooter.web.tsx`. The twin `SiteFooter.tsx` returns `null` on Android (the native `HomeFooter` is deleted, DES-22). It is rendered at the end of Home, on the website and in the desktop app.
 
 - `role="contentinfo"`.
-- Line 1, links (`bodySmall`): "About", "Privacy", "Terms", "Get the Android app".
-- Line 2: the TMDB logo (small), then "This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming data from JustWatch. {APP_NAME} does not host video."
+- Line 1, links (`bodySmall`, underlined, 40 px targets; `FOOTER_LINKS`): "About" (`/settings/about`), "How {APP_NAME} works" (the guide, `GUIDE_URL`), "Privacy" and "Terms".
+- Line 2 (`FOOTER_ATTRIBUTION`): "This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming data from JustWatch. {APP_NAME} does not host video." The TMDB logo sits on the About page (B4.14).
+
+The footer's former "Get the Android app" link went with Google Play publishing ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 ## B5. Trailer UX
 
 ### B5.1 Rules
 
-1. **Tap to play only.** There are two entry points: "Play trailer" on the Title page and on the Home featured card. Nothing autoplays: no hero autoplay, no "autoplay trailers" setting, no hover previews, no "Play trailers" playlist and no up-next queue.
+1. **Tap to play only.** There are two entry points: "Play trailer" on the Title page and "Watch trailer" on the Home hero. Nothing autoplays: no hero autoplay, no "autoplay trailers" setting, no hover previews, no "Play trailers" playlist and no up-next queue.
 2. **Visible and unobscured.**
    - Nothing is drawn over any part of the YouTube iframe or WebView. The Close button and the title sit outside the player's rectangle.
    - This follows YouTube RMF: "You must not display overlays, frames, or other visual elements in front of any part of a YouTube embedded player" and "an API Client must not initiate an automatic playback until the player is visible" (developers.google.com/youtube/terms/required-minimum-functionality, read 2026-11-26).
@@ -5749,9 +5739,11 @@ Fates:
 
 Section A's §1 tree is authoritative for paths outside `src/core/ui/` and the screens.
 
+**Rebuild (2026-12-22).** F0 and the P streams completed this inventory. The rebuild then brought back some of what it deleted, in v2's own files rather than by restoring the old ones: Anime for entitled accounts (stage S8), the Shows list and the movie page's available qualities (stage S7), v1's Home layout with the rotating hero (stage H), new-movie alerts (stage N) and the desktop app (stage D); the store link components went with Google Play publishing ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). Rows below that say otherwise are annotated where it matters.
+
 | Old path | Fate | v2 path / reason |
 | --- | --- | --- |
-| `analytics/events.ts` | Rewrite | Section C `src/core/platform/telemetry/events.ts` (24 events) |
+| `analytics/events.ts` | Rewrite | Section C `src/core/platform/telemetry/events.ts` (27 events) |
 | `anime/*` (3) | Delete | Decision 2 |
 | `components/WebAdvertisement(.web).tsx` | Delete | No web ads (decision 6, C §2.10) |
 | `components/blur-target.tsx`, `liquid-glass-view.tsx` | Delete | Glass and blur (decision 8, DES-21) |
@@ -5792,7 +5784,7 @@ Section A's §1 tree is authoritative for paths outside `src/core/ui/` and the s
 | `movies/PreferencesScreen.tsx` (1,410 lines) | Rewrite | You plus `/settings/*` (§4.11) |
 | `movies/components/ChipBar.tsx`, `MovieFilterModal.tsx`, `PickerSheet.tsx` | Delete | `Chip` plus filter sheets |
 | `movies/components/DescriptionCard.tsx`, `DurationBadge.tsx`, `NewBadge.tsx`, `TopTenContext.tsx`, `ScrollProgress.tsx`, `SearchOverlay.tsx`, `SearchResultRow.tsx`, `Skeleton.tsx`, `VideoCard.tsx`, `VideoRow.tsx`, `ShowStrip.tsx`, `HomeFooter.tsx`, `TopBar.tsx`, `TopBarSlot.tsx`, `TorrentNoticeSheet.tsx`, `WatchActions.tsx`, `WatchlistControls.tsx`, `WatchlistStreamingControls.tsx`, `WatchlistStreamingBadge.tsx`, `providerLinks.ts`, `moviePosterLayout.ts` | Delete | Duplicates, dead code, torrent UI or replaced chrome |
-| `movies/components/HeroBillboard.tsx` (791), `HeroSkeleton.tsx`, `HeroTrailerLayer.tsx`, `YoutubePlayer(.web).tsx` | Delete | Rotating hero and hero autoplay (decision 8). Replaced by `FeaturedTitle` in `src/features/home/components/` |
+| `movies/components/HeroBillboard.tsx` (791), `HeroSkeleton.tsx`, `HeroTrailerLayer.tsx`, `YoutubePlayer(.web).tsx` | Delete (rebuild: rotating hero restored) | Rotating hero and hero autoplay (decision 8), first replaced by `FeaturedTitle`. Stage H brought back v1's rotating hero as `HeroBillboard`, `HeroSlide`, `HeroControls` and `HeroSkeleton` in `src/features/home/components/`, with trailers that play only on tap and no ambient player (decision 6, B4.1) |
 | `movies/components/HoverCard(.web).tsx` (488) | Delete | Quick actions do this job. `poster_hover_card` came from 38 web users in 90 days (`research/data-browser.md` §2.4) |
 | `movies/components/MoviePosterItem.tsx`, `MovieLandscapeItem.tsx`, `Thumbnail.tsx` | Rewrite | `MediaCard`, `Artwork`; port the accessible-name format |
 | `movies/components/MovieRail.tsx` | Rewrite | `Rail` |
@@ -5801,7 +5793,7 @@ Section A's §1 tree is authoritative for paths outside `src/core/ui/` and the s
 | `movies/components/WatchRegionPicker.tsx`, `StreamingServicesPicker.tsx`, `MyStreamingServices.tsx` | Rewrite | `CountryPickerSheet`, `/settings/streaming`, the services picker sheet |
 | `movies/components/WatchlistSheet.tsx`, `WatchlistActionsSheet.tsx` | Rewrite | `AddToListSheet`, `ActionSheet` |
 | `movies/components/ScreenshotLightbox.tsx` | Rewrite | `ImageViewer` |
-| `movies/components/PlayStoreButton.tsx` plus `assets/images/google-play-badge.png` | Port | `src/core/ui/components/GetItOnGooglePlay(.web).tsx`; the web Plus page and footer use it |
+| `movies/components/PlayStoreButton.tsx` plus `assets/images/google-play-badge.png` | Delete (rebuild) | P6 ported it as `src/core/ui/components/GetItOnGooglePlay(.web).tsx` for the web Plus page and footer; stage M deleted it with the badge (decision 7) |
 | `movies/components/format.ts` | Port (partial) | `src/core/ui/format.ts`: one `formatRuntime`. Drop the YTS thumbnail helpers and `ytThumb` |
 | `movies/components/openStreamingLink(.web).ts` | Port | Section A `src/core/platform/openUrl(.web).ts`; Custom Tab `toolbarColor = surface` (`expo-web-browser` `WebBrowser.types.d.ts:9-67`) |
 | `movies/components/shareLink(.web).ts` | Port | Section A `src/core/platform/share(.web).ts` |
@@ -5820,9 +5812,9 @@ Section A's §1 tree is authoritative for paths outside `src/core/ui/` and the s
 
 Dependency changes: C6.6 is the complete list. It includes this part's removals (`@gorhom/bottom-sheet`, `expo-blur`, the direct `expo-glass-effect` entry, `@expo/ui`, `expo-symbols`, `expo-device-corner-radius`, `react-native-web-webview`), keeps `@expo/vector-icons`, the two font packages, `expo-haptics`, `expo-image`, `expo-web-browser`, `expo-localization`, `react-native-youtube-iframe` and `react-native-webview`, and adds the `subset-font` 2.9.0 devDependency.
 
-## B8. Store listing (one validated Play edit at release step f)
+## B8. Store listing (withdrawn)
 
-Withdrawn: Google Play publishing has ended ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
+Withdrawn: Google Play publishing has ended ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). Before the rebuild this section held the store listing text, the phone and tablet screenshots, the feature graphic and the one validated store edit of release step (f). Stage C deleted the listing graphics in `store-artifacts/v2/` (the feature graphic and the 512 px store icon); `store-listing/` was never created on `redesign/v2`. The web app manifest and the PWA icons in `public/` are unaffected.
 
 ## B9. Open conflicts and owner decisions
 
@@ -5841,11 +5833,13 @@ Conventions used in this part:
 
 ## C0. Contracts with other parts
 
-The contracts this part needed are fixed elsewhere: the synchronous KV (A5.1), the session stream `subscribeUid` and `isNewUser()` (A6.1, `features/account/public/session.ts`), `titleQueryOptions` for prefetch (A4.4), the server TMDB helpers with `TMDB_API_BASE_URL` and adult filtering (A3.3.1, A3.3.2), the gating API used by library and settings (C1.11), and the route map (A7.1, A7.2). This part provides `usePlus()`, `openPaywall()`, `canCreateCustomList()`, `effectiveAccent()`, `insightsAccess()` (C1.11), `openTitle()` (C2.6), `track()` and `reportOperation()` (C5), and the CI, release, deploy and docs system (C6). Exact signatures are in Part W, F0.5.
+The contracts this part needed are fixed elsewhere: the synchronous KV (A5.1), the session stream `subscribeUid` and `isNewUser()` (A6.1, `features/account/public/session.ts`), `movieQueryOptions` and `showQueryOptions` for prefetch (A4.4), the server's TMDB client with `TMDB_API_BASE_URL` (A3.3.1, A3.3.2), the gating API used by library and settings (C1.11), and the route map (A7.1, A7.2). This part provides `usePlus()`, `openPaywall()`, `canCreateCustomList()`, `effectiveAccent()`, `insightsAccess()` (C1.11), `openTitle()` (C2.6), `track()` and `reportOperation()` (C5), and the CI, release, deploy and docs system (C6). Exact signatures are in Part W, F0.5.
 
 ---
 
 ## C1. Yify Plus
+
+**Rebuild (2026-12-22): Plus through web checkout everywhere** (owner decision, second round; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 7; stage M). The website sells Plus through RevenueCat Web Billing, with Stripe processing payments, and checkout needs a signed-in account. In the Android app and the desktop app the Plus button opens the website's `/plus` in the browser, where people sign in with the same account; the app then reads the account's entitlement, so a web purchase unlocks Plus there. The app never calls Google Play billing: the Android adapter reads `GET https://api.revenuecat.com/v1/subscribers/<uid>` with the public `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` and has no purchase, restore or anonymous customer, and kit K4 removes `react-native-purchases`. The modes are `web_checkout` (the website) and `web_link` (the Android and desktop apps); `play_link`, `store`, `EXPO_PUBLIC_WEB_CHECKOUT`, the Google Play copy, the `billing_unavailable` message and the `play_store_open` event are gone. Prices, products and offerings are unchanged, with no console changes. Previews, local builds and test builds never take real payments: checkout runs only on the production host with the production Web Billing key, or anywhere with a Web Billing sandbox key (`rcb_sb_…`), and otherwise shows "Plans aren't available right now" (`src/features/monetization/platform/webBilling.ts`). The subsections below are rewritten where they describe the current design; their Google Play passages are kept only as history, marked as such.
 
 ### C1.1 What exists in RevenueCat today (live read 2026-11-26, `research/monetization.md` §3–4, `scratchpad/rc-offerings.json`)
 
@@ -5860,7 +5854,7 @@ The contracts this part needed are fixed elsewhere: the synchronous KV (A5.1), t
 | Inactive offering | `yearly_validation_20261017` | Leave inactive |
 | Products not in any offering | `remove_ads_lifetime` (Play one-time, 0 production sales), `remove_ads_web`, `remove_ads_lifetime_web`, `yify_plus_yearly_web` | Keep them attached to `remove_ads`, so any sandbox or test grant keeps working |
 
-The v2 client relies only on: entitlement `remove_ads`, the **current** offering, and its `monthly` and `annual` packages. Prices and products are never hard-coded. Price changes stay a Play Console task (decision 6: no price changes in code).
+The v2 client relies only on: entitlement `remove_ads`, the **current** offering, and its `monthly` and `annual` packages. Prices and products are never hard-coded. The website offers the packages of the current offering that carry a Web Billing product. Price, product and offering changes stay console tasks for the owner (decision 6: no price changes in code).
 
 ### C1.2 Benefits and limits (`src/features/monetization/plus/benefits.ts`, new)
 
@@ -5868,12 +5862,14 @@ The v2 client relies only on: entitlement `remove_ads`, the **current** offering
 export type PlusFeature = 'no_ads' | 'unlimited_lists' | 'insights' | 'accent_themes';
 ```
 
-| Benefit | Android | Web | Free tier |
+| Benefit | Android | Web and desktop | Free tier |
 |---|---|---|---|
-| No ads | interstitial suppressed | n/a (web has no ads) | paced interstitial (§2) |
-| Unlimited custom lists | yes | yes, when signed in | 3 custom lists. Watchlist and Watched are built-ins and do not count. |
-| Diary insights / year in review | yes | yes, when signed in | teaser: the total number of titles logged this year, plus locked cards |
-| Accent themes | yes | yes, when signed in | default accent only |
+| No ads | interstitial suppressed, when signed in | n/a (web and desktop have no ads) | paced interstitial (§2) |
+| Unlimited custom lists | yes, when signed in | yes, when signed in | 3 custom lists. Watchlist and Watched are built-ins and do not count. |
+| Diary insights / year in review | yes, when signed in | yes, when signed in | teaser: the total number of titles logged this year, plus locked cards |
+| Accent themes | yes, when signed in | yes, when signed in | default accent only |
+
+Plus belongs to the account since stage M, so every platform needs sign-in to use it (§1.4); before the rebuild an anonymous Android purchase unlocked the benefits without an account.
 
 `PLUS_ENTITLEMENT = 'remove_ads'`, `FREE_CUSTOM_LIST_LIMIT = 3` and `PaywallPlacement = 'you_card' | 'plus_route' | 'list_limit' | 'insights' | 'ad_free_row' | 'accent_theme'` (Part 0, I-15) are exported from `src/features/monetization/public/types.ts` (Part W, F0.5). The storage safeguards of 100 lists and 2,000 listed titles apply to every account (A2.6; Part 0, I-12).
 
@@ -5882,56 +5878,49 @@ There are no automatic pop-ups (decision 6). The paywall opens only from the You
 ### C1.3 Platform modes
 
 ```ts
-export type PlusMode = 'store' | 'play_link' | 'web_checkout';
-export function plusMode(platform: 'android' | 'web', webCheckout: boolean): PlusMode {
-  if (platform === 'android') return 'store';
-  return webCheckout ? 'web_checkout' : 'play_link';
+export type PlusMode = 'web_checkout' | 'web_link';
+
+export function plusMode(platform: 'android' | 'web', desktop: boolean): PlusMode {
+  return platform === 'web' && !desktop ? 'web_checkout' : 'web_link';
 }
-export const WEB_CHECKOUT = process.env.EXPO_PUBLIC_WEB_CHECKOUT === '1';
 ```
 
-- **Android, `store` mode.** Shows Play monthly and yearly offers from the current offering, with Restore and Manage. Sign-in is never required.
-- **Web, `play_link` mode (the default).**
-  - Shows the benefits and a primary CTA, "Get Yify Plus on Google Play", linking to `https://play.google.com/store/apps/details?id=io.github.kunal26das.yify&referrer=utm_source%3Dyify_web%26utm_medium%3Dplus`.
-  - Signed-out users also see "Already a member? Sign in".
-  - Signed-in users see their entitlement status, "Refresh status", and a manage link when they are Plus.
-  - **No purchase SDK code runs for signed-out web visitors.**
-- **Web, `web_checkout` mode.** Only when the build was exported with `EXPO_PUBLIC_WEB_CHECKOUT=1`, which must not happen without the owner's go-ahead (§7). Requires sign-in, then shows web offers and calls `purchases.purchase({rcPackage})`.
-  - `WEB_CHECKOUT` is inlined at export time. The checkout module is reached only through `if (WEB_CHECKOUT) await import('./webCheckout.web')`.
+- **Website, `web_checkout` mode.**
+  - Signed-out visitors see the benefits, "Continue with Google" and the hint "Sign in to subscribe. Plus belongs to your {APP_NAME} account, so it works wherever you sign in. Signing in does not start a subscription." **No purchase SDK code runs for signed-out visitors.**
+  - Signed-in visitors see the current offering's web packages and subscribe through `purchases.purchase({rcPackage})`, with "Restore purchases"; members see "Your plan" with their status and "Manage subscription" instead of the plans.
+  - `webBilling()` picks the key: the production Web Billing key only on `yify.expo.app`, a sandbox key (`rcb_sb_…`) anywhere else, and no checkout when neither applies.
+- **Android and desktop apps, `web_link` mode.**
+  - The primary button, "Get Plus on the website", opens `${API_ORIGIN}/plus?source=<placement>` in the browser (`checkoutUrl`, `src/features/monetization/plus/checkout.ts`) with the hint "Subscribe on the website with the Google account you use in {APP_NAME}. Plus unlocks here when you come back." and logs `web_checkout_open`.
+  - Signed-out users see "Plus belongs to your account. Sign in here with the Google account you subscribe with to use it in {APP_NAME}." and "Already a member? Sign in"; signed-in users see "Refresh status", and members see "Your plan" with "Manage subscription" and "Refresh status". Returning to the app after opening the website refreshes the entitlement.
+  - The Android app reads the entitlement from RevenueCat's REST API with its public key; the desktop app, which runs the web build, reads it through `@revenuecat/purchases-js` without offering checkout.
 
-### C1.4 Identity model (anonymous purchase, logIn and logOut)
+Before the rebuild the modes were `store` (Android, Google Play billing with anonymous purchase), `play_link` (the website's default, a "Get {APP_NAME} Plus on Google Play" button) and `web_checkout` behind the `EXPO_PUBLIC_WEB_CHECKOUT` export flag ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 7).
 
-RevenueCat behaviour that v2 relies on (cited):
-- `logIn()` from an anonymous user merges the two users when the provided id is **new**, or **exists without an anonymous alias**: "Anonymous ID and Provided ID have CustomerInfo merged."
-- If the provided id **already has an anonymous alias**: "No merge or purchase transfer occurs."
-- RevenueCat recommends not logging the SDK out, and calling login when switching accounts.
-- Source for the three points above: https://www.revenuecat.com/docs/customers/identifying-customers, fetched 2026-11-26.
-- Restore behaviour default "Transfer to new App User ID": "If an identified ID restores a receipt owned by an anonymous ID, the two IDs are merged"; "If an anonymous ID restores a receipt owned by an identified ID, the receipt transfers to the anonymous user". Source: https://www.revenuecat.com/docs/projects/restore-behavior. The owner confirms this project setting (§7).
+### C1.4 Identity model (the Firebase uid is the RevenueCat app user id)
 
-v2 rules for Android:
+Plus belongs to the signed-in account: the RevenueCat app user id is always the Firebase uid, on every platform, and no anonymous RevenueCat customer is ever created ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 7).
 
-| Situation | SDK calls (`node_modules/react-native-purchases/dist/purchases.d.ts`) | Result |
+Android rules (`src/features/monetization/platform/purchasesAdapter.ts`):
+
+| Situation | Call | Result |
 |---|---|---|
-| First launch, signed out | `Purchases.configure({apiKey, automaticDeviceIdentifierCollectionEnabled: false, diagnosticsEnabled: false, shouldShowInAppMessagesAutomatically: true})` (`:355`, returns `void`). No `appUserID`, so the SDK reuses its cached id on later launches. | anonymous `$RCAnonymousID:…`; purchase allowed |
-| Anonymous user buys | `purchasePackage(pkg)` (`:499`) | entitlement on the anonymous id |
-| Sign-in, uid unknown to RevenueCat, or known without an anonymous alias | `getAppUserID()` (`:536`) ≠ uid → `logIn(uid)` (`:550`, `LogInResult {customerInfo, created}`) | merged: Plus follows the account and is recognised on web when signed in |
-| Sign-in, uid already aliased to another device's anonymous id | `logIn(uid)`, then the **post-login reconcile**: the pre-login snapshot had `remove_ads` active and the post-login one does not, so call `restorePurchases()` (`:531`) once for this revision. It is silent on Android. | merged by the restore rule above |
-| Sign-out | **no RevenueCat call** | the device keeps its last RevenueCat identity, so Plus stays on the device that paid (follows RevenueCat's "do not log out" advice) |
-| Sign-in as a different account B | `logIn(B)` | identified → identified: no merge; the UI shows B's status |
-| Account deletion (after `deleteAccount()` succeeds, A6.7) | `logOut()` (`:557`), then clear the entitlement cache | a new anonymous id. Erasing the RevenueCat customer stays a manual privacy-request step (§7). |
-| Billing unavailable (e.g. RevenueCat error code 23) | `canMakePayments()` (`:1022`) is `false` | `sdk: 'unavailable'`, copy "Google Play billing isn't available on this device." |
+| Signed out | none | `free` once the cache is empty; the Plus page offers sign-in and the website |
+| Sign-in, refresh, or return from the browser | `GET https://api.revenuecat.com/v1/subscribers/<uid>` with `Authorization: Bearer <EXPO_PUBLIC_REVENUECAT_ANDROID_KEY>` and a 10 s timeout (`readSubscriber`) | the `remove_ads` entitlement of that account, mapped like the web customer info |
+| Sign-out | none | entitlement state becomes `free` and that user's cache is removed |
+| Account deletion (after `deleteAccount()` succeeds, A6.7) | none; clear the entitlement cache | erasing the RevenueCat customer stays a manual privacy-request step (§7, `docs/privacy-requests.md`) |
+| Purchase or restore | not available: the button opens the website's `/plus` (§1.3) | |
 
-Small print under the Restore button: signed in, "Restoring moves Plus to the account you're signed in with."; signed out, "Restoring moves Plus to this device." (the restore transfers the purchase to the device's anonymous id).
+Before the rebuild, Android configured `react-native-purchases` without an app user id, so a signed-out user bought on an anonymous `$RCAnonymousID`, `logIn(uid)` merged it on sign-in with a post-login restore for an already-aliased uid, sign-out made no RevenueCat call so Plus stayed on the device that paid, and `canMakePayments()` reported unavailable billing. Stage M removed all of it, and K4 removes the package.
 
 Web: `@revenuecat/purchases-js` is configured **only with a Firebase uid**. Anonymous web customers are never created; that is the likely source of the 1,333 polluted web customers in `research/data-browser.md` §3.
 
 | Web situation | Call (`node_modules/@revenuecat/purchases-js/dist/Purchases.es.d.ts`) |
 |---|---|
-| First need while signed in | `const {Purchases} = await import('@revenuecat/purchases-js')`, then `Purchases.configure({apiKey: EXPO_PUBLIC_REVENUECAT_WEB_KEY, appUserId: uid})` (`:1732`) and `getCustomerInfo()` (`:1883`) |
+| First need while signed in | `const {Purchases} = await import('@revenuecat/purchases-js')`, then `Purchases.configure({apiKey, appUserId: uid, flags: {collectAnalyticsEvents: false, autoCollectUTMAsMetadata: false}})` (`:1732`) with the key `webBilling()` chose (§1.3), and `getCustomerInfo()` (`:1883`) |
 | uid changes | `purchases.changeUser(uid)` (`:1905`) |
 | Sign-out | no call; entitlement state becomes `free` and that user's web cache is removed |
 | Status refresh | `getCustomerInfo()` |
-| Checkout (flag on only) | `getOfferings()` (`:1770`), then `purchase({rcPackage})` (`:1859`, `PurchaseParams.rcPackage` `:1546`) |
+| Checkout (`web_checkout` mode only) | `getOfferings()` (`:1770`), then `purchase({rcPackage})` (`:1859`, `PurchaseParams.rcPackage` `:1546`) |
 
 ### C1.5 The purchase state machine (pure)
 
@@ -5959,7 +5948,6 @@ export interface EntitlementSnapshot {
 
 export interface CustomerSnapshot {
   appUserId: string;
-  anonymous: boolean;
   entitlement: EntitlementSnapshot;
 }
 
@@ -5988,13 +5976,14 @@ export interface PurchaseError { code: PurchaseErrorCode; sdkCode: string | null
 
 export type PlusMessage =
   | 'pending' | 'already_owned' | 'not_granted' | 'offer_unavailable' | 'restore_none'
-  | 'restore_failed' | 'purchase_failed' | 'billing_unavailable' | 'thanks' | null;
+  | 'restore_failed' | 'purchase_failed' | 'thanks' | null;
 
 export type PlusFlow =
   | {kind: 'idle'}
   | {kind: 'purchasing'; offerId: string}
   | {kind: 'pending'; offerId: string}
-  | {kind: 'restoring'};
+  | {kind: 'restoring'}
+  | {kind: 'awaiting_checkout'};
 
 export interface PlusState {
   mode: PlusMode;
@@ -6006,19 +5995,17 @@ export interface PlusState {
   flow: PlusFlow;
   message: PlusMessage;
   failures: number;
-  reconciledRevision: number;
 }
+
+export type IdentifyReason = 'paywall' | 'gate' | 'stale_cache' | 'account';
 
 export type PlusEvent =
   | {type: 'BOOT'; now: number; cache: PlusEntitlement | null; support: 'supported' | 'no_key'}
   | {type: 'AUTH_CHANGED'; uid: string | null}
   | {type: 'ACCOUNT_DELETED'}
-  | {type: 'CONFIGURED'; customer: CustomerSnapshot; now: number}
-  | {type: 'CONFIGURE_FAILED'; error: PurchaseError}
-  | {type: 'BILLING_UNAVAILABLE'}
-  | {type: 'IDENTITY_SYNCED'; revision: number; previous: CustomerSnapshot | null; customer: CustomerSnapshot; now: number}
+  | {type: 'IDENTITY_SYNCED'; revision: number; customer: CustomerSnapshot; now: number}
   | {type: 'IDENTITY_FAILED'; revision: number; error: PurchaseError}
-  | {type: 'CUSTOMER_UPDATED'; customer: CustomerSnapshot; now: number}
+  | {type: 'CUSTOMER_UPDATED'; revision: number; customer: CustomerSnapshot; now: number}
   | {type: 'REFRESH_REQUESTED'}
   | {type: 'OFFERS_REQUESTED'}
   | {type: 'OFFERS_LOADED'; revision: number; offers: PlusOffer[]}
@@ -6026,18 +6013,17 @@ export type PlusEvent =
   | {type: 'PURCHASE_REQUESTED'; offerId: string; placement: PaywallPlacement}
   | {type: 'PURCHASE_SUCCEEDED'; revision: number; customer: CustomerSnapshot; now: number}
   | {type: 'PURCHASE_FAILED'; revision: number; error: PurchaseError}
-  | {type: 'RESTORE_REQUESTED'; reason: 'user' | 'post_login_reconcile'}
+  | {type: 'RESTORE_REQUESTED'}
   | {type: 'RESTORE_SUCCEEDED'; revision: number; customer: CustomerSnapshot; now: number}
   | {type: 'RESTORE_FAILED'; revision: number; error: PurchaseError}
+  | {type: 'CHECKOUT_OPENED'; placement: PaywallPlacement}
   | {type: 'RETRY_DUE'}
   | {type: 'MESSAGE_DISMISSED'}
-  | {type: 'WEB_IDENTIFY_REQUESTED'; reason: 'paywall' | 'gate' | 'stale_cache'};
+  | {type: 'WEB_IDENTIFY_REQUESTED'; reason: IdentifyReason};
 
 export type PlusEffect =
-  | {type: 'configure'}
   | {type: 'identify'; uid: string; revision: number}
-  | {type: 'reset_identity'; revision: number}
-  | {type: 'fetch_customer'; revision: number; fresh: boolean}
+  | {type: 'fetch_customer'; revision: number}
   | {type: 'fetch_offers'; revision: number}
   | {type: 'purchase'; offerId: string; revision: number}
   | {type: 'restore'; revision: number}
@@ -6046,13 +6032,19 @@ export type PlusEffect =
   | {type: 'schedule_retry'; delayMs: number}
   | {type: 'track'; event: AnalyticsEvent};
 
+export function initialPlusState(mode: PlusMode, cache?: PlusEntitlement | null, now?: number): PlusState;
 export function reducePlus(state: PlusState, event: PlusEvent): {state: PlusState; effects: PlusEffect[]};
+export function entitlementStatusAt(entitlement: PlusEntitlement, now: number): PlusStatus;
 export function plusStatusAt(state: PlusState, now: number): PlusStatus;
 export function adsEntitlement(state: PlusState, now: number): 'plus' | 'free' | 'unknown';
-export function canPurchase(state: PlusState): boolean;
+export function isIdentified(state: PlusState): boolean;
+export function canPurchase(state: PlusState, now?: number): boolean;
+export function entitlementFromCustomer(customer: CustomerSnapshot, now: number): PlusEntitlement;
 ```
 
-In code, `plusMachine.ts` imports `PlusStatus`, `PlusStore`, `EntitlementSnapshot` and `PlusEntitlement` from `public/types.ts` instead of declaring them; the block above restates them for reading. `AnalyticsEvent` is the union from §5.5. `RETRY_BACKOFF_MS = [5000, 15000, 60000, 300000]`, ported from `INIT_BACKOFF_MS`.
+The block above is the code since stage M. In code, `plusMachine.ts` imports `PlusStatus`, `EntitlementSnapshot`, `PlusEntitlement` and `PaywallPlacement` from `public/types.ts` and `PurchaseError` from `purchaseErrors.ts` instead of declaring them; the block restates them for reading. `AnalyticsEvent` is the union from §5.5. `RETRY_BACKOFF_MS = [5000, 15000, 60000, 300000]`, ported from `INIT_BACKOFF_MS`.
+
+**Rebuild (2026-12-22).** Stage M removed the store mode ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 7). Every mode now follows the web rows (T1, T3, T7, T10, T11, T32 to T35): `BOOT` carries `support: 'supported' | 'no_key'`, the account is identified only when a Plus surface or a gate needs it, and sign-out clears the entitlement and its cache. `CONFIGURED`, `CONFIGURE_FAILED`, `BILLING_UNAVAILABLE` and the `configure` and `reset_identity` effects are gone, so T2, T4 to T6, T8, T9 and T13's reconcile no longer exist, and T30 always re-identifies. A new `CHECKOUT_OPENED` event, in `web_link` mode, sets `flow = awaiting_checkout` and tracks `web_checkout_open`; returning to the app requests a refresh. `canPurchase` holds only in `web_checkout` mode with an identified account. Compared with the original block, the code also drops `CustomerSnapshot.anonymous`, `PlusState.reconciledRevision`, the `previous` customer of `IDENTITY_SYNCED`, the restore `reason`, the `fresh` flag of `fetch_customer` and the `billing_unavailable` message, and adds a `revision` to `CUSTOMER_UPDATED` and the `account` identify reason. The table keeps the removed rows for reference.
 
 **Transition table.** Any event that carries a `revision` different from `state.identity.revision` is ignored: no state change, no effects.
 
@@ -6101,8 +6093,8 @@ Selectors:
   - `sdk = 'ready'`
   - `flow.kind = 'idle'`
   - `offers.status = 'ready'`
-  - `plusStatusAt(...) !== 'plus'`. Active members never see buy buttons; there is no in-app plan switch in v2.0, because monthly and yearly are different Play products.
-  - `mode = 'store'`, or `mode = 'web_checkout'` with `identity.active` set.
+  - `plusStatusAt(...) !== 'plus'`. Active members never see buy buttons; there is no in-app plan switch in v2.0.
+  - `mode = 'web_checkout'` with the account identified (before the rebuild, `mode = 'store'` also qualified).
 - `plusStatusAt(state, now)` returns `'plus'` iff `entitlement.status = 'plus'` and either `expiresAt` is null or `Date.parse(expiresAt) > now`. If the status is `plus` but expired, it returns `'free'`; otherwise it returns `entitlement.status`.
 - `adsEntitlement` returns `'unknown'` while `entitlement.status = 'unknown'`.
 
@@ -6110,11 +6102,11 @@ Required tests in `plusMachine.test.ts` (`node --test`). One `it` per row:
 1. T1–T3 for each mode, with and without a cache.
 2. T4 `identify` emitted only when the desired uid differs.
 3. T8 and T9 revision bumps; stale `OFFERS_LOADED` and `PURCHASE_SUCCEEDED` from an old revision are ignored.
-4. T9: no `reset_identity` on Android sign-out.
-5. T12: `reset_identity` on account deletion.
-6. T13 reconcile runs exactly once per revision, and only for the anonymous-active → identified-inactive case.
+4. Sign-out in either mode sets `free` and emits `clear_cache` (before the rebuild: T9, no `reset_identity` on Android sign-out).
+5. T12: account deletion clears the entitlement and the cache.
+6. `CHECKOUT_OPENED` in `web_link` mode tracks `web_checkout_open` once per opening and does nothing in `web_checkout` mode (before the rebuild: the T13 reconcile).
 7. T15: pending → active clears the flow.
-8. T20 vs T21 guards: no purchase while `plus`, while purchasing, in `play_link` mode, or in `web_checkout` without a uid.
+8. T20 vs T21 guards: no purchase while `plus`, while purchasing, in `web_link` mode, or in `web_checkout` without an identified account.
 9. T23–T26 messages and analytics payloads.
 10. T27 is allowed from `pending`.
 11. Expiry: `plusStatusAt` flips at `expiresAt`.
@@ -6126,51 +6118,32 @@ Required tests in `plusMachine.test.ts` (`node --test`). One `it` per row:
 
 ```ts
 export interface PurchasesAdapter {
-  readonly platform: 'android' | 'web';
   readonly hasKey: boolean;
-  configure(): Promise<CustomerSnapshot>;
-  canMakePayments(): Promise<boolean>;
-  identify(uid: string): Promise<{previous: CustomerSnapshot | null; customer: CustomerSnapshot}>;
-  resetIdentity(): Promise<CustomerSnapshot>;
-  getCustomer(fresh: boolean): Promise<CustomerSnapshot>;
+  identify(uid: string): Promise<CustomerSnapshot>;
+  getCustomer(): Promise<CustomerSnapshot>;
   getOffers(): Promise<PlusOffer[]>;
   purchase(offerId: string): Promise<CustomerSnapshot>;
   restore(): Promise<CustomerSnapshot>;
-  onCustomerUpdate(listener: (customer: CustomerSnapshot) => void): () => void;
-  setAnalyticsInstanceId(id: string | null): Promise<void>;
 }
 ```
 
-**`platform/purchasesAdapter.ts` (Android).** Port from `RevenueCatPurchaseRepositoryImpl.ts`.
+**`platform/purchasesAdapter.ts` (Android).** Reads the account's entitlement from RevenueCat's REST API and nothing else (stage M, [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 | Method | Implementation |
 |---|---|
-| `configure` | `Purchases.setLogLevel(LOG_LEVEL.WARN)` (`:569`); `Purchases.configure({...})` (§1.4); `getCustomerInfo()` (`:584`) |
-| `canMakePayments` | `Purchases.canMakePayments()` |
-| `identify` | snapshot (`getAppUserID`, `isAnonymous` `:658`, `getCustomerInfo`). If `appUserId !== uid`: `logIn(uid)`. Returns `{previous, customer}`. |
-| `resetIdentity` | `logOut()` |
-| `getCustomer(true)` | `invalidateCustomerInfoCache()` (`:745`), then `getCustomerInfo()` |
-| `getOffers` | `getOfferings()` (`:407`) → `current` → `[current.monthly, current.annual]` (`PurchasesOffering.monthly/annual`, `@revenuecat/purchases-typescript-internal/dist/offerings.d.ts:433/417`), non-null only |
-| `purchase` | `purchasePackage(pkg)` → `MakePurchaseResult.customerInfo` |
-| `restore` | `restorePurchases()` |
-| `onCustomerUpdate` | `addCustomerInfoUpdateListener` (`:378`) / `removeCustomerInfoUpdateListener` (`:384`) |
-| `setAnalyticsInstanceId` | `setFirebaseAppInstanceID(id)` (`:875`). The consent gate is ported from `linkFirebaseAnalytics` (`:617-637`): set only when analytics consent is granted, `null` otherwise. |
+| `hasKey` | `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` is set |
+| `identify(uid)`, `getCustomer()` | `readSubscriber(uid)`: `GET https://api.revenuecat.com/v1/subscribers/<uid>` with `Authorization: Bearer <key>`, a 10 s timeout and no body; the response's `subscriber.entitlements.remove_ads` and `management_url` map to an `EntitlementSnapshot` (`store` through `storeOf`) |
+| `getOffers` | resolves `[]`: the Android app never sells; its Plus button opens the website (§1.3) |
+| `purchase` | rejects with `{code: 'not_allowed'}` |
+| `restore` | re-reads the subscriber, like `getCustomer()` |
 
-Offer mapping on Android, using `offerings.d.ts`:
-- `priceLabel = pkg.product.defaultOption?.fullPricePhase?.price.formatted ?? pkg.product.priceString` (`:653`, `:823`, `:103`)
-- `priceMicros = pkg.product.defaultOption?.fullPricePhase?.price.amountMicros ?? Math.round(pkg.product.price * 1e6)` (`:830`, `:95`)
-- `currencyCode = pkg.product.currencyCode` (`:153`)
-- `pricePerMonthLabel = pkg.packageType === PACKAGE_TYPE.ANNUAL ? pkg.product.pricePerMonthString : null` (`:140`)
-- `id = ${offering.identifier}:${pkg.identifier}`
-
-Entitlement mapping: `info.entitlements.active[PLUS_ENTITLEMENT]` (`customerInfo.d.ts:133`). Fields: `productIdentifier`, `expirationDate`, `willRenew`, `billingIssueDetectedAt`, `store` (`"PLAY_STORE"` → `play_store`, `"RC_BILLING"` → `rc_billing`, anything else → `other`, per `customerInfo.d.ts:6`). `managementUrl = info.managementURL` (`:207`).
+Before the rebuild this adapter ported `RevenueCatPurchaseRepositoryImpl.ts` onto `react-native-purchases`: `configure`, `canMakePayments`, `logIn` and `logOut`, `purchasePackage`, `restorePurchases`, the customer-update listener, `setFirebaseAppInstanceID` behind the analytics consent, and Play offer mapping from `defaultOption.fullPricePhase`.
 
 **`platform/purchasesAdapter.web.ts`.**
 - Lazy-imports `@revenuecat/purchases-js` (1.78.0) inside `identify`, `getCustomer` and `getOffers`.
 - Keeps the module-level instance returned by `Purchases.configure`.
-- `configure()` rejects with `{code: 'configuration'}` when no uid has been supplied yet. The controller never calls it on web.
-- `resetIdentity` is a no-op.
-- `purchase` exists only behind `WEB_CHECKOUT`.
+- `identify(uid)` configures the SDK with the key `webBilling()` chose (§1.3) on first use and calls `changeUser(uid)` when the account changes.
+- `purchase` and `restore` run only in `web_checkout` mode; the desktop app's `web_link` mode only reads the entitlement.
 - Offer mapping uses `pkg.webBillingProduct.currentPrice.formattedPrice/amountMicros/currency` (`Purchases.es.d.ts:818`, `:1355`, `:1274`, `:1263`, `:1270`) and `normalPeriodDuration` (`:1364`).
 - Entitlement mapping uses `customerInfo.entitlements.active[PLUS_ENTITLEMENT]` (`:287`); `expirationDate` and `billingIssueDetectedAt` are `Date | null`, converted to ISO strings. Store values are lower-case `"play_store"` and `"rc_billing"` (`:2340`).
 
@@ -6194,25 +6167,25 @@ Error normalisation (`src/features/monetization/plus/purchaseErrors.ts`, new):
 
 Key `plus.entitlement.v1` on both platforms (Part 0, I-19). The value is the JSON of `PlusEntitlement` with `source: 'cache'`, written on every `persist`. On web, the cache is read only when its `appUserId` equals the current uid.
 
-Boot interpretation, used by T2 and T3:
+Boot interpretation, used by `BOOT` (T3; T2 before the rebuild):
 - active, and `expiresAt` null or in the future → `plus`. This holds however old `checkedAt` is: be generous with supporters, and RevenueCat corrects it on the first fetch.
 - inactive, or expired → `free`.
 - no cache → `unknown`.
 
 Refresh triggers:
-1. RevenueCat SDK foreground refresh. The SDK refreshes stale CustomerInfo itself; the customer-update listener feeds T15.
+1. Returning to the Android or desktop app after opening the website's checkout (`subscribeReturn`) requests a refresh. (Before the rebuild: the RevenueCat SDK's own foreground refresh on Android.)
 2. Opening `/plus` or the paywall: `OFFERS_REQUESTED`, plus `REFRESH_REQUESTED` if `checkedAt` is older than 10 minutes.
 3. The "Refresh status" button: `REFRESH_REQUESTED`.
-4. Sign-in and sign-out (T8–T11). On web these change state only; they never load the SDK.
-5. Web only: once per page load after first paint and idle, when signed in and the cached entitlement is older than 24 h, dispatch `WEB_IDENTIFY_REQUESTED {reason: 'stale_cache'}`.
+4. Sign-in and sign-out (T10, T11). They change state only; they never load the SDK.
+5. Once per load after first paint and idle, when signed in and the cached entitlement is older than 24 h, dispatch `WEB_IDENTIFY_REQUESTED {reason: 'stale_cache'}`.
 
-On web, a gating check (§1.11) that meets `unknown` while signed in awaits `ensureKnown()`, which dispatches `WEB_IDENTIFY_REQUESTED {reason: 'gate'}`, loads the SDK and resolves within 5 s, or returns `free` on timeout.
+A gating check (§1.11) that meets `unknown` while signed in awaits `ensureKnown()`, which dispatches `WEB_IDENTIFY_REQUESTED {reason: 'gate'}`, loads the SDK and resolves within 5 s, or returns `free` on timeout.
 
 RevenueCat is **not** on Android's startup critical path. The controller dispatches `BOOT` from an idle callback after the first content render; the cache already covers gating before then.
 
 ### C1.8 Package selection and pricing math (`offers.ts`, new)
 
-- Order: monthly, then yearly. Monthly is preselected, because only monthly has ever sold (`research/monetization.md` §3).
+- Order: monthly, then yearly. Monthly is preselected (Part 0, I-63).
 - Savings label: `savingsPercent(monthly, annual) = round((1 - annualMicros / (12 * monthlyMicros)) * 100)`. Shown only when both offers exist in the same currency and the result is ≥ 5. Today's prices give "Save 17%".
 - Per-month label for yearly: `pricePerMonthLabel` if present, otherwise `Intl.NumberFormat(locale, {style: 'currency', currency}).format(annualMicros / 12e6)`.
 - If the offering or a package is missing, render only what exists. With no offers, `offers.status = 'empty'` and the copy reads "Plans aren't available right now. Try again later."
@@ -6235,54 +6208,63 @@ export interface PaywallModel {
   message: string | null;
   statusLine: string | null;
   disclosure: string | null;
-  links: {terms: string; privacy: string; manage: string | null; playListing: string};
+  links: {terms: string; privacy: string; manage: string | null; checkout: string | null};
+  pending: boolean;
+  messageIsAlert: boolean;
+  billingAvailable: boolean;
+  canRestore: boolean;
 }
-export function usePaywall(placement: PaywallPlacement): PaywallModel & {
+export interface PaywallActions {
   select(offerId: string): void;
   purchase(): void;
   restore(): void;
   refresh(): void;
+  retryOffers(): void;
   openManage(): void;
-  openPlay(): void;
+  openCheckout(): void;
   signIn(): void;
-};
+}
+export function usePaywall(placement: PaywallPlacement): PaywallModel & PaywallActions;
 ```
 
-`src/features/monetization/plus/copy.ts` is ported from `presentation/purchases/offer-copy.ts`: `billingPeriodLabel`, `safeManagementURL`, and the structure of `purchaseFailureMessage` and `supporterStatus`. Exact strings:
+`links.checkout` is the website's `/plus` URL in `web_link` mode (§1.3) and `null` on the website. Before the rebuild the model carried `links.playListing` and an `openPlay()` action for the Google Play listing.
+
+`src/features/monetization/plus/copy.ts` (`PLUS_COPY`) is ported from `presentation/purchases/offer-copy.ts`: `billingPeriodLabel`, `safeManagementURL`, and the structure of `purchaseFailureMessage` and `supporterStatus`. Exact strings, as rewritten for web checkout everywhere in stage M ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)):
 
 | Key | String |
 |---|---|
 | title | `{APP_NAME} Plus` |
 | subtitle | `Support an independent app and unlock a few extras.` |
-| benefit.no_ads | `No {APP_NAME} ads` / `{APP_NAME} shows an occasional full-screen ad on Android. Plus turns it off. YouTube and streaming services may still show their own ads.` (Android only) |
+| benefit.no_ads | `No {APP_NAME} ads` / `{APP_NAME} shows an occasional full-screen ad on Android. Plus turns it off. YouTube and streaming services may still show their own ads.` (every platform since stage M, because a website purchase turns off the Android app's ads; Android only before) |
 | benefit.lists | `Unlimited lists` / `Without Plus you can keep 3 custom lists. Plus lifts the limit (fair use: up to 100 lists).` |
 | benefit.insights | `Your year in review` / `Diary insights: titles watched, hours, top genres and your ratings, by month and year.` |
 | benefit.accents | `Accent themes` / `Choose an accent color for the app.` |
 | offer.monthly | `Monthly · {price} / month` |
 | offer.annual | `Yearly · {price} / year ({perMonth} / month)` + badge `Save {n}%` |
 | cta.subscribe | `Subscribe for {price} / {month\|year}` |
-| disclosure | `Renews automatically until you cancel. Cancel anytime in Google Play › Payments & subscriptions. Plus stays active until the end of the paid period.` |
+| disclosure | `Renews automatically until you cancel. Cancel anytime from Manage subscription. Plus stays active until the end of the paid period.` |
+| plansUnavailable | `Plans aren't available right now. Try again later.` |
 | restore | `Restore purchases` |
-| restore.smallprint.signedIn | `Restoring moves Plus to the account you're signed in with.` |
-| restore.smallprint.signedOut | `Restoring moves Plus to this device.` |
-| android.signedOutNote | `No account needed. Sign in later to use Plus on the web too.` |
-| web.cta.play | `Get {APP_NAME} Plus on Google Play` |
-| web.signIn | `Already a member? Sign in` |
-| web.refreshHint | `Bought Plus on Android? Sign in with the same Google account you use in {APP_NAME}, then refresh.` |
+| webSignIn | `Already a member? Sign in` |
+| checkoutSignIn | `Continue with Google` |
+| checkoutSignInHint | `Sign in to subscribe. Plus belongs to your {APP_NAME} account, so it works wherever you sign in. Signing in does not start a subscription.` |
+| checkoutLink | `Get Plus on the website` |
+| checkoutHint | `Subscribe on the website with the Google account you use in {APP_NAME}. Plus unlocks here when you come back.` |
+| checkoutSignedOut | `Plus belongs to your account. Sign in here with the Google account you subscribe with to use it in {APP_NAME}.` |
 | refresh | `Refresh status` |
 | manage | `Manage subscription` |
 | status.renews | `Plus is active. Renews on {date}.` |
 | status.until | `Plus is active until {date}.` |
-| status.billing | `There's a payment problem with your subscription. Update your payment method in Google Play to keep Plus.` |
+| status.active | `Plus is active.` (no expiry date known) |
+| status.billing | `There's a payment problem with your subscription. Update your payment method to keep Plus.` |
 | status.ended | `Plus ended on {date}.` |
-| message.pending | `Payment pending. Plus unlocks when Google Play confirms it. You don't need to pay again.` |
-| message.already_owned | `Google Play says you already own Plus. Tap Restore purchases.` |
+| message.pending | `Payment pending. Plus unlocks when the payment is confirmed. You don't need to pay again.` |
+| message.already_owned | `This account already has Plus. Tap Restore purchases.` |
 | message.not_granted | `Your payment went through but Plus isn't active yet. Refresh in a minute. You don't need to pay again.` |
 | message.offer_unavailable | `This plan isn't available right now. Reload and try again.` |
-| message.restore_none | `No Plus purchase found for this Google Play account.` |
+| message.restore_none | `No Plus purchase found for this account.` |
 | message.restore_failed | `We couldn't restore purchases. Check your connection and try again.` |
 | message.purchase_failed | `The payment didn't go through. If you were charged, refresh before trying again.` |
-| message.billing_unavailable | `Google Play billing isn't available on this device.` |
 | message.thanks | `Thank you. Plus is active.` |
 | row.ad_free | `Ad-free with Plus` |
 | insights.locked | `Unlock your year in review with Plus` |
@@ -6290,20 +6272,24 @@ export function usePaywall(placement: PaywallPlacement): PaywallModel & {
 Links:
 - Terms: `https://yify.expo.app/terms.html`
 - Privacy: `https://yify.expo.app/privacy.html`
-- Manage: `safeManagementURL(entitlement.managementUrl)`. Fallback when the store is `play_store`: `https://play.google.com/store/account/subscriptions?sku={productId without ":basePlan"}&package=io.github.kunal26das.yify`. Opened with `Linking.openURL` on Android and as a new tab on web. On Android, `manage` opens only Play URLs: when `entitlement.store` is not `play_store`, the row shows the status text without a link (Play Payments policy).
+- Manage: `manageUrl(entitlement)`, which is `safeManagementURL(entitlement.managementUrl)`: the `https` management URL RevenueCat returns (the Web Billing customer portal, or Google Play's subscription page for a purchase made in Yify 1.8 and earlier), opened in the browser on every platform. Without one, the row shows the status text without a link.
+- Checkout (`web_link` mode only): `checkoutUrl(API_ORIGIN, placement)`, the website's `/plus?source=<placement>`.
 
-Copy rule: every string says "{APP_NAME} ads" or "No {APP_NAME} ads", never a bare "No ads" (YouTube and streaming services still show their own), and web surfaces make no ads claim at all. `src/features/monetization/plus/copy.test.ts` fails if `"No ads"` appears in any file under `src/`.
+Before the rebuild the table also had the Google Play strings `web.cta.play` ("Get {APP_NAME} Plus on Google Play"), `android.signedOutNote`, the restore small print for anonymous purchases, `web.refreshHint` ("Bought Plus on Android?…") and `message.billing_unavailable`, and Manage fell back to a Play subscriptions URL and opened only Play URLs on Android.
+
+Copy rule: every string says "{APP_NAME} ads" or "No {APP_NAME} ads", never a bare "No ads" (YouTube and streaming services still show their own). The website and the desktop app show no ads of their own, and the paywall's supporting text says the ads are in the Android app (before stage M, web surfaces made no ads claim at all). `src/features/monetization/plus/copy.test.ts` fails if `"No ads"` appears in any file under `src/`.
 
 ### C1.10 Restore, pending, cancellation
 
-- **Restore.** A user action on Android and on web in `web_checkout` mode (T27). In `play_link` mode the button is "Refresh status" (T16), because the web SDK has no Play receipts to restore.
-- **Pending purchases.** Covers cash, carrier billing and slow payment methods, which matter for IN, PH and ZA.
+- **Restore.** A user action on the website in `web_checkout` mode (T27). In the apps' `web_link` mode the button is "Refresh status" (T16): the entitlement belongs to the account, so a refresh finds it.
+- **Pending purchases.** A slow payment method on the website.
   - Error code 20 sets `flow = pending` (T23).
   - Buy buttons are disabled while pending.
-  - The customer listener (T15) unlocks Plus when Play confirms.
+  - A refresh (T16) unlocks Plus once the payment is confirmed.
   - Restore stays available.
-  - `pendingTransactionsForPrepaidPlansEnabled` stays at its default `false`: there are no prepaid base plans (`purchasesConfiguration.d.ts`).
-- **Cancellation.** Always done in the store, through Manage. The app shows `status.until` once `willRenew` is false. Play in-app messages handle billing issues (`shouldShowInAppMessagesAutomatically: true`).
+- **Cancellation.** Always done through Manage: the Web Billing customer portal, or Google Play for a purchase made in Yify 1.8 and earlier. The app shows `status.until` once `willRenew` is false and `status.billing` on a billing issue.
+
+Before the rebuild, Android purchases could be restored on the device, pending Play payments were unlocked by the SDK's customer listener, and Play in-app messages handled billing issues ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 ### C1.11 Gating API used by other features (`src/features/monetization/public/plus.ts`)
 
@@ -6342,7 +6328,7 @@ v1 compares `entitlement.project_id === '8b6ff243'` while the API returns `proj8
 ### C1.13 Files and acceptance
 
 Files to port or delete:
-- Port: `presentation/purchases/offer-copy.ts` → `copy.ts`; the revision and queue logic from `RevenueCatPurchaseRepositoryImpl.ts`; the Firebase instance-id link.
+- Port: `presentation/purchases/offer-copy.ts` → `copy.ts`; the revision and queue logic from `RevenueCatPurchaseRepositoryImpl.ts`; the Firebase instance-id link (removed again in stage M with the Android purchase SDK).
 - Delete:
   - `data/repositories/RevenueCatPurchaseRepositoryImpl.ts` and `.web.ts`
   - `presentation/purchases/*` (replaced by B4.12's Plus page and sheet on top of `usePaywall`)
@@ -6352,14 +6338,16 @@ Files to port or delete:
   - `scripts/subscription-funnel-report.mjs`, `docs/subscription-funnel.md`, `tests/fixtures/subscription-funnel-report.json`, `tests/fixtures/journal-funnel-report.json`
   - the Buy-me-a-coffee row and copy, `buy_me_a_coffee_url` reads, `.github/FUNDING.yml`
 
-Acceptance:
-- [ ] On a fresh install, signed out, a Play license tester can buy monthly. Ads stop within the same session (`adsEntitlement` becomes `plus` from the purchase result). After an app restart offline, Plus is still on (from the cache).
-- [ ] Signing in afterwards with a never-used Google account: the RevenueCat dashboard shows one customer with the anonymous id aliased. Web shows Plus after sign-in with the same account.
-- [ ] Signing in on a second device with an account that already has an alias: the post-login reconcile runs once. Logcat shows exactly one `restorePurchases` call.
-- [ ] Signing out keeps Plus on the device. Signing in as another account shows "free" and the buy buttons.
-- [ ] Sandbox "slow card" pending flow: the pending message shows, buttons are disabled, and Plus unlocks without a restart when the test card confirms.
-- [ ] Web `play_link`: the client bundle loads `@revenuecat/purchases-js` only after a signed-in user opens a Plus surface or a gate needs the status. The network panel shows no `api.revenuecat.com` request for signed-out visitors, nor for a signed-in page view without a Plus surface.
+Acceptance (rewritten for web checkout everywhere, stage M; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)):
+- [ ] On a preview or local build with a Web Billing sandbox key, a signed-in test account subscribes monthly on `/plus`; Plus shows without a reload, and after an offline reload Plus is still on (from the cache). Without a sandbox key outside the production host, `/plus` shows "Plans aren't available right now" and never loads checkout.
+- [ ] The Android tester build, signed in with the same account, shows Plus after "Refresh status" or on returning from the browser, and its ads stop (`adsEntitlement` becomes `plus`). Its Plus button opens `/plus?source=<placement>` in the browser and logs `web_checkout_open`; the app makes no Google Play billing call.
+- [ ] The desktop app's Plus button opens the website in the browser, and the desktop app shows the account's Plus after sign-in.
+- [ ] Signing out clears Plus and its cache on every platform; signing in as another account shows that account's status.
+- [ ] The sandbox pending flow: the pending message shows, buttons are disabled, and a refresh unlocks Plus once the payment confirms.
+- [ ] The website loads `@revenuecat/purchases-js` only after a signed-in user opens a Plus surface or a gate needs the status. The network panel shows no `api.revenuecat.com` request for signed-out visitors, nor for a signed-in page view without a Plus surface.
 - [ ] `yarn test` covers every transition row and selector.
+
+Before the rebuild, the first five items tested Google Play purchases by a license tester, the anonymous alias, the post-login reconcile and Plus staying on a signed-out device.
 
 ---
 
@@ -6511,7 +6499,7 @@ Flow:
 3. You → Privacy shows "Ad privacy choices" only when `privacyOptionsRequired` (exposed as `useAdPrivacyOptions()` in `public/ads.ts`). It calls `showPrivacyOptionsForm()`, then re-reads `getConsentInfo()`.
 4. In builds with `EXPO_PUBLIC_ADMOB_MODE=test`, pass `{debugGeography: AdsConsentDebugGeography.EEA, testDeviceIdentifiers}`. The identifiers come from `EXPO_PUBLIC_ADMOB_TEST_DEVICES` (comma list), so the EEA form can be QA'd.
 5. Ads are requested only when `consent === 'can_request'`. The SDK reads the TCF and GPP strings itself, so no manual non-personalised flags are set.
-6. **Users signalled as under 18 (2.0.x follow-up; O-29).** Play announced on 2026-11-19 that sharing age signals becomes mandatory for users in California (AB 1043) and Brazil from January 2027 (`research/android.md` §2.7). 2.0.0 ships without an age-signal module; P9 files the design as the first 2.0.x item, and the owner's legal determination (O-29) decides its scope. When the module lands, a user signalled as under 18 gets `mobileAds().setRequestConfiguration({maxAdContentRating: MaxAdContentRating.T, tagForUnderAgeOfConsent: true})` (`node_modules/react-native-google-mobile-ads/lib/typescript/commonjs/types/RequestConfiguration.d.ts:41`), every ad request carries `requestNonPersonalizedAdsOnly: true` (`types/RequestOptions.d.ts:28`), and analytics consent is forced off (C5.1).
+6. **Users signalled as under 18 (no module planned).** Before the rebuild, the first 2.0.x item was a module reading Google Play's age signals, which Google Play announced on 2026-11-19 for users in California (AB 1043) and Brazil from January 2027. Google Play publishing has ended, and no Google Play age-signal module is planned. The first-run welcome asks every visitor to confirm they are 18 or older (R12), and the owner's determination (O-29) decides whether any other age duty applies ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). If a module ever lands, a user signalled as under 18 gets `mobileAds().setRequestConfiguration({maxAdContentRating: MaxAdContentRating.T, tagForUnderAgeOfConsent: true})` (`node_modules/react-native-google-mobile-ads/lib/typescript/commonjs/types/RequestConfiguration.d.ts:41`), every ad request carries `requestNonPersonalizedAdsOnly: true` (`types/RequestOptions.d.ts:28`), and analytics consent is forced off (C5.1).
 
 ### C2.5 Gateway (`platform/interstitialGateway.ts` and its no-op `platform/interstitialGateway.web.ts`), ported from `data/services/AdMobAdGateway.ts`
 
@@ -6619,7 +6607,7 @@ Delete:
 - AdSense consent-revocation code
 - AdSense mentions in `public/privacy.html`
 
-**Keep `public/app-ads.txt`** (`google.com, pub-2292299294214510, DIRECT, f08c47fec0942fa0`) for AdMob. AdMob reads `app-ads.txt` from the root of the developer website on the Play listing (today `kunal26das.github.io`, served by the owner's user-site repo). Keeping the copy on `yify.expo.app` covers a later change of the developer website.
+**Keep `public/app-ads.txt`** (`google.com, pub-2292299294214510, DIRECT, f08c47fec0942fa0`) for AdMob. AdMob verifies `app-ads.txt` at the root of the developer website named on an app's store listing (for Yify 1.8, `kunal26das.github.io`, served by the owner's user-site repo). Google Play publishing has ended, so v2 has no listing to verify against; the copy on `yify.expo.app` stays for any later listing.
 
 ### C2.11 Acceptance
 
@@ -6777,7 +6765,7 @@ Sitemaps (`src/server/seo/sitemaps.ts`, `app/sitemap.xml+api.ts`, `app/sitemaps/
 Sitemap responses:
 - `Content-Type: application/xml; charset=utf-8`
 - `Cache-Control: public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400, stale-if-error=604800`
-- `<loc>` uses canonical slug URLs. `<lastmod>` is omitted (TMDB has no reliable modification date).
+- `<loc>` is the static path on `SITE_ORIGIN`, and there is no `<lastmod>`. (With movie and TV sitemaps gone, the canonical slug URLs and the TMDB modification date the earlier draft discussed no longer apply.)
 
 `public/manifest.json`:
 - Keep the file.
@@ -6792,16 +6780,17 @@ The document (`WebDocument`, rendered by `app/+html.tsx`) adds `<link rel="manif
 Headers come from `config/webHeaders.cjs` and go into the `expo-router` plugin `headers` option through `app.config.js` (C4.1) (`node_modules/expo-router/plugin/build/withRouter.d.ts:119`); global `headers` reach HTML, loader and API responses. `pageHeaders` (`:123`) apply only to HTML and loader responses whose request path matches (`expo-server/build/cjs/vendor/abstract.js:75-77,303-309`); API routes get the global `headers` only. Headers a response already carries are never replaced (`abstract.js:180-183`). `app.config.js` builds them:
 
 - Enforced from day 1: `Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'`, plus the existing `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`.
-- `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()`. Drop `payment=()` when `EXPO_PUBLIC_WEB_CHECKOUT=1`.
+- `Permissions-Policy: camera=(), microphone=(), geolocation=()`. The website always offers checkout since stage M, so `payment=()` is gone with the `EXPO_PUBLIC_WEB_CHECKOUT` flag ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 7).
 - `Content-Security-Policy-Report-Only` for one release, then promoted to enforced once Sentry shows no violations:
 
 ```
-default-src 'self'; script-src 'self' 'unsafe-inline' https://www.youtube.com https://www.googletagmanager.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://image.tmdb.org https://i.ytimg.com https://lh3.googleusercontent.com https://www.googletagmanager.com https://*.google-analytics.com; font-src 'self' data:; connect-src 'self' https://*.ingest.us.sentry.io https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://firebase.googleapis.com https://firebaseinstallations.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.revenuecat.com; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://accounts.google.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'; report-uri https://o4512058491338752.ingest.us.sentry.io/api/4512058497695744/security/?sentry_key=ab0c10fbe49dc5a4e4f0c9ab3c7a0386
+default-src 'self'; script-src 'self' 'unsafe-inline' https://www.youtube.com https://www.googletagmanager.com https://apis.google.com https://js.stripe.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.ingest.us.sentry.io https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://firebase.googleapis.com https://firebaseinstallations.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.revenuecat.com https://api.stripe.com; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://accounts.google.com https://js.stripe.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'; report-uri https://o4512058491338752.ingest.us.sentry.io/api/4512058497695744/security/?sentry_key=ab0c10fbe49dc5a4e4f0c9ab3c7a0386
 ```
 
 Notes on this policy:
 - The report URI is derived from the public DSN in `sentry.options.json`, which `app.config.js` reads.
-- When checkout is on, add `https://js.stripe.com` to `script-src` and `frame-src`, and `https://api.stripe.com` to `connect-src`.
+- Checkout is always on for the website since stage M, so `https://js.stripe.com` is in `script-src` and `frame-src`, and `https://api.stripe.com` and `https://api.revenuecat.com` are in `connect-src`.
+- `img-src` allows any `https:` host, because catalog artwork comes from the sources' own image hosts, as v1 accepted it ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22); before, it listed TMDB, YouTube and Google image hosts).
 - Web auth is same-origin (A6.1), so `frame-src` lists `'self'` and no firebaseapp host (Part 0, I-35).
 - `'unsafe-inline'` stays in `script-src` while Expo's SSR hydration data is inline. It is a known limitation; the clickjacking fix (frame-ancestors) is the priority.
 
@@ -6812,7 +6801,7 @@ Notes on this policy:
 Today: 1,186,901 bytes brotli‑11 (6.37 MB raw), plus 502 KB of TTF fonts on the wire (`research/web.md` §4).
 
 The budget is enforced by `scripts/check-web-budget.mjs` (new; uses Node `zlib.brotliCompressSync` at quality 11, no new dependency):
-1. Start `npx expo serve dist --port 8791` with `YIFY_API_FIXTURES=1`, so the API routes and the SSR loaders answer from the committed fixtures and the check never calls TMDB (A3.3.1).
+1. Serve the fixture export (`dist-fixtures`, rebuild B) with `npx expo serve` and `YIFY_API_FIXTURES=1`, so the API routes and the SSR loaders answer from the committed fixtures and the check never calls TMDB (A3.3.1). Both exports have the same client tree.
 2. Fetch `/`, `/search` and `/title/movie/603-the-matrix`.
 3. Collect every `<script src>` and `<link rel="modulepreload">` in the HTML.
 4. Brotli-compress each file from `dist/client`, and sum per route.
@@ -6860,20 +6849,24 @@ New: `src/features/player/platform/youtubeIframeApi.web.ts` and `src/features/pl
 - **Telemetry.**
   - `track(trailer_start)` on the first `PLAYING`.
   - Sentry metric `player.start` {outcome: playing \| blocked \| error_{code} \| api_timeout}.
-- **Acceptance.** Chrome, Firefox and Safari desktop plus Android Chrome on a 4G profile: video playing, or the YouTube play button visible, ≤ 3 s after the tap. Post-release monitoring (I.5, step e): over the first 7 days of consented metrics, `player.start` outcomes in `error_*` or `api_timeout` stay under 5 %.
+- **Acceptance.** Chrome, Firefox and Safari desktop plus Android Chrome on a 4G profile: video playing, or the YouTube play button visible, ≤ 3 s after the tap. Post-release monitoring (after the production switch of I.5 step (c); release step (e) is withdrawn): over the first 7 days of consented metrics, `player.start` outcomes in `error_*` or `api_timeout` stay under 5 %.
 
 ### C3.8 Web acceptance (checked by `scripts/check-web-export.mjs`, rewritten, §6.4)
 
-The script serves `dist` with `npx expo serve` and `YIFY_API_FIXTURES=1` (no TMDB call in CI), then checks:
+The script measures and scans `dist`, the production export, which must carry no fixture data, and serves `dist-fixtures`, the fixture export of the same tree (rebuild B), with `npx expo serve` and `YIFY_API_FIXTURES=1` (fixture mode: no catalog, TMDB or subscriber request leaves the machine), then checks:
 
-- [ ] Route manifest: `htmlRoutes` include `/`, `/search`, `/plus` and the shared `/title/movie/[id]`, `/title/tv/[id]`, `/person/[id]` routes (match on the URL pattern; group segments may appear in the manifest's file names). `apiRoutes` include `/sitemap.xml`, `/sitemaps/[name]`, the backend's edge routes, and the legacy `/api/catalog/[operation]`.
-- [ ] The SSR assertions listed in §3.3 S1 pass, with a TVSeries check on `/title/tv/1399-…` and a Person check on `/person/6384-…`.
+- [ ] Route manifest: `htmlRoutes` include `/`, `/search`, `/library`, `/you`, `/plus`, `/settings/browse`, `/anime`, `/shows` and the shared `/title/movie/[id]`, `/title/tv/[id]` and `/title/tv/[id]/season/[season]` routes (match on the URL pattern; group segments may appear in the manifest's file names). `apiRoutes` include `/sitemap.xml`, `/sitemaps/[name]`, v1's `/api/catalog/[operation]`, `/api/subscriber-catalog/[operation]`, `/api/native-subscriber-catalog/[operation]` and `/api/availability-alerts/status`, every `/api/v2` route and the Firebase auth proxy. The removed `/person/[id]`, `/api/v2/genres` and `/api/v2/person/[id]` are absent.
+- [ ] `/api/v2/health` answers, and the v1 goldens replay byte for byte (A3.7).
+- [ ] Server output: the fixture movie page (`MOVIE_PATH`) has its exact `<title>`, Movie JSON-LD, `og:type` `video.movie`, `og:image`, the canonical link and its loader; `/title/movie/38698` answers a relative 301 to the canonical slug; the movie not-found page, a non-numeric and an unknown show answer 404 with their copy and `noindex`; show, season and `/shows` pages carry `noindex`; the static pages carry their titles and indexability.
+- [ ] Release rows: "Available qualities" shows quality and size, and no page names seeds, peers, a magnet link or a torrent.
 - [ ] Headers: `content-security-policy` contains `frame-ancestors 'none'`, and `x-content-type-options: nosniff` is present.
-- [ ] Files: `/robots.txt` has `Disallow: /api/` and no `Disallow: /_expo/`. `/sitemap.xml` is a valid sitemapindex. `/sitemaps/movie-1.xml` contains `https://yify.expo.app/title/movie/`. `/app-ads.txt` serves the pub id. `/ads.txt` returns 404. `/.well-known/assetlinks.json` returns 200. `/privacy.html`, `/terms.html`, `/delete-account.html` and `/support.html` return 200, and `/privacy`, `/privacy/`, `/terms/`, `/delete-account/` and `/support/` reach a 200 page in at most one redirect (AND-14).
-- [ ] Hosts and redirects: `/title/movie/603-the-matrix` has no `noindex`; the same page requested with `X-Forwarded-Host: yify--v2.expo.app` has `noindex`; every 301 `Location` starts with `/` or `https://yify.expo.app/`.
-- [ ] The client JS in `dist/client` contains none of the patterns in `tests/policy/bannedStrings.cjs`, and none of `TMDB_API_KEY`, `api.themoviedb.org` or `RNGoogleMobileAds`.
-- [ ] `scripts/check-web-budget.mjs` passes.
+- [ ] Files: `/robots.txt` has `Disallow: /api/`, no `Disallow: /_expo/` and the production `Sitemap:` line. `/sitemap.xml` lists one file, `/sitemaps/static.xml`, with `/`, `/guide.html`, `/privacy.html`, `/terms.html` and `/support.html` and no title page; the retired `movie-1`, `tv-1` and `person-1` sitemaps answer 404. `/app-ads.txt` serves the pub id. `/ads.txt` returns 404. `/.well-known/assetlinks.json` returns 200. The guide answers at `/guide`, `/guide/` and `/guide.html`, and `/privacy.html`, `/terms.html`, `/support.html`, `/delete-account.html` and `/licenses.html` return 200 HTML with their titles and canonical links; `/privacy`, `/privacy/`, `/terms/`, `/delete-account/` and `/support/` reach a 200 page within one redirect.
+- [ ] Hosts and redirects: the fixture movie page has no `noindex`; the same page requested with `X-Forwarded-Host: yify--v2.expo.app` has `noindex`; every 301 `Location` starts with `/` or `https://yify.expo.app/`; v1's `/movie/<id>`, `/show/<digits>` and `/movies?…` links land on their v2 pages.
+- [ ] The client files in `dist/client` contain none of the patterns in `tests/policy/bannedStrings.cjs` (only `privacy.html` and its twin may name the sources, `LEGAL_PAGES`), none of `api.themoviedb.org`, `TMDB_API_KEY`, `YIFY_API_FIXTURES` or `RNGoogleMobileAds`, and not the TMDB key.
+- [ ] The server bundle stays within its budget, the fixture movie page renders within the p50 budget, and `scripts/check-web-budget.mjs` passes.
+- [ ] With `--browser` (headless, every request outside the export origin blocked): the 18+ welcome, cold loads, the Home genre rails, the "Downloads aren't available" notice, Shows, client navigation, a fixture click-through, the title error page, navigation without JavaScript, the light theme, v1's links, and the guide and the five public pages at 1,280 and 390 px with `brand.css` and `legal.css` applied and no sideways scroll.
 
+**Rebuild (2026-12-22).** Before the rebuild this checklist named the TMDB sample routes (`/title/movie/603-the-matrix`, a TVSeries check on `/title/tv/1399-…` and a Person check on `/person/6384-…`), per-type title sitemaps such as `/sitemaps/movie-1.xml` and the legacy catalog route alone; the original sources, the static sitemaps (decision 3) and stage C's public-page checks replaced them ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 ---
 
 ## C4. Android
@@ -7014,21 +7007,22 @@ const {pageHeaders, webHeaders} = require('./config/webHeaders.cjs');
 
 const projectId = base.expo.extra.eas.projectId;
 const updateChannel = process.env.EXPO_UPDATE_CHANNEL || 'Production';
-const webCheckout = process.env.EXPO_PUBLIC_WEB_CHECKOUT === '1';
-const defaultAccent = brand.accents.find((accent) => accent.id === 'default');
 const textFonts = [brand.fonts.display.file, brand.fonts.body.file, brand.fonts.bodyStrong.file];
 
 function withBrand(plugin) {
     if (!Array.isArray(plugin)) return plugin;
     const [name, options] = plugin;
     if (name === 'expo-router') {
-        return [name, {...options, redirects: legacyRedirects, headers: webHeaders({webCheckout, sentryDsn: sentry.dsn}), pageHeaders}];
+        return [name, {...options, redirects: legacyRedirects, headers: webHeaders({sentryDsn: sentry.dsn}), pageHeaders}];
     }
     if (name === 'expo-splash-screen') {
-        return [name, {...options, backgroundColor: brand.colors.light.surface, dark: {backgroundColor: brand.colors.dark.surface}}];
+        return [name, {...options, backgroundColor: brand.colors.light.surface, dark: {...options.dark, backgroundColor: brand.colors.dark.surface}}];
     }
     if (name === 'expo-font') {
         return [name, {...options, fonts: [...textFonts, ...options.fonts]}];
+    }
+    if (name === 'expo-notifications') {
+        return [name, {...options, color: brand.androidIconBackground}];
     }
     return plugin;
 }
@@ -7040,7 +7034,7 @@ module.exports = {
         name: brand.appName,
         version: pkg.version,
         runtimeVersion: pkg.version,
-        primaryColor: defaultAccent.light.primary,
+        primaryColor: brand.colors.dark.surface,
         updates: {
             url: `https://u.expo.dev/${projectId}`,
             requestHeaders: {'expo-channel-name': updateChannel},
@@ -7060,7 +7054,7 @@ module.exports = {
 ```
 
 - `runtimeVersion` is exactly `package.json` `version` (decision 13; Part 0, I-5). There is no `EXPO_RUNTIME_VERSION` override: v2 never publishes an update to an older runtime.
-- `app.config.js` still reads `EXPO_UPDATE_CHANNEL` and `EXPO_PUBLIC_WEB_CHECKOUT`; that cannot affect the runtime, which is the version string.
+- `app.config.js` still reads `EXPO_UPDATE_CHANNEL`; that cannot affect the runtime, which is the version string. It stopped reading `EXPO_PUBLIC_WEB_CHECKOUT` in stage M (decision 7).
 - It stops reading `EXPO_WEB_OUTPUT` and `EXPO_WEB_BASE_URL` and drops the `experiments.baseUrl` override (Pages is retired, C3.1).
 
 `config/legacy-redirects.json` (one list for every build; A7.3; Part 0, I-34). `convertRedirect` preserves the query string (`node_modules/expo-router/build/getRoutesRedirects.js`), so destinations carry none:
@@ -7071,8 +7065,7 @@ module.exports = {
   {"source": "/terms", "destination": "https://yify.expo.app/terms.html", "permanent": true},
   {"source": "/delete-account", "destination": "https://yify.expo.app/delete-account.html", "permanent": true},
   {"source": "/support", "destination": "https://yify.expo.app/support.html", "permanent": true},
-  {"source": "/guide", "destination": "/", "permanent": true},
-  {"source": "/anime", "destination": "/", "permanent": true},
+  {"source": "/guide", "destination": "https://yify.expo.app/guide.html", "permanent": true},
   {"source": "/watchlist", "destination": "/library", "permanent": true},
   {"source": "/history", "destination": "/library/recent", "permanent": true},
   {"source": "/journal", "destination": "/library/watched", "permanent": true},
@@ -7082,7 +7075,7 @@ module.exports = {
 ]
 ```
 
-**Rebuild (2026-12-22).** `/guide` leaves this list when stage G restores the guide page, and `/anime` when stage S8 adds the Anime screen. The `/person` App Link prefix above leaves in stage S10. New-movie alerts return (kit K2, stage N), so the notification entries in `blockedPermissions` and the removed-package assertion below change with them ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 2).
+**Rebuild (2026-12-22).** The list above is the current file. Before the rebuild, `/guide` and `/anime` redirected to `/`; stage G pointed `/guide` at the restored `guide.html`, and stage S8 removed the `/anime` entry when it added the Anime screen. The `/person` App Link prefix above left in stage K3, which took over S10. New-movie alerts return (kit K2, stage N), so the notification entries in `blockedPermissions` and the removed-package assertion below change with them ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 2).
 
 `config/webHeaders.cjs` (C3.5; Part 0, I-35). `ENFORCED_CSP` is repeated in `src/server/seo/securityHeaders.ts`, and `tests/web/securityHeaders.test.ts` asserts the two are equal:
 
@@ -7095,17 +7088,15 @@ function sentryReportUri(dsn) {
     return `https://${url.host}/api/${projectNumber}/security/?sentry_key=${url.username}`;
 }
 
-function reportOnlyPolicy({webCheckout, sentryDsn}) {
-    const stripeScript = webCheckout ? ' https://js.stripe.com' : '';
-    const stripeConnect = webCheckout ? ' https://api.stripe.com' : '';
+function reportOnlyPolicy({sentryDsn}) {
     return [
         "default-src 'self'",
-        `script-src 'self' 'unsafe-inline' https://www.youtube.com https://www.googletagmanager.com https://apis.google.com${stripeScript}`,
+        `script-src 'self' 'unsafe-inline' https://www.youtube.com https://www.googletagmanager.com https://apis.google.com https://js.stripe.com`,
         "style-src 'self' 'unsafe-inline'",
-        "img-src 'self' data: blob: https://image.tmdb.org https://i.ytimg.com https://lh3.googleusercontent.com https://www.googletagmanager.com https://*.google-analytics.com",
+        "img-src 'self' data: blob: https:",
         "font-src 'self' data:",
-        `connect-src 'self' https://*.ingest.us.sentry.io https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://firebase.googleapis.com https://firebaseinstallations.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.revenuecat.com${stripeConnect}`,
-        `frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://accounts.google.com${stripeScript}`,
+        `connect-src 'self' https://*.ingest.us.sentry.io https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://firebase.googleapis.com https://firebaseinstallations.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.revenuecat.com https://api.stripe.com`,
+        `frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://accounts.google.com https://js.stripe.com`,
         "worker-src 'self' blob:",
         "frame-ancestors 'none'",
         "base-uri 'self'",
@@ -7115,25 +7106,32 @@ function reportOnlyPolicy({webCheckout, sentryDsn}) {
     ].join('; ');
 }
 
-function webHeaders({webCheckout, sentryDsn}) {
+function webHeaders({sentryDsn}) {
     return {
         'X-Content-Type-Options': 'nosniff',
         'Referrer-Policy': 'strict-origin-when-cross-origin',
-        'Permissions-Policy': webCheckout ? 'camera=(), microphone=(), geolocation=()' : 'camera=(), microphone=(), geolocation=(), payment=()',
+        'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
         'Content-Security-Policy': ENFORCED_CSP,
-        'Content-Security-Policy-Report-Only': reportOnlyPolicy({webCheckout, sentryDsn}),
+        'Content-Security-Policy-Report-Only': reportOnlyPolicy({sentryDsn}),
     };
 }
 
 const HTML_CACHE = 'public, max-age=0, s-maxage=600, stale-while-revalidate=600';
 
-const pageHeaders = ['/title/movie/[id]', '/title/tv/[id]', '/person/[id]']
-    .map((source) => ({source, headers: {'Cache-Control': HTML_CACHE}}));
+const NOINDEX = 'noindex';
 
-module.exports = {ENFORCED_CSP, HTML_CACHE, pageHeaders, reportOnlyPolicy, webHeaders};
+const pageHeaders = [
+    {source: '/title/movie/[id]', headers: {'Cache-Control': HTML_CACHE, 'X-Robots-Tag': NOINDEX}},
+    {source: '/title/tv/[id]', headers: {'Cache-Control': HTML_CACHE, 'X-Robots-Tag': NOINDEX}},
+    {source: '/title/tv/[id]/season/[season]', headers: {'X-Robots-Tag': NOINDEX}},
+    {source: '/shows', headers: {'X-Robots-Tag': NOINDEX}},
+    {source: '/anime', headers: {'X-Robots-Tag': NOINDEX}},
+];
+
+module.exports = {ENFORCED_CSP, HTML_CACHE, NOINDEX, pageHeaders, reportOnlyPolicy, webHeaders};
 ```
 
-**Rebuild (2026-12-22).** Stage S4 drops `/person/[id]` from `pageHeaders`, sends `noindex` for movie and TV pages, and lets `img-src` allow `https:` for catalog images ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 3).
+**Rebuild (2026-12-22).** The block above is the current file. Stage S4 dropped `/person/[id]` from `pageHeaders`, sent `noindex` for movie, TV, season, `/shows` and `/anime` pages and let `img-src` allow `https:` for catalog images (decision 3); stage M removed the `webCheckout` switch, so the Stripe hosts are always listed and `payment=()` is gone (decision 7; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 `tests/plugins/app-config.test.cjs` asserts:
 
@@ -7163,7 +7161,7 @@ It replaces `scripts/check-update-channel.mjs`.
     "preview": {
       "distribution": "internal",
       "environment": "preview",
-      "env": {"EXPO_UPDATE_CHANNEL": "Staging", "SENTRY_ENVIRONMENT": "preview", "EXPO_PUBLIC_ADMOB_MODE": "test", "EXPO_PUBLIC_DIAGNOSTICS": "1"},
+      "env": {"EXPO_UPDATE_CHANNEL": "Staging", "SENTRY_ENVIRONMENT": "preview", "EXPO_PUBLIC_ADMOB_MODE": "test", "EXPO_PUBLIC_DIAGNOSTICS": "1", "EXPO_PUBLIC_API_ORIGIN": "https://yify--v2.expo.app"},
       "android": {"buildType": "apk", "withoutCredentials": true},
       "node": "24.19.0"
     },
@@ -7173,15 +7171,13 @@ It replaces `scripts/check-update-channel.mjs`.
       "android": {"buildType": "app-bundle", "credentialsSource": "remote"},
       "node": "24.19.0"
     }
-  },
-  "submit": {
-    "play-production": {"android": {"track": "production", "releaseStatus": "draft"}}
   }
 }
 ```
 
-- `appVersionSource: "local"` keeps `versionCode` in `package.json` (decision 13: 116 for v2.0.0). There is no `autoIncrement`.
-- `releaseStatus: "draft"` puts the build on the production track without starting a rollout. The one Play edit of release step (f) then sets `status: "inProgress"` with `userFraction: 0.2`, together with the listing (Part 0, I-51). There is no internal-track submission: Play refuses a version code it already has (docs.expo.dev/tutorial/eas/manage-app-versions: "Submitting builds with duplicate app version numbers results in a failed submission"), so versionCode 116 is uploaded exactly once. Values verified in eas-cli 27.11.0's `@expo/eas-json` (`release/node_modules/@expo/eas-json/build/submit/types.d.ts:2-7`: `completed | draft | halted | inProgress`; `build/submit/schema.js:15-19`: `rollout` is required with `inProgress` and forbidden otherwise).
+- `appVersionSource: "local"` keeps `versionCode` in `package.json` (118 for v2.0.0 since stage K4, above main's 117; it was 116 before the rebuild). There is no `autoIncrement`.
+- There is no submit profile: Google Play publishing has ended, and kit K2 removed `play-production` ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). The preview profile builds the Android tester APK against the preview website (`EXPO_PUBLIC_API_ORIGIN=https://yify--v2.expo.app`, stage M), and the lead sends it to the Firebase App Distribution group (decision 4).
+- Before the rebuild, a `play-production` submit profile with `releaseStatus: "draft"` put the build on the production track without starting a rollout, and one store edit at release step (f) was to start a 20 % staged rollout together with the listing (Part 0, I-51).
 - The iOS profiles are dropped (decision 5); `ios` keys stay in `app.json`.
 - The production EAS environment must not define `EXPO_PUBLIC_API_ORIGIN` (A4.1) or `YIFY_API_FIXTURES`.
 
@@ -7196,7 +7192,7 @@ It replaces `scripts/check-update-channel.mjs`.
 | `ACCESS_WIFI_STATE` (expo-network) | kept while expo-network is kept (architecture decides) |
 | `VIBRATE` (expo-haptics) | kept |
 | `AD_ID`, `ACCESS_ADSERVICES_AD_ID`, `…_ATTRIBUTION`, `…_TOPICS` (GMA) | kept (ads) |
-| `com.android.vending.BILLING` | kept |
+| `com.android.vending.BILLING` | **removed**: only `react-native-purchases` declared it, and kit K4 removed that package; the app has made no billing call since stage M (decision 7) |
 | `BIND_GET_INSTALL_REFERRER_SERVICE`, `READ_GSERVICES` (Firebase Analytics) | kept |
 
 Acceptance: `aapt2 dump permissions` on the arm64 base APK, extracted with bundletool from the v2 production AAB, lists none of the removed permissions.
@@ -7211,41 +7207,11 @@ Acceptance: `aapt2 dump permissions` on the arm64 base APK, extracted with bundl
   - At the root tab, back leaves the app.
   - Back during an interstitial closes the ad and continues to the title.
 
-### C4.5 In-app updates: FLEXIBLE by default (`src/core/platform/updates/storeUpdates.ts` + `.web.ts` no-op)
+### C4.5 Updates: over the air only (store in-app updates withdrawn)
 
-API (`node_modules/expo-in-app-updates/build/index.d.ts`, `ExpoInAppUpdates.types.d.ts`):
-- `checkForUpdate()` returns `UpdateInfo`: `updateAvailable`, `updateInProgress`, `storeVersion`, `daysSinceRelease`, `flexibleAllowed`, `immediateAllowed`, `serverPriority`.
-- `startUpdate(isImmediate?: boolean)`.
-- `addUpdateListener('updateStart' | 'updateDownloaded' | 'updateCancelled' | 'updateCompleted', listener)`.
+**Rebuild (2026-12-22).** Google Play publishing has ended, so there are no store updates and no in-app update prompt. Kit K2 removed `expo-in-app-updates`, its deferred-complete patch and manifest entry, `src/core/platform/updates/storeUpdates.ts` with its test, the `updates.*` storage keys and the `app_update` event ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22); Part 0, I-56). New native builds reach testers through Firebase App Distribution, and JavaScript updates arrive over the air as below.
 
-Library behaviour that must be known (verified in `node_modules/expo-in-app-updates/android/src/main/java/expo/modules/inappupdates/ExpoInAppUpdatesModule.kt`, 0.13.0):
-- On `InstallStatus.DOWNLOADED` it emits `updateDownloaded` and then calls `appUpdateManager.completeUpdate()` itself (`:44-48`), which restarts the app at once, even while a diary note, a purchase or a trailer is open.
-- `startUpdate` completes an update that already finished downloading with `requestCompleteUpdate()` (`:93-101`).
-- A failed install opens the Play listing (`:51`, `:160-166`).
-- There is no JS `completeUpdate`.
-
-Google's flexible flow asks for the opposite: "Google Play does not automatically trigger an app restart for a flexible update … request confirmation before restarting the app", and "If you instead call `completeUpdate()` when your app is in the background, the update is installed silently" (developer.android.com/guide/playcore/in-app-updates/kotlin-java, "Install a flexible update"). So P9 adds a patch (it changes build output, which decision 12 allows; Part 0, I-56):
-
-- `patches/expo-native/expo-in-app-updates-deferred-complete.patch` deletes the one line `appUpdateManager.completeUpdate()` from the `InstallStatus.DOWNLOADED` branch.
-- `patches/expo-native/manifest.json` gains a `files` entry with `package: "expo-in-app-updates"`, `version: "0.13.0"`, `file: "android/src/main/java/expo/modules/inappupdates/ExpoInAppUpdatesModule.kt"`, the `before` and `after` SHA-256 that P9 computes, `patch`, and `upstream` (the package's repository URL). `scripts/expo-native-compat.mjs` applies it like the Reanimated patch.
-- `startUpdate(false)` then becomes the way to finish a downloaded update, because it calls `requestCompleteUpdate()` when the install status is `DOWNLOADED`.
-
-Policy (`maybePromptStoreUpdate`), once per cold start:
-1. Only on Android, ≥ 10 s after the first content render, with `AppState === 'active'`.
-2. `checkForUpdate()`. If `!updateAvailable`, stop.
-3. If `updateInProgress`, call `startUpdate()` to resume. Play requires resuming immediate flows.
-4. Throttle: if the key `updates.prompted.{storeVersion}` holds a timestamp less than 72 h old, stop. Otherwise write `now`.
-5. If `serverPriority >= 4 && immediateAllowed`, call `startUpdate(true)`. This is reserved for broken releases; the priority can only be set through the Play Developer API.
-6. Else if `flexibleAllowed`, call `startUpdate(false)`.
-7. Listeners (snackbars through `showSnackbar`, Part 0, I-48; queued while a sheet, the trailer or a purchase flow is open):
-   - `updateStart` with `updateType === 'FLEXIBLE'` shows a `short` snackbar: `Downloading an update to {APP_NAME}…`
-   - `updateDownloaded` writes `updates.downloaded.<storeVersion>` and shows an `indefinite` snackbar `Update ready. Restart {APP_NAME} to finish.` with the action `Restart`, which calls `startUpdate(false)`.
-   - When the app moves to the background while a downloaded update waits, call `startUpdate(false)`: Play installs it silently.
-   - On a cold start where `updates.downloaded.<storeVersion>` is set for the version `checkForUpdate()` still reports, show the `Restart` snackbar instead of calling `startUpdate` (which would restart at once). Never restart without a tap or the background.
-   - `updateCancelled` records `app_update {result: 'declined'}`; `updateCompleted` records `installed`.
-8. `storeUpdates.test.cjs` covers the throttle, immediate only at priority ≥ 4, and the downloaded paths (snackbar, background install, cold start) with a mocked module.
-
-v1's `data/services/PlayStoreServices.ts` (forced `IMMEDIATE`, Crashlytics breadcrumbs) is deleted.
+Before the rebuild this section specified a FLEXIBLE Google Play in-app update once per cold start, at least 10 s after the first content render: a 72 h throttle per store version, an immediate update only at server priority 4 or higher, a snackbar to restart once the download finished, a silent install when the app went to the background, and a patch removing `expo-in-app-updates`' automatic restart. v1's `data/services/PlayStoreServices.ts` (forced `IMMEDIATE`) was deleted in F0.
 
 OTA (`expo-updates`):
 - `checkAutomatically: 'ON_LOAD'`, `fallbackToCacheTimeout: 0`: the update downloads in the background and applies on the next cold start.
@@ -7261,9 +7227,9 @@ OTA (`expo-updates`):
 4. Cost: 28.83 MB of extracted `.so` per install, about 71 MB on disk against about 61 MB without it, plus slower installs and updates (`research/android.md` §4.2).
 
 Risk control:
-- Staged rollout at 20 % (§4.2).
-- Gate the promotion on Play vitals plus Sentry native events (now captured, §4.11). The signature to watch is `SoLoader`/`UnsatisfiedLinkError`/`couldn't find DSO` on a **non-template** device (retail-plausible RAM and storage, 3–5 split APKs).
-- Rollback: one-line config revert in a hotfix binary.
+- Sentry native events (§4.11) from the Android tester build and every later build. The signature to watch is `SoLoader`/`UnsatisfiedLinkError`/`couldn't find DSO` on a **non-template** device (retail-plausible RAM and storage).
+- Rollback: one-line config revert in a new binary.
+- Before the rebuild, the guard's removal was also gated by a 20 % staged rollout and Google Play vitals; both went with Google Play publishing ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 - `scripts/check-android-native-libs.mjs` and `tests/android-native-libs.test.cjs` are deleted, because they assert compressed libraries and `extractNativeLibs=true`.
 
 ### C4.7 minSdk: keep 24
@@ -7273,24 +7239,26 @@ Evidence:
 - Play vitals hide cohorts under 10 users, so the API 24–25 share cannot be shown to be zero.
 - The cost is small: `withCoreLibraryDesugaring`, 254 KB of DEX, 17.6 s of build.
 
-Keep `minSdkVersion: 24` and `plugins/withCoreLibraryDesugaring.js`. Revisit when the Play Console Android-version report shows API 24–25 below 0.5 % of installs for 90 days.
+Keep `minSdkVersion: 24` and `plugins/withCoreLibraryDesugaring.js`. The land step of kit K3 cold-launched the release APK on an offline API 25 emulator (543 ms, no crash). The earlier plan to revisit when Google Play's Android-version report showed API 24–25 below 0.5 % of installs went with Google Play publishing; revisit only with Sentry evidence.
 
 ### C4.8 Runtime and versioning (decision 13)
 
 - **Runtime.** `runtimeVersion` is the `package.json` `version`, set in `app.config.js` (C4.1). The first v2 binary has runtime exactly `2.0.0`, so no v1 binary (runtimes up to `1.8.33`) can ever receive a v2 update, and v2 never ships as an OTA to an older runtime. The fingerprint policy is not used: `app.config.js` reads environment variables, which would make fingerprints drift between machines.
 - **Marketing version.** `package.json` `version` becomes `2.0.0` in F0 and is bumped by hand. The rule from v1 stays: **bump `version` whenever native code changes** — any change to the dependency sections of `package.json`, a native package in `yarn.lock`, `app.json`, `app.config.js`, `plugins/`, `patches/` or tracked `android/`. JavaScript-only changes may ship as OTA updates to the same runtime.
-- **versionCode.** `package.json` `versionCode` is `116` for 2.0.0 (production is 115; a code is never reused) and increases by one for every store build. `app.config.js` copies it into `android.versionCode`; `eas.json` keeps `appVersionSource: "local"`.
-- **OTA guard** (Part 0, I-40). After the production build of a version is accepted, the release operator tags the built commit `android-v<version>` (`git tag android-v2.0.0 <sha> && git push origin android-v2.0.0`, documented in `docs/releases.md`). `scripts/eas.sh` runs `node scripts/check-ota-compat.mjs` before any `update` command. The script:
+- **versionCode.** `package.json` `versionCode` is `118` for 2.0.0 since kit K4, above main's 117 (a code is never reused; before the rebuild it was 116), and increases by one for every Android build that leaves the machine. `app.config.js` copies it into `android.versionCode`; `eas.json` keeps `appVersionSource: "local"`.
+- **OTA guard** (Part 0, I-40). After the production build of a version is accepted, the lead tags the built commit `android-v<version>` (`git tag android-v2.0.0 <sha> && git push origin android-v2.0.0`, documented in `docs/releases.md`). `scripts/eas.sh` runs `node scripts/check-ota-compat.mjs` before any `update` command. The script:
   1. reads `version` from `package.json` and requires the tag `android-v<version>`;
   2. fails if `git diff --quiet android-v<version> HEAD -- yarn.lock app.json app.config.js plugins patches` reports changes, or `android/` is tracked and differs;
   3. parses `package.json` at the tag and at `HEAD` and fails if `dependencies`, `devDependencies`, `resolutions`, `workspaces` or `expo` differ;
   4. prints the differing paths and exits non-zero, so `eas update` never runs.
   Its test lives in `tests/scripts/check-ota-compat.test.mjs` (temporary git repositories, no network).
-- `scripts/eas.sh` (rewritten): `set -euo pipefail`; resolves the project root; reads `EXPO_TOKEN` from the environment, else from `~/.yify-release.json` when that file exists (the token v1's console saved), else relies on an `eas login` session; runs `node scripts/check-live-privacy.mjs` before `build … --profile production` and `submit` commands (as v1's `requiresLivePrivacyCheck`); runs `node scripts/check-ota-compat.mjs` before `update`; then `exec npx --yes eas-cli@27.11.0 "$@"`. It no longer uses `release/` or `eas-with-sentry.mjs`.
+- `scripts/eas.sh` (rewritten): `set -euo pipefail`; resolves the project root; reads `EXPO_TOKEN` from the environment, else from `~/.yify-release.json` when that file exists (the token v1's console saved), else relies on an `eas login` session; runs `node scripts/check-live-privacy.mjs` before `build … --profile production` and `submit` commands (as v1's `requiresLivePrivacyCheck`); runs `node scripts/check-ota-compat.mjs` before `update`; then `exec npx --yes eas-cli@27.11.0 "$@"`. It no longer uses `release/` or `eas-with-sentry.mjs`. Since kit K4 it runs the EAS CLI locked in `tools/eas-cli/` (`tools/eas-cli/node_modules/.bin/eas`), as on main, and falls back to an `eas` on `PATH` only without it; with neither, it stops before the token lookup.
 
 ### C4.9 Dependencies
 
 C6.6 is the complete dependency table; this section explains the native impact.
+
+**Rebuild (2026-12-22).** F0 completed this inventory. The rebuild then restored, as exact pins: `jose` and `@xmldom/xmldom` for the server's v1 adapters (kit K1a); `expo-notifications`, `expo-background-task` and `expo-task-manager` for new-movie alerts, and `electron` and `electron-builder` for the desktop app (kit K2). K2 removed `expo-in-app-updates` with the store updates (§4.5), and kit K4 removed `react-native-purchases`, which nothing imported after stage M, and made `expo-server` an exact dependency for `scripts/dev/serve-api.mjs` ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decisions 2 and 7). The rows below are marked accordingly.
 
 **Remove** (each one changes native code, so all go into the one v2 binary):
 
@@ -7300,7 +7268,7 @@ C6.6 is the complete dependency table; this section explains the native impact.
 | `@react-native-firebase/remote-config` 27.1.1 | −module | Nothing reads it in v2: TMDB goes through the edge API, there is no ads flag, Buy-me-a-coffee is removed |
 | `expo-insights` 58.0.11 | −module; stops the launch ping before consent | AND‑8 / DEP‑6 |
 | `expo-location` 58.0.22 | −permission, −2 FGS declarations, −play-services-location | decision 8 |
-| `expo-notifications` 58.1.9, `expo-background-task` 58.0.13, `expo-task-manager` 58.0.14 | −FCM, −15 badge permissions, −WorkManager task | decision 8 |
+| `expo-notifications` 58.1.9, `expo-background-task` 58.0.13, `expo-task-manager` 58.0.14 | −FCM, −15 badge permissions, −WorkManager task | decision 8. **Restored** by K2 for new-movie alerts (stage N) |
 | `expo-store-review` 58.0.3 | −Play review AAR | unused since `9cecc57` |
 | `@expo/ui` 58.0.29 | −Jetpack Compose (2.70 MB DEX, 16.7 %) | never imported (DEP‑1) |
 | `expo-symbols` 58.0.5 | −976 KB font | dead template (DEP‑12) |
@@ -7308,16 +7276,16 @@ C6.6 is the complete dependency table; this section explains the native impact.
 | `expo-blur` 58.0.6 | −module | glass/blur removed (decision 8) |
 | `@yify/crashreporting` (workspace) | JS only | bridge for two reporters |
 | `react-native-web-webview` 1.0.2 | JS only | unused (DEP‑15) |
-| `@xmldom/xmldom` 0.9.12, `jose` 6.2.18 | server JS | only the Nyaa RSS parser and the subscriber JWT verifier used them; both are deleted (decision 2; backend confirms) |
+| `@xmldom/xmldom` 0.9.12, `jose` 6.2.18 | server JS | only the Nyaa RSS parser and the subscriber JWT verifier used them. **Restored** by K1a: both return with v1's adapters, confined to `src/server/sources/nyaa/` and `src/server/catalog/subscribers/` (A1.5 check 7) |
 | direct entries `expo-glass-effect`, `@expo/log-box` | none (they stay transitive) | DEP‑16/18 |
-| dev: `electron`, `electron-builder`, `error-stack-parser`, `@react-native/js-polyfills` | none | desktop removed; duplicates |
+| dev: `electron`, `electron-builder`, `error-stack-parser`, `@react-native/js-polyfills` | none | desktop removed; duplicates. `electron` and `electron-builder` are **restored** by K2 for the desktop app; `@react-native/js-polyfills` stays as a resolution pin |
 
 **Keep:**
-- `react-native-google-mobile-ads` 17.4.0, `react-native-purchases` 11.0.4, `@revenuecat/purchases-js` 1.78.0 (lazy, web only)
+- `react-native-google-mobile-ads` 17.4.0 (17.6.1 since K4), `@revenuecat/purchases-js` 1.78.0 (1.84.1 since K4; lazy, web and desktop only); `react-native-purchases` 11.0.4 until K4 removed it
 - `@react-native-firebase/app`, `auth` and `analytics` 27.2.0; `firebase` 13.3.0 (Part 0, I-6); `@react-native-google-signin/google-signin` 17.0.0
 - `@sentry/react-native` 8.36.0
 - `react-native-youtube-iframe` 2.4.1 and `react-native-webview` 14.0.1
-- `expo-in-app-updates` 0.13.0, `expo-updates`, `expo-localization`, `expo-web-browser`, `expo-linking`, `expo-image`, `expo-haptics`, `expo-keep-awake`, `expo-navigation-bar`, `expo-system-ui`, `expo-status-bar`, `expo-splash-screen`, `expo-build-properties`, `expo-dev-client`, `expo-font`, `expo-constants`
+- `expo-updates`, `expo-localization`, `expo-web-browser`, `expo-linking`, `expo-image`, `expo-haptics`, `expo-keep-awake`, `expo-navigation-bar`, `expo-system-ui`, `expo-status-bar`, `expo-splash-screen`, `expo-build-properties`, `expo-dev-client`, `expo-font`, `expo-constants`
 - the runtime and navigation set from `research/dependencies.md` §7
 - `expo-network` and `expo-sqlite` (A4.2, A5.1)
 
@@ -7383,19 +7351,22 @@ runCatching {
 }
 ```
 
-The emulator farms behind the SoLoader reports install base-only APKs outside Play (`research/stability.md` §2-§3), so release halt rules and alerts count only events with `installer:com.android.vending` and a `split_count` other than `0` (I.5; C5.8). `docs/telemetry.md` keeps the farm signatures (RAM and storage totals) for manual triage. The 25-per-process `beforeSend` cap covers JavaScript errors only, so Sentry spike protection stays on for native events (C5.8).
+The emulator farms behind the SoLoader reports install base-only APKs outside any store (`research/stability.md` §2-§3), so the `installer` and `split_count` tags separate them from real devices during triage (C5.8). With Google Play publishing ended there are no release halt rules, and the tester build itself installs outside any store, so its `installer` tag never reads `com.android.vending`. `docs/telemetry.md` keeps the farm signatures (RAM and storage totals) for manual triage. The 25-per-process `beforeSend` cap covers JavaScript errors only, so Sentry spike protection stays on for native events (C5.8).
 
-Sequence (one binary; decision 9 is satisfied by a verification gate on a preview build and on the production candidate before any rollout):
+Sequence (one binary; decision 9 is satisfied by a verification gate on a preview build before the tester build goes out):
 1. The v2 candidate removes Crashlytics (`@react-native-firebase/crashlytics`, both plugin entries, `firebase.json` `crashlytics_*` keys, `instrumentation/crashlytics*.ts`, the `crashreporting/` workspace) and adds `useNativeInit`.
 2. Build it with the preview profile. With `EXPO_PUBLIC_DIAGNOSTICS=1` (the preview profile, C4.2), the hidden 7-tap version row in Settings › About (B4.14) shows test buttons, compiled out of production builds. Then verify:
-   - **JS fatal:** `throw new Error('yify-sentry-js-fatal')` → a Sentry event appears with mechanism `onerror`, and the app process dies. JS fatals then also count in Play vitals; v1 hid them with `System.exit(0)` (`research/stability.md` §2.2).
+   - **JS fatal:** `throw new Error('yify-sentry-js-fatal')` → a Sentry event appears with mechanism `onerror`, and the app process dies; v1 hid JS fatals with `System.exit(0)` (`research/stability.md` §2.2).
    - **Native Java:** `adb shell am crash io.github.kunal26das.yify` → a Sentry event with platform `java`.
    - **NDK:** `Sentry.nativeCrash()` (`dist/js/sdk.d.ts:16`) → a Sentry event with a native stack and symbolicated frames (from the Sentry Gradle plugin native-symbol upload).
    - **Pre-JS:** in the generated `MainApplication.kt`, `RNSentrySDK.init(this)` (no semicolon) appears before `loadReactNative(this)`, followed by the install-source block.
-3. At release step (d), on the bundletool-installed production candidate: `adb shell am crash io.github.kunal26das.yify` produces a Sentry event with environment `production`, release `2.0.0 (116)`, symbolicated Java frames and the `installer` and `split_count` tags.
-4. Only after all of these pass is the build submitted (release step e).
+3. Only after all of these pass does the lead send the tester build to the Firebase App Distribution group (decision 4).
+
+Before the rebuild, step 3 repeated the native crash on the production candidate at release step (d) (environment `production`, release `2.0.0 (116)`), and step 4 submitted the build to Google Play at step (e); both went with Google Play publishing ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 ### C4.12 Strip the RevenueCat web SDK from the Android bundle
+
+**Rebuild (2026-12-23).** Kit K4 removed `react-native-purchases` and, with it, the Metro mapping below ([K4](handoff.md#rebuild-k4-2026-12-23-packages-version-code-118-the-locked-eas-cli-and-the-expo-patch-rule)); the section is kept as the record.
 
 `react-native-purchases/dist/purchases.js` requires `./browser/nativeModule` at the top level. That module requires `@revenuecat/purchases-js-hybrid-mappings` (about 1 MB minified) and dereferences it only inside functions:
 - `browser/nativeModule.js:41`
@@ -7422,7 +7393,7 @@ module.exports = config;
 
 Acceptance:
 - `strings index.android.bundle | grep -c rcb-pricing-table` returns 0.
-- Purchase and restore work on a device.
+- Since stage M nothing imported `react-native-purchases`, and kit K4 removed the package together with this Metro mapping, its architecture-test allowance and its `tests/plugins/metro-config.test.cjs` entry (decision 7).
 
 ### C4.13 Continuous Native Generation (untrack `android/` and `ios/`)
 
@@ -7456,12 +7427,14 @@ Decision 5 allows CNG only if a clean prebuild and build are proven.
 
 ### C4.14 Release acceptance (manual checklist in `docs/releases.md`)
 
-- [ ] §4.3 permissions check passes; §4.11 crash checks pass, including the production-candidate check of step 3; §4.12 strings check passes.
+- [ ] §4.3 permissions check passes; §4.11 crash checks pass; §4.12 strings check passes.
 - [ ] NIO desugaring is still in the DEX (decision 12, YIFY-2Z): `bundletool build-apks --mode=universal --bundle app-release.aab --output universal.apks --ks <upload keystore> --ks-key-alias <alias>`, unzip `universal.apk`, then `apkanalyzer dex packages universal.apk | grep -E '^C .* j\$\.nio\.file\.Path$'` prints at least one line (1.8.33's listing has `C d 29 29 828 j$.nio.file.Path`, `scratchpad/dex-packages-1833.txt`).
-- [ ] App Links: `adb shell pm get-app-links io.github.kunal26das.yify` reports `yify.expo.app: verified` on the upload-key candidate (A7.4).
+- [ ] App Links: `adb shell pm get-app-links io.github.kunal26das.yify` reports `yify.expo.app: verified` on a build signed with a key listed in `assetlinks.json` (A7.4); the debug-signed tester build never verifies.
 - [ ] Size within §4.9 targets.
 - [ ] Cold start measured with `adb shell am start -W -n io.github.kunal26das.yify/.MainActivity` on a mid-range device: TTID p50 of 5 runs recorded in the release notes, target ≤ 1.5 s.
-- [ ] Play pre-launch report has no new crash clusters on real-device models.
+- [ ] The tester build cold-launches on an API 25 emulator without a crash (the deferred check in the handoff, YIFY-2Z).
+
+The Google Play pre-launch report item went with Google Play publishing ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 ---
 
@@ -7475,7 +7448,7 @@ Decision 5 allows CNG only if a clean prebuild and build are proven.
 | Sentry metrics and traces | yes | metrics only | off | analytics consent (port `OptionalTelemetryConsent`; consent = `choices.analytics`; telemetry starts only after the 18+ welcome is confirmed, stage S8) |
 | Sentry logs, Replay, sessions, profiling | off | off | — | — |
 | GA4 (Firebase Analytics) | yes | yes, lazy | off | analytics consent |
-| RevenueCat ↔ GA4 instance-id link | yes | — | off | analytics consent |
+| RevenueCat ↔ GA4 instance-id link | removed: it went with the Android purchase SDK in stage M, and kit K4 removed `getAppInstanceId` | — | — | — |
 | AdMob requests | yes | — | — | UMP `canRequestAds` |
 | `expo-insights` launch ping | removed | — | — | — |
 | `expo-updates` launch check | yes: with `checkAutomatically: 'ON_LOAD'` every cold start sends the persistent per-install `EAS-Client-ID` header (`node_modules/expo-updates/android/src/main/java/expo/modules/updates/loader/FileDownloader.kt:900`) | — | on | app functionality (delivering updates); disclosed in the privacy policy and Data safety (C6.8, O-10) |
@@ -7519,12 +7492,12 @@ Port from `instrumentation/sentry-config.ts`, `sentry-consent.ts`, `optional-tel
 ```ts
 export type OperationOutcome =
   | 'ok' | 'cancelled' | 'offline' | 'network' | 'timeout' | 'http_404' | 'http_429' | 'http_5xx'
-  | 'no_fill' | 'store' | 'billing_unavailable' | 'configuration' | 'blocked'
+  | 'no_fill' | 'store' | 'configuration' | 'blocked'
   | 'invalid_response' | 'http_4xx' | 'unknown';
 
 export const EXPECTED_OUTCOMES: ReadonlySet<OperationOutcome> = new Set([
   'ok', 'cancelled', 'offline', 'network', 'timeout', 'http_404', 'http_429', 'http_5xx',
-  'no_fill', 'store', 'billing_unavailable', 'configuration', 'blocked',
+  'no_fill', 'store', 'configuration', 'blocked',
 ]);
 
 export function reportOperation(
@@ -7533,6 +7506,8 @@ export function reportOperation(
   detail?: {error?: unknown; attributes?: Record<string, string | number | boolean>},
 ): void;
 ```
+
+Kit K4 removed the `billing_unavailable` outcome with `react-native-purchases`.
 
 How `reportOperation` handles each call:
 - **Always:** `Sentry.metrics.count('yify.operation', 1, {attributes: {operation, outcome, platform, ...attributes}})`. The API is `node_modules/@sentry/core/build/types/metrics/public-api.d.ts:50`, exported from `@sentry/react-native` (`dist/js/index.d.ts:7`). The metric is dropped without consent by `beforeSendMetric`.
@@ -7550,13 +7525,15 @@ Operation names:
 - `updates.ota`, `updates.store`
 - `player.start`
 
-### C5.5 GA4 event catalog (v2): 24 events
+### C5.5 GA4 event catalog (v2): 27 events
 
 Rules:
 - Names are snake_case and ≤ 40 chars; there are ≤ 10 params per event.
 - No PII and no free-text values: no titles, no search terms.
 - Ids are formatted `movie:603`.
-- **Never log a client-side `purchase` or `ad_impression`.** RevenueCat sends `purchase` server-side through its Firebase integration (`research/data-browser.md` §2.4), and AdMob logs `ad_impression`.
+- **Never log a client-side `purchase` or `ad_impression`.** AdMob logs `ad_impression`, and purchase revenue is read in RevenueCat.
+
+**Rebuild (2026-12-22).** The catalog has 27 events. Stage P added `alert_open`, `release_tap`, `release_notice_dismiss`, `shows_impression` and `shows_unavailable`, and the Notifications switch and each alert preference to `setting_change`. `play_store_open` became `web_checkout_open` with web checkout everywhere (stage M), `app_update` went with the Google Play in-app updates (K2), `library_migration` with phase B (S6), and person opens and the `all`, `tv` and `person` search scopes with the person pages and TV search (S4). `paywall_view.mode` is `web_checkout` on the website and `web_link` in the Android and desktop apps ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 7).
 
 Implementation:
 - `src/core/platform/telemetry/analytics.ts` and `analytics.web.ts` port `data/datasources/analytics/FirebaseAnalyticsSink.ts` and `.web.ts`. The consent check becomes `choices.analytics`. On web, `firebase/analytics` moves behind `import()`.
@@ -7564,9 +7541,9 @@ Implementation:
 
 | Event | When | Params | Key event |
 |---|---|---|---|
-| `screen_view` | route focus (manual; automatic reporting stays off in `firebase.json`) | `screen_name`, `screen_class` (`home`, `search`, `title_movie`, `title_tv`, `person`, `library`, `you`, `plus`, `settings`) | |
-| `select_content` | `openTitle` and person opens | `content_type` (movie\|tv\|person), `content_id`, `surface` | |
-| `search` | results shown for a settled query | `query_length`, `result_count`, `scope` (all\|movie\|tv\|person), `has_filters` (0\|1) | |
+| `screen_view` | route focus (manual; automatic reporting stays off in `firebase.json`) | `screen_name`, `screen_class` (`home`, `search`, `title_movie`, `title_tv`, `library`, `you`, `plus`, `settings`) | |
+| `select_content` | `openTitle` | `content_type` (movie\|tv), `content_id`, `surface` (home\|search\|library\|similar\|other\|deep_link) | |
+| `search` | results shown for a settled query | `query_length`, `result_count`, `scope` (movie), `has_filters` (0\|1) | |
 | `trailer_start` | first `PLAYING` | `content_type`, `content_id`, `surface` (title\|home) | yes |
 | `watchlist_add` | added | `content_type`, `content_id`, `surface` | yes |
 | `watchlist_remove` | removed | `content_type`, `content_id` | |
@@ -7577,48 +7554,46 @@ Implementation:
 | `share` | share sheet completed or link copied | `method` (system_sheet\|copy_link), `content_type`, `item_id` | |
 | `login` | interactive sign-in success | `method` (google) | |
 | `sign_up` | sign-in with a new Firebase user | `method` (google) | yes |
-| `paywall_view` | paywall or `/plus` shown | `placement`, `mode` (store\|play_link\|web_checkout), `plus` (0\|1) | |
-| `purchase_start` | T20 | `package` (monthly\|annual), `placement` | |
-| `purchase_result` | T22–T26 | `result` (granted\|not_granted\|cancelled\|pending\|already_owned\|failed), `package`, `error_code` | |
-| `restore_result` | T28/T29 | `result` (restored\|none\|failed), `reason` (user\|post_login_reconcile) | |
-| `play_store_open` | web "Get Yify Plus on Google Play" tap | `placement` | yes (web) |
+| `paywall_view` | paywall or `/plus` shown | `placement`, `mode` (web_checkout\|web_link), `plus` (0\|1) | |
+| `purchase_start` | T20, a website checkout begins | `package` (monthly\|annual), `placement` | |
+| `purchase_result` | T22–T26, a website checkout ends | `result` (granted\|not_granted\|cancelled\|pending\|already_owned\|failed), `package`, `error_code` | |
+| `restore_result` | T28/T29 | `result` (restored\|none\|failed), `reason` (user) | |
+| `web_checkout_open` | the Android or desktop app opens the website's Plus page | `placement` | |
 | `ad_shown` | interstitial `OPENED` | `placement` (title_open), `open_ordinal` | |
 | `ad_skipped` | skip with a reason in `LOGGED_SKIP_REASONS`, or `show_timeout` | `reason` | |
 | `insights_view` | insights opened | `plus` (0\|1), `period` (month\|year) | |
-| `setting_change` | region, theme, accent, services or analytics consent changed; from stage P also the Notifications switch (`notifications`) and each alert preference (`notifications_daily_picks`, `notifications_daily_hour`, `notifications_quality`, `notifications_minimum_rating`, `notifications_genre`, `notifications_quiet_hours`, `notifications_quiet_start`, `notifications_quiet_end`, `notifications_per_title`), v1's setting names | `setting`, `value` (`on`\|`off`, a number, a quality or genre id, or `any`) | |
+| `setting_change` | region, theme, accent, services, analytics consent or trailer captions changed; from stage P also the Notifications switch (`notifications`) and each alert preference (`notifications_daily_picks`, `notifications_daily_hour`, `notifications_quality`, `notifications_minimum_rating`, `notifications_genre`, `notifications_quiet_hours`, `notifications_quiet_start`, `notifications_quiet_end`, `notifications_per_title`), v1's setting names | `setting`, `value` (`on`\|`off`, a number, a quality or genre id, or `any`) | |
 | `alert_open` | a notification tapped (stage P; GA4 and RNFirebase reserve `notification_open`) | `alert_kind` (daily_pick\|new_release\|availability), `content_id` for a single-title alert | |
 | `release_tap` | a movie release card or the Download pill opens the downloads notice (stage P) | `content_id`, `quality`, `release_type`, `size` | |
 | `release_notice_dismiss` | the movie downloads notice closes (stage P) | `content_id` | |
 | `shows_impression` | `/shows` first shows titles on a visit (stage P) | `show_count` | |
 | `shows_unavailable` | a `/shows` load fails with no show on screen (stage P) | none | |
-| `app_update` | store update flow events (§4.5) | `type` (flexible\|immediate), `result` (started\|declined\|installed\|failed) | |
-| `library_migration` | v1 → TMDB migration run (decision 11) | `resolved`, `unresolved`, `result` (ok\|partial\|failed) | |
 
 - User properties: `plus` (`true`\|`false`) and `signed_in` (`true`\|`false`).
-- Server-side: RevenueCat → Firebase `purchase`, `rc_*` events. Mark `purchase` as a key event, and **not** the automatic `in_app_purchase`, which would double-count revenue.
-- Custom definitions to register in GA4 (event scope): `content_type`, `surface`, `placement`, `reason`, `result`, `package`, `mode`, `monetization`, `setting`, `type`.
+- Revenue and conversions are read in RevenueCat; the app links no GA4 instance id to RevenueCat. Never mark the automatic `in_app_purchase` as a key event.
+- Custom definitions to register in GA4 (event scope): `content_type`, `surface`, `placement`, `reason`, `result`, `package`, `mode`, `monetization`, `setting`.
 
 ### C5.6 Funnels and KPI sources
 
-GA4 is an opt-in sample, 30–50 % of real activity (`research/data-browser.md` §0). Use it for **ratios**, and use the store, ad and billing consoles for absolute numbers.
+GA4 is an opt-in sample of real activity. Use it for **ratios**, and use the ad and billing consoles for absolute numbers.
 
 | Funnel | Steps | Where |
 |---|---|---|
 | F1 Activation (new users, first 24 h) | `first_open`/`first_visit` → `select_content` → any of `trailer_start`, `watchlist_add`, `watched_add`, `watch_provider_open` | GA4 funnel exploration |
 | F2 Where to watch | `select_content` (movie or tv) → `watch_provider_open` | GA4 |
 | F3 Search success | `search` → `select_content` (surface search), same session | GA4 |
-| F4 Plus, Android | `paywall_view` (mode store) → `purchase_start` → `purchase_result` (granted) | GA4; revenue and conversions from RevenueCat |
-| F5 Plus, web → Play | `paywall_view` (play_link) → `play_store_open`, then Play installs with `utm_source=yify_web` | GA4 + Play Console acquisition |
+| F4 Plus on the website | `paywall_view` (mode web_checkout) → `purchase_start` → `purchase_result` (granted) | GA4; revenue and conversions from RevenueCat |
+| F5 Plus from the apps | `paywall_view` (mode web_link) → `web_checkout_open`; the checkout itself is F4 | GA4 |
 | F6 Ads, Android | tap opens (`select_content`, surface ≠ deep_link) → `ad_shown` vs `ad_skipped` by reason | GA4 + AdMob (requests, show rate, eCPM) |
-| Retention | D1/D7 cohorts | GA4 sample. Absolute installed audience and uninstalls come from Play Console. |
+| Retention | D1/D7 cohorts | GA4 sample |
 
-Monthly KPI table, kept in `docs/telemetry.md`:
-- Play installed audience, monthly active devices and uninstalls
+Monthly KPI table, defined in `docs/telemetry.md`:
 - AdMob requests, show rate and earnings
 - RevenueCat active subscriptions and MRR
-- Play vitals crash and ANR rates
 - Sentry error events per release
 - GA4 activation rate (F1)
+
+The Google Play installed-audience and vitals rows went with Google Play publishing ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 ### C5.7 Removals
 
@@ -7632,10 +7607,10 @@ Monthly KPI table, kept in `docs/telemetry.md`:
 ### C5.8 Sentry project settings and alerts (dev + owner, §7)
 
 - Enable "Prevent Storing of IP Addresses" and the default data scrubbers (BE‑14).
-- Issue alert: new issue in `production` → email (keep the existing high-priority rule). Release halt queries filter `installer:com.android.vending !split_count:0` (C4.11).
+- Issue alert: new issue in `production` → email (keep the existing high-priority rule). The `installer` and `split_count` tags (C4.11) separate installs outside any store and farm templates from real devices during triage; the Google Play rollout halt queries are gone.
 - Issue alert on the server events `tmdb_auth` and `internal` (logger `yify-server`, A3.2) → email.
 - Metric alert: `yify.operation` count with `outcome:http_5xx`, `operation:api.*` over 5 in 10 min → email (consented metrics at about 23 daily Android users could never reach the old threshold of 30).
-- Repoint the single uptime monitor from `https://kunal26das.github.io` to `https://yify.expo.app/api/v2/health` (A3.4.15), which also fails while the legacy upstream is down.
+- Repoint the single uptime monitor from `https://kunal26das.github.io` to `https://yify.expo.app/api/v2/health` (A3.4.15), which also fails while the movie catalog, which `/api/v2` and the v1 routes share, is down.
 - Spike protection on (native events bypass the JavaScript per-process cap).
 
 ---
@@ -7782,9 +7757,11 @@ jobs:
 - The pinned action SHAs are the ones v1 already uses (checkout v7.0.1, setup-node v7.1.0), written without trailing version comments because of the no-comments rule; Dependabot updates SHA pins either way.
 - **Required checks.** Branch protection on `main` requires exactly `Typecheck and tests` and `Web exports render and isolate catalog data` (decision 12; the release-console check was already removed on 2026-11-26). `Native crash guards` and `Firestore rules` stay optional because they depend on downloads from Google Maven and npm; the Firestore job must still be green before any rules deploy (Q8).
 - `firebase-tools` 15.36.0 (published 2026-11-11) runs only through `npx` in this job; it is not a project dependency.
-- The `web` job never calls TMDB: `check-web-export.mjs` and `check-web-budget.mjs` serve the export with `YIFY_API_FIXTURES=1` (C3.6, C3.8).
+- The `web` job never calls TMDB: `check-web-export.mjs` and `check-web-budget.mjs` serve the fixture export with `YIFY_API_FIXTURES=1` (C3.6, C3.8).
 
-### C6.2 `.github/workflows/deploy-web.yml` (replaces `deploy-hosting.yml` and `deploy-pages.yml`)
+### C6.2 `.github/workflows/deploy-web.yml` (not built; the lead deploys)
+
+**Rebuild (2026-12-22).** This workflow was never written. Deployment is the lead's, by hand through `scripts/eas.sh` (`deploy`, then `deploy:alias`), and only with the owner's go-ahead for production (decision 4); the rebuild changes nothing under `.github/workflows/`, so `ci.yml` stays the only workflow. Before every deploy the lead runs the same steps as below: the export with the `EXPO_PUBLIC_*` values, `yarn check:web`, the Sentry source-map upload, removing the maps, the deploy, and the live and v1 contract checks against the alias it deployed ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). The design is kept as the reference for those steps.
 
 Decision 13(c): merging `redesign/v2` into `main` deploys the v2 web app and the `/api/v2` server, verified live. Every later push to `main` that changes more than docs does the same. Manual dispatch deploys to the fixed preview alias `v2` (`https://yify--v2.expo.app`), or promotes when `production` is ticked. Before step (c) the workflow does not exist on `main`, so spike S2 and Q4 deploy the alias from `redesign/v2` with `yarn deploy:web:preview` (with `EXPO_TOKEN` and the `EXPO_PUBLIC_*` values from the integrator's local environment).
 
@@ -7886,6 +7863,8 @@ jobs:
 - Secrets: `EXPO_TOKEN` must exist as a repository secret in the `production` environment (Part O, O-9); the other secrets already exist from the Pages workflow.
 
 ### C6.3 `.github/dependabot.yml` (monthly grouped + security)
+
+**Rebuild (2026-12-22).** Only kit K4 changed `.github/dependabot.yml` in the rebuild. The file in the tree is main's configuration as F0-A and K2 left it (K2 added the desktop packages to `tooling`), plus K4's changes: main's `tools/eas-cli` entry, `expo-server` in the `expo-sdk` group, and no `react-native-purchases` pattern. The `expo-in-app-updates` pattern in the block below went with K2 ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 `main` already runs the owner's monthly grouped configuration (#1111, 2026-11-26), which is what decision 12 asks for. Stream C ports it to v2 unchanged in shape: the same schedule, cooldown, versioning strategy, ordered groups (a package joins the first group it matches) and security groups, minus the `/release` ecosystem and the packages v2 removes, plus v2's new packages.
 
@@ -7991,11 +7970,13 @@ updates:
 
 F0-A deletes everything in this section in its reset commits (Part W, F0-A step 2), together with the v1 runtime code and tests of F0.3, so no stream ever trips over a v1 workflow, script or ignore entry, and `scripts/eas.sh` is rewritten in the same part (execution review, item 7). Each deleted name must leave `git grep` empty outside `docs/v2/`. Stream C only writes (C6.8).
 
+**Rebuild (2026-12-22).** F0-A completed this list. The rebuild restored some of it in v2's shape: `desktop/` and `electron-builder.yml` (stage D, with v2's own desktop tests), `public/guide.html` (stage G, from v1's copy, restyled by stage C), and new-movie notifications (stage N, with v2's own tests in `src/features/alerts/`); the availability-alerts workflow and scripts stay deleted ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 2). Kit K4 brought back main's reviewed doctor policy as `scripts/check-expo-doctor.mjs` and `scripts/expo-dependency-policy.json` (I-43), and main's locked EAS CLI in `tools/eas-cli/` ([K4](handoff.md#rebuild-k4-2026-12-23-packages-version-code-118-the-locked-eas-cli-and-the-expo-patch-rule)). Items marked below.
+
 **Workflows:**
 - `.github/workflows/dependabot-maintenance.yml`
 - `.github/workflows/dependency-watch.yml`
 - `.github/workflows/deploy-pages.yml`
-- `.github/workflows/deploy-hosting.yml` (replaced by `deploy-web.yml`)
+- `.github/workflows/deploy-hosting.yml` (`deploy-web.yml` was never built; the lead deploys, C6.2)
 - `.github/workflows/publish-android-ota.yml` (hard-coded to runtime 1.8.14)
 - `.github/workflows/verify-production-aab.yml` (the emulator verifier)
 - `.github/workflows/android-compile-only-qa.yml`
@@ -8009,8 +7990,8 @@ F0-A deletes everything in this section in its reset commits (Part W, F0-A step 
 - directories `availability-alerts/` and `android-qa/`
 - AAB verifiers: `verify-production-aab.mjs`, `verify-production-aab.test.mjs`, `VerifySignedAab.java`, `verify-signed-aab.test.mjs`, `test-production-aab-emulator.sh`, `wait-production-aab-emulator-ready.sh`, `verify-hsdp.gradle`
 - `check-agent-team.mjs`
-- `play-upload.sh` (its token, edit, validate and commit logic is ported to `scripts/play-release.mjs` by P9, from `v1-baseline:scripts/play-upload.sh`), `setup-android-signing.sh`, `run-android-release.sh`, `setup-eas-credentials.sh`
-- doctor policy: `check-expo-doctor.mjs`, `expo-dependency-policy.json`
+- `play-upload.sh` (P9 ported its token, edit, validate and commit logic to `scripts/play-release.mjs`, which kit K2 removed with Google Play publishing), `setup-android-signing.sh`, `run-android-release.sh`, `setup-eas-credentials.sh`
+- doctor policy: `check-expo-doctor.mjs`, `expo-dependency-policy.json` (restored by kit K4, I-43)
 - Firebase lock: `check-firebase-compat.mjs`, `firebase-compatibility.json`
 - `check-android-native-libs.mjs` (§4.6)
 - `check-update-channel.mjs` (§4.1)
@@ -8024,34 +8005,34 @@ F0-A deletes everything in this section in its reset commits (Part W, F0-A step 
 
 **Directories and files:**
 - `release/` (console, ledger, its Dependabot entry)
-- `desktop/`, `electron-builder.yml`, untracked `desktop-dist/`
+- `desktop/`, `electron-builder.yml`, untracked `desktop-dist/` (restored by stage D; the build output is now the ignored `dist-desktop/`)
 - `crashreporting/`
 - `openspec/`
 - `.agents/skills/openspec-*` (6) and `.agents/skills/yify-product-audit` (audits v1 paths)
 - `config/agent-team.json` (keep `config/android/` and `config/ios/`)
 - `docs/agents/` (`state.md`, `team.md`, `verification.md`, `skills.md`, `roles/`)
 - `instrumentation/crashlytics.ts`, `instrumentation/crashlytics.web.ts`
-- `public/ads.txt`, `public/availability-worker.js`, `public/guide.html`, `public/guide/`, and `public/sitemap.xml` (EAS serves static files before the worker, so the v1 sitemap would shadow `app/sitemap.xml+api.ts`)
-- `store-artifacts/screenshots-*`: they contain the "Download" button UI. New listing assets come from release step (d) and the Identity step (B8.2).
+- `public/ads.txt`, `public/availability-worker.js`, `public/guide.html`, `public/guide/`, and `public/sitemap.xml` (EAS serves static files before the worker, so the v1 sitemap would shadow `app/sitemap.xml+api.ts`). Stage G restored `public/guide.html` and `public/guide/index.html`.
+- `store-artifacts/screenshots-*`: they contain the "Download" button UI. (The store listing is withdrawn, B8; stage C deleted the remaining listing graphics.)
 
 **Docs:**
 - `docs/android-qa.md`, `docs/availability-alerts.md`, `docs/competitive-review.md`
 - `docs/crashes-20260929.md`, `docs/sentry-crashes-20260921.md`, `docs/sentry-crashes-20260925.md`, `docs/privacy-readiness-20260925.md`
 - `docs/dependency-automation.md`, `docs/dependency-pin-review.md`, `docs/dependency-upgrade.md`
-- `docs/growth-pilot.md`, `docs/subscription-funnel.md`, `docs/notifications.md`
+- `docs/growth-pilot.md`, `docs/subscription-funnel.md`, `docs/notifications.md` (v2's alerts are described in `src/features/alerts/` and the privacy policy)
 - `docs/revenuecat-operations.md` (replaced by `docs/monetization.md`), `docs/sentry.md` (replaced by `docs/telemetry.md`)
 
 **Tests** (tooling and removed telemetry or monetization only; feature tests follow the architecture section):
 - `agent-team`, `android-native-libs`, `android-ota-controller`, `android-qa-prerequisites`
 - `crash-reporting-integration`, `crashlytics`, `crashlytics-ndk`, `sentry-crashlytics`
 - `dependabot-config`, `dependabot-lockfile`, `dependabot-refresh`, `dependabot-root-policy`, `dependency-install-order`, `dependency-watch`
-- `desktop`, `expo-doctor`, `expo-v2-r8-artifact`, `firebase-compat`, `google-signin-spm`, `xcode-compatibility`
+- `desktop` (stage D wrote v2's own), `expo-doctor`, `expo-v2-r8-artifact`, `firebase-compat`, `google-signin-spm`, `xcode-compatibility`
 - `main-ci`, `main-delivery-workflows`, `query-string-compat`
 - `sentry-release`, `sentry-uploads`
 - `subscription-funnel`, `subscription-funnel-report`
 - `adsense-display`, `web-advertisement`, `revenuecat-ad-tracking`, `ad-tracking`, `account-ads`, `supporter-*`, `upgrade-route`
 - `play-store-services`, `update-snackbar`, `remote-config-recovery`, `country-location`
-- `native-notification-delivery`, `web-notification-delivery`, `notification-preferences`, `movie-notification-coordinator`
+- `native-notification-delivery`, `web-notification-delivery`, `notification-preferences`, `movie-notification-coordinator` (stage N wrote v2's own alerts tests)
 
 ### C6.5 Keep list: "applies a patch" vs "only checks"
 
@@ -8067,19 +8048,22 @@ F0-A deletes everything in this section in its reset commits (Part W, F0-A step 
 | `scripts/check-web-export.mjs` | checks | keep, rewritten (§3.8) | gate |
 | `scripts/check-web-budget.mjs` | checks | new | gate |
 | `scripts/check-web-preview.mjs` | checks | keep | browser QA preflight |
-| `scripts/check-live-privacy.mjs` | checks | keep (+ `--url`) | Play rejected an update for a 404 privacy URL on 2026‑09‑10 |
+| `scripts/check-live-privacy.mjs` | checks | keep (+ `--url`); stage C ported it to the v2 pages | a 404 privacy URL caused a store rejection on 2026‑09‑10, and the pages must stay reachable for 1.8 users and v2 |
 | `scripts/eas.sh` | wrapper | rewritten: F0-A writes the minimal wrapper (`EXPO_TOKEN` from the environment, else the `token` field of `~/.yify-release.json` when present, else the `eas login` session; then `exec npx --yes eas-cli@27.11.0 "$@"`; no `release/` binary, no `eas-with-sentry.mjs`); P9 adds the privacy preflight for production builds and submissions and the OTA guard for updates (C4.8) | F0-A, then P9 |
-| `scripts/play-release.mjs` | applies (Play edit) | new (P9): the listing-and-rollout edit of release step (f) (I.5) | P9 |
+| `scripts/play-release.mjs` | applies (Play edit) | removed: P9 added it for the listing-and-rollout edit of release step (f); kit K2 deleted it with its test and the `release:play` script when Google Play publishing ended ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)) | — |
 | `scripts/brand/stamp-public.mjs` | applies | new (F0-A): writes the brand values into the static web files (Part 0, §0.4) | F0-A, then the integrator |
-| `scripts/check-legacy-contract.mjs` | checks | new (P1): v1 parsers over HTTP (A3.7) | P1 |
+| `scripts/check-legacy-contract.mjs` | checks | new (P1): v1's web client parsers (`tests/contracts/v1/webCatalogParsers.ts`) over every v1 operation on a live origin; stage S1 made it assert v1's full contract (A3.7) | P1, S1 |
+| `scripts/licenses/build-licenses.mjs` | applies | new (stage C): writes `public/licenses.html` from the installed packages; `--check` fails when the page is stale | stage C, then every package change |
 | `scripts/run-android-debug.sh`, `scripts/android-java.sh` | dev | keep | JDK 17 resolution |
-| `scripts/privacy/*` | DSAR tool | keep; the Firestore roots follow the backend's v2 schema (drop `availabilityAlertState`) | legal ops |
+| `scripts/privacy/*` | DSAR tool | keep; stage C ported it to v2's schema (`users/{uid}` with its `sections` subcollection, and `journals/{uid}`; `availabilityAlertState` dropped) | legal ops |
 | `plugins/*` | applies | see §4.10 | |
 | `firebase.json` defaults test | checks | new (`tests/plugins/firebase-defaults.test.cjs`) | consent defaults |
 
 `package.json` `postinstall`: `node scripts/expo-native-compat.mjs && node scripts/apply-tooling-compatibility.mjs`.
 
 ### C6.6 `package.json` (v2, complete; written in F0)
+
+**Rebuild (2026-12-22).** The block below is F0's file with the rebuild's script changes applied; `package.json` in the tree is authoritative for versions, which the kits keep moving. Kit K2 removed `submit:android:production` and `release:play` (Google Play publishing has ended) and added the desktop scripts `export:desktop`, `desktop`, `desktop:dev`, `desktop:build` and `desktop:build:all`, with `desktop/**/*.test.cjs` in the test glob. Kits K1a and K2 restored `jose`, `@xmldom/xmldom`, `expo-notifications`, `expo-background-task`, `expo-task-manager`, `electron` and `electron-builder` (C4.9), and K2 removed `expo-in-app-updates`. `expo.install.exclude` had eight entries again (`react-native-web` left it because Expo recommends the installed version) until kit K4 replaced it with `scripts/expo-dependency-policy.json` and pointed `check:expo` at `scripts/check-expo-doctor.mjs` (I-43). K4 also set `versionCode` to 118, removed `react-native-purchases` and added `expo-server` as an exact dependency ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 ```json
 {
@@ -8098,21 +8082,24 @@ F0-A deletes everything in this section in its reset commits (Part W, F0-A step 
     "prebuild": "expo prebuild --platform android --clean",
     "typecheck": "tsc --noEmit",
     "lint": "eslint --max-warnings 0 .",
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/setup/register.mjs --test 'src/**/*.test.ts' 'src/**/*.test.cjs' 'tests/*/**/*.test.ts' 'tests/*/**/*.test.cjs' 'tests/*/**/*.test.mjs'",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/setup/register.mjs --test 'src/**/*.test.ts' 'src/**/*.test.cjs' 'desktop/**/*.test.cjs' 'tests/*/**/*.test.ts' 'tests/*/**/*.test.cjs' 'tests/*/**/*.test.mjs'",
     "check:pins": "node scripts/check-dependency-pins.mjs",
     "check:release": "node scripts/brand/stamp-public.mjs --check --require-final",
     "check:expo": "expo install --check",
     "export:web": "NODE_OPTIONS=--max-old-space-size=8192 expo export --platform web --clear --source-maps --output-dir dist",
     "check:web": "node scripts/check-web-export.mjs dist && node scripts/check-web-budget.mjs dist",
     "serve:web": "expo serve dist --port 8790",
+    "export:desktop": "yarn export:web && node scripts/export-desktop.mjs dist dist-desktop",
+    "desktop": "yarn export:desktop && electron desktop/main.js",
+    "desktop:dev": "electron desktop/main.js",
+    "desktop:build": "yarn export:desktop && electron-builder --mac",
+    "desktop:build:all": "yarn export:desktop && electron-builder --mac --win --linux",
     "build:icons": "node scripts/icons/build-icons.mjs",
     "build:fonts": "node scripts/fonts/build-fonts.mjs",
     "brand:stamp": "node scripts/brand/stamp-public.mjs",
     "eas": "bash scripts/eas.sh",
     "build:android:preview": "bash scripts/eas.sh build --platform android --profile preview",
     "build:android:production": "bash scripts/eas.sh build --platform android --profile production",
-    "submit:android:production": "bash scripts/eas.sh submit --platform android --profile play-production",
-    "release:play": "node scripts/play-release.mjs",
     "update:android": "bash scripts/eas.sh update --channel Production --environment production --platform android",
     "deploy:web:preview": "yarn export:web && yarn check:web && bash scripts/eas.sh deploy --export-dir dist --environment production --alias v2",
     "postinstall": "node scripts/expo-native-compat.mjs && node scripts/apply-tooling-compatibility.mjs"
@@ -8137,7 +8124,6 @@ F0-A deletes everything in this section in its reset commits (Part W, F0-A step 
     "expo-font": "58.0.12",
     "expo-haptics": "58.0.8",
     "expo-image": "58.0.18",
-    "expo-in-app-updates": "0.13.0",
     "expo-keep-awake": "58.0.4",
     "expo-linking": "58.0.17",
     "expo-localization": "58.0.5",
@@ -8223,7 +8209,7 @@ F0-A deletes everything in this section in its reset commits (Part W, F0-A step 
   },
   "expo": {
     "install": {
-      "exclude": ["typescript", "@babel/core", "react", "react-dom", "@sentry/react-native", "react-native-reanimated", "react-native-worklets", "react-native-gesture-handler", "react-native-web"]
+      "exclude": ["typescript", "@babel/core", "react", "react-dom", "@sentry/react-native", "react-native-reanimated", "react-native-worklets", "react-native-gesture-handler"]
     },
     "autolinking": {"android": {"buildFromSource": [".*"]}}
   }
@@ -8244,15 +8230,15 @@ Dependency changes against v1 (every one lands in F0; Part W):
 | bump | `version`, `versionCode` | 1.8.33 → 2.0.0, 115 → 116 | decision 13 |
 | remove | `@react-native-firebase/crashlytics`, `@react-native-firebase/remote-config` | 27.1.1 | Sentry only (decision 9); no Remote Config (decision 8) |
 | remove | `@yify/crashreporting` (workspace `crashreporting/`) | 0.1.0 | decision 9 |
-| remove | `expo-insights`, `expo-location`, `expo-notifications`, `expo-background-task`, `expo-task-manager`, `expo-store-review` | 58.x | decisions 8 and 9 |
+| remove | `expo-insights`, `expo-location`, `expo-notifications`, `expo-background-task`, `expo-task-manager`, `expo-store-review` | 58.x | decisions 8 and 9 (K2 restored the notification trio for new-movie alerts) |
 | remove | `@expo/ui`, `expo-symbols`, `expo-device-corner-radius`, `expo-blur`, `react-native-web-webview`, `@gorhom/bottom-sheet` | — | unused or replaced (DEP-1, DEP-12, DEP-13, DEP-15, DEP-16; `Sheet` on React Native `Modal`, B3.7) |
-| remove | `@xmldom/xmldom`, `jose` | — | only the deleted Nyaa parser and subscriber JWT verifier used them |
+| remove | `@xmldom/xmldom`, `jose` | — | only the deleted Nyaa parser and subscriber JWT verifier used them (K1a restored both for the server's v1 adapters) |
 | remove (direct entry only) | `@expo/log-box`, `expo-glass-effect` | — | stay transitive and pinned by `resolutions` |
-| remove (dev) | `electron`, `electron-builder`, `error-stack-parser`, `@react-native/js-polyfills`, `expo-doctor` | — | desktop removed; duplicates; `expo install --check` replaces the doctor wrapper (Part 0, I-43) |
+| remove (dev) | `electron`, `electron-builder`, `error-stack-parser`, `@react-native/js-polyfills`, `expo-doctor` | — | desktop removed; duplicates; `expo install --check` replaces the doctor wrapper (Part 0, I-43); since K4, `scripts/check-expo-doctor.mjs` runs it with the reviewed policy. K2 restored `electron` and `electron-builder` for the desktop app |
 
-Script notes: `submit:android:production` is always run with `--id <buildId>` (no `--latest`, which could pick a preview build another stream made); `release:play` is the one Play edit of release step (f); `check:release` fails unless `config/brand.json` has `status: "final"`, the stamped files match it and no banned hex value remains; with `--icons <path to scratchpad/icons-v2/final/repo>` it also compares every icon file byte for byte, which the integrator runs locally where that folder exists (Part 0, §0.4).
+Script notes: the Google Play scripts `submit:android:production` and `release:play` were removed by kit K2; `check:release` fails unless `config/brand.json` has `status: "final"`, the stamped files match it and no banned hex value remains; with `--icons <path to scratchpad/icons-v2/final/repo>` it also compares every icon file byte for byte, which the integrator runs locally where that folder exists (Part 0, §0.4).
 
-`expo.install.exclude` lists the deliberate deviations formerly recorded in `scripts/expo-dependency-policy.json` (`@sentry/react-native` 8.36.0, `react-native-gesture-handler` 3.5.0, `react-native-worklets` 0.14.0, `react-native-reanimated` 4.8.0, `@babel/core` 8.1.3, `typescript` 7.0.2, `react` and `react-dom` 19.3.1, `react-native-web`); `expo install --check` honours it (`node_modules/@expo/cli/build/src/install/checkPackages.js:86`). `buildFromSource` stays for v2.0; dropping it (DEP-9) changes the binary and is left for a later batch.
+Before kit K4, `expo.install.exclude` listed the eight deliberate deviations formerly recorded in `scripts/expo-dependency-policy.json` (`@sentry/react-native`, `react-native-gesture-handler`, `react-native-worklets`, `react-native-reanimated`, `@babel/core`, `typescript`, `react` and `react-dom`; `react-native-web` left the list once Expo recommended the installed version); `expo install --check` honoured it (`node_modules/@expo/cli/build/src/install/checkPackages.js:86`). Since K4, `scripts/expo-dependency-policy.json` records the eight deviations again, pinned to their installed versions, and `expo.install.exclude` is gone (I-43). `buildFromSource` stays for v2.0; dropping it (DEP-9) changes the binary and is left for a later batch.
 
 ### C6.7 No-comments rule in lint (no new dependency)
 
@@ -8284,19 +8270,21 @@ It is registered in A1.4's config as `{plugins: {yify}, rules: {'yify/no-comment
 
 Each must be written before the v2 PR merges. Content outlines:
 
+**Rebuild (2026-12-22).** Stage C wrote these for the original sources and the owner decisions of the rebuild ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)): `README.md`, v2's `CLAUDE.md`, `docs/development.md`, `docs/releases.md`, `docs/telemetry.md`, `docs/monetization.md`, `docs/privacy-requests.md`, `docs/privacy-processing-register.md`, `docs/streaming-services.md`, `docs/journal.md`, the legal pages and the guide in the Lights Down style, and the generated `public/licenses.html`, linked from About. The outlines below are updated to what was written; Google Play passages that no longer apply are recorded as history.
+
 1. **`README.md`**
-   - What Yify is: movie and TV discovery plus a watch diary. Platforms: Android and web.
-   - Feature list (decision 7). Monetization summary (Plus, Android ads).
+   - What Yify is: movie and TV discovery with trailers, where to watch and a watch diary. Platforms: the website (installable as a web app), the desktop app and an Android build for testers; "Google Play publishing has ended".
+   - Feature list (decision 7): Home in v1's layout, Search, Title pages with the available qualities, Shows and Anime, Library, new-movie alerts, and Plus sold on the website. Monetization summary: Plus on the website, ads only in the Android app.
+   - The sources: YTS, EZTV and Nyaa through Yify's own API on EAS Hosting, TMDB for show artwork and where to watch on the server, and the v1 routes kept for installed 1.8 apps.
    - Privacy summary.
-   - TMDB attribution: logo and "This product uses the TMDB API but is not endorsed or certified by TMDB." JustWatch attribution for watch providers.
-   - Quick start: Node 24.19.0, Yarn 1, `yarn install`, `yarn dev`, `yarn web`.
-   - Commands table; links to the docs.
-2. **`CLAUDE.md` v2** (F0-A commits the interim version so no stream works under v1's rules; stream C finalizes it, Part W)
-   - A status line: "Auto-memory notes about the v1 layers, barrels, the release console, GitHub Pages, Crashlytics or sign-in-gated purchases are historical; `docs/v2/SPEC.md` governs until v2 ships, then this file does."
-   - Commands table (§6.6).
-   - Architecture (Part A): feature-sliced `src/`, direct imports, the boundaries lint, platform splits only via `.web.ts(x)` twins inside platform adapters.
+   - Attribution: "This product uses the TMDB API but is not endorsed or certified by TMDB.", JustWatch through TMDB for watch providers, and the open-source licenses page.
+   - Run locally: Node.js 24, Yarn Classic, `yarn install --frozen-lockfile`, `yarn web`, `YIFY_API_FIXTURES=1 yarn web`, `yarn desktop`; the checks; links to the docs.
+2. **`CLAUDE.md` v2** (F0-A commits the interim version so no stream works under v1's rules; stage C finalizes it for the rebuild)
+   - A status line: v2 on the original sources, Google Play publishing ended, and auto-memory notes about v1's layers, release console, GitHub Pages, Crashlytics, sign-in-gated purchases or the pre-rebuild TMDB catalog are historical; `docs/v2/SPEC.md` as amended by `docs/v2/handoff.md` governs until v2 ships.
+   - Commands table (§6.6), including the desktop, licenses and privacy commands.
+   - Architecture (Part A): feature-sliced `src/`, direct imports, the boundaries lint, platform splits only via `.web.ts(x)` twins inside platform adapters, server packages only in their two folders.
    - Standing rules:
-     - exact pins (strip `^`/`~` after any install command)
+     - exact pins (strip `^`/`~` after any install command); only kit stages change packages, and `public/licenses.html` is regenerated after any package change
      - zero comments (lint-enforced)
      - no agent attribution in commits or PRs
      - display name from `APP_NAME`
@@ -8304,71 +8292,65 @@ Each must be written before the v2 PR merges. Content outlines:
      - no system dialogs (`Alert.alert`/`window.confirm` are banned; use the confirm provider)
      - `useRouter()` only, and never `router.setParams` from an effect (YIFY‑2R/YIFY‑36)
    - Native: CNG (or tracked `android/` if P‑CNG failed); change native code only through `app.json`, `app.config.js` and `plugins/`; JDK 17; `keystore.properties` handling.
-   - Monetization rules:
-     - Plus benefits; ad pacing constants live in `adPolicy.ts`
-     - never show an ad on or around a YouTube player, never on the play button
-     - no remote ad flag
-     - no web ads
-     - no web checkout without owner sign-off
-     - no external payment links on Android
-   - Telemetry rules: `reportOperation` for expected failures; never a client-side `purchase` or `ad_impression`; consent gates.
+   - Monetization rules (owner decision "Plus through web checkout everywhere", decision 7):
+     - Plus benefits; its copy lives in `copy.ts`; ad pacing constants live in `adPolicy.ts`
+     - the website sells Plus through RevenueCat Web Billing (Stripe), checkout needs sign-in, and the Android and desktop apps open the website's `/plus` and never call Google Play billing
+     - no real payments outside production: previews, local builds and test builds sell only with a Web Billing sandbox key
+     - prices, products and offerings change only in the RevenueCat console, by the owner
+     - never show an ad on or around a YouTube player, never on the play button; no remote ad flag; no ads on the website or in the desktop app; Google's test ad unit IDs in every test build
+     - (Before the rebuild the rules were "no web checkout without owner sign-off" and "no external payment links on Android"; the owner decision reversed both.)
+   - Telemetry rules: `reportOperation` for expected failures; never a client-side `purchase` or `ad_impression`; consent gates; the privacy policy and the register change with any data flow.
    - Web: SSR on EAS Hosting, `yarn check:web`, the budget.
    - Releases: link to `docs/releases.md`; the runtime is the `version` string, so bump `version` (and `versionCode`) whenever native code changes (C4.8); OTA updates go through `scripts/eas.sh`, which refuses when native inputs changed.
-   - Delivery: work on branches; no merge, deploy, submission or console change without the owner.
+   - Delivery ("Rebuild stages on `redesign/v2`"): work on branches with every gate green; no merge, deploy, upload or console change without the owner; only the lead deploys, and only what decision 4 approves ahead.
 3. **`AGENTS.md` v2**: three lines. "Read CLAUDE.md. Follow its exact-pin, no-comments and no-agent-attribution rules. There is no OpenSpec and no agent-team process."
 4. **`docs/releases.md` v2**
-   - When to cut a binary: any native change (C4.8), or native fixes. Target ≤ 2 store releases a month (`research/android.md` budgets).
-   - Version codes: `versionCode` is the highest code ever accepted by Play plus one (a failed upload consumes none; an accepted upload consumes it even if it never rolls out). Before a version's first production rollout, a native fix bumps only `versionCode` and keeps `version` (the runtime), which is safe because no OTA update exists yet for that runtime: `eas update:list` must show no Production-channel update for runtime `<version>` (checked at step d).
-   - Steps (release step letters of W-I.5):
-     - bump `package.json` `version` and `versionCode` (and `APP_VERSION`, which the app-config test keeps equal);
-     - `yarn build:android:production`;
-     - verify without a Play upload: `bundletool build-apks --bundle <aab> --output v2.apks --ks <upload keystore> --ks-key-alias <alias>` plus the same for the previous version's production AAB, then the §4.14 checklist, the upgrade test, the Sentry production crash, the DEX check and App Links on device;
-     - `yarn submit:android:production --id <buildId>`: production track, `draft`;
-     - `yarn release:play --version-code <n> --user-fraction 0.2 --images <dir>`: one Play edit with every listing language, the images, the release notes and the production release at 20 % `inProgress`, validated, then committed; `--dry-run` validates and deletes the edit;
-     - watch for 48 h. Halt thresholds, counted only for events with `installer:com.android.vending` and a non-zero `split_count` (C4.11): a new Sentry crash issue with ≥ 3 users, a `SoLoader` or `UnsatisfiedLinkError` crash, Play vitals user-perceived crash rate > 1.09 % or ANR > 0.47 % (Play bad-behaviour thresholds), or purchase failures. To halt: `yarn release:play --track-only --halt`. Otherwise expand with `yarn release:play --track-only --user-fraction 0.5`, then `1` (owner approval each time, O-25).
-   - After the production build is accepted: tag the built commit `android-v<version>` and push the tag (C4.8).
-   - OTA: `yarn update:android --message "..."`, then `npx sentry-expo-upload-sourcemaps dist`. Updates reach only binaries with the same runtime (`version`); `scripts/eas.sh` refuses to publish when native inputs changed since the `android-v<version>` tag.
-   - Web deploy: automatic on push to `main` (`deploy-web.yml`, C6.2); manual dispatch for the `v2` preview alias.
-   - Firestore rules deploy **before** any release that changes sync.
-   - Privacy URL preflight (built into `scripts/eas.sh`).
-   - Rollback recipes: halt the rollout (`yarn release:play --track-only --halt`); `eas update:rollback`; point production back at the previous web deployment instantly with `eas deploy:alias --prod --id=<deploymentId>` (docs.expo.dev/eas/hosting/deployments-and-aliases).
+   - Google Play publishing has ended: v2 ships web first (the website and its API on EAS Hosting), with the desktop app and an Android build for testers. Every merge into `main`, deployment, alias switch and upload needs the owner's go-ahead, except what decision 4 approves ahead for the lead.
+   - Versions: `version` is also the runtime; bump `version` and `versionCode` whenever native code changes (C4.8). v2 is 2.0.0 with runtime exactly `2.0.0`, and an Android build leaves the machine only with a version code above main's 117. An update never goes onto a 1.8.x runtime.
+   - Order: (a) the gates on the final commit; (b) Firestore rules first when a release changes sync, additive over v1's; (c) the merge, then the web export and the API deployed through `scripts/eas.sh` and loaded in a browser before they are called live (`yarn deploy:web:preview` for the unlisted preview alias); then the Android tester build, sent by the lead to the Firebase App Distribution group (decision 4). Testers uninstall v1 first because the signature differs.
+   - OTA: `yarn update:android`; updates reach only binaries with the same runtime, and `scripts/eas.sh` refuses to publish when native inputs changed since the `android-v<version>` tag (C4.8).
+   - The privacy URL preflight built into `scripts/eas.sh`, and `node scripts/check-live-privacy.mjs --url <URL>` for any deployed privacy page.
+   - Rollback: point the production alias back with `yarn eas deploy:alias --prod --id=<deploymentId>` (docs.expo.dev/eas/hosting/deployments-and-aliases); `yarn eas update:rollback`.
+   - Before the rebuild this outline also covered the Google Play steps: the store version-code rules, `yarn submit:android:production`, the one `yarn release:play` edit with a 20 % staged rollout, the 48-hour watch with its halt thresholds, and halting a rollout. Kit K2 removed those scripts with Google Play publishing ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 5. **`docs/development.md`**
-   - Setup: Node, Yarn 1, JDK 17 (not Android Studio's JBR 25), Android SDK.
-   - `.env` from `.env.example`. Remove the `YIFY_SUBSCRIBER_*` and `EXPO_PUBLIC_REVENUECAT_IOS_KEY` lines; add `EXPO_PUBLIC_WEB_CHECKOUT`, `EXPO_PUBLIC_ADMOB_MODE`, `EXPO_PUBLIC_ADMOB_TEST_DEVICES`, `EXPO_PUBLIC_DIAGNOSTICS`. The server-side `TMDB_API_KEY` goes in EAS env only.
-   - Dev client; `yarn prebuild`; local SSR with `yarn export:web && yarn serve:web`. Local API without a TMDB key: `YIFY_API_FIXTURES=1 yarn web`. Native development builds against the local server: `EXPO_PUBLIC_API_ORIGIN=http://<LAN IP>:8081` and `EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN=yify-2da67.firebaseapp.com` in `.env.local` (A4.1, A6.1).
-   - Parallel worktrees: run `yarn install --frozen-lockfile --cache-folder "$HOME/.cache/yify-yarn/<branch>"` so concurrent installs never share Yarn's cache, and no cache ever lands inside a worktree.
-   - Tests, lint, typecheck, budget.
-   - Ads QA: test IDs, UMP EEA debug geography, the AdMob Ad Inspector. Launch with `am start`, never monkey.
-   - Purchases QA: Play license testers, RevenueCat sandbox.
-   - Sentry test crashes (§4.11).
-   - Dependabot merge policy (§6.3). Yarn cache collisions: use `--cache-folder` per worktree.
-6. **`docs/monetization.md`**: the §1.1 catalog, flows, owner console procedures, pacing constants.
+   - Setup: Node.js 24, Yarn Classic (`yarn install --frozen-lockfile`, with a per-worktree `--cache-folder` in parallel worktrees), JDK 17 (not Android Studio's JBR 25), Android SDK.
+   - `.env` from `.env.example` for the Firebase, Google sign-in and RevenueCat values (`EXPO_PUBLIC_REVENUECAT_ANDROID_KEY`, `EXPO_PUBLIC_REVENUECAT_WEB_KEY`, `EXPO_PUBLIC_REVENUECAT_WEB_SANDBOX_KEY`); without them sign-in and Plus stay unavailable. There is no TMDB key to set: the server uses v1's public key (R1). `EXPO_PUBLIC_WEB_CHECKOUT` is gone (stage M).
+   - Local servers: `yarn web`; `YIFY_API_FIXTURES=1 yarn web` answers the API from the committed fixtures; `yarn export:web && yarn serve:web` for the server-rendered build; `node scripts/dev/serve-api.mjs [--fixtures]` for the desktop app. A native development build reads the API and opens Plus checkout on `EXPO_PUBLIC_API_ORIGIN`, the production origin unless `.env.local` sets it; a local server needs `EXPO_PUBLIC_API_ORIGIN=http://<LAN IP>:8081` and `EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN=yify-2da67.firebaseapp.com` in `.env.local` (A4.1, A6.1).
+   - Launch installed builds with `am start`, never monkey.
+   - Purchases and ads: real payments only on the production host with the production Web Billing key, otherwise only with a sandbox key; Google's test ad unit IDs (`EXPO_PUBLIC_ADMOB_MODE=test`), `EXPO_PUBLIC_ADMOB_TEST_DEVICES` for the consent form; `EXPO_PUBLIC_DIAGNOSTICS=1` for the Sentry test buttons (§4.11).
+   - Checks, including the headless-browser run of `check-web-export.mjs` and regenerating `public/licenses.html` after a dependency change.
+   - Before the rebuild this outline listed Google Play license testers for purchase QA and `EXPO_PUBLIC_WEB_CHECKOUT` and a server-side `TMDB_API_KEY` for setup.
+6. **`docs/monetization.md`**: the Plus catalog the app relies on (§1.1), the web checkout and entitlement flows (§1.3, §1.4), the sandbox rule, what stays the owner's in the consoles, guidance for people who bought Plus in Yify 1.8 and earlier, and the ad pacing constants (§2).
 7. **`docs/telemetry.md`**: the §5 consent matrix, event catalog, funnels, KPI table, Sentry alerts.
 
-8. **Legal pages v2** (stream C; the paywall, the trailer panel and the store listing link to them, so they must match v2). Every page wraps the app name in `<span class="app-name">` (Part 0, §0.4), loads `brand.css` and `legal.css`, and keeps its folder twin (`public/privacy/index.html` and so on) identical.
+8. **Legal pages v2** (stage C; the paywall, the trailer panel, the welcome sheet and About link to them, so they must match v2). Every page wraps the app name in `<span class="app-name">` (Part 0, §0.4), loads `brand.css` and `legal.css`, carries the two stamped `theme-color` metas, and keeps its folder twin (`public/privacy/index.html` and so on) byte-identical.
+   - Decisions recorded in the handoff's stage C section: the audience is adults, 18 and over, matching the first-run welcome (R12), which overrides this outline's earlier "not directed to children under 13"; the desktop app is in scope on every page; each static page carries a light and a dark `theme-color` meta that `yarn brand:stamp` sets from the brand's surface colours; the header's brand link goes to `/`, its accessible name is the visible app name and its icon has empty alt text (v1's author link to `kunal26das.github.io` is gone); only the privacy policy names the catalog sources, so `LEGAL_PAGES` keeps only `privacy.html` and its twin.
    - `public/privacy.html`:
-     - Scope: the Android app and the website at `https://yify.expo.app` only (drop iOS, desktop and `kunal26das.github.io`).
-     - §1 and §2, providers and data: Firebase Auth and Cloud Firestore (account, sync); Google Analytics for Firebase (only with consent; a random app instance ID, approximate location from IP, app interactions); Sentry (crash and error reports, no IP stored); Google AdMob with Google's User Messaging Platform (Android ads; advertising ID; EEA and UK consent); RevenueCat (purchases; an anonymous app user ID on Android until you sign in); Google Play (billing and in-app updates); Expo EAS Update (an install ID sent with each update check); Expo EAS Hosting, which runs the website and the API that fetches catalog data from TMDB on the app's behalf, so the app never contacts TMDB itself; images load directly from `image.tmdb.org`; the country hint from the request's IP on the website (Part 0, I-20), never stored on the server; JustWatch data shown through TMDB.
-     - A "YouTube API Services" paragraph: "{APP_NAME} uses YouTube API Services to play trailers. When you play a trailer, YouTube receives your IP address and what you watch, and may set cookies. Google's Privacy Policy applies: https://policies.google.com/privacy." (YouTube API Services Developer Policies III.A.2).
-     - §7 Children: "{APP_NAME} is not directed to children under 13. We do not knowingly collect personal information from children under 13." Remove "adults aged 18 and over" and the adult-declaration text.
-     - "Yify 1.8 and earlier (Android)": until 2.0.0 is at 100 % and no Play track distributes 1.8.x, a section lists what those versions still do (Firebase Crashlytics, location for country detection, local notifications, EAS Insights, and a movie catalog fetched from third-party catalog services through the legacy API). The integrator removes the section after that point (Part 0, I-60; Play requires Data safety and the policy to cover every distributed version).
-     - Remove: AdSense, the Buy me a coffee mention, autoplay preferences, "the app connects directly to TMDB".
+     - Scope: the website at `https://yify.expo.app`, the desktop app and the Android app (drop iOS and `kunal26das.github.io`).
+     - §1, information used: the library and settings on the device; Firebase Auth and Cloud Firestore (account, sync); the catalog: movies from YTS, TV shows and episodes from EZTV and, for signed-in Plus subscribers, anime from Nyaa, all requested by Yify's server at `yify.expo.app` so those services see the server, not the device, with posters and backdrops loading directly from the catalog's image servers; TMDB for show artwork and where to watch through the server, with JustWatch supplying availability and show artwork loading from `image.tmdb.org`; the country hint (device region on Android, the server's IP-based estimate on the website and desktop, never stored; Part 0, I-20); trailers and the "YouTube API Services" paragraph ("{APP_NAME} uses YouTube API Services to play trailers. When you play a trailer, YouTube receives your IP address and what you watch, and may set cookies. Google's Privacy Policy applies: https://policies.google.com/privacy.", YouTube API Services Developer Policies III.A.2); Google Analytics for Firebase only with consent; Sentry crash and error reports with no IP stored; Google AdMob with Google's User Messaging Platform in the Android app; Plus purchases through RevenueCat Web Billing and Stripe, with the account ID as the RevenueCat customer ID; new-movie alerts without any push service; the desktop app; Expo EAS Update (an install ID with each update check) and EAS Hosting; support email.
+     - §2 to §7: purposes, recipients, cookies and storage, choices and rights, retention and deletion, security and transfers.
+     - §8 "Adults only": the welcome screen's 18+ self-declaration, which stores only the confirmation.
+     - §9 "Yify 1.8 and earlier (Android)": "Google Play publishing has ended." Those installed versions keep running, and the section lists what they still do (Firebase Crashlytics, Remote Config, location for country detection, local notifications, EAS Insights, TMDB requests from the device, the catalog through the legacy API or directly in 1.8.16 and earlier, and Plus sold through Google Play). It stays while 1.8 installs exist (Part 0, I-60).
+     - Removed: Google Play billing and in-app updates for v2, the anonymous Android customer, AdSense, the Buy me a coffee mention, autoplay preferences, "the app connects directly to TMDB".
    - `public/terms.html`:
-     - "What {APP_NAME} provides": discovery, trailers, where to watch and a diary; "{APP_NAME} does not host, stream or sell movies or TV shows."
-     - Yify Plus: the four benefits (no {APP_NAME} ads on Android, unlimited lists, year in review, accent themes); "Plus list storage has a fair-use limit of 100 lists and 2,000 listed titles per account." (Part 0, I-12); purchases through Google Play; no account needed to buy; cancellation and refunds through Google Play.
+     - "What {APP_NAME} provides": discovery, trailers, where to watch, a diary and optional alerts; "{APP_NAME} does not host, stream or sell movies or TV shows."; release information such as a quality and size is shown for information only.
+     - "Who may use it": adults aged 18 and over, confirmed in the welcome screen.
+     - Yify Plus: the four benefits (no {APP_NAME} ads in the Android app, unlimited lists, year in review, accent themes) and anime for signed-in subscribers; "Plus list storage has a fair-use limit of 100 lists and 2,000 listed titles per account." (Part 0, I-12); bought on the website through RevenueCat with Stripe processing payments; sign-in required, and Plus belongs to the account; Plus bought in Yify 1.8 or earlier keeps working on the same account.
+     - Cancellation and refunds: Manage subscription on the Plus page or the receipt link for website purchases; refunds by email; for Google Play purchases made in Yify 1.8 or earlier, cancel and request refunds through Google Play.
      - "YouTube and other external services": "By playing trailers you agree to be bound by the YouTube Terms of Service: https://www.youtube.com/t/terms." (III.A.1).
      - Copyright and takedown contact: the support email, with the information a notice needs.
-     - Remove: "You must be at least 18", "Sign-in is required for purchases", "File listings are informational…", the Buy me a coffee paragraph, the web customer-portal and Apple billing text.
-   - `public/support.html`: v2 Plus copy (C1.9), no age line, no sign-in requirement, no `/upgrade?source=website` link (point to `/plus`).
-   - `public/delete-account.html`: the v2 path "You › Settings › Account › Delete account" and A6.7's behaviour (what is deleted, what remains: the empty `journals/{uid}` barrier and the RevenueCat record on request).
+     - Removed: "Sign-in is required for purchases" (the Plus section explains sign-in instead), the Buy me a coffee paragraph, the customer-portal and Apple billing text, and the earlier draft's "purchases through Google Play; no account needed to buy".
+   - `public/support.html`: v2 Plus copy (C1.9) with the website checkout and the apps' "Get Plus on the website", restore and manage steps, no `/upgrade?source=website` link (point to `/plus`), and the guidance for Plus bought through Google Play in Yify 1.8 and earlier.
+   - `public/delete-account.html`: the v2 path "You › Settings › Account › Delete account" and A6.7's behaviour (what is deleted, what remains: the empty `journals/{uid}` barrier and the RevenueCat record on request), and how to clear data kept only on a device, including the desktop app's.
    - `docs/privacy-processing-register.md`: the same provider list.
-   - `tests/scripts/legal-pages.test.cjs` fails if any `public/**/*.html` contains `18 or older`, `aged 18`, `adults only`, `For adults`, `File listings`, `Buy me a coffee`, `Sign-in is required for purchases`, `YTS`, `EZTV` or `Nyaa`, or if `privacy.html` lacks `https://policies.google.com/privacy` or `terms.html` lacks `https://www.youtube.com/t/terms`.
-
+   - `tests/scripts/legal-pages.test.cjs` (replacing this outline's earlier banned-phrase list, which banned "18 or older", "aged 18" and the source names): the twins are byte-identical; every page is a plain document with `brand.css`, `legal.css`, the stamped theme colours and its `.html` canonical; links resolve; only the support address and the privacy policy's postal address are published; no public page names a store app (`play.google.com`, the App Store, iOS), `kunal26das.github.io`, AdSense, Buy me a coffee, autoplay or a bare "no ads"; Google Play appears only in guidance for Yify 1.8 and earlier, and the older-versions section says "Google Play publishing has ended."; only the privacy policy matches `tests/policy/bannedStrings.cjs`; the privacy policy describes the v2 providers and flows and keeps `https://policies.google.com/privacy`; the terms cover eligibility, Plus through the website, refunds and `https://www.youtube.com/t/terms`; the support page carries the in-app Plus copy; the deletion page gives the v2 path.
 ---
 
-## C7. Owner actions (consoles and stores only)
+## C7. Owner actions (consoles only)
 
-Consolidated in Part O. The items that originate here are O-5 (TMDB commercial agreement and server key), O-6 (app-level trader status and terms), O-7 (listing approval), O-8 (target audience and IARC), O-10 (data safety), O-11 (Play benefit text), O-12 (RevenueCat), O-13 (rotate subscriber secrets), O-14 (Stripe), O-15 (Search Console), O-16 and O-16a (GitHub settings), O-17 (Sentry), O-22 (AdMob), O-23 (Firebase restrictions), O-24 (GA4 definitions), O-25 (approvals per milestone), O-20 (name), O-29 (age signals), O-30 (legal URLs in Play Console) and O-32 (identity approval).
+Consolidated in Part O. The items that originate here are O-5 (TMDB commercial agreement), O-12 (RevenueCat offering and support email), O-14 (Stripe can take payments), O-15 (Search Console), O-16 and O-16a (GitHub settings), O-17 (Sentry), O-22 (AdMob), O-23 (Firebase restrictions), O-24 (GA4 definitions), O-25 (approvals per milestone), O-20 (name), O-29 (whether any age duty needs a legal determination) and O-32 (identity approval).
+
+**Rebuild (2026-12-22).** Google Play publishing has ended, so the store items that originated here are withdrawn: O-6 (trader status and terms), O-7 (listing approval), O-8 (target audience and questionnaire), O-10 (Data safety), O-11 (store benefit text) and O-30 (legal URLs in the store console). O-13 (rotate subscriber secrets) is withdrawn because the subscriber routes stay ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decisions 0 and 7).
 
 ---
 
@@ -8386,6 +8368,8 @@ The work runs in five phases:
 - **I**, integration, the Identity step and the release.
 
 Part Q is the QA plan the integrator executes.
+
+**Rebuild (2026-12-22).** F0, the P streams and stream C's first pass ran as planned and are kept below as the record. The rebuild then ran as the kits K1a, K2, K3 and K4 and the stages S0 to S4, S6 to S9, G, D, D2, D3, H, M, N, Q, U, P, L, B and C on `redesign/v2` (S10 joined K3), each in its own pull request, as the handoff's stage table records ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). Where a stream's text below still names Google Play publishing, the TMDB catalog or phase B, the handoff and the rebuild notes of Parts A to C govern; the passages most often consulted are annotated in place.
 
 ## W0. Protocol for every stream
 
@@ -8431,7 +8415,7 @@ F0-B lands its first commits, `src/core/storage`, `src/core/store` and `src/core
 1. **Order for a clean first install.** Trim `patches/expo-native/manifest.json` first: keep `reactNative` and the Reanimated `files` entry; drop the 103 `sources` entries and the Google Sign-In `files` entry, which name packages v2 removes. Delete `patches/expo-native/google-signin-spm-exact.patch` and `patches/query-string-compat.md`. Only then write `package.json` (C6.6), run `yarn install` with the cache folder of W0 to regenerate `yarn.lock`, and run `yarn check:pins` (execution review, item 25).
 2. **Deletions**, one commit each for runtime, tooling and assets:
    - the v1 runtime: `domain/`, `data/`, `presentation/`, `instrumentation/`, `crashreporting/` and every v1 `app/` file (F0.3);
-   - everything in C6.4: the v1 workflows (all except `ci.yml`, which this part writes), the listed scripts, `release/`, `desktop/`, `electron-builder.yml`, `openspec/`, `.agents/`, `config/agent-team.json`, `docs/agents/`, the listed docs, `public/ads.txt`, `public/availability-worker.js`, `public/guide.html`, `public/guide/`, `public/sitemap.xml`, `store-artifacts/screenshots-*`;
+   - everything in C6.4: the v1 workflows (all except `ci.yml`, which this part writes), the listed scripts, `release/`, `desktop/`, `electron-builder.yml`, `openspec/`, `.agents/`, `config/agent-team.json`, `docs/agents/`, the listed docs, `public/ads.txt`, `public/availability-worker.js`, `public/guide.html`, `public/guide/`, `public/sitemap.xml`, `store-artifacts/screenshots-*` (the rebuild restored `desktop/` and `electron-builder.yml` in stage D and `public/guide.html` with `public/guide/` in stage G; C6.4);
    - the v1 tests except the eleven kept (F0.3), `plugins/withCrashlyticsNdk.js`, `assets/images/welcome/` and `assets/images/notification-icon.png`.
 
    After each commit, `git grep` for every deleted name returns nothing outside `docs/v2/`.
@@ -8546,7 +8530,7 @@ New in F0-A: `tests/plugins/firebase-defaults.test.cjs` (the ten `firebase.json`
 | `src/core/platform/auth/*`, `firebase/*` | F0-B | placeholder (signed-out adapter; `signIn()` resolves `false`) | P6 implements A6.1 |
 | `src/core/platform/firestore/rest.ts` | — | not in F0 | P5 |
 | `src/core/platform/telemetry/{sentry,sentry.web,analytics,analytics.web,events,operations,diagnostics,start,consent}.ts` | F0-B | final | C5 |
-| `src/core/platform/updates/storeUpdates(.web).ts` | F0-B | placeholder (`startStoreUpdates()` does nothing) | P9 implements C4.5 |
+| `src/core/platform/updates/storeUpdates(.web).ts` | F0-B | placeholder (`startStoreUpdates()` does nothing) | P9 implemented C4.5; kit K2 deleted both files with the store updates (C4.5) |
 | `src/core/ui/**` except `document/` | F0-C | final | B1.3–B3 except the feature-local components of I-33; includes `overlays.ts`, `webProps.d.ts`, `layout/webStyle.ts` |
 | `src/core/ui/document/WebDocument.tsx` | F0-D | placeholder (spreads `useServerDocumentContext()` and renders the B1.4.5 CSS) | P8 completes it (C3.2) |
 | `src/core/architecture.test.ts` | F0-D | final | A1.5 |
@@ -8568,7 +8552,7 @@ export const DIAGNOSTICS_ENABLED: boolean;
 export function triggerDiagnostic(kind: DiagnosticKind): void;
 ```
 
-`AnalyticsEvent` is the discriminated union of the 24 events of C5.5 (`{name: 'watchlist_add'; params: {content_type: 'movie' | 'tv'; content_id: string; surface: CardSurface}}` and so on, ids formatted `movie:603`). `DIAGNOSTICS_ENABLED` is `process.env.EXPO_PUBLIC_DIAGNOSTICS === '1'`; the test buttons it guards are compiled out of production builds because the condition is inlined at build time.
+Kit K4 removed `getAppInstanceId()` with `react-native-purchases`. `AnalyticsEvent` is the discriminated union of the 27 events of C5.5 (`{name: 'watchlist_add'; params: {content_type: 'movie' | 'tv'; content_id: string; surface: CardSurface}}` and so on, ids formatted `movie:603`). `DIAGNOSTICS_ENABLED` is `process.env.EXPO_PUBLIC_DIAGNOSTICS === '1'`; the test buttons it guards are compiled out of production builds because the condition is inlined at build time.
 
 Fonts (I-23): `scripts/fonts/build-fonts.mjs` reads the three faces of `config/brand.json` `fonts` (`file`: today the placeholders `node_modules/@expo-google-fonts/{lora/600SemiBold/Lora_600SemiBold.ttf,hanken-grotesk/400Regular/HankenGrotesk_400Regular.ttf,hanken-grotesk/600SemiBold/HankenGrotesk_600SemiBold.ttf}`) and writes each face's `web` file (today `public/fonts/Lora-600.woff2`, `public/fonts/HankenGrotesk-400.woff2` and `public/fonts/HankenGrotesk-600.woff2`) with `subset-font` (`targetFormat: 'woff2'`), keeping Basic Latin, Latin-1 Supplement, Latin Extended-A, General Punctuation, `★` (U+2605), `½` (U+00BD), `–` and `—`. Glyphs outside the subset fall back to the CSS stacks of B2.4. `src/core/ui/theme/webCss.ts` emits one `@font-face` per face (`font-display: swap`, family names from `brand.fonts.*.family`); `WebDocument` preloads the body and display faces. Web never calls `useFonts`. Android embeds the TTFs through the `expo-font` plugin (C4.1), so no `useFonts` gate exists on any platform.
 
@@ -8611,7 +8595,7 @@ export function prepareLocalState(): true;
 export function startApp(): void;
 ```
 
-`prepareLocalState` runs `migrateLocalV1()` then `settleImageHost()`. `startApp` is idempotent and calls, in order: `startQueryLifecycle()`, `startTelemetry()`, `startConsent()`, `startSession()`, `startSync()`, `startLegacyResolution()`, `startRegionDetection()`, `startPlus()`, `startAds()`, `startStoreUpdates()`. Each starter schedules its own delayed work (C1.7, C2.7, C4.5). `RootErrorBoundary` calls `reportError(error, {boundary: 'root'})` and renders `ErrorState` (title "Something went wrong", body "{APP_NAME} hit an unexpected problem.", button "Try again" → `retry()`).
+`prepareLocalState` runs `applyCatalogEpoch(kv)`, `migrateLocalV1()` and `settleImageHost()`, and holds the request gate until the 18+ welcome is confirmed. `startApp` is idempotent and calls, in order: `startQueryLifecycle()`, `startTelemetry()`, `startConsent()`, `startSession()`, `startSync()`, `startRegionDetection()`, `startPlus()`, `startAds()`, `startAlerts()`; `startWhenWelcomed()` releases the gate and runs it once the welcome is confirmed (stage S8). Each starter schedules its own delayed work (C1.7, C2.7). Stage S6 removed `startLegacyResolution()` and stage K2 `startStoreUpdates()` ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). `RootErrorBoundary` calls `reportError(error, {boundary: 'root'})` and renders `ErrorState` (title "Something went wrong", body "{APP_NAME} hit an unexpected problem.", button "Try again" → `retry()`).
 
 `AppTabBar` renders `AdaptiveNavigation` (B3.23) with `headerSearch={<HeaderSearch/>}`, `account` from `useSession()`, `youBadge` (`'billing'` when `usePlus().entitlement.billingIssue`), and fires `trackScreen` on route focus with the mapping of B4.0.2.
 
@@ -8637,15 +8621,22 @@ export interface AvailabilityState {
 export function useAvailability(key: TitleKey | null, region?: RegionCode): AvailabilityState;
 ```
 
-Files: `src/features/title/public/titleQuery.ts` (final), `useOpenMedia.ts` (final), `useAvailability.ts` (final: availability query through the batcher of A4.1; `region` defaults to `useEffectiveRegion()`). `titleQueryOptions` is:
+Files: `src/features/title/public/titleQuery.ts` (final), `useOpenMedia.ts` (final), `useAvailability.ts` (final: availability query through the batcher of A4.1; `region` defaults to `useEffectiveRegion()`). The title queries carry no region: where to watch comes from the availability batch, so the movie and show documents are the same in every country (stage S2). `titleQuery.ts` re-exports them from `src/core/query/options.ts`:
 
 ```ts
-export function titleQueryOptions(key: TitleKey, region: RegionCode) {
+export function movieQueryOptions(key: TitleKey) {
   return queryOptions({
-    queryKey: queryKeys.title(key, region),
-    queryFn: ({signal}) => fetchTitle(key, region, signal),
-    staleTime: 30 * 60_000,
-    gcTime: 60 * 60_000,
+    queryKey: queryKeys.title(key),
+    queryFn: ({signal}) => fetchMovie(key, signal),
+    ...QUERY_TIMES.title,
+  });
+}
+
+export function showQueryOptions(key: TitleKey) {
+  return queryOptions({
+    queryKey: queryKeys.title(key),
+    queryFn: ({signal}) => fetchShow(key, signal),
+    ...QUERY_TIMES.title,
   });
 }
 ```
@@ -8656,14 +8647,9 @@ export function titleQueryOptions(key: TitleKey, region: RegionCode) {
 export function useOpenMedia(surface: CardSurface): (item: MediaCardItem) => void {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const region = useEffectiveRegion();
   return useCallback((item: MediaCardItem) => {
     const target = mediaTarget(item);
-    if (target.kind === 'legacy') {
-      router.push(searchHref({q: target.title}));
-      return;
-    }
-    void queryClient.prefetchQuery(titleQueryOptions(target.key, region));
+    void (target.type === 'movie' ? queryClient.prefetchQuery(movieQueryOptions(target.key)) : queryClient.prefetchQuery(showQueryOptions(target.key)));
     openTitle(() => router.push(titleHref(target.key, target.slug)), {
       source: 'tap',
       surface,
@@ -8672,7 +8658,7 @@ export function useOpenMedia(surface: CardSurface): (item: MediaCardItem) => voi
       title: target.title,
       posterPath: target.posterPath,
     });
-  }, [router, queryClient, region, surface]);
+  }, [router, queryClient, surface]);
 }
 ```
 
@@ -8739,16 +8725,13 @@ export function clearRecent(): RecentState;
 export function restoreRecentState(state: RecentState): void;
 
 export function migrateLocalV1(): void;
-export function startLegacyResolution(): void;
-export function retryLegacyResolution(): void;
-export function useLegacyMigrationStatus(): {unresolved: number; noticeVisible: boolean; dismissNotice(): void};
 
 export interface LibraryTarget {key: EntryKey; snapshot: TitleSnapshot}
 export function DiarySheet(props: {open: boolean; onClose: () => void; target: LibraryTarget; entryId?: string | null; startNew?: boolean}): JSX.Element | null;
 export function AddToListSheet(props: {open: boolean; onClose: () => void; target: LibraryTarget}): JSX.Element | null;
 ```
 
-Files: `src/features/library/public/{watchlist,diary,lists,recent,migration}.ts`, `DiarySheet.tsx`, `AddToListSheet.tsx`. Placeholder: in-memory `createStore` stores without persistence or limits (`useDiary` returns live entries newest first; `useLists` live lists newest `updatedAt` first); `migrateLocalV1`, `startLegacyResolution` and `retryLegacyResolution` do nothing; `useLegacyMigrationStatus` returns `{unresolved: 0, noticeVisible: false}`; the sheets are a `Sheet` with a "Save" (diary: `logWatch` with today) or one checkbox row per list.
+Files: `src/features/library/public/{watchlist,diary,lists,recent,migration}.ts`, `DiarySheet.tsx`, `AddToListSheet.tsx`. Placeholder: in-memory `createStore` stores without persistence or limits (`useDiary` returns live entries newest first; `useLists` live lists newest `updatedAt` first); `migrateLocalV1` does nothing (phase B's `startLegacyResolution`, `retryLegacyResolution` and `useLegacyMigrationStatus` were F0 contracts until stage S6 removed them); the sheets are a `Sheet` with a "Save" (diary: `logWatch` with today) or one checkbox row per list.
 
 Sync (owner P5):
 
@@ -8862,7 +8845,7 @@ export function AdTransitionHost(): JSX.Element | null;
 
 Files: `src/features/monetization/public/types.ts` (types and the two constants, final), `plus.ts`, `openTitle.ts` (re-exports `openTitle` from `../platform/openTitle`, whose `.web.ts` twin exists from F0), `ads.ts`, `PlusSheetHost.tsx`, `AdTransitionHost.tsx`. Placeholder: status `'free'`, entitlement free with `source: 'none'`; `openPaywall` does nothing; `canCreateCustomList`, `effectiveAccent` and `insightsAccess` are final (pure, C1.11); `openTitle` (both twins) calls `track(select_content)` and `navigate()` immediately; the hosts render `null`; `useAdPrivacyOptions` returns `{required: false}`.
 
-Platform placeholders: `src/core/platform/auth/firebaseAuth.ts` and `.web.ts` export `auth: AuthAdapter` (A6.1) signed out; `src/core/platform/updates/storeUpdates.ts` and `.web.ts` export `startStoreUpdates(): void` doing nothing.
+Platform placeholders: `src/core/platform/auth/firebaseAuth.ts` and `.web.ts` export `auth: AuthAdapter` (A6.1) signed out; `src/core/platform/updates/storeUpdates.ts` and `.web.ts` exported `startStoreUpdates(): void` doing nothing (kit K2 deleted them, C4.5).
 
 Overlays (F0-C, final, `src/core/ui/overlays.ts`; B3.8):
 
@@ -8936,6 +8919,8 @@ Each stream starts from `redesign/v2` after F0-D and may run at the same time as
 
 ### P1. Edge API v2 and server
 
+**Rebuild (2026-12-22).** P1 built the TMDB-backed `/api/v2`; the rebuild replaced its catalog. Stage S1 restored v1's `/api/catalog/*` and subscriber routes on v1's adapters with the v1 goldens, so deliverable 3's stripped legacy catalog and its `YIFY_LEGACY_CATALOG=gone` switch are gone, while `scripts/check-legacy-contract.mjs` stays (with the vendored `tests/contracts/v1/webCatalogParsers.ts`). Stage S4 switched `/api/v2` to the S3 loaders over YTS, EZTV and Nyaa and deleted the TMDB catalog code and person pages; stage S6 removed `/legacy/movie`, `/resolve` and `src/server/legacy/` (deliverable 4; `/health` probes the movie catalog instead, A3.4.15). The recorded TMDB fixtures of deliverable 8 shrank to `find` and watch providers, and `src/server/fixtures/v2/` holds 60 fixture files ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
+
 - **Goal.** The real `/api/v2` (A3) on EAS Hosting, the stripped legacy catalog, the Firebase auth proxy, the legacy-URL middleware and the server alerts.
 - **Owns.** `src/server/**` except `src/server/seo/**`; `app/api/**`; `app/__/**`; `app/+middleware.ts`; `scripts/dev/tmdb-fixture-server.mjs`; `scripts/check-legacy-contract.mjs`; `tests/contracts/server-*.test.ts`, `tests/contracts/legacy-v1-client.test.ts`, `tests/contracts/v1/**`.
 - **Uses.** `src/core/domain/**` (types, `slug.ts`, `legacyUrls.ts`), `src/core/config/**`, `src/core/api/decode.ts` (in contract tests only).
@@ -8975,13 +8960,15 @@ Each stream starts from `redesign/v2` after F0-D and may run at the same time as
 
 ### P4. Title, season, person and trailer player
 
+**Rebuild (2026-12-22).** Stage S4 deleted the person pages (`src/features/person/**`, `PersonRoute` and `/person/[id]`) with the TMDB catalog, along with cast and "More like this" from TMDB; stage S7 added the movie page's "Available qualities" grid and v1's "Downloads aren't available" notice; the title query no longer takes a region ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
+
 - **Goal.** The unified Title page (B4.4), Season (B4.5), Person (B4.6), trailers (B5, C3.7) and the feature-local components of I-33.
 - **Owns.** `src/features/title/**`, `src/features/person/**`, `src/features/player/**`.
 - **Uses.** `src/core/**`; `features/library/public/*` (watchlist, diary, lists, recent, `DiarySheet`, `AddToListSheet`); `features/settings/public/{region,streaming,consent,CountryPickerSheet,ServicesPickerSheet}`; `features/monetization/public/{openTitle,ads}` (`reportTrailerState`); `features/account/public/session` (sign-in hint).
 - **Must not touch.** `features/title/public/{titleQuery,useOpenMedia}.ts` signatures (frozen bodies may change only through the integrator).
 - **Deliverables.** `TitleRoute`, `TitleScreen` (header, actions, Where to watch with "Your services" first and the JustWatch line, overview, cast, seasons, more like this, images, details; expanded two-column layout; `documentTitle` from `titleDocumentTitle()`), `ProviderRow`, `ImageViewer`, `SeasonRoute`, `PersonRoute` (`documentTitle` from `personDocumentTitle()`); `useTitle` (header from `summaryCache`), `useSeason`, `usePerson`; `recordView` once per open (skipped while Recent is paused); share; `select_content {content_type: 'person'}` on person links (I-42); `TrailerFrame` (the consent panel with the III.A agreement copy and three links of B5.2, the error panel, the presentations of B5.3, `setPlayerOpen` on open and close) with `TrailerPlayer.tsx` (Android, `react-native-youtube-iframe` 2.4.1 with `YOUTUBE_WEB_VIEW_PROPS` ported from `presentation/player/youtubeWebView.ts` and its test) and `TrailerPlayer.web.tsx` + `youtubeIframeApi.web.ts` (C3.7) in `src/features/player/platform/`; the YouTube error map ported from `presentation/player/PlaybackDiagnostics.ts:3-10` to `src/features/player/youtubeErrors.ts`; `reportTrailerState('requested' | 'playing' | 'stopped')`; the `v2.ui.title` key (sign-in hint shown once).
 - **Acceptance.** B4.4 placement target (Where-to-watch heading at or above 560 dp and one provider tile fully visible on 360×800 at font scale 1.0, with a trailer and providers); A10 item 12 on native; a 404 title shows the not-found state; B5.1 rules (nothing over the player, no snackbar or prompt while it is open, tap-to-play only, no player outside the frame, 200×200 dp minimum); C3.7 playback acceptance on Chrome, Firefox, Safari and Android Chrome; with test ads, 20 consecutive "Play trailer" taps never present an ad (B5.4); TalkBack and keyboard passes for find a title, play a trailer, save to Watchlist and undo (B6.7).
-- **Deferred checks.** A10 item 12 on web in-app navigation needs P8's loader (W-I.4); C3.7's 7-day `player.start` metric is post-release monitoring (I.5 e).
+- **Deferred checks.** A10 item 12 on web in-app navigation needs P8's loader (W-I.4); C3.7's 7-day `player.start` metric is post-release monitoring (formerly I.5 step (e); now after the production switch of step (c)).
 - **Tests.** `TitleScreen.test.cjs` (states, toggles, undo snackbars, ordering of provider rows and de-duplication against "Your services"); `ProviderRow.test.cjs`; `youtubeWebView.test.ts` (ported); `youtubeErrors.test.ts`; `TrailerFrame.test.cjs` (consent panel → player in one tap, the three links, error panel, `reportTrailerState` and `setPlayerOpen` calls); `PersonRoute.test.cjs` (department segments, grouping by year, "Upcoming" first).
 
 ### P5. Library, diary, lists, migration and sync
@@ -8990,10 +8977,10 @@ Each stream starts from `redesign/v2` after F0-D and may run at the same time as
 - **Owns.** `src/features/library/**`, `src/features/sync/**`, `src/core/domain/insights.ts` (+ test), `src/core/domain/sync/**` except `types.ts`, `src/core/domain/legacy/**`, `src/core/platform/firestore/**`, `firestore.rules`, `tests/firestore/**`.
 - **Uses.** `src/core/**`; `features/settings/public/preferences` (`preferencesSyncAccess`); `features/account/public/session` (`subscribeUid`, `getSession`); `src/core/platform/auth/firebaseAuth` (`getIdToken`); `features/monetization/public/plus` (`canCreateCustomList`, `insightsAccess`, `openPaywall`); `features/title/public/useOpenMedia`.
 - **Must not touch.** `src/core/domain/sync/types.ts`; settings or account files.
-- **Deliverables.** The four stores with limits that block new additions and never evict on merge, byte budgets, stamps and undo (A2.6, A5.2; Recent rolls at 500); every library public function of F0.5 including `retryLegacyResolution`; `LibraryLayout`, Watchlist, Watched (diary and insights views), Lists, List detail, Recent; `DiarySheet`, `AddToListSheet`, `ListNameSheet`, `StarRating`, `DatePickerSheet` (B3.16, B3.28 in `src/features/library/components/`); `useDiaryInsights`; `migrateLocalV1` (phase A with the space-first order, owner rules, stashes and the write-failure rule), `startLegacyResolution` (phase B: batches of 12 with titles and years, no transient failure ever final), v1 cleanup at `v1CleanupAt`, the migration banner with "Try again" (I-29), `GA4 library_migration`; the section codecs (A6.4, the diary `normalize` rule for `w1_` marks), the REST transport with per-section reads and caps (A6.5), the engine with triggers and status copy, `importV1` with `importPending` and the hourly v1 change check (A6.6), `prepareSignOut`, `pauseSync`, `resumeSync`, `deleteRemoteAccountData` (barrier then deletes), `clearLocalAccountData`; the `firestore.rules` diff (A6.3, recent budget 150,000) and its emulator suite (A6.3 tests 1–5).
+- **Deliverables.** The four stores with limits that block new additions and never evict on merge, byte budgets, stamps and undo (A2.6, A5.2; Recent rolls at 500); every library public function of F0.5; `LibraryLayout`, Watchlist, Watched (diary and insights views), Lists, List detail, Recent; `DiarySheet`, `AddToListSheet`, `ListNameSheet`, `StarRating`, `DatePickerSheet` (B3.16, B3.28 in `src/features/library/components/`); `useDiaryInsights`; `migrateLocalV1` (phase A with the space-first order, owner rules, stashes and the write-failure rule), v1 cleanup at `v1CleanupAt` (P5 also built phase B, the migration banner and the `library_migration` event, which the rebuild removed: I-29, A5.4); the section codecs (A6.4, the diary `normalize` rule for `w1_` marks), the REST transport with per-section reads and caps (A6.5), the engine with triggers and status copy, `importV1` with `importPending` and the hourly v1 change check (A6.6), `prepareSignOut`, `pauseSync`, `resumeSync`, `deleteRemoteAccountData` (barrier then deletes), `clearLocalAccountData`; the `firestore.rules` diff (A6.3, recent budget 150,000) and its emulator suite (A6.3 tests 1–5).
 - **Acceptance.** A10 items 14–21; B4.7 targets (first poster within 200 dp of the bar on 360×800); creating a fourth list as a free user calls `openPaywall('list_limit')` (asserted with a spy, because the real sheet arrives with P7) and lists above the limit stay usable; the `Firestore rules` CI job passes; `yarn test` covers the twelve migration fixtures of A5.4.
 - **Deferred checks.** The real Plus sheet at the fourth list (after P7 merges, W-I.4); the live-rules checks of Q8 (after release step b); Q5 on device (release step d).
-- **Tests.** Ported with their code: `syncMerge`, `historyMerge`, `libraryMerge`, `journal`, `journalInsights`, `historyView`, `watchlistView` tests (renamed per A8.2); new: `convert.test.ts`, `rekey.test.ts`, `migrateLocal.test.cjs` (v1 key fixtures through a mock KV, including write failures and a multi-account device), `engine.test.ts` (409 conflict path, 401 refresh, 403 barrier, oversized section isolated, clamp with a clock one day ahead, a full-budget quote-heavy diary through the REST encoding, an import failure that does not block sections, no polling), `importV1.test.ts` (including the re-import on a newer v1 `updateTime`), store tests per limit copy; the emulator suite in `tests/firestore/rules.integration.cjs`.
+- **Tests.** Ported with their code: `syncMerge`, `historyMerge`, `libraryMerge`, `journal`, `journalInsights`, `historyView`, `watchlistView` tests (renamed per A8.2); new: `convert.test.ts`, `migrateLocal.test.cjs` (v1 key fixtures through a mock KV, including write failures and a multi-account device), `engine.test.ts` (409 conflict path, 401 refresh, 403 barrier, oversized section isolated, clamp with a clock one day ahead, a full-budget quote-heavy diary through the REST encoding, an import failure that does not block sections, no polling), `importV1.test.ts` (including the re-import on a newer v1 `updateTime`), store tests per limit copy; the emulator suite in `tests/firestore/rules.integration.cjs`.
 
 ### P6. Account, You, settings and consent
 
@@ -9007,6 +8994,8 @@ Each stream starts from `redesign/v2` after F0-D and may run at the same time as
 - **Tests.** `preferences.test.ts` (per-field stamps, unknown accent decodes to `default`), `consent.test.ts` (the B4.13 cases), `regionDetection.test.ts`, `deletion.test.ts` (step order with mocks of sync and auth; cancel at each step), `session.test.ts` (`subscribeUid` timing, `isNewUser`), `firebaseAuth.web.test.cjs` (`authDomain` per host), screen tests for You and each settings page.
 
 ### P7. Plus, purchases and ads
+
+**Rebuild (2026-12-22).** Stage M replaced P7's store and `play_link` modes with web checkout everywhere (decision 7): the website sells Plus in `web_checkout` mode, the Android and desktop apps link to it in `web_link` mode, and the Android adapter only reads the entitlement (C1.3, C1.5, C1.6). The acceptance's `play_link` lazy-load check now applies to the website's `web_checkout` mode ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 - **Goal.** C1 and C2 complete, the Plus page and sheet of B4.12, and the ad transition surface of B5.4.
 - **Owns.** `src/features/monetization/**`.
@@ -9036,6 +9025,8 @@ Each stream starts from `redesign/v2` after F0-D and may run at the same time as
 
 ### P9. Android platform
 
+**Rebuild (2026-12-22).** P9 merged in wave A (#1138). When Google Play publishing ended, kit K2 removed deliverable 2 (C4.5's in-app updates: the patch, `storeUpdates.ts`, the `updates.*` keys and `app_update`) and deliverable 8 (`scripts/play-release.mjs`, its test and `release:play`); deliverable 10's App Links stay for builds signed with v1's key; deliverable 12 is withdrawn, because no Google Play age-signal module is planned (C2.4 step 6, O-29); the deferred checks run on the Android tester build, and the 20 % rollout is withdrawn (I.5, [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
+
 - **Goal.** C4: a verified Android 2.0.0 configuration and release path.
 - **Owns.** `app.json`, `app.config.js` (the code; brand values come from `config/brand.json`), `eas.json`, `metro.config.js`, `sentry.options.json`, `firebase.json`, `plugins/**`, `patches/**`, `android/**` (or its removal under CNG), `ios/**` (only its removal under CNG), `config/android/**`, `public/.well-known/assetlinks.json`, `public/app-ads.txt`, `src/core/platform/updates/**`, `tooling/**`, `scripts/eas.sh`, `scripts/check-ota-compat.mjs`, `scripts/play-release.mjs`, `scripts/expo-native-compat.mjs`, `scripts/apply-tooling-compatibility.mjs`, `scripts/run-android-debug.sh`, `scripts/android-java.sh`, `scripts/check-reanimated-lifecycle.mjs`, `scripts/check-ump-metrics.mjs`, `tests/plugins/**`, `tests/scripts/{expo-native-compat,tooling-compatibility,check-ota-compat,play-release}.test.*`, `tests/fixtures/{reanimated-lifecycle,ump}/**`, `.gitignore` (CNG lines only).
 - **Uses.** `src/core/ui/components/SnackbarHost` (`showSnackbar`), `src/core/ui/overlays.ts`, `src/core/platform/telemetry` (`track`, `reportOperation`).
@@ -9051,13 +9042,15 @@ Each stream starts from `redesign/v2` after F0-D and may run at the same time as
   8. `scripts/play-release.mjs`: a Node 24 script with no dependency, ported from `v1-baseline:scripts/play-upload.sh`. It first runs the live privacy preflight (`scripts/check-live-privacy.mjs` on `PRIVACY_URL`, as `eas.sh` does for submissions), then mints the service-account token with `node:crypto` (RS256 JWT, scope `https://www.googleapis.com/auth/androidpublisher`), then runs `edits.insert`; `edits.listings.list`; `edits.listings.update` (`PUT .../edits/{editId}/listings/{language}`) for every `store-listing/<lang>.json`; `edits.images.deleteall` (`DELETE .../listings/{language}/{imageType}`) and `edits.images.upload` (`POST https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/{packageName}/edits/{editId}/listings/{language}/{imageType}?uploadType=media`) for `phoneScreenshots`, `sevenInchScreenshots`, `tenInchScreenshots`, `featureGraphic` and `icon`; `edits.tracks.update` on `production` with `{"releases":[{"versionCodes":["<code>"],"status":"inProgress","userFraction":<fraction>,"releaseNotes":[…]}]}`; `edits:validate`; and `edits:commit`. Any failure deletes the edit. Flags: `--list-languages`, `--dry-run` (validate, then delete), `--track-only --user-fraction <f>`, `--track-only --halt`. The service-account key path comes from `PLAY_SERVICE_ACCOUNT_JSON` (no default in the repository). Image types are `AppImageType` values (developers.google.com/android-publisher/api-ref/rest/v3/AppImageType).
   9. The rewritten `tests/plugins/expo-v2-proguard.test.cjs` (Android assertions only, no `@xmldom/xmldom`).
   10. App Links: `assetlinks.json` lists the Play App Signing certificate (proved with the Play-installed 1.8.33) and the upload certificate (`keytool`), A7.4.
-  11. The orphaned v1 WorkManager job check on an upgraded device (A5.4, Q5 step 6).
+  11. The v1 WorkManager job check on an upgraded device (A5.4, Q5 step 6), which since stage N continues as v2's alerts task.
   12. A GitHub issue with the 2.0.x Play Age Signals module design (C2.4 step 6, O-29); no age-signal code ships in 2.0.0.
 - **Acceptance.** C4.14 checklist; C4.3 `aapt2 dump permissions` on the arm64 base APK lists none of the removed permissions; the C4.11 preview-build crash tests pass; `strings index.android.bundle | grep -c rcb-pricing-table` is 0; size within C4.9 targets (arm64 download ≤ 21 MB, installed ≤ 55 MB); cold start TTID p50 of 5 runs recorded; a build installs and launches on API 25 and API 36 emulators; the DEX check of C4.14; `node scripts/play-release.mjs --list-languages` and `--dry-run` (with the current production version code) succeed against Play.
 - **Deferred checks.** The production-candidate Sentry crash, App Links on the candidate and Q5 run at release step (d); the 20 % rollout runs at (f).
 - **Tests.** `storeUpdates.test.cjs` (throttle, immediate only for priority ≥ 4, the downloaded paths), `check-ota-compat.test.mjs`, `play-release.test.mjs` (the request sequence against a fake server, abandon on failure, refusal when a listed language has no file), `expo-v2-proguard.test.cjs`, the existing plugin tests kept green.
 
 ### Stream C. Docs, workflows, legal pages and listing text (parallel with P*)
+
+**Rebuild (2026-12-22).** Rebuild stage C replaces the stream's pull request #1130 and ports only what is still true: the docs of C6.8, the legal pages and the guide on `legal.css`, the licenses page, the privacy tooling and the store leftovers. `deploy-web.yml` was never built, because the lead deploys (C6.2, decision 4); `store-listing/` never existed on `redesign/v2` and is withdrawn with the store listing (B8); `.github/dependabot.yml` and its test belong to kit K4 (C6.3) ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 - **Owns.** `.github/**` except `.github/workflows/ci.yml` (F0-A writes the CI gates because every stream needs them from day one); `docs/**` except `docs/v2/`; `README.md`; the final `CLAUDE.md` and `AGENTS.md` (F0-A writes the interim versions); `.env.example`; `public/privacy.html`, `public/privacy/`, `public/terms.html`, `public/terms/`, `public/support.html`, `public/support/`, `public/delete-account.html`, `public/delete-account/`, `public/legal.css`; `store-listing/**`; `scripts/check-live-privacy.mjs`, `scripts/privacy/**`; `tests/scripts/{live-privacy-preflight,privacy-request-workflow,dependabot-config,legal-pages,store-listing}.test.cjs`.
 - **Deletions.** None: F0-A deleted every v1 path (C6.4).
@@ -9144,18 +9137,18 @@ Plus, before release: the `Firestore rules` job (or the same command locally wit
 |---|---|---|---|
 | (a) | All gates of I.3 green on the final `redesign/v2` commit, plus the parts of Part Q that need no live rules, deployment or release build: Q1, Q2 (local fixtures), Q3 on a preview build, Q6 (static and bundle checks), Q7, Q8 (emulator suite), Q9 (local) and Q10. `yarn check:release` passes (Identity applied, icon files identical to `scratchpad/icons-v2/final/repo/`). | integrator | CI run links; Q report |
 | (b) | Deploy the `firestore.rules` change (A6.3) and verify that the live rules match the file. The rules are additive (A6.3 test 5), so the owner may deploy them earlier, once P5's rules pass the emulator suite, to unblock Q4; (b) then re-verifies the live ruleset against the final file. Then run Q4 on preview builds against `https://yify--v2.expo.app` (authorized by O-3b) and the Q8 live checks. | owner (O-1), integrator | Firebase console or REST `GET` of the ruleset; Q4 report |
-| (c) | Record the production deployment id serving v1 (rollback: `eas deploy:alias --prod --id=<it>`, A3.7). Merge `redesign/v2` into `main` (owner approval); the integrator removes `docs/v2/` in the same release PR. `deploy-web.yml` deploys the web app and `/api/v2` to production and runs `check-live-web.mjs`, `check-live-privacy.mjs` and `check-legacy-contract.mjs`. The integrator then repeats Q2, Q6 (live API) and Q9 on `https://yify.expo.app` and checks that an installed 1.8.33 build still browses (A10 item 9). | owner + integrator | workflow run; screenshots |
-| (d) | `yarn build:android:production` from that exact `main` commit (version 2.0.0, versionCode 116). Without any Play upload: build APKs with `bundletool build-apks --ks <upload keystore>` from this AAB and from 1.8.33's production AAB; run Q5 (fresh install and upgrade over 1.8.33 with v1 data), the C4.14 checklist (including the DEX check and App Links), the production Sentry crash of C4.11 step 3, the screenshots of B8.2, and `eas update:list` showing no Production-channel update for runtime 2.0.0. Tag the commit `android-v2.0.0`. A native fix found here gets a new versionCode only if 116 was already accepted by Play (C6.8 item 4); otherwise rebuild with 116. | integrator + owner | build id; Q5 report |
-| (e) | `yarn submit:android:production --id <buildId>`: EAS Submit uploads 116 once, to the production track as a `draft` (C4.2; Part 0, I-51). | owner (O-25) | EAS submission id; Play shows a draft production release |
-| (f) | `yarn release:play --version-code 116 --user-fraction 0.2 --images <dir>`: one validated Play edit with every listing language (B8.1), the phone and tablet screenshots, the feature graphic and the 512 px icon (B8.2), the release notes, and the production release set to `inProgress` at 20 %, committed (decision 13 (e) and (f)). Run `--dry-run` first. Then watch 48 h with the farm-filtered halt criteria of C6.8 item 4 (a new Sentry crash issue with 3 or more Play-installed users, a `SoLoader`/`UnsatisfiedLinkError` on a non-template device, user-perceived crash rate above 1.09 % or ANR above 0.47 % in Play vitals, or purchase failures), and the 7-day `player.start` metric of C3.7. Otherwise expand with `--track-only --user-fraction 0.5`, then `1`. | owner (O-7, O-25) + integrator | the edit id; Play Console; Sentry |
+| (c) | Record the production deployment id serving v1 (rollback: `yarn eas deploy:alias --prod --id=<it>`, A3.7). Merge `redesign/v2` into `main` (owner approval); the integrator removes `docs/v2/` in the same release PR. The lead exports the web app, runs `yarn check:web`, deploys the web app and `/api/v2` to production through `scripts/eas.sh` (C6.2; `deploy-web.yml` was never built), and runs `check-live-web.mjs`, `check-live-privacy.mjs` and `check-legacy-contract.mjs`. The integrator then repeats Q2, Q6 (live API) and Q9 on `https://yify.expo.app` and checks that an installed 1.8.33 build still browses (A10 item 9). | owner (go-ahead) + lead | deployment id; live check output; screenshots |
+| Tester build | Once the rebuilt v2 passes every check (decision 4, approved ahead for the lead only): a release APK of version 2.0.0 with a version code above main's 117 (118 since K4), checked with the C4.11 preview crash tests, the C4.14 checklist and the API 25 cold launch, then sent by the lead to the Firebase App Distribution group. Its signature differs from v1's Google Play builds, so testers uninstall v1 first (Q5). Tag the commit `android-v2.0.0` and confirm `eas update:list` shows no Production-channel update for runtime 2.0.0. | lead | build id; App Distribution release |
 
-The legacy `/api/catalog/*` keeps serving 1.8.x throughout; its sunset is O-21. The 1.8.x section of the privacy policy and the 1.8.x Data safety declarations stay until 2.0.0 is at 100 % and no track distributes 1.8.x (Part 0, I-60).
+Steps (d) to (f) are withdrawn: Google Play publishing has ended ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). Before the rebuild, (d) built the production AAB and verified it without a store upload (Q5, the C4.14 checklist, the production Sentry crash and the store screenshots), (e) submitted it once to the production track as a draft, and (f) published one store edit with the listing and a 20 % staged rollout, watched for 48 hours against farm-filtered halt criteria before expanding.
+
+The v1 routes keep serving 1.8.x throughout, with v1's exact contract and no sunset (A3.7; O-21 is withdrawn). The 1.8.x section of the privacy policy stays while installed 1.8 apps exist (Part 0, I-60).
 
 ### I.6 Identity step (integrator; Part 0, §0.4)
 
-**Inputs.** A final direction in `scratchpad/identity/` (tokens for light and dark, five accents, the font families, the icon direction) and `scratchpad/icons-v2/final/` (`repo/` mirroring repository paths, `CHANGES.md`, the 512 px store icon). The owner approves the result (O-32).
+**Inputs.** A final direction in `scratchpad/identity/` (tokens for light and dark, five accents, the font families, the icon direction) and `scratchpad/icons-v2/final/` (`repo/` mirroring repository paths, `CHANGES.md`; the 512 px store icon and the feature graphic left with the store listing, B8). The owner approves the result (O-32).
 
-**When.** As soon as both inputs exist, and before release step (a): the Q2 screenshots, the B8.2 store screenshots and the feature graphic need it.
+**When.** As soon as both inputs exist, and before release step (a): the Q2 screenshots need it. (The B8.2 store screenshots and the feature graphic were withdrawn with the store listing.)
 
 **One PR (`v2/identity`)** that:
 
@@ -9164,7 +9157,7 @@ The legacy `/api/catalog/*` keeps serving 1.8.x throughout; its sunset is O-21. 
 3. adds or swaps font packages with exact pins (`npm view <pkg> version`) when the families change, and rebuilds the fonts (`yarn build:fonts`);
 4. copies `scratchpad/icons-v2/final/repo/**` over the same repository paths and applies every edit in `scratchpad/icons-v2/final/CHANGES.md` (the adaptive icon gets a solid background colour and no `android-icon-background.png`, which is deleted);
 5. runs `yarn brand:stamp`;
-6. writes `store-artifacts/v2/feature-graphic.png` (1024×500) and `store-artifacts/v2/icon-512.png`.
+6. wrote `store-artifacts/v2/feature-graphic.png` (1024×500) and `store-artifacts/v2/icon-512.png`; stage C deleted both with the store listing (B8).
 
 **Acceptance:**
 
@@ -9182,7 +9175,7 @@ Part Q runs in four rounds, because some checks need live rules, a deployment or
 - **Step (a), final `redesign/v2` commit:** Q1, Q2 (local fixtures), Q3 on a preview build, Q6 (static and bundle checks), Q7, Q8 (emulator suite), Q9 (local) and Q10.
 - **After step (b):** Q4 on preview builds against `https://yify--v2.expo.app`, and the Q8 live checks.
 - **Step (c):** Q2, Q6 (live API) and Q9 against `https://yify.expo.app`.
-- **Step (d):** Q5, and the Q3 and C4.14 checks that need the production candidate.
+- **Tester build (formerly step d):** Q5, and the Q3 and C4.14 checks on the Android tester build.
 
 Results go into the release pull request description; screenshots stay outside the repository.
 
@@ -9192,74 +9185,70 @@ The commands of I.3, all green. Also: `git grep -nE "^\s*(//|/\*)" -- '*.ts' '*.
 
 ## Q2. Web: local run and screenshots
 
-Setup (no production traffic). The quick variant answers from the committed v2 fixtures; the second exercises P1's real projections against recorded TMDB responses:
+Setup (no production traffic). Fixture mode answers every `/api/v2` and v1 route from the committed fixtures and recordings, covering every title that Home, the lists, Search and the Shows pages link to:
 
 ```sh
 yarn export:web
-YIFY_API_FIXTURES=1 npx expo serve dist --port 8790
-```
-
-```sh
-node scripts/dev/tmdb-fixture-server.mjs --port 8799 &
-yarn export:web
-TMDB_API_BASE_URL=http://127.0.0.1:8799/3 TMDB_API_KEY=fixture npx expo serve dist --port 8790
+YIFY_API_FIXTURES=1 npx expo serve dist-fixtures --port 8790
 node scripts/check-web-preview.mjs http://127.0.0.1:8790
 ```
 
-Before navigating, block outbound telemetry in the browser (request blocking for `*.ingest.us.sentry.io`, `*.google-analytics.com`, `*.analytics.google.com`, `www.googletagmanager.com`). Disable colour-altering extensions (Dark Reader inverts screenshots); verify colours with `getComputedStyle`, not by eye. A second pass with a real key (`TMDB_API_KEY` from the integrator's local environment, never committed) checks real artwork and providers.
+Before navigating, block outbound telemetry in the browser (request blocking for `*.ingest.us.sentry.io`, `*.google-analytics.com`, `*.analytics.google.com`, `www.googletagmanager.com`). Disable colour-altering extensions (Dark Reader inverts screenshots); verify colours with `getComputedStyle`, not by eye. A second pass against the live sources runs on the preview alias after deployment (S9); there is no TMDB key to configure, because the server uses v1's public key (R1).
 
-Capture every route below at **390×844** and **1440×900** in the default dark theme, plus Home, Title (movie) and Settings › Appearance in light theme, and the three B1.4.5 widths (360, 700, 1,280 px) with JavaScript disabled for `/`, `/search` and `/title/movie/603-the-matrix`:
+**Rebuild (2026-12-22).** The earlier second variant served the whole catalog from recorded TMDB responses through `scripts/dev/tmdb-fixture-server.mjs` with `TMDB_API_KEY=fixture`. The catalog now comes from YTS, EZTV and Nyaa, and the server no longer reads `TMDB_API_KEY` ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)); the fixture server stays for the server tests, where it answers the recorded `find` and watch-provider requests (`src/server/tmdb/fixtures/`). The routes below use the fixture titles: the movie `38698-the-matrix-resurrections`, the show `910001` and its season 2.
+
+Capture every route below at **390×844** and **1440×900** in the default dark theme, plus Home, Title (movie) and Settings › Appearance in light theme, and the three B1.4.5 widths (360, 700, 1,280 px) with JavaScript disabled for `/`, `/search` and `/title/movie/38698-the-matrix-resurrections`:
 
 | Route | Expected at a glance |
 |---|---|
-| `/` | featured title, sections of B4.1, footer (web) |
-| `/search` | start mode: recent searches, trending |
-| `/search?q=dune` | mixed results, Type chip only |
-| `/search?type=movie&genres=878&sort=rating` | browse grid with chips |
-| `/title/movie/603-the-matrix` | header, actions, Where to watch above the fold at 390 px, JustWatch line |
-| `/title/tv/1399-game-of-thrones` | TV meta line, seasons rail |
-| `/title/tv/1399-game-of-thrones/season/1` | episode list |
-| `/person/6384-keanu-reeves` | profile, known for, filmography segments |
+| `/` | rotating hero with its pause control, the shelves and genre rails of B4.1, footer (web) |
+| `/search` | start mode: recent searches and v1's filters |
+| `/search?q=matrix` | movie results with v1's filters |
+| `/search?genre=sci-fi&sort=rating` | browse grid with the genre and sort filters |
+| `/title/movie/38698-the-matrix-resurrections` | header, actions, Where to watch above the fold at 390 px, JustWatch line, Available qualities |
+| `/title/tv/910001` | TV meta line, seasons |
+| `/title/tv/910001/season/2` | episode release rows |
+| `/shows`, `/anime` | the Shows list; Anime for entitled accounts, otherwise a redirect to `/` |
 | `/library` | empty state (fresh profile), then with 3 items |
 | `/library/watched`, `/library/watched?view=insights` | diary list; insights teaser for free users |
 | `/library/lists`, `/list/<id>` | lists with mosaic; list detail |
 | `/library/recent` | grouped by day |
-| `/you`, `/plus` | account card, Plus card; web Plus page with the Google Play CTA |
+| `/you`, `/plus` | account card, Plus card; the website's Plus page with sign-in, then the plans (sandbox key) or "Plans aren't available right now" |
 | `/settings`, `/settings/appearance`, `/settings/streaming`, `/settings/privacy`, `/settings/about` | reading width ≤ 720 px |
 | `/settings/account` (signed out) | redirects to `/you` |
 | `/no-such-page` | 404 page, HTTP 404 |
-| `/title/movie/999999999` | 404 page, HTTP 404, `noindex` |
+| `/title/movie/999999` | 404 page, HTTP 404, `noindex`, "This movie is no longer available in the catalog." |
 
 Pass criteria: no horizontal scroll; exactly one navigation variant per width; nothing under the fixed bar or rail; no text over imagery; focus ring visible on Tab; console free of hydration warnings and errors; `document.title` changes on every in-app navigation and the server HTML has one `<title>`; the identity is the final one (no banned palette).
 
 ## Q3. Android: release build and emulator smoke
 
-Build: `yarn build:android:production` (EAS) for the release candidate, or locally with JDK 17: `cd android && ./gradlew :app:bundleRelease`. Produce device APKs with bundletool and the upload keystore: `bundletool build-apks --bundle app-release.aab --output v2.apks --ks <upload keystore> --ks-key-alias <alias> --connected-device`, then `bundletool install-apks --apks v2.apks`.
+Build: the tester APK, locally with JDK 17 after a fresh `yarn prebuild`: `cd android && SENTRY_DISABLE_AUTO_UPLOAD=true ./gradlew assembleRelease`. Without `keystore.properties` the debug key signs it (R33), so testers uninstall v1 first. Install with `adb install`. (Before the rebuild this built the production AAB with `yarn build:android:production` and produced device APKs with bundletool and the upload keystore; Google Play publishing has ended, [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22).)
 
 AVDs (images in the host's native ABI: `arm64-v8a` on Apple silicon, `x86_64` elsewhere): `yify-api36` from `system-images;android-36;google_apis_playstore;<abi>` (Pixel 8 profile, gesture navigation) and `yify-api25` from `system-images;android-25;google_apis;<abi>` (Nexus 5X). Create with `avdmanager create avd`, run with `emulator -avd <name> -no-snapshot -no-audio`. Launch only with `adb shell am start -W -n io.github.kunal26das.yify/.MainActivity`; never `adb shell monkey`.
 
 Smoke on `yify-api36` (debug-off release build, test ads through a preview build where ads matter):
 
 1. Cold start: record TTID from `am start -W` five times; Home renders sections; `adb logcat -b crash` is empty.
-2. Open three titles: no ad; the fourth tap after 180 s shows the test interstitial after the 400 ms surface (preview build); back from the ad opens the title.
+2. Open three titles: no ad; the fourth tap shows the test interstitial after the 400 ms surface (preview build), and no second ad comes within 180 s; back from the ad opens the title.
 3. Title: Where to watch visible without scrolling more than one screen; Play trailer → consent panel → plays; Close stops audio; no ad appears around the trailer.
 4. Watchlist add and undo; Mark watched → "Add details" → half-star rating and date → diary entry.
-5. Create three lists; the fourth opens the Plus sheet with test offers.
-6. Search "dune"; browse with Genre and Year; person page; season page.
+5. Create three lists; the fourth opens the Plus sheet with "Get Plus on the website" (web_link, C1.3).
+6. Search "matrix"; browse with v1's filters; the Shows list; a season page.
 7. You: settings pages; theme light; accent swatches locked; Privacy shows "Ad privacy choices" only when UMP requires it.
 8. Predictive back with gesture navigation and with 3-button navigation: sheet, then trailer, then stack; tab root → Home; Home → exits.
 9. Font scale 2.0 (`adb shell settings put system font_scale 2.0`): Home, Search, Title, Library, You, Plus sheet and Diary sheet without clipping.
 10. Airplane mode cold start after one online launch: saved Home within 1 s with the offline copy.
-11. Deep links: `adb shell am start -a android.intent.action.VIEW -d https://yify.expo.app/title/movie/603` (opens the title, no ad), `/person/6384`, `/search?q=dune`, `/plus`, `/movie/8462` (resolves to the title), `/show/944947` (resolves to the TV title).
+11. Deep links: `adb shell am start -a android.intent.action.VIEW -d https://yify.expo.app/title/movie/38698` (opens the title, no ad), `/search?q=matrix`, `/plus`, `/movie/8462` (v1's link, opens `/title/movie/8462`), `/show/944947` (v1's link, opens `/title/tv/944947`). On the debug-signed tester build Android does not verify App Links, so choose Yify in the chooser.
 12. Consent: on a fresh install, leave the privacy card alone; it hides after 60 s (or after the third title page), and on the EEA debug-geography preview build the UMP form follows; no ad, snackbar or card ever appears while a trailer is open.
 
 On `yify-api25`: launch, Home, one title, one trailer (regression for YIFY-2Z, Android 7.1).
 
-At step (d) the production candidate (bundletool APKs signed with the upload key) repeats steps 1, 3, 10 and 11, the C4.14 checks (DEX, App Links, permissions, size) and the production Sentry crash of C4.11 step 3.
+The tester build repeats steps 1, 3, 10 and 11, the C4.14 checks (DEX, permissions, size) and the Sentry crash of C4.11 step 3 before the lead sends it (formerly the production candidate of step (d)).
 
 ## Q4. Cross-platform flows
 
-Q4 runs after release step (b) on preview builds (`yarn build:android:preview`) and on `https://yify--v2.expo.app` (authorized for sign-in by O-3b). License testers can make test purchases on sideloaded builds ("license testers can bypass this check, meaning you can sideload apps for testing", developer.android.com/google/play/billing/test), so the purchase rows need no Play-distributed build.
+Q4 runs after release step (b) on the Android tester build and on `https://yify--v2.expo.app` (authorized for sign-in by O-3b). Purchases use the website's Web Billing sandbox key (`rcb_sb_…`) and Stripe test cards; the Android app never sells (decision 7). (Before the rebuild, license testers made Google Play test purchases on sideloaded builds; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22).)
 
 | Flow | Expected |
 |---|---|
@@ -9268,25 +9257,26 @@ Q4 runs after release step (b) on preview builds (`yarn build:android:preview`) 
 | Concurrent edits | two devices edit the same section offline, reconnect: both converge (A10 item 17) |
 | Sign out | confirmation; library and synced settings leave the device; sign in again restores them |
 | Delete account | dialog; reauthentication; data gone from Firestore; signed out; the deletion page text matches |
-| Plus on Android, signed out | license tester buys monthly; ads stop at once; Plus survives an offline restart |
-| Plus then sign in | web shows Plus after signing in with the same account |
-| Restore | on a second device with the same account the post-login reconcile runs once |
+| Plus from the Android app | signed in, "Get Plus on the website" opens `/plus` in the browser; a sandbox purchase there with the same account; back in the app Plus unlocks on return, ads stop and Plus survives an offline restart |
+| Plus on the website | sign in, pick a plan, sandbox checkout; Plus shows at once; the Android app and the desktop app show Plus after signing in with the same account |
+| Restore and refresh | on a second device with the same account the post-login reconcile runs once; Restore purchases on the website and Refresh status in the apps re-read the entitlement |
+| Sign out with Plus | the entitlement cache is cleared, so the signed-out app is free again (ads return on Android) until the same account signs in |
 | Pending purchase | slow test card: pending message, buttons disabled, unlock without restart |
 | Consent | first run shows the prompt until answered; "Not now" leaves analytics off; an ignored prompt defers after 60 s or three title pages and returns on the next cold start; the UMP form (EEA debug geography build) appears only after the prompt is answered or deferred |
 | Web Plus loading | a signed-in page view without a Plus surface makes no `api.revenuecat.com` request; opening `/plus` loads the SDK once (C1.13) |
 
-## Q5. Upgrade from 1.8.33 with v1 data (release step d)
+## Q5. Upgrade from 1.8.33 with v1 data (tester build)
 
-Unit level (P5): the eight migration fixtures of A5.4 pass.
+Unit level (P5): the migration fixtures of A5.4 pass.
 
-Device level, at release step (d), on `yify-api36` and on one physical device. Nothing is uploaded to Play for this (Part 0, I-51):
+Device level, before the lead sends the tester build, on `yify-api36` and on one physical device:
 
-1. Build APKs from 1.8.33's EAS production AAB and from the 2.0.0 candidate AAB with `bundletool build-apks --ks <upload keystore> --ks-key-alias <alias>`, so both carry the same signature, and install 1.8.33 with `bundletool install-apks`. (A Play-installed 1.8.33 carries the Play App Signing certificate and would refuse the upload-key candidate.)
+1. Build 1.8.33 from `v1-baseline` and the 2.0.0 tester APK the same way (`assembleRelease` with JDK 17, no `keystore.properties`), so both carry the debug signature, and install 1.8.33. A 1.8.33 from Google Play carries the Google Play signing certificate and refuses the tester APK, so real testers uninstall v1 first (R33). (Before the rebuild this step built both from production AABs with the upload keystore; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22).)
 2. Seed: watchlist of five movies, history of ten entries including one show, one collection of three movies with two watched marks, three journal entries while signed in, manual region `IN`, two streaming services, light theme, analytics consent on.
-3. Install the v2 candidate over it. Verify without network on first launch: the same watchlist order, diary entries for the journal and watched marks, the list with its items, recent entries, region `IN`, the two services, light theme, consent carried over and the prompt shown once (new notice version).
-4. Go online: legacy keys resolve to TMDB titles with artwork; any unresolved title shows "Saved in an older version of Yify" and opens Search; the migration banner appears once if anything stayed unresolved.
+3. Install the tester APK over it. Verify without network on first launch: the same watchlist order, diary entries for the journal and watched marks, the list with its items, recent entries, region `IN`, the two services, light theme, consent carried over and the prompt shown once (new notice version).
+4. Go online: the converted titles open their pages with catalog artwork (A5.4: a v1 movie id is the YTS id, a v1 show id becomes the show number); a movie the catalog no longer lists shows "This movie is no longer available in the catalog."; nothing waits on a resolver (phase B was removed).
 5. Sign in: the account's v1 Firestore data imports once (`users/{uid}/sections/meta` written); a second device still on 1.8.33 keeps syncing its own fields, and an edit made there reaches the v2 device within an hour through the v1 change check (A6.6).
-6. Orphaned v1 background job: `adb shell dumpsys jobscheduler | grep -i yify`; force any remaining job with `adb shell cmd jobscheduler run -f io.github.kunal26das.yify <jobId>`; no crash, no notification (A5.4). If it crashes, keep `expo-background-task` for one release to unregister the task (A5.4).
+6. v1's background job: `adb shell dumpsys jobscheduler | grep -i yify`; force it with `adb shell cmd jobscheduler run -f io.github.kunal26das.yify <jobId>`; v2 runs it as its own `yify-new-movies-check` task (A5.4): no crash, and a notification only when alerts are on and a new movie qualifies; with alerts off or the permission missing, `syncAlertRegistration` unregisters it.
 7. Multi-account device: seed 1.8.33 with journals for two accounts (sign in as A, add entries, sign out, sign in as B, add entries offline). After the upgrade, A's data is in the library and B's entries return when B signs in (stash, A5.4 phase A step 7).
 
 ## Q6. Policy checklist
@@ -9307,7 +9297,9 @@ Source and copy: `git grep -niE "\byts\b|torrent|free movies|watch movies|watch 
 
 Live API: `curl -s https://yify.expo.app/api/catalog/movie?id=8462\&v=2` has `"torrents":[]` and no `downloadCount`; `curl -s -o /dev/null -w '%{http_code}' https://yify.expo.app/api/subscriber-catalog/movies` prints 404.
 
-Product rules: no ad within 30 s of a trailer request (unit test of C2.2 plus Q3 step 3); nothing drawn over the YouTube player, including snackbars and the consent card (screenshots of Q2 and Q3); TMDB notice on About and in the web footer; "Streaming data from JustWatch" on Where to watch and the services picker; no external payment link on Android (`git grep -n "stripe\|buymeacoffee" -- src` only inside the web checkout module behind `EXPO_PUBLIC_WEB_CHECKOUT`); the Android "Manage subscription" row opens only Play URLs (C1.9).
+Product rules: no ad within 30 s of a trailer request (unit test of C2.2 plus Q3 step 3); nothing drawn over the YouTube player, including snackbars and the consent card (screenshots of Q2 and Q3); the TMDB notice and logo on About, and the TMDB notice in the web footer's attribution text (B4.17); "Streaming data from JustWatch" on Where to watch and the services picker; the Android and desktop apps sell nothing in the app: their only purchase path is "Get Plus on the website", which opens `https://yify.expo.app/plus` in the browser (decision 7), and `git grep -niE "stripe|buymeacoffee" -- src` matches only the server's subscriber check; "Manage subscription" opens the management URL RevenueCat returns for the account (C1.9).
+
+**Rebuild (2026-12-22).** Before decision 7 the product rules required no external payment link on Android, Stripe only inside the web checkout module behind `EXPO_PUBLIC_WEB_CHECKOUT`, and an Android "Manage subscription" row that opened only Google Play URLs ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 YouTube API Services (C2.9):
 - III.A.1: the first-trailer panel and About link `https://www.youtube.com/t/terms`; `terms.html` contains it.
@@ -9315,8 +9307,8 @@ YouTube API Services (C2.9):
 
 ## Q7. Budgets
 
-- Web: `node scripts/check-web-budget.mjs dist` — each of `/`, `/search`, `/title/movie/603-the-matrix` at most 750,000 bytes brotli-11 of initial JavaScript; fonts at most 120,000 bytes. Record the per-file table in the report.
-- Android: `bundletool get-size total --apks v2.apks` — arm64 download at most 21 MB; installed size at most 55 MB (Settings › Apps › Yify › Storage on `yify-api36`); TTID p50 at most 1.5 s on a mid-range device (C4.14).
+- Web: `node scripts/check-web-budget.mjs dist` — each of `/`, `/search` and the fixture movie page (`MOVIE_PATH`, `/title/movie/38698-the-matrix-resurrections`) at most 750,000 bytes brotli-11 of initial JavaScript; fonts at most 120,000 bytes. Record the per-file table in the report.
+- Android: the tester APK's arm64 libraries plus DEX and assets — download at most 21 MB (before the rebuild, `bundletool get-size total --apks v2.apks` on the production AAB); installed size at most 55 MB (Settings › Apps › Yify › Storage on `yify-api36`); TTID p50 at most 1.5 s on a mid-range device (C4.14).
 
 ## Q8. Firestore rules
 
@@ -9334,7 +9326,7 @@ B6.7 manual passes (TalkBack over six flows; keyboard-only over the same flows),
 
 Consoles, stores and accounts only; nothing here is code. "When" is relative to the release steps of W-I.5. Numbers are stable: O-19 is withdrawn, and O-3b, O-16a and O-29 to O-32 were added after the reviews.
 
-**Rebuild (2026-12-22).** O-2, O-13, O-21 and O-31 are withdrawn, O-4 is reversed and O-25 is narrowed ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). Google Play publishing has ended, so actions that only served it no longer apply.
+**Rebuild (2026-12-22).** O-2, O-13, O-21 and O-31 are withdrawn, O-4 is reversed and O-25 is narrowed ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). Google Play publishing has ended, so the actions that only served it are withdrawn too: O-6, O-7, O-8, O-10, O-11, O-18, O-27 and O-30. O-9 is withdrawn because the lead deploys (decision 4); O-12, O-14, O-17, O-22, O-23, O-24, O-28 and O-29 are rewritten for the rebuild and the owner decision "Plus through web checkout everywhere" (decision 7). Release steps (d) to (f) are gone, so "When" now names the event itself. The handoff's "Open owner actions" lists what is open today.
 
 | # | Action | Where | Why | When |
 |---|---|---|---|---|
@@ -9343,33 +9335,33 @@ Consoles, stores and accounts only; nothing here is code. "When" is relative to 
 | O-3 | Add `https://yify.expo.app/__/auth/handler` to the authorized redirect URIs of the Google OAuth web client used by Firebase Auth; keep `yify.expo.app` in Firebase Auth authorized domains. | Google Cloud, Firebase | Same-origin web sign-in (A6.1) | before the merge |
 | O-3b | Add the preview alias `yify--v2.expo.app` to Firebase Auth authorized domains and `https://yify--v2.expo.app/__/auth/handler` to the OAuth client's redirect URIs. | Google Cloud, Firebase | Q4 tests web sign-in on the preview alias before step (c); the web build derives `authDomain` from that host (A6.1) | before Q4 (after step b) |
 | O-4 | Reversed: keep the EAS environment variables `YIFY_SUBSCRIBER_FIREBASE_PROJECT_ID`, `YIFY_SUBSCRIBER_OWNER_UID`, `YIFY_SUBSCRIBER_REVENUECAT_API_KEY`, `YIFY_SUBSCRIBER_REVENUECAT_PRODUCT_IDS` and the availability-alert variables. | EAS | The subscriber, native-subscriber and availability routes stay with v1's exact contract ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 0) | — |
-| O-5 | Obtain a TMDB commercial agreement, or written confirmation that a supporter subscription plus ads needs none. | TMDB | TMDB terms (MON-5) | before the production rollout |
-| O-6 | Complete App content › "App-level trader status and Terms of Service" for Yify: confirm that the account's trader status applies and enter `https://yify.expo.app/terms.html` (the v2 terms, C6.8 item 8). The account-level trader declaration is already done (confirmed 2026-11-10; MON-8 and SCOPE-6 were refuted). | Play Console › App content | DB-11 | before step (e) |
-| O-7 | Approve the listing text in `store-listing/` (English source in B8.1, one file per current listing language, the per-language banned words), the phone and tablet screenshots, the feature graphic and the 512 px icon. The listing is published by the one Play edit of step (f), not by hand. | Play Console (review only) | Decision 13 (f); listing matches v2 (AND-16, UXL-3) | before step (f) |
-| O-8 | Set target audience to 13+ (exclude under 13) and redo the IARC questionnaire (likely Teen). | Play Console | Ads and YouTube embeds; the 18+ gate is gone (AND-4); see O-29 for age signals | before the rollout |
-| O-9 | GitHub: add the repository secret `EXPO_TOKEN` (environment `production`) for `deploy-web.yml`; confirm `SENTRY_AUTH_TOKEN` and the `EXPO_PUBLIC_*` secrets exist. | GitHub | Merge-to-main deploy (I-8) | before the merge |
-| O-10 | Update Data safety in two stages, because the form must cover every version Play distributes and 1.8.x stays live during the staged rollout (Part 0, I-60). **Before step (f), add v2's declarations:** crash logs and diagnostics (Sentry); app interactions, approximate location and the GA4 app-instance ID for analytics (optional, consent); the advertising ID, approximate location and app interactions for advertising and fraud prevention (GMA SDK); the RevenueCat app user ID and purchase history for app functionality; the `EAS-Client-ID` install ID for app functionality (update delivery, C5.1); optional name, email and user IDs (sign-in); other user-generated content (diary notes); the delete-account URL `https://yify.expo.app/delete-account.html`. **After 2.0.0 is at 100 % and no track distributes 1.8.x, remove** location used for app functionality, notifications and Crashlytics. | Play Console | AND-9; Play Data safety covers all distributed versions (support.google.com/googleplay/android-developer/answer/10787469) | stage 1 before step (f); stage 2 after 100 % |
-| O-11 | Update the subscription benefit text to "No Yify ads · Unlimited lists · Year in review · Accent themes". Deactivating the one-time `remove_ads_lifetime` purchase option is optional, after launch, and only with your explicit decision (decision 13: no product changes for the release). | Play Console › Monetize | The old copy says "Applies on every signed-in device" | before step (f) |
-| O-12 | RevenueCat: confirm restore behaviour is "Transfer to new App User ID"; keep `remove_ads` attached to every product; set the RC Billing support email. Detaching `remove_ads_monthly_web` from `$rc_monthly` is optional, after launch, and only with your explicit decision (v2 web never reads offerings in `play_link` mode). | RevenueCat | C1.4 relies on the default transfer | now |
+| O-5 | Obtain a TMDB commercial agreement, or written confirmation that a supporter subscription plus ads needs none. | TMDB | TMDB terms (MON-5) | before the production alias switch |
+| O-6 | Withdrawn: Google Play publishing has ended ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). The trader-status and terms declaration served only the store listing. | — | — | — |
+| O-7 | Withdrawn: Google Play publishing has ended ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). There is no listing to approve; stage C deleted the listing graphics (B8). | — | — | — |
+| O-8 | Withdrawn: Google Play publishing has ended ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). There is no store questionnaire; the audience is adults, 18 and over, confirmed in the first-run welcome (R12). | — | — | — |
+| O-9 | Withdrawn: `deploy-web.yml` was never built, so no `EXPO_TOKEN` repository secret is needed; the lead deploys through `scripts/eas.sh` (C6.2, decision 4). | — | — | — |
+| O-10 | Withdrawn: Google Play publishing has ended ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). There is no Data safety form; the privacy policy keeps its section for Yify 1.8 and earlier while those installs exist (Part 0, I-60). | — | — | — |
+| O-11 | Withdrawn: Google Play publishing has ended ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). Plus is sold on the website (decision 7), whose Plus page carries the benefits from `copy.ts`; there are no product changes (decision 13). | — | — | — |
+| O-12 | RevenueCat: keep `remove_ads` attached to every product; keep the web products in the current offering, which the website now sells (decision 7), so `remove_ads_monthly_web` stays in `$rc_monthly`; set the Web Billing support email. Attaching `yify_plus_yearly_web` to `$rc_annual`, so the website also offers the yearly plan, is optional and only with your explicit decision. | RevenueCat | C1.1, C1.3 | before production checkout |
 | O-13 | Withdrawn: the subscriber routes stay, so the server RevenueCat key they use stays ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 0). | — | — | — |
-| O-14 | Stripe: complete business verification or leave web checkout off permanently. Never set `EXPO_PUBLIC_WEB_CHECKOUT=1` until Stripe can charge, the offering re-attaches the web products and you have signed off. | Stripe, RevenueCat | MON-4, WEB-1 | optional |
+| O-14 | Stripe: make sure the connected account can take payments (complete business verification; C1.1 recorded charges paused since 2023‑03‑01) before the production website is expected to sell Plus. Previews and test builds use a Web Billing sandbox key only. | Stripe, RevenueCat | MON-4, WEB-1; decision 7 | before the production alias switch |
 | O-15 | Search Console: add the URL-prefix property `https://yify.expo.app/`, verify with an HTML file (the integrator adds `public/google<token>.html`), submit `/sitemap.xml`. | Google Search Console | No property for the canonical domain today (WEB-12) | at the web launch (step c) |
 | O-16 | GitHub settings: delete `DEPENDABOT_APP_ID`, `DEPENDABOT_APP_PRIVATE_KEY` and `DEPENDABOT_REBASE_TOKEN`; uninstall the maintenance GitHub App; enable Dependabot security updates; unpublish the project's Pages site. Branch protection already requires exactly the two v2 check names (I-7). | GitHub | TOOL-15, C3.1, decision 5 | at the merge |
 | O-16a | Disable the `dependabot-maintenance.yml` workflow on `main` (Actions › the workflow › Disable), and approve the `v1-baseline` tag on `3c6d6c1`. | GitHub | `main` must stop auto-merging while v2 is built; citations refer to the tag (W0) | before F0-A starts |
-| O-17 | Sentry: enable "Prevent Storing of IP Addresses" and the default scrubbers; repoint the uptime monitor to `https://yify.expo.app/api/v2/health`; add the alerts of C5.8 (server events, the 5-in-10-minutes metric alert); save the farm-filtered release query (`installer:com.android.vending !split_count:0`); keep spike protection on. | Sentry | BE-10, BE-14, STB-5 | with v2 |
-| O-18 | Confirm the store-screenshot artwork policy (public-domain and classic titles, B8.2). | — | AND-16 | before step (f) |
+| O-17 | Sentry: enable "Prevent Storing of IP Addresses" and the default scrubbers; repoint the uptime monitor to `https://yify.expo.app/api/v2/health` once v2 serves production; add the alerts of C5.8 (server events, the 5-in-10-minutes metric alert); keep spike protection on. The Google Play release query is no longer needed. | Sentry | BE-10, BE-14, STB-5 | with v2 |
+| O-18 | Withdrawn: Google Play publishing has ended ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). There are no store screenshots. | — | — | — |
 | O-19 | Withdrawn. The icon is decided (decision 13, `scratchpad/icons-v2/final/`) and the palette is replaced by the Identity step (Part 0, §0.4); there is no `#D97757` fallback. | — | — | — |
-| O-20 | Reconsider the name. The lead recommends a rename after the second Play suspension; the code is rename-ready (`config/brand.json` plus `yarn brand:stamp`). | — | Decision 3 | open |
+| O-20 | Reconsider the name. The lead recommends a rename; the code is rename-ready (`config/brand.json` plus `yarn brand:stamp`). | — | Decision 3 | open |
 | O-21 | Withdrawn: the v1 routes keep v1's exact contract with no sunset, and there is no `YIFY_LEGACY_CATALOG` switch ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 0). | — | — | — |
-| O-22 | AdMob: confirm `app-ads.txt` is verified for the listing's developer website; keep the EEA/UK and US-state UMP messages published; set the maximum ad content rating to T; confirm the AdMob app is linked to the Firebase project (automatic `ad_impression`, C2.5). | AdMob | C2.4, C2.5, C2.10 | with v2 |
-| O-23 | Firebase: restrict API keys (Android package plus SHA-1s including Play App Signing; browser key to `https://yify.expo.app/*` and `https://yify--v2.expo.app/*`); remove `kunal26das.github.io` from authorized domains after Pages is unpublished; enable Firestore delete protection; keep the Remote Config template until clients at 1.8.16 or older have had no sessions for 90 days, then delete the dead parameters. | Firebase | BE-16, BE-19, BE-20 | after launch |
-| O-24 | GA4: register the custom definitions of C5.5; mark the key events; do not mark `in_app_purchase`. Register v1's `phase` parameter of `revenuecat_sync_failed` and check, before the first expansion past 20 %, whether one phase dominates (DB-8). | GA4 | C5.5, C5.4 | with v2 |
+| O-22 | AdMob: keep the EEA/UK and US-state UMP messages published; set the maximum ad content rating to T; confirm the AdMob app is linked to the Firebase project (automatic `ad_impression`, C2.5). `app-ads.txt` stays published, but with no store listing there is nothing to verify it against (C2.10). | AdMob | C2.4, C2.5, C2.10 | with v2 |
+| O-23 | Firebase: restrict API keys (Android package plus the SHA-1 of every certificate that signs an installed build: v1's Google Play signing key and the tester build's; browser key to `https://yify.expo.app/*` and `https://yify--v2.expo.app/*`); remove `kunal26das.github.io` from authorized domains after Pages is unpublished; enable Firestore delete protection; keep the Remote Config template until clients at 1.8.16 or older have had no sessions for 90 days, then delete the dead parameters. | Firebase | BE-16, BE-19, BE-20 | after launch |
+| O-24 | GA4: register the custom definitions of C5.5; mark the key events; do not mark `in_app_purchase`. Register v1's `phase` parameter of `revenuecat_sync_failed` and check whether one phase dominates on installed 1.8 apps (DB-8). | GA4 | C5.5, C5.4 | with v2 |
 | O-25 | Approve each milestone: the `v1-baseline` tag, spike S2 (preview deployment to the `v2` alias), the merge to `main`, the production alias switch and the GitHub Pages switch. The preview redeploy and the Android tester build for the Firebase App Distribution group are approved ahead, for the lead only, once the rebuilt v2 passes every check ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 4). | — | Decision 13 | per milestone |
 | O-26 | Supply the Google "G" mark (`assets/brand/google-g.png`, per Google's sign-in branding guidelines) and the approved TMDB logo if P6 cannot download it from TMDB's logo page. | — | B4.11, A3.6 | before P6 merges |
-| O-27 | Optional: move to an organization developer account with a business address and support email instead of the personal address shown on the listing. | Play Console | AND-15 | open |
-| O-28 | Confirm `SENTRY_AUTH_TOKEN` exists as an EAS secret for native symbol and source-map uploads during EAS builds. | EAS | C4.11 | before step (d) |
-| O-29 | Get a legal determination of the California AB 1043 and Brazil (ECA Digital) age-signal duties for a 13+ app with ads and analytics. Play's 2026-11-19 notice makes sharing age signals mandatory for those users from January 2027 (`research/android.md` §2.7). The result scopes the 2.0.x Play Age Signals module (C2.4 step 6). | legal adviser, Play Console | AND-4 | before 2026-12-31 |
-| O-30 | Point Play Console's privacy policy URL and the Data safety "delete account" URL at `https://yify.expo.app/privacy.html` and `https://yify.expo.app/delete-account.html` (the folder form `/privacy/` 404'd on 2026-09-10 and caused a rejection). | Play Console | AND-14 | before step (f) |
+| O-27 | Withdrawn: Google Play publishing has ended ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). | — | — | — |
+| O-28 | Confirm `SENTRY_AUTH_TOKEN` exists as an EAS secret for native symbol and source-map uploads during EAS builds. | EAS | C4.11 | before the Android tester build |
+| O-29 | Decide whether a legal determination is needed of any duty that California AB 1043, Brazil's ECA Digital or similar age rules create for the website or the tester build. The Google Play age-signal module is no longer planned, because Google Play publishing has ended and the first-run welcome asks every visitor to confirm they are 18 or older (R12; C2.4 step 6). | legal adviser | AND-4 | open |
+| O-30 | Withdrawn: Google Play publishing has ended ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). The privacy and deletion pages stay reachable at `https://yify.expo.app/privacy.html` and `https://yify.expo.app/delete-account.html` for installed 1.8 apps and v2, and `scripts/check-live-privacy.mjs` checks them. | — | — | — |
 | O-31 | Withdrawn: builds 1.8.16 and older are left as they are ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 0). | — | — | — |
 | O-32 | Approve the final visual identity (palette, fonts, accent names) and the new icon before the Identity step lands (I.6). | — | The owner rejected the v1 look on 2026-11-26 | before step (a) |
 
@@ -9378,31 +9370,42 @@ Consoles, stores and accounts only; nothing here is code. "When" is relative to 
 | # | Risk | Likelihood | Impact | Mitigation | Owner |
 |---|---|---|---|---|---|
 | R-1 | Shared routes with `.web.tsx` twins, loaders and `generateMetadata` inside the array group `(home,search,library,you)` misbehave under `web.output: 'server'` (wrong group, missing metadata, hydration mismatch), or the render path fails on workerd. | medium | high: titles lose SEO and unfurling | Spike S1 runs on exactly this tree before F0-D freezes the routes (C3.3, Part W); S2 on the `v2` alias is P8's first milestone and the first workerd run; fallback F1 serves the same HTML from `+middleware.ts` without route twins; the B tree itself is the documented "One screen, two tabs" pattern. | integrator, P8 |
-| R-2 | Server code leaks into the client bundle through a route twin. | low | high: TMDB fallback key and server code shipped to browsers | Dynamic `import()` inside `loader`/`generateMetadata` (I-28); architecture test bans static `@/server` imports in `app/**/*.tsx`; `check-web-export.mjs` greps `dist/client` for `api.themoviedb.org` and `TMDB_API_KEY`. | P8, F0 |
-| R-3 | Dropping `useLegacyPackaging` brings back SoLoader startup crashes on real devices. | low (evidence points to emulator farms) | high | 20 % staged rollout; halt on any `SoLoader`/`UnsatisfiedLinkError` from a non-template device; Sentry native init now captures pre-JS crashes; one-line revert in a hotfix binary (C4.6). | P9, owner |
-| R-4 | Sentry native init misses crashes after Crashlytics is removed in the same binary. | low | medium | Four test crashes on a preview build, and a crash on the production candidate with environment `production` and release `2.0.0 (116)`, gate the submission (C4.11). | P9 |
+| R-2 | Server code leaks into the client bundle through a route twin. | low | high: the server's TMDB key and server code shipped to browsers | Dynamic `import()` inside `loader`/`generateMetadata` (I-28); architecture test bans static `@/server` imports in `app/**/*.tsx`; `check-web-export.mjs` greps `dist/client` for `api.themoviedb.org`, `TMDB_API_KEY`, `YIFY_API_FIXTURES` and the TMDB key in `src/server/tmdb/key.ts`. | P8, F0 |
+| R-3 | Dropping `useLegacyPackaging` brings back SoLoader startup crashes on real devices. | low (evidence points to emulator farms) | high | Sentry native init captures pre-JS crashes from the tester build onwards; watch for `SoLoader`/`UnsatisfiedLinkError` on a non-template device; one-line revert in a new binary (C4.6). The staged-rollout halt went with Google Play publishing. | lead |
+| R-4 | Sentry native init misses crashes after Crashlytics is removed in the same binary. | low | medium | Four test crashes on a preview build gate the tester build (C4.11); the production-candidate crash of release step (d) went with Google Play publishing. | lead |
 | R-5 | The v1 → v2 migration loses or duplicates data on upgrade. | medium | high: users' watchlists and diaries | Phase A is synchronous, deterministic and merge-based with crash-after-each-step tests; v1 keys stay untouched for 30 days so a fixed build can re-run it; Q5 device tests with seeded data. | P5 |
 | R-6 | Firestore rules deployed late or wrong break sync for v1 or v2 clients. | low | high | Rules are additive; emulator suite includes the v1-write regression; deploy is release step (b) before the merge; Q8 live checks. | P5, owner |
-| R-7 | The Firebase 27.2.0 bump (published 2026-11-25) carries a regression. | low | medium | It ships only in the 2.0.0 binary; F0-A builds it and F0-D runs it on API 25 and API 36; preview builds, Q4 and the production candidate at step (d) precede the 20 % rollout; the pin checker keeps the JavaScript SDK aligned. | F0, P9 |
+| R-7 | The Firebase 27.2.0 bump (published 2026-11-25) carries a regression. | low | medium | It ships only in the 2.0.0 binary; F0-A built it and F0-D ran it on API 25 and API 36; preview builds, Q4 and the Android tester build come before any wider audience; the pin checker keeps the JavaScript SDK aligned. | F0, lead |
 | R-8 | Rate limits or an outage upstream take the catalog down: at the catalog sources behind v1's adapters, or at TMDB for show artwork and where to watch ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decisions 0 and 1). | low | high | Edge `stale-while-revalidate` and `stale-if-error`, isolate last-good, the persisted Home snapshot, the client circuit breaker, `Retry-After` (A3.2, A3.3.3, A4.2, A4.5); uptime monitor on `/api/v2/health` (O-17). | P1, S1, S3 |
 | R-9 | Withdrawn: there is no `TMDB_API_KEY` variable ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), R1). | — | — | — | — |
 | R-10 | Web JavaScript stays above the 750 KB budget. | medium | medium: slow web | Budget gate in CI; levers in C3.6 with owners; phase 2 levers are not gating. | P8, F0 |
 | R-11 | Withdrawn: Google Play publishing has ended ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). | — | — | — | — |
 | R-12 | Ad pacing or placement breaches AdMob or YouTube policy (accidental clicks, gating playback). | low | high | Tap-open only with a 400 ms pre-ad surface, never near a trailer, never on deep links (C2); 21 policy tests; test ads in preview builds. | P7 |
-| R-13 | A merge-to-main deploy ships a broken web app or API. | medium | high: web users and every 1.8.x client (legacy catalog) | Required checks plus `check:web` before deploy; the vendored v1 parsers run against the legacy handler in CI, the preview alias and production (A3.7); live checks after deploy; instant rollback with `eas deploy:alias --prod --id=<previous deployment id>` (id recorded before step c). | P1, integrator |
+| R-13 | A deploy ships a broken web app or API. | medium | high: web users and every 1.8.x client (v1 routes) | Required checks plus `check:web` before every deploy; the v1 goldens replay every v1 route byte for byte in `yarn test` (`tests/contracts/v1-goldens/`); `scripts/check-legacy-contract.mjs` runs v1's web client parsers (`tests/contracts/v1/webCatalogParsers.ts`) over every v1 operation on the preview alias and on production (A3.7); live checks after deploy; instant rollback with `yarn eas deploy:alias --prod --id=<previous deployment id>` (id recorded before step c). Deploys are the lead's, by hand (decision 4). | lead |
 | R-14 | An OTA is published to a runtime whose native code changed. | low | high: crashes on launch | Version-based runtime plus the `check-ota-compat.mjs` guard in `eas.sh` (I-40). | P9 |
-| R-15 | Parallel streams diverge from frozen contracts or need kit changes. | medium | medium | F0.5 signatures frozen and typechecked; requests for frozen files go through the integrator; merge order I.1 with full gates after each merge. | integrator |
+| R-15 | Parallel stages diverge from each other or need kit changes. | medium | medium | F0.5 signatures typechecked; in the rebuild every stage may edit `src/core/**` directly, only kit stages change packages, stages land in wave order with full gates after each merge, and each later stage rebases onto `redesign/v2` first (the stream-era requests for frozen files no longer apply). | integrator, lead |
 | R-16 | Web lazy-route chunks fail after a new deployment for tabs opened before it (AsyncRequireError, STB-12). | medium | low | Accepted (deploys are rare and the owner rejects catch-and-reload guards); revisit if Sentry shows the error after deploys. | integrator |
 | R-17 | Withdrawn: the subscriber routes stay with v1's exact contract ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 0). | — | — | — | — |
 | R-18 | Google sign-in on the web regresses with the same-origin auth domain. | medium | medium | Proxy tests including a gzip upstream (P1); the host-derived `authDomain` (A6.1); the third-party-storage-blocked check in Q4 on the authorized `v2` alias; OAuth redirect URI owner actions (O-3, O-3b). | P1, P6 |
 | R-19 | The identity or icon workflow is not final when everything else is ready. | medium | high: the release waits | The placeholder palette is banned and `yarn check:release` blocks step (a); the Identity step is one PR because every brand value lives in `config/brand.json` (Part 0, §0.4); the owner approves early (O-32). | integrator, owner |
-| R-20 | EAS Hosting enforces a lower per-request subrequest limit than the 40-fetch budget. | low | medium: `/resolve`, `/availability`, sitemaps fail | Every handler counts its upstream fetches and degrades to `failed` lists (A3.2); S2 measures a 40-fetch invocation before release. | P1, P8 |
+| R-20 | EAS Hosting enforces a lower per-request subrequest limit than the 40-fetch budget. | low | medium: `/availability` or Home's lists fail (`/resolve` left with phase B, and sitemaps are static) | Every handler counts its upstream fetches and degrades to `failed` lists (A3.2); S2 measures a 40-fetch invocation before release. | P1, P8 |
 | R-21 | Withdrawn: Google Play publishing has ended ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). | — | — | — | — |
-| R-22 | Play's age-signal requirement (January 2027) lands before the 2.0.x module. | medium | medium | Legal determination by 2026-12-31 (O-29); the module design is filed by P9 (C2.4 step 6); ads and analytics settings for under-18 users are specified. | owner, P9 |
+| R-22 | Withdrawn: Google Play publishing has ended, so Google Play's age-signal requirement does not reach v2; whether any other age duty needs a legal determination is O-29 ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). | — | — | — | — |
 
 # Appendix D — Review dispositions
 
 Three independent reviews of this spec ran on 2026-11-26: technical feasibility (`spec/review-feasibility.md`, 20 items), product, policy and defect coverage (`spec/review-coverage.md`, 29 items) and execution and migration safety (`spec/review-execution.md`, 30 items). Every item is listed here. "Applied" means the reviewer's fix is in the named sections; "Applied, changed" says how the integrator's version differs and why; "Rejected" and "Deferred" give the reason.
+
+**Rebuild (2026-12-22).** The rebuild supersedes these dispositions ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)); the rest stand:
+
+- Feasibility 8, Coverage 6, Coverage 7 and Execution 3: Google Play publishing has ended, so there is no store upload, no `scripts/play-release.mjs` and no listing edit; the Android tester build replaces steps (d) to (f) (I.5).
+- Coverage 12: the in-app update patch went with kit K2 (C4.5).
+- Coverage 16: the v1 routes keep serving every 1.8.x build with v1's contract, and O-31 is withdrawn (A3.7).
+- Execution 6: sitemaps are static (decision 3, C3.4).
+- Execution 21 and Execution 22's sunset clause: phase B, the migration banner and the legacy sunset were removed (A5.4, A6.6).
+- Feasibility 20: CI never calls TMDB or the catalog sources, because fixture mode answers every route (C3.8).
+- Coverage 8, Coverage 18 and Execution 14: the age-signal module, the Data safety form and its two stages were withdrawn with the store (C2.4 step 6, O-10, O-29, R-22); the privacy policy keeps its section for Yify 1.8 and earlier (I-60).
+- Coverage 19: the legacy probe left `/health`, which probes the movie catalog that `/api/v2` and the v1 routes share (A3.4.15).
 
 ## D.1 Rejected or deferred
 
@@ -9503,6 +9506,20 @@ Three independent reviews of this spec ran on 2026-11-26: technical feasibility 
 Every critical, high and medium finding of `research/all.json` that was not refuted (154; the refuted MON-8, SCOPE-6 and TOOL-2 are excluded), with where this spec addresses it. The base matrix is `spec/review-coverage.md`, updated for this revision. Status: **Fixed**; **Partial** (with the reason); **Decision** (dropped or changed by the named decision); **Constraint** (task constraint); **Deferred**; **Owner** (owner action only).
 
 Totals after this revision: Fixed 136, Partial 2 (AND-7 and DEP-8: the Amazon store module, Appendix D), Decision 11, Deferred 1 (DEP-9), Owner 3, Constraint 1.
+
+**Rebuild (2026-12-22).** Rows whose "Where" named Google Play publishing, the TMDB catalog or phase B now read as follows ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)); the status counts above are the original revision's:
+
+| IDs | Where now |
+|---|---|
+| STB-2, WEB-6, BE-10 | stale-if-error and last-good as before; `/health` probes the movie catalog that `/api/v2` and the v1 routes share instead of a legacy probe (A3.4.15); server alerts (C5.8) |
+| STB-5, AND-12 | install-source tags stay for triage (C4.11); the staged rollout and its halt rules went with Google Play publishing (C4.6) |
+| STB-9, BE-3, SCOPE-4 | the catalog comes from YTS, EZTV and, for subscribers, Nyaa through the server with stale-if-error and last-good; TMDB supplies show artwork and where to watch only (A3, S4) |
+| STB-10 | 2.0.0 reaches testers as the Android tester build; installed 1.8.x apps keep working on the v1 routes (A3.7, I.5) |
+| MON-2, AND-2 | release rows show quality and size only, with v1's "Downloads aren't available" notice (stage S7); the name is kept, a rename is recommended (O-20) |
+| MON-4, DB-6 | Plus through web checkout everywhere (decision 7, C1.3); Stripe readiness is O-14 |
+| AND-4, SCOPE-9 | the 18+ welcome (R12); O-8 and the age-signal module are withdrawn; O-29 |
+| AND-5 | new-movie alerts returned (stage N); the in-app review prompt stays removed |
+| SCOPE-5, TOOL-3, UXL-3, DB-10 | withdrawn with the store listing (B8, I.5) |
 
 | ID | Sev | Status | Where |
 |---|---|---|---|

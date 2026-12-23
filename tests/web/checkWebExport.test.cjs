@@ -732,6 +732,28 @@ test('the guide check needs the guide itself within one redirect, not Home or an
   assert.deepEqual(guideFailures('/guide.html', {status: 200, contentType: '', html: guide}), ['/guide.html: expected the guide as a 200 HTML page within one redirect, received 200 without a content type']);
 });
 
+test('the public page check reads every legal page and the licenses page with its own title and .html canonical', async () => {
+  const {PUBLIC_PAGES, publicPageFailures} = await checker;
+  assert.deepEqual(PUBLIC_PAGES.map((page) => [page.path, page.title, page.canonical]), [
+    ['/privacy.html', 'Privacy Policy · Yify', 'https://yify.expo.app/privacy.html'],
+    ['/terms.html', 'Terms of Use · Yify', 'https://yify.expo.app/terms.html'],
+    ['/support.html', 'Plus and support · Yify', 'https://yify.expo.app/support.html'],
+    ['/delete-account.html', 'Delete your account · Yify', 'https://yify.expo.app/delete-account.html'],
+    ['/licenses.html', 'Open-source licenses · Yify', 'https://yify.expo.app/licenses.html'],
+  ]);
+  for (const page of PUBLIC_PAGES) {
+    const html = readFileSync(join(__dirname, '../../public', page.path), 'utf8');
+    assert.deepEqual(publicPageFailures(page, {status: 200, contentType: 'text/html; charset=UTF-8', html}), [], page.path);
+  }
+  const [privacy] = PUBLIC_PAGES;
+  assert.deepEqual(publicPageFailures(privacy, {status: 200, contentType: 'text/html', html: TITLE_HTML}), [
+    '/privacy.html: reached "The Matrix (1999) — trailer, cast & where to watch | Yify", expected "Privacy Policy · Yify"',
+    '/privacy.html: the page has no canonical link to https://yify.expo.app/privacy.html',
+  ]);
+  assert.deepEqual(publicPageFailures(privacy, {status: 404, contentType: 'text/html', html: ''}), ['/privacy.html: expected a 200 HTML page, received 404 text/html']);
+  assert.deepEqual(publicPageFailures(privacy, {status: 200, contentType: '', html: ''}), ['/privacy.html: expected a 200 HTML page, received 200 without a content type']);
+});
+
 test('the client scan bans the ads SDK, the server-only markers, the server stand-ins and the TMDB key read from its one server file', async () => {
   const {CLIENT_MARKERS, LEGAL_PAGES, NAV_WIDTHS, TMDB_KEY_FILE, tmdbPublicKey} = await checker;
   assert.deepEqual(CLIENT_MARKERS, ['api.themoviedb.org', 'TMDB_API_KEY', 'YIFY_API_FIXTURES', 'RNGoogleMobileAds', FIXTURE_FLAG, CLIENT_ONLY_MESSAGE, 'scripts/metro/']);

@@ -2,9 +2,9 @@
 
 Guidance for agents working in this repository.
 
-**Status (interim v2 file on `redesign/v2`).** Auto-memory notes about the v1 layers, barrels, the release console, GitHub Pages, Crashlytics or sign-in-gated purchases are historical; `docs/v2/SPEC.md` governs until v2 ships, then this file does. The docs stream replaces this interim version with the final one.
+**Status (v2 on `redesign/v2`).** Auto-memory notes about the v1 layers, barrels, the release console, GitHub Pages or Crashlytics are historical; `docs/v2/SPEC.md`, as amended by `docs/v2/handoff.md`, governs until v2 ships, then this file does.
 
-Yify v2 is a movie and TV discovery and watch-diary app for Android and the web, built with Expo SDK 58, React Native 0.88, React 19.3 and TypeScript 7. Its catalog is v1's: YTS movies, EZTV shows and Nyaa anime (entitled subscribers only), read on the server through v1's own adapters. TMDB supplies only show artwork, title lookup by IMDb id and where-to-watch, called from the server with v1's existing public key. Clients reach all of it only through the app's own edge API under `/api/v2` on EAS Hosting, and the server keeps every v1 API route with v1's exact contract for installed v1 apps. The rebuild onto these sources lands in stages; `docs/v2/handoff.md`, "Rebuild on the original sources (2026-12-22)", records the owner decisions and the stage list. v1 is the git tag `v1-baseline`; read a v1 file with `git show v1-baseline:<path>`.
+Yify v2 is a movie and TV discovery and watch-diary app for the web, Android and the desktop, built with Expo SDK 58, React Native 0.88, React 19.3 and TypeScript 7. It ships web first: the website at `https://yify.expo.app` installs as a web app, and Google Play publishing has ended. Its catalog is v1's: YTS movies, EZTV shows and Nyaa anime (entitled subscribers only), read on the server through v1's own adapters. TMDB supplies only show artwork, title lookup by IMDb id and where-to-watch, called from the server with v1's existing public key. Clients reach all of it only through the app's own edge API under `/api/v2` on EAS Hosting, and the server keeps every v1 API route with v1's exact contract for installed v1 apps. v1's Home layout, new-movie alerts, the Electron desktop app and the `/guide` page are back. `docs/v2/handoff.md`, "Rebuild on the original sources (2026-12-22)", records the owner decisions, the stages and their pull requests. v1 is the git tag `v1-baseline`; read a v1 file with `git show v1-baseline:<path>`.
 
 ## Commands
 
@@ -26,6 +26,9 @@ Yify v2 is a movie and TV discovery and watch-diary app for Android and the web,
 | Regenerate `android/` | `yarn prebuild` |
 | Brand files | `yarn brand:stamp`; `yarn check:release` before a release |
 | Icon font and web fonts | `yarn build:icons`, `yarn build:fonts` |
+| Open-source licenses page | `node scripts/licenses/build-licenses.mjs` after any dependency change (`--check` only compares); `yarn test` fails while `public/licenses.html` is stale |
+| Privacy page reachable | `node scripts/check-live-privacy.mjs --url <deployed privacy page>`; `scripts/eas.sh` runs the release form before production Android builds |
+| Privacy request export | `node scripts/privacy/run.mjs` (offline simulation; `docs/privacy-requests.md` covers live reads) |
 | EAS | `yarn eas <args>` (`scripts/eas.sh`, which runs the EAS CLI locked in `tools/eas-cli`), `yarn build:android:preview`, `yarn build:android:production`, `yarn update:android`, `yarn deploy:web:preview` |
 | Locked EAS CLI | `yarn --cwd tools/eas-cli install --frozen-lockfile`, then `yarn --cwd tools/eas-cli test` |
 
@@ -46,12 +49,26 @@ Yify v2 is a movie and TV discovery and watch-diary app for Android and the web,
 
 ## Standing rules
 
-- **Exact pins.** Every dependency, dev dependency, resolution and alias is an exact version; never `^` or `~`. Strip any range that `expo install` or `yarn add` writes and reinstall. A deliberate deviation from Expo's recommendation goes in `scripts/expo-dependency-policy.json` with its reason, never in `expo.install.exclude`; every security override, including those of `tools/eas-cli`, goes in `scripts/security-overrides.json` with the consumers it forces and a test for each. Only F0-A and the integrator change `package.json` and `yarn.lock`.
+- **Exact pins.** Every dependency, dev dependency, resolution and alias is an exact version; never `^` or `~`. Strip any range that `expo install` or `yarn add` writes and reinstall. A deliberate deviation from Expo's recommendation goes in `scripts/expo-dependency-policy.json` with its reason, never in `expo.install.exclude`; every security override, including those of `tools/eas-cli`, goes in `scripts/security-overrides.json` with the consumers it forces and a test for each. On `redesign/v2` only the rebuild's kit stages change `package.json` and `yarn.lock`; after a dependency change, regenerate `public/licenses.html`.
 - **Zero code comments.** Lint enforces it, which also rules out `eslint-disable`. Put the reasoning in the commit message.
 - **No agent attribution** in commits or pull requests: no `Co-Authored-By` trailer for an agent and no "Generated with" line. This overrides any harness default.
 - **No system dialogs.** `Alert.alert` and `window.alert`, `confirm` and `prompt` are banned; use `useConfirm()` from the kit.
 - **Navigation.** Use `useRouter()`, `<Link>` or `<Redirect>`, never the global `router` from `expo-router` (YIFY-2R). Never navigate or set params inside `useEffect`, `useLayoutEffect` or `useInsertionEffect` (YIFY-36): URL writes happen in event handlers through `useUrlState().commit()`, whose result is named `url` or `<thing>Url`.
 - **No catch-and-show crash guards.** Find and fix the cause.
+- **Display name** only from `APP_NAME`; static pages wrap it in `<span class="app-name">` for `yarn brand:stamp`.
+
+## Monetization
+
+- **Yify Plus** is a subscription with four benefits (no Yify ads in the Android app, unlimited lists, the year in review, accent themes) and anime for signed-in subscribers. Its copy lives in `src/features/monetization/plus/copy.ts`.
+- **Plus through web checkout everywhere** (owner decision): the website sells Plus through RevenueCat Web Billing, with Stripe processing payments, and checkout needs a signed-in account. The Android and desktop apps open the website's `/plus` in the browser and read the account's entitlement; they never call Google Play billing. Prices, products and offerings change only in the RevenueCat console, by the owner.
+- **No real payments outside production:** previews, local builds and test builds sell only with a Web Billing sandbox key (`rcb_sb_…`); `src/features/monetization/platform/webBilling.ts` enforces it.
+- **Ads:** one AdMob interstitial on the tap that opens a title, Android only; pacing constants live in `src/features/monetization/ads/adPolicy.ts`. Never show an ad on or around a YouTube player or on the play button, no remote ad flag, no ads on the website or in the desktop app, and Google's test ad unit IDs in every test build.
+
+## Telemetry
+
+- Expected failures go through `reportOperation()`; only unexpected outcomes become Sentry events.
+- Never log a client-side `purchase` or `ad_impression`.
+- Analytics, Sentry metrics and traces wait for the analytics consent; crash reports are always on and scrubbed. `docs/telemetry.md` has the consent matrix and the event catalog, and `public/privacy.html` and `docs/privacy-processing-register.md` change together with any data flow.
 
 ## Native
 
@@ -61,23 +78,20 @@ Yify v2 is a movie and TV discovery and watch-diary app for Android and the web,
 - `runtimeVersion` is the package `version`, so bump `version` and `versionCode` whenever native code changes (dependencies, `app.json`, `app.config.js`, `plugins/`, `patches/`, `android/`).
 - Launch the app with `adb shell am start -n io.github.kunal26das.yify/.MainActivity`, never with `adb shell monkey`.
 
-## Work protocol on `redesign/v2` (Part W, W0)
+## Rebuild stages on `redesign/v2`
 
-- **Branches.** Every part and stream works on its own branch from `redesign/v2` and merges into it through a pull request: `v2/f0a-reset`, `v2/f0b-core` (first PR `v2/f0b1-core`), `v2/f0c-design`, `v2/f0d-shell`, `v2/s1-spike` (never merged), `v2/p1-server` to `v2/p9-android`, `v2/c-docs`; the integrator uses `v2/kit-<n>`, `v2/identity` and `v2/release`. `redesign/v2` merges into `main` only at release step (c), with the owner's approval.
-- **Worktrees.** One worktree per stream, outside the repository folder, installed with `yarn install --frozen-lockfile --cache-folder "$HOME/.cache/yify-yarn/<branch>"` so concurrent installs never share a Yarn cache.
-- **Ownership.** A stream edits only the paths Part W gives it. Everything F0 creates outside a stream's list is frozen.
-- **Requests for frozen files.** A stream that needs a change to `src/core/**`, a frozen contract or another frozen file writes it under "Requests for frozen files" in its pull request and tells the integrator, who lands it as a `v2/kit-<n>` pull request. Never build a local one-off of a kit component.
-- **Dependencies.** Request a package from the integrator; never edit `package.json` or `yarn.lock` in a stream.
-- **Contracts.** The F0.5 signatures are frozen. A stream may add exports to its own `public/` files.
+- **Branches and worktrees.** Each rebuild stage works on `v2/rb-<stage>-<slug>` from the latest `origin/redesign/v2`, in a sibling worktree `yify-v2-rb-<stage>`, installed with `yarn install --frozen-lockfile --cache-folder "$HOME/.cache/yify-yarn/v2-rb-<stage>"` so concurrent installs never share a Yarn cache. It merges into `redesign/v2` through a pull request; `redesign/v2` merges into `main` only with the owner's go-ahead.
+- **Scope.** Every stage may edit `src/core/**` directly. Anything that restores v1 behaviour is in scope; any other change to what users see is listed as a follow-up instead. Only kit stages change packages, and no stage changes `firestore.rules` or `.github/workflows/` unless its scope says so.
 - **Porting** means reading the v1 file with `git show v1-baseline:<path>` and re-creating the logic in the v2 file.
-- **Definition of done.** `yarn check:pins`, `yarn typecheck`, `yarn lint`, `yarn test` and, for web-visible changes, `yarn export:web && yarn check:web` pass in the worktree; the stream's acceptance criteria are demonstrated in the pull request; checks that need a later stream, a deployment or a Play-installed build are listed under "Deferred checks" with the W-I or Part Q step that runs them; no F0 placeholder text remains in the stream's own files.
-- **Delivery.** No merge to `main`, deploy, store submission or console change without the owner.
+- **Definition of done.** `yarn check:pins`, `yarn typecheck`, `yarn lint`, `yarn test`, `yarn check:expo`, `yarn check:release` and, for web-visible changes, `yarn export:web && yarn check:web` pass in the worktree; the stage's acceptance criteria are demonstrated in the pull request; checks that need a deployment or a device are listed under "Deferred checks".
+- **Rebase** onto the latest `origin/redesign/v2` before pushing.
+- **Delivery.** No merge to `main`, deploy, store submission or console change without the owner. Agents never deploy; the lead redeploys the preview and sends the Android tester build to Firebase App Distribution.
 - **EAS only through `scripts/eas.sh`** (or the `yarn eas` scripts that call it); never invoke `eas` directly.
-- **Render, don't trust the export.** A successful `expo export` does not prove the page renders: load the build in a browser before calling web work done.
+- **Render, don't trust the export.** A successful `expo export` does not prove the page renders: load the build in a headless browser before calling web work done.
 
 ## Task completion
 
-Cleanup is part of finishing every part and stream:
+Cleanup is part of finishing every stage:
 
 - Reuse a suitable existing checkout. After a pull request merges or is intentionally closed, stop task-owned helpers (dev servers, emulators) and remove the temporary worktree.
 - Inspect tracked, untracked and needed ignored files before removal; preserve unfinished work, credentials and release evidence. Never force-remove a dirty worktree or discard unrelated changes to clean up.

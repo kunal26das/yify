@@ -3,8 +3,8 @@ const {test} = require('node:test');
 const {React, act, createKit, hosts, render, spy, texts} = require('../../../core/ui/testing/kit.cjs');
 const {loadTs} = require('../../../../tests/helpers/loadTs.cjs');
 
-const {APP_NAME, SITE_ORIGIN} = loadTs('src/core/config/app.ts');
-const {GUIDE_URL, PRIVACY_URL, SUPPORT_EMAIL, TERMS_URL} = loadTs('src/core/config/legal.ts');
+const {APP_NAME} = loadTs('src/core/config/app.ts');
+const {GUIDE_URL, LICENSES_URL, PRIVACY_URL, SUPPORT_EMAIL, TERMS_URL} = loadTs('src/core/config/legal.ts');
 
 function pressable(root, label) {
   return root.findAll((node) => node.type === 'Pressable' && texts(node).includes(label)).at(-1);
@@ -65,7 +65,7 @@ test('every About link opens its destination', () => {
     GUIDE_URL,
     PRIVACY_URL,
     TERMS_URL,
-    `${SITE_ORIGIN}/licenses.html`,
+    LICENSES_URL,
     mail(`${APP_NAME} problem report`),
     mail(`${APP_NAME} copyright concern`),
   ]);
@@ -79,6 +79,7 @@ test('on the web the guide, policy and terms rows are links to their static page
   assert.equal(href(`How ${APP_NAME} works`), GUIDE_URL);
   assert.equal(href('Privacy policy'), PRIVACY_URL);
   assert.equal(href('Terms of use'), TERMS_URL);
+  assert.equal(href('Open-source licenses'), 'https://yify.expo.app/licenses.html');
   assert.equal(pressable(view.root, `How ${APP_NAME} works`).props.hrefAttrs.target, '_blank');
   view.unmount();
 });

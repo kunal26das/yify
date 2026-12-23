@@ -46,12 +46,15 @@ export function stampManifest(manifest, brand) {
     };
 }
 
-export function stampHtml(html, appName) {
+export function stampHtml(html, appName, colors = null) {
     if (!/<span class="app-name">/.test(html)) return html;
     const name = escapeHtml(appName);
-    return html
+    const named = html
         .replace(/(<span class="app-name">)[^<]*(<\/span>)/g, `$1${name}$2`)
         .replace(/(<title>[^<]*(?: · | &middot; ))[^<]*(<\/title>)/, `$1${name}$2`);
+    if (colors === null) return named;
+    return named.replace(/(<meta name="theme-color" content=")[^"]*(" media="\(prefers-color-scheme: (light|dark)\)">)/g,
+        (_match, start, end, scheme) => `${start}${escapeHtml(colors[scheme].surface)}${end}`);
 }
 
 async function walk(directory, accept) {
@@ -90,7 +93,7 @@ export async function stampPublic({root = repository, check = false} = {}) {
         [join(root, 'public/brand.css'), renderBrandCss(brand)],
     ];
     for (const file of await walk(join(root, 'public'), (path) => extname(path) === '.html')) {
-        outputs.push([file, stampHtml(await readFile(file, 'utf8'), brand.appName)]);
+        outputs.push([file, stampHtml(await readFile(file, 'utf8'), brand.appName, brand.colors)]);
     }
     const stale = [];
     for (const [file, expected] of outputs) {
