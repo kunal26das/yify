@@ -3,6 +3,7 @@ import {afterEach, beforeEach, test} from 'node:test';
 import type {ApiObservation} from './client';
 import {apiGet, apiPost, apiQueryString, apiRoute, MAX_RETRY_AFTER_MS, parseRetryAfter, setApiObserver, stableJson} from './client';
 import {ApiDecodeError, ApiError, NetworkError, TimeoutError} from './errors';
+import {createRequestGate, requestGate} from './gate';
 import {apiHealth} from './health';
 
 interface Call {
@@ -164,4 +165,37 @@ test('an ID token travels only as a bearer Authorization header', async () => {
   assert.equal(calls[0].url, 'https://yify.expo.app/api/v2/anime/access');
   assert.equal((calls[1].init.headers as Record<string, string>).Authorization, undefined);
   assert.deepEqual(observed.map(({route}) => route), ['anime', 'home']);
+});
+
+test('a held request gate keeps every request from leaving until it is released, and aborts still settle', async () => {
+  respond(() => Response.json({v: 2}));
+  requestGate.hold();
+  try {
+    const waiting = apiGet('/home', {}, identity);
+    const controller = new AbortController();
+    const cancelled = apiGet('/search', {q: 'x'}, identity, {signal: controller.signal});
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(calls.length, 0);
+    controller.abort();
+    await assert.rejects(cancelled, (error: unknown) => error instanceof Error && error.name === 'AbortError');
+    requestGate.release();
+    assert.deepEqual(await waiting, {v: 2});
+    assert.deepEqual(calls.map(({url}) => new URL(url).pathname), ['/api/v2/home']);
+  } finally {
+    requestGate.release();
+  }
+  const gate = createRequestGate();
+  assert.equal(gate.held(), false);
+  await gate.wait();
+  gate.hold();
+  assert.equal(gate.held(), true);
+  const order: string[] = [];
+  const first = gate.wait().then(() => order.push('first'));
+  const second = gate.wait().then(() => order.push('second'));
+  gate.release();
+  await Promise.all([first, second]);
+  assert.deepEqual(order, ['first', 'second']);
+  const aborted = new AbortController();
+  aborted.abort();
+  await assert.rejects(gate.wait(aborted.signal), (error: unknown) => error instanceof Error && error.name === 'AbortError');
 });

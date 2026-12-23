@@ -1,6 +1,7 @@
 import type {ApiErrorCode} from '@/core/domain/api';
 import {apiUrl, CLIENT_HEADER} from './baseUrl';
 import {ApiDecodeError, ApiError, isAbortError, isTransportFailure, NetworkError, TimeoutError} from './errors';
+import {requestGate} from './gate';
 import {apiHealth, healthOutcome} from './health';
 
 export interface RequestOptions {
@@ -140,6 +141,10 @@ function abortReason(signal: AbortSignal): unknown {
 async function send<T>(attempt: Attempt, decode: (body: unknown) => T): Promise<T> {
   const {signal} = attempt;
   if (signal?.aborted) throw abortReason(signal);
+  if (requestGate.held()) {
+    await requestGate.wait(signal);
+    if (signal?.aborted) throw abortReason(signal);
+  }
   const route = apiRoute(attempt.path);
   const started = Date.now();
   const controller = new AbortController();
