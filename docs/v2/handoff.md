@@ -164,6 +164,7 @@ These notes amend `docs/v2/SPEC.md`. Where they disagree with the spec, these no
 ### Integration decisions
 
 - **D1 bundled fixtures:** P8's `check-web-export` allowance stays during integration, so `redesign/v2` CI stays green. The check already refuses the allowance for `main` and for the release pull request. Keeping fixtures out of production server bundles is a release blocker that the integrator handles after the last merge, not in a merge step.
+  - **Resolved by rebuild B (2026-12-23):** production server bundles carry no fixture data, and the allowance is gone (D10).
 - **D2 (C3.4 versus C3.2):** `/search` and `/plus` are `noindex`, so they leave `/sitemaps/static.xml`, and its six static pages become four. The P8 step makes that change in `src/server/seo/sitemaps.ts` and `tests/web/sitemaps.test.ts`.
 - **D3:** C3.2's loader-data rule is the exact `Accept: application/json`, as P8 implemented it.
 - **D4 TMDB key:**
@@ -192,9 +193,14 @@ These notes amend `docs/v2/SPEC.md`. Where they disagree with the spec, these no
 - **D9:** the hydration rule above.
 - **D10 (2026-12-22), C3.3 S1-4 during integration:**
   - At the P8 merge step `dist/server` was 13,232,709 bytes, 8,080,292 without fixture data, against the 5,000,000-byte S1-4 budget. The growth since Kit 3 comes from client-only SDKs that merged streams put into the server render: `@revenuecat/purchases-js` (about 1.15 MB), Sentry (about 1.06 MB), Reanimated (about 0.68 MB) and gesture-handler (about 0.27 MB). Only a cross-stream kit can cut them, once every stream has merged.
-  - 5,000,000 bytes stays the release gate: `check-web-export --strict`, `main` and the release pull request into `main` still fail above it, fixture data included.
-  - Until the Kit 4 release-blocker pass it does not block integration merges. `check-web-export` measures S1-4 exactly as before. When `dist/server` without fixture data is over 5,000,000 bytes, it prints the overage and its largest contributors (from the export's source maps, summed over every server bundle) as a note that names D10. It fails only when `dist/server` without fixture data is over the integration ceiling of 10,000,000 bytes, so the bundle cannot keep growing unnoticed. D1's `bundled-fixtures` allowance still covers the fixture data.
-  - **Kit 4** restores the 5,000,000-byte failure, removes fixture data from production server bundles, keeps client-only SDKs out of the server render, and confirms the final figure on workerd in spike S2.
+  - Until rebuild B, 5,000,000 bytes was the release gate only (`--strict`, `main` and the release pull request), integration merges failed only above a 10,000,000-byte ceiling without fixture data, and D1's allowance covered the fixture data.
+  - **Resolved by rebuild B (2026-12-23):** `check-web-export` fails on every branch when the production export's `dist/server` is over 5,000,000 bytes without source maps, and names its largest contributors. The integration ceiling, the D10 note, `--strict` and D1's allowance are gone.
+    - `yarn export:web` writes two exports of one tree: the production export to `dist` and the fixture export, with `YIFY_EXPORT_FIXTURES=1`, to `dist-fixtures`. Metro resolves the fixture modules (`src/server/fixtures/catalog.ts`, `providers.ts`, `regions.ts` and `src/server/sources/fixtures/fixtureFetch.ts`) to the throwing stand-ins in `src/server/fixtures/excluded.ts` unless that flag is set; development builds never change.
+    - `check:web` measures `dist`, fails on any fixture JSON or recording in `dist/server`, requires all 61 fixture files (the 60 title fixtures and `recordings.json`) in `dist-fixtures/server`, requires the two client trees to be byte-identical, and runs every page and browser check against `dist-fixtures`. It recognises a fixture by the exact value of the bundled JSON module, release lists included.
+    - Server bundles resolve `@revenuecat/purchases-js`, `@sentry/browser`, `firebase/app`, `firebase/auth` and `firebase/analytics` to `scripts/metro/clientOnly.cjs`, which throws, and Reanimated, Gesture Handler and Worklets to the stand-ins in `scripts/metro/server/`. `react-dom/client` and React DOM's legacy server renderer resolve to empty modules. The stand-ins render the first frame Reanimated renders, create the same module-level style sheets, and throw on anything they cannot render the same way. `tests/plugins/metro-server-bundles.test.cjs` checks them against every name the app imports and against react-native-web's own markup.
+    - Module ids are counted per environment, so client module numbering no longer depends on the server bundles and both exports serve the same client.
+    - Measured: `dist/server` went from 10,960,274 bytes (8,623,581 without its 2,336,693 bytes of fixture data) to 4,606,604, and `render.js` from 6,099,057 to 2,052,563. The server HTML of every checked page is the base's once hashed asset names are normalised, and every client module body is unchanged apart from module numbers.
+  - Spike S2 still confirms the final figure on workerd.
   - **Rebuild (2026-12-22):** v1's adapters and the K1a packages add server code. Each rebuild stage that adds it reports the `dist/server` size change against these limits ("Rebuild on the original sources (2026-12-22)" below).
 
 ## Kit 3.2 (2026-12-22): Expo SDK 58.1.4 and the auto Sheet fix
@@ -313,7 +319,7 @@ This section records the owner's decisions of 2026-12-22 and the lead's amendmen
 - Only the kits K1a, K2 and K3 change `package.json` and `yarn.lock` (R9, extended to K3). Other stages ask for packages in their pull request.
 - Port v1 code by reading it with `git show v1-baseline:<path>`. v1's server code on `main` is identical to the tag.
 - Rebase onto the latest `origin/redesign/v2` before pushing.
-- A stage that adds server code reports the `dist/server` size change. D10's 10,000,000-byte integration ceiling and 5,000,000-byte release gate stand.
+- A stage that adds server code reports the `dist/server` size change of the production export. `check:web` fails above the 5,000,000-byte S1-4 budget (D10, resolved by rebuild B).
 - Client code keeps architecture test 8's full string list. Only the server's v1 adapter folders are exempt, and the v2 API and screens use the word "releases".
 - Agents never deploy (decision 4).
 

@@ -17,10 +17,10 @@ Yify v2 is a movie and TV discovery and watch-diary app for Android and the web,
 | Tests | `yarn test` |
 | One test file | `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/setup/register.mjs --test src/core/domain/slug.test.ts` |
 | Expo dependency compatibility | `yarn check:expo`: Expo's online recommendations against the reviewed deviations in `scripts/expo-dependency-policy.json`; a patch-only recommendation change is reported, minor or major drift and unknown packages fail |
-| Web export, then render and budget checks | `yarn export:web && yarn check:web` |
+| Web export, then render and budget checks | `yarn export:web && yarn check:web`: the production export goes to `dist` and the fixture export (`YIFY_EXPORT_FIXTURES=1`) to `dist-fixtures`; the checks measure `dist` and serve `dist-fixtures` |
 | Serve the web export | `yarn serve:web` |
 | Desktop app (Electron) | `yarn desktop` (export, then open), `yarn desktop:dev` (open the last `dist-desktop/`), `yarn desktop:build` (macOS), `yarn desktop:build:all`; `YIFY_DESKTOP_API_ORIGIN` points it at a test server |
-| Local API server for the desktop app | `node scripts/dev/serve-api.mjs [--fixtures] [--port 18790]` serves the `/api` routes of `dist/server`, each answering its own `OPTIONS`; then `YIFY_DESKTOP_API_ORIGIN=http://127.0.0.1:18790` |
+| Local API server for the desktop app | `node scripts/dev/serve-api.mjs [--fixtures] [--port 18790]` serves the `/api` routes of `dist/server`, or of `dist-fixtures/server` with `--fixtures`, each answering its own `OPTIONS`; then `YIFY_DESKTOP_API_ORIGIN=http://127.0.0.1:18790` |
 | Dev server | `yarn start`, `yarn web`, `yarn dev` (installed development client) |
 | Android | `yarn android`, `yarn android:debug` (JDK 17) |
 | Regenerate `android/` | `yarn prebuild` |
