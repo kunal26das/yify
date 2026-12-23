@@ -10,7 +10,7 @@ import {cacheIsStale, clearEntitlementCache, entitlementFromV1, readEntitlementC
 import type {PlusMode} from './mode';
 import {orderOffers} from './offers';
 import type {PlusEffect, PlusEvent, PlusState, PurchaseError} from './plusMachine';
-import {initialPlusState, plusStatusAt, reducePlus} from './plusMachine';
+import {initialPlusState, isIdentified, plusStatusAt, reducePlus} from './plusMachine';
 import {normalizePurchaseError, purchaseOutcome} from './purchaseErrors';
 
 export const ENSURE_KNOWN_TIMEOUT_MS = 5000;
@@ -26,13 +26,11 @@ export interface PlusControllerDeps {
   whenIdle(callback: () => void): void;
   subscribeUid(listener: (uid: string | null) => void): () => void;
   onAccountDeleted(listener: (uid: string) => Promise<void> | void): () => void;
+  subscribeReturn(listener: () => void): () => void;
   isOnline(): boolean;
   track(event: AnalyticsEvent): void;
   reportOperation(operation: string, outcome: OperationOutcome, detail?: OperationDetail): void;
   setPlusProperty(plus: boolean): void;
-  analyticsConsented(): boolean;
-  subscribeAnalyticsConsent(listener: (analytics: boolean) => void): () => void;
-  getAppInstanceId(): Promise<string | null>;
   readV1Entitlement(uid: string): V1EntitlementCache | null;
 }
 
@@ -60,7 +58,6 @@ export function createPlusController(deps: PlusControllerDeps): PlusController {
   let booted = false;
   let staleChecked = false;
   let retryTimer: unknown = null;
-  let resetting: Promise<void> = Promise.resolve();
   let reportedPlus: boolean | null = null;
   let surfaces = 0;
   let refreshPending = false;
@@ -86,6 +83,11 @@ export function createPlusController(deps: PlusControllerDeps): PlusController {
     }
   }
 
+  function needsIdentity(state: PlusState): boolean {
+    if (typeof state.identity.desired !== 'string') return false;
+    return state.sdk === 'unconfigured' || (state.sdk === 'ready' && state.identity.active !== state.identity.desired);
+  }
+
   function settle(): void {
     const state = store.get();
     const now = deps.now();
@@ -94,25 +96,24 @@ export function createPlusController(deps: PlusControllerDeps): PlusController {
       reportedPlus = current === 'plus';
       deps.setPlusProperty(reportedPlus);
     }
-    if (booted && !staleChecked && deps.mode !== 'store' && typeof state.identity.desired === 'string') {
+    if (booted && deps.mode === 'web_link' && needsIdentity(state)) {
+      dispatch({type: 'WEB_IDENTIFY_REQUESTED', reason: 'account'});
+      return;
+    }
+    if (booted && !staleChecked && typeof state.identity.desired === 'string') {
       staleChecked = true;
       if (cacheIsStale(state.entitlement, now)) dispatch({type: 'WEB_IDENTIFY_REQUESTED', reason: 'stale_cache'});
     }
     pumpPaywall(state, now);
   }
 
-  function needsWebIdentity(state: PlusState): boolean {
-    if (state.mode === 'store' || typeof state.identity.desired !== 'string') return false;
-    return state.sdk === 'unconfigured' || (state.sdk === 'ready' && state.identity.active !== state.identity.desired);
-  }
-
   function pumpPaywall(state: PlusState, now: number): void {
     if (surfaces === 0 || !booted) return;
-    if (needsWebIdentity(state)) {
+    if (needsIdentity(state)) {
       dispatch({type: 'WEB_IDENTIFY_REQUESTED', reason: 'paywall'});
       return;
     }
-    if (state.sdk !== 'ready') return;
+    if (!isIdentified(state)) return;
     if (refreshPending) {
       refreshPending = false;
       const checkedAt = state.entitlement.checkedAt;
@@ -120,7 +121,7 @@ export function createPlusController(deps: PlusControllerDeps): PlusController {
         dispatch({type: 'REFRESH_REQUESTED'});
       }
     }
-    if (state.mode !== 'play_link' && (state.offers.status === 'idle' || state.offers.revision !== state.identity.revision)) {
+    if (state.mode === 'web_checkout' && (state.offers.status === 'idle' || state.offers.revision !== state.identity.revision)) {
       dispatch({type: 'OFFERS_REQUESTED'});
     }
   }
@@ -137,43 +138,16 @@ export function createPlusController(deps: PlusControllerDeps): PlusController {
     }
   }
 
-  async function canPay(): Promise<boolean> {
-    try {
-      return await deps.adapter.canMakePayments();
-    } catch {
-      return true;
-    }
-  }
-
-  async function configure(): Promise<void> {
-    const result = await call('purchases.configure', () => deps.adapter.configure());
-    if (!result.ok) {
-      dispatch({type: 'CONFIGURE_FAILED', error: result.error});
-      return;
-    }
-    dispatch({type: 'CONFIGURED', customer: result.value, now: deps.now()});
-    void linkAnalytics();
-    if (!(await canPay())) dispatch({type: 'BILLING_UNAVAILABLE'});
-  }
-
   async function identify(uid: string, revision: number): Promise<void> {
     const result = await call('purchases.identify', () => deps.adapter.identify(uid));
-    if (!result.ok) {
-      dispatch({type: 'IDENTITY_FAILED', revision, error: result.error});
-      return;
-    }
-    dispatch({type: 'IDENTITY_SYNCED', revision, previous: result.value.previous, customer: result.value.customer, now: deps.now()});
+    dispatch(result.ok
+      ? {type: 'IDENTITY_SYNCED', revision, customer: result.value, now: deps.now()}
+      : {type: 'IDENTITY_FAILED', revision, error: result.error});
   }
 
-  async function resetIdentity(): Promise<void> {
-    if (deps.mode !== 'store' || !deps.adapter.hasKey) return;
-    const result = await call('purchases.identify', () => deps.adapter.resetIdentity());
-    if (result.ok) dispatch({type: 'CUSTOMER_UPDATED', customer: result.value, now: deps.now()});
-  }
-
-  async function fetchCustomer(fresh: boolean): Promise<void> {
-    const result = await call('purchases.customer', () => deps.adapter.getCustomer(fresh));
-    if (result.ok) dispatch({type: 'CUSTOMER_UPDATED', customer: result.value, now: deps.now()});
+  async function fetchCustomer(revision: number): Promise<void> {
+    const result = await call('purchases.customer', () => deps.adapter.getCustomer());
+    if (result.ok) dispatch({type: 'CUSTOMER_UPDATED', revision, customer: result.value, now: deps.now()});
   }
 
   async function fetchOffers(revision: number): Promise<void> {
@@ -197,25 +171,6 @@ export function createPlusController(deps: PlusControllerDeps): PlusController {
       : {type: 'RESTORE_FAILED', revision, error: result.error});
   }
 
-  async function linkAnalytics(): Promise<void> {
-    if (deps.mode !== 'store' || !deps.adapter.hasKey) return;
-    const sdk = store.get().sdk;
-    if (sdk !== 'ready' && sdk !== 'unavailable') return;
-    let id: string | null = null;
-    if (deps.analyticsConsented()) {
-      try {
-        id = await deps.getAppInstanceId();
-      } catch {
-        id = null;
-      }
-    }
-    try {
-      await deps.adapter.setAnalyticsInstanceId(id);
-    } catch {
-      return;
-    }
-  }
-
   function scheduleRetry(delayMs: number): void {
     if (retryTimer !== null) deps.clearTimer(retryTimer);
     retryTimer = deps.setTimer(() => {
@@ -226,17 +181,11 @@ export function createPlusController(deps: PlusControllerDeps): PlusController {
 
   function run(effect: PlusEffect): void {
     switch (effect.type) {
-      case 'configure':
-        void configure();
-        return;
       case 'identify':
         void identify(effect.uid, effect.revision);
         return;
-      case 'reset_identity':
-        resetting = resetIdentity();
-        return;
       case 'fetch_customer':
-        void fetchCustomer(effect.fresh);
+        void fetchCustomer(effect.revision);
         return;
       case 'fetch_offers':
         void fetchOffers(effect.revision);
@@ -280,19 +229,19 @@ export function createPlusController(deps: PlusControllerDeps): PlusController {
     dispatch({type: 'BOOT', now: deps.now(), cache, support: deps.adapter.hasKey ? 'supported' : 'no_key'});
   }
 
+  function returned(): void {
+    if (!booted || store.get().flow.kind !== 'awaiting_checkout') return;
+    dispatch({type: 'WEB_IDENTIFY_REQUESTED', reason: 'paywall'});
+    dispatch({type: 'REFRESH_REQUESTED'});
+  }
+
   function start(): void {
     if (started) return;
     started = true;
     store.get();
-    deps.adapter.onCustomerUpdate((customer) => dispatch({type: 'CUSTOMER_UPDATED', customer, now: deps.now()}));
     deps.subscribeUid((uid) => dispatch({type: 'AUTH_CHANGED', uid}));
-    deps.onAccountDeleted(async () => {
-      dispatch({type: 'ACCOUNT_DELETED'});
-      await resetting;
-    });
-    deps.subscribeAnalyticsConsent(() => {
-      void linkAnalytics();
-    });
+    deps.onAccountDeleted(() => dispatch({type: 'ACCOUNT_DELETED'}));
+    if (deps.mode === 'web_link') deps.subscribeReturn(returned);
     deps.whenIdle(boot);
   }
 

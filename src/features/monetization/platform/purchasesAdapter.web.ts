@@ -3,17 +3,20 @@ import type {EntitlementSnapshot} from '../public/types';
 import {PLUS_ENTITLEMENT} from '../public/types';
 import type {PurchasesAdapter} from '../plus/adapter';
 import {NO_ENTITLEMENT, storeOf} from '../plus/adapter';
-import {WEB_CHECKOUT} from '../plus/mode';
 import type {CustomerSnapshot} from '../plus/plusMachine';
 import {purchaseError} from '../plus/purchaseErrors';
+import type {WebBilling, WebBillingKeys} from './webBilling';
+import {webBilling} from './webBilling';
 
 type WebSdk = typeof import('@revenuecat/purchases-js');
 
-const API_KEY = process.env.EXPO_PUBLIC_REVENUECAT_WEB_KEY ?? '';
+const KEYS: WebBillingKeys = {
+  production: process.env.EXPO_PUBLIC_REVENUECAT_WEB_KEY,
+  sandbox: process.env.EXPO_PUBLIC_REVENUECAT_WEB_SANDBOX_KEY,
+};
 
 let sdk: Promise<WebSdk> | null = null;
 let instance: Purchases | null = null;
-let last: CustomerSnapshot | null = null;
 
 function loadSdk(): Promise<WebSdk> {
   sdk ??= import('@revenuecat/purchases-js').catch((error: unknown) => {
@@ -23,8 +26,8 @@ function loadSdk(): Promise<WebSdk> {
   return sdk;
 }
 
-function checkoutModule(): Promise<typeof import('./webCheckout.web')> {
-  return process.env.EXPO_PUBLIC_WEB_CHECKOUT === '1' ? import('./webCheckout.web') : Promise.reject(purchaseError('configuration'));
+function billing(): WebBilling {
+  return webBilling(KEYS, typeof location === 'undefined' ? null : location.hostname);
 }
 
 function current(): Purchases {
@@ -47,58 +50,46 @@ export function webEntitlementOf(info: CustomerInfo): EntitlementSnapshot {
   };
 }
 
-function remember(appUserId: string, info: CustomerInfo): CustomerSnapshot {
-  last = {appUserId, anonymous: false, entitlement: webEntitlementOf(info)};
-  return last;
+function snapshot(appUserId: string, info: CustomerInfo): CustomerSnapshot {
+  return {appUserId, entitlement: webEntitlementOf(info)};
+}
+
+async function readCurrent(): Promise<CustomerSnapshot> {
+  const client = current();
+  return snapshot(client.getAppUserId(), await client.getCustomerInfo());
 }
 
 export const purchasesAdapter: PurchasesAdapter = {
-  platform: 'web',
-  hasKey: API_KEY.length > 0,
-  configure() {
-    return Promise.reject(purchaseError('configuration'));
-  },
-  canMakePayments() {
-    return Promise.resolve(WEB_CHECKOUT);
+  get hasKey() {
+    return billing().apiKey !== '';
   },
   async identify(uid) {
+    const {apiKey} = billing();
+    if (apiKey === '') throw purchaseError('configuration');
     const {Purchases: Client} = await loadSdk();
     let info: CustomerInfo;
     if (instance === null) {
-      instance = Client.configure({apiKey: API_KEY, appUserId: uid, flags: {collectAnalyticsEvents: false, autoCollectUTMAsMetadata: false}});
+      instance = Client.configure({apiKey, appUserId: uid, flags: {collectAnalyticsEvents: false, autoCollectUTMAsMetadata: false}});
       info = await instance.getCustomerInfo();
     } else if (instance.getAppUserId() !== uid) {
       info = await instance.changeUser(uid);
     } else {
       info = await instance.getCustomerInfo();
     }
-    return {previous: null, customer: remember(uid, info)};
+    return snapshot(uid, info);
   },
-  resetIdentity() {
-    return Promise.resolve(last ?? {appUserId: '', anonymous: true, entitlement: NO_ENTITLEMENT});
-  },
-  async getCustomer() {
-    const client = current();
-    return remember(client.getAppUserId(), await client.getCustomerInfo());
-  },
+  getCustomer: readCurrent,
   async getOffers() {
-    if (!WEB_CHECKOUT) return [];
-    const checkout = await checkoutModule();
-    return checkout.loadOffers(current());
+    if (!billing().checkout) return [];
+    const client = current();
+    const {loadOffers} = await import('./webCheckout.web');
+    return loadOffers(client);
   },
   async purchase(id) {
+    if (!billing().checkout) throw purchaseError('not_allowed');
     const client = current();
-    const checkout = await checkoutModule();
-    return remember(client.getAppUserId(), await checkout.purchaseOffer(client, id));
+    const {purchaseOffer} = await import('./webCheckout.web');
+    return snapshot(client.getAppUserId(), await purchaseOffer(client, id));
   },
-  async restore() {
-    const client = current();
-    return remember(client.getAppUserId(), await client.getCustomerInfo());
-  },
-  onCustomerUpdate() {
-    return () => undefined;
-  },
-  setAnalyticsInstanceId() {
-    return Promise.resolve();
-  },
+  restore: readCurrent,
 };

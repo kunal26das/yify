@@ -12,7 +12,7 @@
     "preview": {
       "distribution": "internal",
       "environment": "preview",
-      "env": {"EXPO_UPDATE_CHANNEL": "Staging", "SENTRY_ENVIRONMENT": "preview", "EXPO_PUBLIC_ADMOB_MODE": "test", "EXPO_PUBLIC_DIAGNOSTICS": "1"},
+      "env": {"EXPO_UPDATE_CHANNEL": "Staging", "SENTRY_ENVIRONMENT": "preview", "EXPO_PUBLIC_ADMOB_MODE": "test", "EXPO_PUBLIC_DIAGNOSTICS": "1", "EXPO_PUBLIC_API_ORIGIN": "https://yify--v2.expo.app"},
       "android": {"buildType": "apk", "withoutCredentials": true},
       "node": "24.19.0"
     },

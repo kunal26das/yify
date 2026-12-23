@@ -140,7 +140,7 @@ test('a cancelled reauthentication keeps the delete dialog open and changes noth
   const dialog = texts(modal(view.root));
   assert.ok(dialog.includes('Delete your account?'));
   assert.ok(dialog.includes(`This permanently deletes your ${APP_NAME} account and the watchlist, diary, lists, history and settings saved to it, on our servers and on this device.`));
-  assert.ok(dialog.includes(`If you have ${APP_NAME} Plus, deleting your account does not cancel it. Cancel it in Google Play first.`));
+  assert.ok(dialog.includes(`If you have ${APP_NAME} Plus, deleting your account does not cancel it. Cancel your subscription first.`));
   act(() => pressables(modal(view.root), 'Delete account').at(-1).props.onPress({}));
   assert.equal(deleteAccount.calls.length, 1);
   const busy = pressables(modal(view.root), 'Deleting…').at(-1);

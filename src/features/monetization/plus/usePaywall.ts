@@ -1,11 +1,13 @@
 import {useEffect, useMemo, useState} from 'react';
+import {API_ORIGIN} from '@/core/api/baseUrl';
 import {PRIVACY_URL, TERMS_URL} from '@/core/config/legal';
 import {openUrl} from '@/core/platform/openUrl';
 import {track} from '@/core/platform/telemetry/events';
 import {useStore} from '@/core/store/createStore';
 import {signIn} from '@/features/account/public/session';
 import type {PaywallPlacement, PlusEntitlement, PlusStatus} from '../public/types';
-import {isAlertMessage, manageUrl, messageText, PLAY_LISTING_URL, PLUS_COPY, savingsText, statusLine} from './copy';
+import {checkoutUrl} from './checkout';
+import {isAlertMessage, manageUrl, messageText, PLUS_COPY, savingsText, statusLine} from './copy';
 import type {PlusMode} from './mode';
 import {offersSavings, selectedOfferId} from './offers';
 import type {PlusOffer, PlusState} from './plusMachine';
@@ -27,7 +29,7 @@ export interface PaywallModel {
   message: string | null;
   statusLine: string | null;
   disclosure: string | null;
-  links: {terms: string; privacy: string; manage: string | null; playListing: string};
+  links: {terms: string; privacy: string; manage: string | null; checkout: string | null};
   pending: boolean;
   messageIsAlert: boolean;
   billingAvailable: boolean;
@@ -41,7 +43,7 @@ export interface PaywallActions {
   refresh(): void;
   retryOffers(): void;
   openManage(): void;
-  openPlay(): void;
+  openCheckout(): void;
   signIn(): void;
 }
 
@@ -53,14 +55,16 @@ export interface PaywallModelInput {
   placement: PaywallPlacement;
   chosen: string | null;
   now: number;
+  origin?: string;
   locale?: string;
 }
 
-export function paywallModel({state, mode, placement, chosen, now, locale}: PaywallModelInput): PaywallModel {
+export function paywallModel({state, mode, placement, chosen, now, origin = API_ORIGIN, locale}: PaywallModelInput): PaywallModel {
   const status = plusStatusAt(state, now);
   const offers = state.offers.items;
   const selected = selectedOfferId(offers, chosen);
   const {flow} = state;
+  const checkout = mode === 'web_checkout';
   return {
     mode,
     placement,
@@ -75,17 +79,17 @@ export function paywallModel({state, mode, placement, chosen, now, locale}: Payw
     busy: flow.kind === 'purchasing' ? 'purchasing' : flow.kind === 'restoring' ? 'restoring' : null,
     message: messageText(state.message),
     statusLine: statusLine(state.entitlement, now, locale),
-    disclosure: mode === 'store' ? PLUS_COPY.disclosure : null,
+    disclosure: checkout ? PLUS_COPY.disclosure : null,
     links: {
       terms: TERMS_URL,
       privacy: PRIVACY_URL,
-      manage: status === 'plus' ? manageUrl(state.entitlement, mode) : null,
-      playListing: PLAY_LISTING_URL,
+      manage: status === 'plus' ? manageUrl(state.entitlement) : null,
+      checkout: checkout ? null : checkoutUrl(origin, placement),
     },
     pending: flow.kind === 'pending',
     messageIsAlert: isAlertMessage(state.message),
     billingAvailable: state.sdk !== 'unavailable',
-    canRestore: mode !== 'play_link' && state.sdk === 'ready' && (flow.kind === 'idle' || flow.kind === 'pending'),
+    canRestore: checkout && state.sdk === 'ready' && (flow.kind === 'idle' || flow.kind === 'pending'),
   };
 }
 
@@ -119,7 +123,7 @@ export function usePaywall(placement: PaywallPlacement): Paywall {
     purchase: () => {
       if (offerId !== null) controller.dispatch({type: 'PURCHASE_REQUESTED', offerId, placement});
     },
-    restore: () => controller.dispatch({type: 'RESTORE_REQUESTED', reason: 'user'}),
+    restore: () => controller.dispatch({type: 'RESTORE_REQUESTED'}),
     refresh: () => {
       controller.dispatch({type: 'WEB_IDENTIFY_REQUESTED', reason: 'paywall'});
       controller.dispatch({type: 'REFRESH_REQUESTED'});
@@ -128,11 +132,15 @@ export function usePaywall(placement: PaywallPlacement): Paywall {
     openManage: () => {
       if (links.manage !== null) void openUrl(links.manage, {external: true});
     },
-    openPlay: () => track({name: 'play_store_open', params: {placement}}),
+    openCheckout: () => {
+      if (links.checkout === null) return;
+      controller.dispatch({type: 'CHECKOUT_OPENED', placement});
+      void openUrl(links.checkout);
+    },
     signIn: () => {
       void signIn();
     },
-  }), [controller, offerId, placement, links.manage]);
+  }), [controller, offerId, placement, links.manage, links.checkout]);
 
   return useMemo(() => ({...model, ...actions}), [model, actions]);
 }

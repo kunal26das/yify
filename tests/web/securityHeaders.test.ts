@@ -15,7 +15,7 @@ const webHeaders = createRequire(import.meta.url)('../../config/webHeaders.cjs')
 
 test('the enforced CSP equals the policy config/webHeaders.cjs sends on every response', () => {
   assert.equal(ENFORCED_CSP, webHeaders.ENFORCED_CSP);
-  const sent = webHeaders.webHeaders({webCheckout: false, sentryDsn: 'https://key@o1.ingest.us.sentry.io/2'});
+  const sent = webHeaders.webHeaders({sentryDsn: 'https://key@o1.ingest.us.sentry.io/2'});
   assert.equal(sent['Content-Security-Policy'], ENFORCED_CSP);
   assert.match(ENFORCED_CSP, /frame-ancestors 'none'/);
   assert.equal(sent['X-Content-Type-Options'], 'nosniff');

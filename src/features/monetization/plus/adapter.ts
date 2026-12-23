@@ -2,18 +2,12 @@ import type {EntitlementSnapshot, PlusStore} from '../public/types';
 import type {CustomerSnapshot, PlusOffer} from './plusMachine';
 
 export interface PurchasesAdapter {
-  readonly platform: 'android' | 'web';
   readonly hasKey: boolean;
-  configure(): Promise<CustomerSnapshot>;
-  canMakePayments(): Promise<boolean>;
-  identify(uid: string): Promise<{previous: CustomerSnapshot | null; customer: CustomerSnapshot}>;
-  resetIdentity(): Promise<CustomerSnapshot>;
-  getCustomer(fresh: boolean): Promise<CustomerSnapshot>;
+  identify(uid: string): Promise<CustomerSnapshot>;
+  getCustomer(): Promise<CustomerSnapshot>;
   getOffers(): Promise<PlusOffer[]>;
   purchase(offerId: string): Promise<CustomerSnapshot>;
   restore(): Promise<CustomerSnapshot>;
-  onCustomerUpdate(listener: (customer: CustomerSnapshot) => void): () => void;
-  setAnalyticsInstanceId(id: string | null): Promise<void>;
 }
 
 export const NO_ENTITLEMENT: EntitlementSnapshot = {
