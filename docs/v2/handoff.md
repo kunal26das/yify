@@ -375,7 +375,7 @@ Each stage merged into `redesign/v2` through its own pull request, in this order
 | D | U | #1182 (`220291b`) | Kit and accessibility fixes, including the focus ring on media and one level-1 heading on error pages |
 | D | Readiness | | Every gate, a fixture-mode click-through at 1280 and 390 px, the v1 goldens, the tester APK and offline API 37 and API 25 smoke runs, on the integrated branch |
 | D | S9 | | Run by the lead: the preview redeploy, hosted parity and the App Distribution upload (decision 4) |
-| Fix | T | | Clock-independent tests and pre-merge hygiene: tests on injected clocks, the `yarn test:future` sweep, no clock captured at module load, the availability check on the server clock, `check:expo`'s offline warning and this table (see "Rebuild T" below) |
+| Fix | T | #1183 | Clock-independent tests and pre-merge hygiene: tests on injected clocks, the `yarn test:future` sweep, no clock captured at module load, the availability check on the server clock, `check:expo`'s offline warning and this table (see "Rebuild T" below) |
 
 ### Rules for every rebuild stage
 
