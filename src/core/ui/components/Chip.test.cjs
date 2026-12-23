@@ -103,3 +103,21 @@ test('the remove button of an input chip is a 48 dp target that does not overlap
   assert.equal(body.props.hitSlop.right, undefined);
   assert.ok(touchableStyle(body).minHeight + body.props.hitSlop.top + body.props.hitSlop.bottom >= 48);
 });
+
+test('a chip leaves its cross-axis placement to the row, so a centred row centres it on both platforms', () => {
+  for (const web of [false, true]) {
+    const kit = createKit({web});
+    const {Chip} = kit.load('src/core/ui/components/Chip.tsx');
+    const chips = [
+      {kind: 'filter', label: 'Today', selected: false, onPress: spy()},
+      {kind: 'dropdown', label: 'Genre', value: null, onPress: spy()},
+      {kind: 'assist', label: 'Drama'},
+      {kind: 'input', label: 'matrix', onPress: spy(), onRemove: spy()},
+    ];
+    for (const props of chips) {
+      const view = render(React.createElement(Chip, props));
+      const placed = hosts(view.root, 'View').concat(hosts(view.root, 'Pressable')).filter((node) => flat(node.props.style).alignSelf !== undefined);
+      assert.deepEqual(placed.map((node) => flat(node.props.style).alignSelf), [], `${props.kind} on ${web ? 'web' : 'native'}`);
+    }
+  }
+});

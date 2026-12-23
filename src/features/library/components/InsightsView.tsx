@@ -46,7 +46,9 @@ function YearPicker({years, year, onChange}: {years: readonly number[]; year: nu
   }
   return (
     <>
-      <Chip kind="dropdown" label="Year" value={String(year)} expanded={open} onPress={() => setOpen(true)}/>
+      <View style={styles.action}>
+        <Chip kind="dropdown" label="Year" value={String(year)} expanded={open} onPress={() => setOpen(true)}/>
+      </View>
       <Sheet open={open} onClose={() => setOpen(false)} title="Year">
         <View style={{marginHorizontal: -theme.space.xl}}>
           {years.map((option) => (

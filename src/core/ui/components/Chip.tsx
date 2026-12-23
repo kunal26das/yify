@@ -119,7 +119,7 @@ export function Chip(props: ChipProps) {
 }
 
 const styles = StyleSheet.create({
-  chip: {flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start'},
+  chip: {flexDirection: 'row', alignItems: 'center'},
   content: {flexDirection: 'row', alignItems: 'center'},
   grow: {flexShrink: 1},
   remove: {alignItems: 'center', justifyContent: 'center'},
