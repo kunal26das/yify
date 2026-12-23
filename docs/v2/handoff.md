@@ -333,7 +333,7 @@ Everything else restores v1 behaviour. These differ from v1 on purpose:
 ### Open owner actions (2026-12-23)
 
 - **Desktop OAuth client:** create an OAuth client of type "Desktop app" in the `yify-2da67` Google Cloud project. Its ID and secret reach the desktop build through `YIFY_DESKTOP_GOOGLE_CLIENT_ID` and `YIFY_DESKTOP_GOOGLE_CLIENT_SECRET` and are never committed. Until then desktop sign-in stays hidden (decision 8).
-- **O-3, sign-in on the preview:** Firebase Auth's authorized domains do not include `yify--v2.expo.app`, so testers cannot sign in on the preview's `/plus` until it is added.
+- **O-3, sign-in through the same-origin proxy:** the production site signs in through v1's `yify-2da67.firebaseapp.com` (lead decision at the production switch) until `https://yify.expo.app/__/auth/handler` is an authorized redirect URI of the Google OAuth web client used by Firebase Auth; then `yify.expo.app` goes back into `AUTH_PROXY_HOSTS` (`src/core/config/app.ts`). On the preview (O-3b), testers cannot sign in until Firebase Auth's authorized domains include `yify--v2.expo.app` and `https://yify--v2.expo.app/__/auth/handler` is an authorized redirect URI.
 - **A subscribed test account,** to check Anime and the entitlement read end to end.
 - **Stripe (O-14):** confirm the connected account can take payments before the production website is expected to sell Plus; previews and test builds sell only with a Web Billing sandbox key.
 - **Keys for S9:** `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` for the tester APK and, if testers should try checkout, the Web Billing sandbox key (`rcb_sb_…`) for the preview export.

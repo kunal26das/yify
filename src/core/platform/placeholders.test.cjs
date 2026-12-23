@@ -9,7 +9,7 @@ afterEach(() => {
 
 test('the web Firebase app uses the same-origin auth domain only on the proxied hosts', async () => {
   const web = loadTs('src/core/platform/firebase/webApp.web.ts');
-  assert.equal(web.firebaseAuthDomain('yify.expo.app'), 'yify.expo.app');
+  assert.equal(web.firebaseAuthDomain('yify.expo.app'), 'yify-2da67.firebaseapp.com');
   assert.equal(web.firebaseAuthDomain('YIFY--V2.expo.app'), 'yify--v2.expo.app');
   assert.equal(web.firebaseAuthDomain('localhost:8081'), 'yify-2da67.firebaseapp.com');
   process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN = 'auth.example.com';
@@ -29,11 +29,11 @@ test('the web Firebase app is created once, lazily, with the host-derived config
     created.push(app);
     return app;
   }};
-  globalThis.window = {location: {host: 'yify.expo.app'}};
+  globalThis.window = {location: {host: 'yify--v2.expo.app'}};
   const web = loadTs('src/core/platform/firebase/webApp.web.ts', {'firebase/app': firebaseApp});
   const first = await web.loadFirebaseApp();
   const second = await web.loadFirebaseApp();
   assert.equal(first, second);
   assert.equal(created.length, 1);
-  assert.equal(first.options.authDomain, 'yify.expo.app');
+  assert.equal(first.options.authDomain, 'yify--v2.expo.app');
 });

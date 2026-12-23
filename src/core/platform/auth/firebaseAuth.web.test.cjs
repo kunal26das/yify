@@ -268,7 +268,8 @@ test('tokens come from the loaded SDK, sign-out signs the SDK out and the emulat
 
 test('the auth domain is same-origin only on the proxied hosts and the emulator URL must be loopback', () => {
   const web = loadTs('src/core/platform/firebase/webApp.web.ts');
-  assert.equal(web.firebaseAuthDomain('yify.expo.app'), 'yify.expo.app');
+  assert.equal(web.firebaseAuthDomain('yify.expo.app'), 'yify-2da67.firebaseapp.com');
+  assert.equal(web.firebaseWebConfig('yify.expo.app').authDomain, 'yify-2da67.firebaseapp.com');
   assert.equal(web.firebaseAuthDomain('yify--v2.expo.app'), 'yify--v2.expo.app');
   assert.equal(web.firebaseAuthDomain('yify--pr-12.expo.app'), 'yify-2da67.firebaseapp.com');
   assert.equal(web.firebaseAuthDomain('localhost:8806'), 'yify-2da67.firebaseapp.com');
