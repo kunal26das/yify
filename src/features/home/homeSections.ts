@@ -1,78 +1,77 @@
-import type {CatalogGenre, CatalogHeroItem, CatalogHomeResponse, MovieRailId, MovieSummary, ShowSummary} from '@/core/domain/catalog';
+import type {CatalogFilters, CatalogGenre, GenreRailId, MovieRailId} from '@/core/domain/catalog';
+import {CATALOG_GENRES, DEFAULT_CATALOG_FILTERS, GENRE_RAIL_SIZE, genreRailId, genreRailQuery} from '@/core/domain/catalog';
 import {searchHref} from '@/core/navigation/hrefs';
-import {HOME_COPY} from './copy';
 
-export type HomeSectionId = 'featured' | MovieRailId | 'latest-episodes' | 'genres';
+export type ShelfId = MovieRailId | GenreRailId;
+export type ShelfVariant = 'landscape' | 'ranked' | 'poster';
+export type ShelfSource = 'home' | 'discover';
 
-export type SectionSource =
-  | {kind: 'hero'}
-  | {kind: 'rail'; rail: MovieRailId}
-  | {kind: 'shows'}
-  | {kind: 'genres'};
-
-export interface HomeSectionSpec {
-  id: HomeSectionId;
+export interface HomeShelf {
+  id: ShelfId;
   title: string;
-  source: SectionSource;
-  variant: 'poster' | 'ranked' | null;
-  seeAll: string | null;
+  subtitle: string | null;
+  variant: ShelfVariant;
+  size: number;
+  filters: CatalogFilters;
+  markNew: boolean;
+  source: ShelfSource;
 }
 
-export const MAX_HOME_SECTIONS = 8;
+export type HomeSectionId = 'hero' | ShelfId | 'latest-episodes' | 'watchlist';
 
-export const HOME_SECTIONS = [
-  {id: 'featured', title: HOME_COPY.featuredEyebrow, source: {kind: 'hero'}, variant: null, seeAll: null},
-  {id: 'just-added', title: 'Just Added', source: {kind: 'rail', rail: 'just-added'}, variant: 'poster', seeAll: searchHref({sort: 'date_added'})},
-  {id: 'latest-episodes', title: 'Just Added Episodes', source: {kind: 'shows'}, variant: 'poster', seeAll: null},
-  {id: 'top-10', title: 'Top 10 of All Time', source: {kind: 'rail', rail: 'top-10'}, variant: 'ranked', seeAll: null},
-  {id: 'uhd', title: '4K Ultra HD', source: {kind: 'rail', rail: 'uhd'}, variant: 'poster', seeAll: searchHref({quality: '2160p', sort: 'download_count'})},
-  {id: 'top-rated', title: 'Critically Acclaimed', source: {kind: 'rail', rail: 'top-rated'}, variant: 'poster', seeAll: searchHref({rating: 7, sort: 'rating'})},
-  {id: 'loved', title: 'Loved by Viewers', source: {kind: 'rail', rail: 'loved'}, variant: 'poster', seeAll: searchHref({sort: 'like_count'})},
-  {id: 'genres', title: 'Browse by genre', source: {kind: 'genres'}, variant: null, seeAll: null},
-] as const satisfies readonly HomeSectionSpec[];
+export type HomeSectionSpec =
+  | {id: 'hero'; kind: 'hero'}
+  | {id: ShelfId; kind: 'shelf'; shelf: HomeShelf}
+  | {id: 'latest-episodes'; kind: 'shows'; title: string; seeAll: string}
+  | {id: 'watchlist'; kind: 'watchlist'; title: string; seeAll: string};
 
-export type HomeSection =
-  | {id: 'featured'; kind: 'featured'; hero: CatalogHeroItem | null}
-  | {id: MovieRailId; kind: 'rail'; title: string; variant: 'poster' | 'ranked'; items: MovieSummary[] | null; seeAll: string | null}
-  | {id: 'latest-episodes'; kind: 'shows'; title: string; items: ShowSummary[] | null}
-  | {id: 'genres'; kind: 'genres'; title: string};
+export const RAIL_SIZE = 20;
+export const TOP_TEN_SIZE = 10;
+export const SHOWS_HREF = '/shows';
+export const LIBRARY_HREF = '/library';
 
-function movieRail(home: CatalogHomeResponse, id: MovieRailId): MovieSummary[] | null {
-  for (const rail of home.rails) {
-    if (rail.id !== 'latest-episodes' && rail.id === id && rail.items.length > 0) return rail.items;
-  }
-  return null;
+function filters(overrides: Partial<CatalogFilters>): CatalogFilters {
+  return {...DEFAULT_CATALOG_FILTERS, ...overrides};
 }
 
-function showRail(home: CatalogHomeResponse): ShowSummary[] | null {
-  for (const rail of home.rails) {
-    if (rail.id === 'latest-episodes' && rail.items.length > 0) return rail.items;
-  }
-  return null;
+function genreShelf(genre: CatalogGenre, title: string): HomeShelf {
+  const query = genreRailQuery(genre);
+  return {
+    id: genreRailId(genre),
+    title,
+    subtitle: null,
+    variant: 'poster',
+    size: GENRE_RAIL_SIZE,
+    filters: filters({genre: query.genre, quality: query.quality, minimumRating: query.minimumRating, sort: query.sort, order: query.order}),
+    markNew: false,
+    source: 'discover',
+  };
 }
 
-export function genreHref(genre: CatalogGenre): string {
-  return searchHref({genre});
+export const HOME_SHELVES: readonly HomeShelf[] = [
+  {id: 'just-added', title: 'Just Added', subtitle: 'Fresh from the catalog', variant: 'landscape', size: RAIL_SIZE, filters: filters({sort: 'date_added'}), markNew: true, source: 'home'},
+  {id: 'top-10', title: 'Top 10 of All Time', subtitle: null, variant: 'ranked', size: TOP_TEN_SIZE, filters: filters({sort: 'download_count'}), markNew: false, source: 'home'},
+  {id: 'uhd', title: '4K Ultra HD', subtitle: 'Pristine 2160p transfers', variant: 'poster', size: RAIL_SIZE, filters: filters({quality: '2160p', sort: 'download_count'}), markNew: false, source: 'home'},
+  {id: 'top-rated', title: 'Critically Acclaimed', subtitle: 'The highest-rated titles in the catalog', variant: 'poster', size: RAIL_SIZE, filters: filters({minimumRating: 7, sort: 'rating'}), markNew: false, source: 'home'},
+  {id: 'loved', title: 'Loved by Viewers', subtitle: null, variant: 'poster', size: RAIL_SIZE, filters: filters({sort: 'like_count'}), markNew: false, source: 'home'},
+  ...CATALOG_GENRES.map((genre) => genreShelf(genre.slug, genre.name)),
+];
+
+export const DISCOVER_SHELVES: readonly HomeShelf[] = HOME_SHELVES.filter((shelf) => shelf.source === 'discover');
+
+function shelfSection(shelf: HomeShelf): HomeSectionSpec {
+  return {id: shelf.id, kind: 'shelf', shelf};
 }
 
-export function buildHomeSections(home: CatalogHomeResponse | undefined): HomeSection[] {
-  const sections: HomeSection[] = [];
-  for (const spec of HOME_SECTIONS) {
-    const source: SectionSource = spec.source;
-    if (source.kind === 'hero') {
-      const hero = home === undefined ? null : home.hero[0] ?? null;
-      if (home === undefined || hero !== null) sections.push({id: 'featured', kind: 'featured', hero});
-    } else if (source.kind === 'rail') {
-      const items = home === undefined ? null : movieRail(home, source.rail);
-      if (home !== undefined && items === null) continue;
-      sections.push({id: source.rail, kind: 'rail', title: spec.title, variant: spec.variant === 'ranked' ? 'ranked' : 'poster', items, seeAll: spec.seeAll});
-    } else if (source.kind === 'shows') {
-      const items = home === undefined ? null : showRail(home);
-      if (home !== undefined && items === null) continue;
-      sections.push({id: 'latest-episodes', kind: 'shows', title: spec.title, items});
-    } else {
-      sections.push({id: 'genres', kind: 'genres', title: spec.title});
-    }
-  }
-  return sections;
+export const HOME_SECTIONS: readonly HomeSectionSpec[] = [
+  {id: 'hero', kind: 'hero'},
+  ...HOME_SHELVES.slice(0, 1).map(shelfSection),
+  {id: 'latest-episodes', kind: 'shows', title: 'Just Added Episodes', seeAll: SHOWS_HREF},
+  ...HOME_SHELVES.slice(1).map(shelfSection),
+  {id: 'watchlist', kind: 'watchlist', title: 'Watchlist', seeAll: LIBRARY_HREF},
+];
+
+export function shelfHref(shelf: Pick<HomeShelf, 'filters'>): string {
+  const {genre, quality, minimumRating, sort, order} = shelf.filters;
+  return searchHref({genre, quality, rating: minimumRating > 0 ? minimumRating : null, sort, order: order === DEFAULT_CATALOG_FILTERS.order ? null : order});
 }

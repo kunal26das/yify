@@ -1,87 +1,91 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
 import {test} from 'node:test';
-import {decodeCatalogHomeResponse} from '@/core/api/decode';
-import type {CatalogHomeResponse, CatalogRail} from '@/core/domain/catalog';
-import type {HomeSection} from './homeSections';
-import {buildHomeSections, genreHref, HOME_SECTIONS, MAX_HOME_SECTIONS} from './homeSections';
+import {fileURLToPath} from 'node:url';
+import type {CatalogFilters} from '@/core/domain/catalog';
+import {CATALOG_PAGE_SIZE, DEFAULT_CATALOG_FILTERS} from '@/core/domain/catalog';
+import {DISCOVER_SHELVES, HOME_SECTIONS, HOME_SHELVES, LIBRARY_HREF, shelfHref, SHOWS_HREF} from './homeSections';
 
-function fixture(): CatalogHomeResponse {
-  return decodeCatalogHomeResponse(JSON.parse(readFileSync('src/server/fixtures/v2/home.json', 'utf8')));
+interface V1Query {
+  quality?: string;
+  genre?: string;
+  minimum_rating?: number;
+  sort_by?: string;
+  order_by?: string;
 }
 
-function ids(sections: readonly HomeSection[]): string[] {
-  return sections.map((section) => section.id);
+interface V1Shelf {
+  key: string;
+  title: string;
+  subtitle?: string;
+  variant: 'standard' | 'ranked' | 'landscape';
+  limit: number;
+  query: V1Query;
+  markNew?: boolean;
 }
 
-function find<K extends HomeSection['kind']>(sections: readonly HomeSection[], kind: K, id?: string): Extract<HomeSection, {kind: K}> {
-  const found = sections.find((section) => section.kind === kind && (id === undefined || section.id === id));
-  assert.ok(found, `missing ${id ?? kind}`);
-  return found as Extract<HomeSection, {kind: K}>;
+const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+const goldens = JSON.parse(readFileSync(join(ROOT, 'tests/contracts/v1-home/goldens.json'), 'utf8')) as {source: string; apiMaxLimit: number; shelves: V1Shelf[]};
+
+function v1Filters(query: V1Query): CatalogFilters {
+  return {
+    genre: (query.genre ?? null) as CatalogFilters['genre'],
+    quality: (query.quality ?? null) as CatalogFilters['quality'],
+    minimumRating: query.minimum_rating ?? DEFAULT_CATALOG_FILTERS.minimumRating,
+    sort: (query.sort_by ?? DEFAULT_CATALOG_FILTERS.sort) as CatalogFilters['sort'],
+    order: (query.order_by ?? DEFAULT_CATALOG_FILTERS.order) as CatalogFilters['order'],
+  };
 }
 
-function withRails(home: CatalogHomeResponse, keep: (rail: CatalogRail) => CatalogRail | null): CatalogHomeResponse {
-  return {...home, rails: home.rails.map(keep).filter((rail): rail is CatalogRail => rail !== null)};
-}
+test('the goldens come from v1-baseline homeShelves.ts', () => {
+  assert.match(goldens.source, /^v1-baseline [0-9a-f]{12}$/);
+  assert.equal(goldens.shelves.length, 20);
+  assert.equal(goldens.apiMaxLimit, CATALOG_PAGE_SIZE);
+});
 
-test('the section table restores the v1 Home order and titles', () => {
-  assert.deepEqual(HOME_SECTIONS.map((spec) => [spec.id, spec.title]), [
-    ['featured', 'Featured today'],
-    ['just-added', 'Just Added'],
-    ['latest-episodes', 'Just Added Episodes'],
-    ['top-10', 'Top 10 of All Time'],
-    ['uhd', '4K Ultra HD'],
-    ['top-rated', 'Critically Acclaimed'],
-    ['loved', 'Loved by Viewers'],
-    ['genres', 'Browse by genre'],
+test('every shelf matches v1 homeShelves.ts in order, copy, card style, size, query and New badge', () => {
+  assert.deepEqual(HOME_SHELVES.map((shelf) => shelf.id), goldens.shelves.map((shelf) => shelf.key));
+  assert.deepEqual(
+    HOME_SHELVES.map((shelf) => ({title: shelf.title, subtitle: shelf.subtitle, variant: shelf.variant, size: shelf.size, filters: shelf.filters, markNew: shelf.markNew})),
+    goldens.shelves.map((shelf) => ({
+      title: shelf.title,
+      subtitle: shelf.subtitle ?? null,
+      variant: shelf.variant === 'standard' ? 'poster' : shelf.variant,
+      size: shelf.limit,
+      filters: v1Filters(shelf.query),
+      markNew: shelf.markNew === true,
+    })),
+  );
+});
+
+test('the five first shelves come with /api/v2/home and the 15 genre rails load through discover', () => {
+  assert.deepEqual(HOME_SHELVES.filter((shelf) => shelf.source === 'home').map((shelf) => shelf.id), ['just-added', 'top-10', 'uhd', 'top-rated', 'loved']);
+  assert.equal(DISCOVER_SHELVES.length, 15);
+  assert.ok(DISCOVER_SHELVES.every((shelf) => shelf.id === `genre-${shelf.filters.genre}`));
+});
+
+test('Home lays out sections in v1 order: hero, Just Added, the episodes strip, the shelves, then the watchlist', () => {
+  assert.deepEqual(HOME_SECTIONS.map((section) => section.id), [
+    'hero', 'just-added', 'latest-episodes', 'top-10', 'uhd', 'top-rated', 'loved',
+    ...goldens.shelves.slice(5).map((shelf) => shelf.key),
+    'watchlist',
   ]);
-  assert.equal(HOME_SECTIONS.length, MAX_HOME_SECTIONS);
+  const shows = HOME_SECTIONS.find((section) => section.kind === 'shows');
+  const watchlist = HOME_SECTIONS.find((section) => section.kind === 'watchlist');
+  assert.deepEqual(shows, {id: 'latest-episodes', kind: 'shows', title: 'Just Added Episodes', seeAll: SHOWS_HREF});
+  assert.deepEqual(watchlist, {id: 'watchlist', kind: 'watchlist', title: 'Watchlist', seeAll: LIBRARY_HREF});
+  assert.equal(SHOWS_HREF, '/shows');
+  assert.equal(LIBRARY_HREF, '/library');
 });
 
-test('the fixture Home response renders all eight sections in order', () => {
-  const sections = buildHomeSections(fixture());
-  assert.deepEqual(ids(sections), ['featured', 'just-added', 'latest-episodes', 'top-10', 'uhd', 'top-rated', 'loved', 'genres']);
-  assert.equal(sections.length, MAX_HOME_SECTIONS);
-  assert.equal(find(sections, 'featured').hero?.key, 'movie:80691');
-  assert.equal(find(sections, 'rail', 'top-10').variant, 'ranked');
-  assert.equal(find(sections, 'rail', 'just-added').variant, 'poster');
-  assert.equal(find(sections, 'shows').items?.[0]?.key, 'tv:9100001');
-  for (const section of sections) {
-    if (section.kind === 'rail' || section.kind === 'shows') assert.ok((section.items?.length ?? 0) > 0, section.id);
-  }
-});
-
-test('missing or empty rails are omitted and a missing hero collapses the featured section', () => {
-  const home = fixture();
-  const sparse = withRails({...home, hero: []}, (rail) => {
-    if (rail.id === 'uhd') return null;
-    if (rail.id === 'latest-episodes') return {...rail, items: []};
-    return rail;
-  });
-  assert.deepEqual(ids(buildHomeSections(sparse)), ['just-added', 'top-10', 'top-rated', 'loved', 'genres']);
-  assert.deepEqual(ids(buildHomeSections({...home, hero: home.hero.slice(0, 1), rails: []})), ['featured', 'genres']);
-});
-
-test('while Home loads every section renders as a skeleton', () => {
-  const sections = buildHomeSections(undefined);
-  assert.deepEqual(ids(sections), ['featured', 'just-added', 'latest-episodes', 'top-10', 'uhd', 'top-rated', 'loved', 'genres']);
-  assert.equal(find(sections, 'featured').hero, null);
-  for (const section of sections) {
-    if (section.kind === 'rail' || section.kind === 'shows') assert.equal(section.items, null, section.id);
-  }
-});
-
-test('See all links open Search with the v1 filters each rail is built from', () => {
-  const sections = buildHomeSections(fixture());
-  assert.equal(find(sections, 'rail', 'just-added').seeAll, '/search?sort=date_added');
-  assert.equal(find(sections, 'rail', 'top-10').seeAll, null);
-  assert.equal(find(sections, 'rail', 'uhd').seeAll, '/search?quality=2160p&sort=download_count');
-  assert.equal(find(sections, 'rail', 'top-rated').seeAll, '/search?rating=7&sort=rating');
-  assert.equal(find(sections, 'rail', 'loved').seeAll, '/search?sort=like_count');
-});
-
-test('genre chips link to Search filtered by the v1 genre slug', () => {
-  assert.equal(genreHref('action'), '/search?genre=action');
-  assert.equal(genreHref('sci-fi'), '/search?genre=sci-fi');
-  assert.equal(genreHref('western'), '/search?genre=western');
+test('See all opens Search with the shelf query, as v1 opened its browse grid', () => {
+  const hrefs = Object.fromEntries(HOME_SHELVES.map((shelf) => [shelf.id, shelfHref(shelf)]));
+  assert.equal(hrefs['just-added'], '/search?sort=date_added');
+  assert.equal(hrefs['top-10'], '/search?sort=download_count');
+  assert.equal(hrefs.uhd, '/search?quality=2160p&sort=download_count');
+  assert.equal(hrefs['top-rated'], '/search?rating=7&sort=rating');
+  assert.equal(hrefs.loved, '/search?sort=like_count');
+  assert.equal(hrefs['genre-sci-fi'], '/search?genre=sci-fi&sort=download_count');
+  assert.equal(shelfHref({filters: {...DEFAULT_CATALOG_FILTERS, order: 'asc'}}), '/search?sort=date_added&order=asc');
 });

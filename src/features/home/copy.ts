@@ -2,10 +2,15 @@ import {APP_NAME} from '@/core/config/app';
 
 export const HOME_COPY = {
   screenTitle: 'Home',
-  featuredEyebrow: 'Featured today',
+  hero: 'Featured titles',
   playTrailer: 'Play trailer',
-  watchlist: 'Watchlist',
-  onWatchlist: 'On watchlist',
+  moreInfo: 'More info',
+  previousTitle: 'Previous featured movie',
+  nextTitle: 'Next featured movie',
+  pause: 'Pause',
+  play: 'Play',
+  pauseLabel: 'Pause featured titles',
+  playLabel: 'Play featured titles',
   addedToWatchlist: 'Added to Watchlist',
   removedFromWatchlist: 'Removed from Watchlist',
   watchlistFull: 'Your watchlist is full (2,000 titles). Remove some titles to add more.',
@@ -16,7 +21,25 @@ export const HOME_COPY = {
   openLibrary: 'Open Library',
   refreshFailed: "Couldn't refresh. Showing saved results.",
   retry: 'Try again',
+  newReleases: 'New releases',
 } as const;
+
+export function episodeCaption(season: number, episode: number): string {
+  if (season <= 0 && episode <= 0) return HOME_COPY.newReleases;
+  return `Latest S${String(season).padStart(2, '0')}E${String(episode).padStart(2, '0')}`;
+}
+
+export function heroSlideLabel(position: number, count: number): string {
+  return `${position} of ${count}`;
+}
+
+export function heroThumbLabel(title: string): string {
+  return `Featured: ${title}`;
+}
+
+export function heroWatchlistLabel(title: string, inWatchlist: boolean): string {
+  return inWatchlist ? `Remove ${title} from Watchlist` : `Add ${title} to Watchlist`;
+}
 
 export type HomeNoticeKind = 'offline' | 'outage';
 

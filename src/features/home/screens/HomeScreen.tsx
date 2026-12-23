@@ -1,12 +1,10 @@
 import {useIsFocused, useScrollToTop} from 'expo-router';
 import type {ReactNode} from 'react';
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import type {LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, ScrollViewInstance} from 'react-native';
 import {ScrollView, View} from 'react-native';
 import {useSharedValue} from 'react-native-reanimated';
 import {HOME_TITLE} from '@/core/config/seo';
-import type {CatalogHeroItem} from '@/core/domain/catalog';
-import type {Video} from '@/core/domain/title';
 import {EmptyState} from '@/core/ui/components/EmptyState';
 import {ErrorState} from '@/core/ui/components/ErrorState';
 import {ScreenScaffold} from '@/core/ui/components/ScreenScaffold';
@@ -16,44 +14,46 @@ import {TopAppBar} from '@/core/ui/components/TopAppBar';
 import {useWindowClass} from '@/core/ui/layout/useWindowClass';
 import {useTheme} from '@/core/ui/theme/useTheme';
 import {useDiary} from '@/features/library/public/diary';
+import {useWatchlist} from '@/features/library/public/watchlist';
 import {TrailerFrame} from '@/features/player/public/TrailerFrame';
 import {useOpenMedia} from '@/features/title/public/useOpenMedia';
-import {FeaturedSkeleton, FeaturedTitle} from '../components/FeaturedTitle';
-import {GenresSection} from '../components/GenresSection';
+import type {HeroTrailer} from '../components/HeroBillboard';
+import {HeroBillboard} from '../components/HeroBillboard';
+import {HeroSkeleton} from '../components/HeroSkeleton';
 import {HomeNotice} from '../components/HomeNotice';
-import {RailSection} from '../components/RailSection';
+import {ShelfSection} from '../components/ShelfSection';
 import {ShowsSection} from '../components/ShowsSection';
+import {WatchlistSection} from '../components/WatchlistSection';
 import {HOME_COPY} from '../copy';
-import type {HomeSection} from '../homeSections';
-import {buildHomeSections} from '../homeSections';
-import {useFeaturedDetails} from '../hooks/useFeaturedDetails';
+import type {HomeBlock} from '../homeLayout';
+import {homeBlocks} from '../homeLayout';
+import {LIBRARY_HREF} from '../homeSections';
 import {useHome} from '../hooks/useHome';
 import {useLazySections} from '../hooks/useLazySections';
+import {useShelves} from '../hooks/useShelves';
 import {isSectionMounted} from '../lazySections';
-import {sameKeys, watchedKeys} from '../railItems';
+import {libraryEntries, sameEntries, sameKeys, watchedKeys} from '../railItems';
 
-export const LIBRARY_HREF = '/library';
+export {LIBRARY_HREF};
 export const REFRESH_SNACKBAR_KEY = 'home-refresh';
 
 const SCROLL_THROTTLE_MS = 16;
 
-interface TrailerRequest {
-  hero: CatalogHeroItem;
-  video: Video;
+interface TrailerRequest extends HeroTrailer {
   open: boolean;
 }
 
 interface SectionSlotProps {
   id: string;
   first: boolean;
-  onTop: (id: string, top: number) => void;
+  onHeight: (id: string, height: number) => void;
   children: ReactNode;
 }
 
-function SectionSlot({id, first, onTop, children}: SectionSlotProps) {
+function SectionSlot({id, first, onHeight, children}: SectionSlotProps) {
   const theme = useTheme();
-  const onLayout = useCallback((event: LayoutChangeEvent) => onTop(id, event.nativeEvent.layout.y), [id, onTop]);
-  return <View onLayout={onLayout} style={first ? null : {marginTop: theme.space.xl}}>{children}</View>;
+  const onLayout = useCallback((event: LayoutChangeEvent) => onHeight(id, event.nativeEvent.layout.height), [id, onHeight]);
+  return <View onLayout={onLayout} style={first ? null : {paddingTop: theme.space.xl}}>{children}</View>;
 }
 
 export function HomeScreen() {
@@ -62,17 +62,22 @@ export function HomeScreen() {
   const focused = useIsFocused();
   const home = useHome();
   const watched = useDiary(watchedKeys, sameKeys);
+  const watchlist = useWatchlist(libraryEntries, sameEntries);
   const open = useOpenMedia('home');
-  const {mounted, onOffset, onViewport, onSectionTop} = useLazySections();
+  const {mounted, heroVisible, setOrder, onOffset, onViewport, onLeadHeight, onSectionHeight} = useLazySections();
+  const {shelves, retry} = useShelves(home.data, mounted);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const announced = useRef<number | null>(null);
   const scrollY = useSharedValue(0);
   const [trailer, setTrailer] = useState<TrailerRequest | null>(null);
   useScrollToTop(scrollRef);
 
-  const hero = home.data?.hero[0] ?? null;
-  const details = useFeaturedDetails(hero?.key ?? null);
-  const sections = buildHomeSections(home.data);
+  const hasWatchlist = watchlist.length > 0;
+  const blocks = useMemo(() => homeBlocks(home.data, shelves, hasWatchlist), [home.data, shelves, hasWatchlist]);
+
+  useEffect(() => {
+    setOrder(blocks.map((block) => block.id));
+  }, [blocks, setOrder]);
 
   useEffect(() => {
     if (!focused || home.refreshFailedAt === null || announced.current === home.refreshFailedAt) return;
@@ -86,21 +91,34 @@ export function HomeScreen() {
     onOffset(offset);
   }, [scrollY, onOffset]);
   const onLayout = useCallback((event: LayoutChangeEvent) => onViewport(event.nativeEvent.layout.height), [onViewport]);
-  const playTrailer = useCallback((item: CatalogHeroItem) => {
-    if (item.trailer !== null) setTrailer({hero: item, video: item.trailer, open: true});
-  }, []);
+  const onLeadLayout = useCallback((event: LayoutChangeEvent) => onLeadHeight(event.nativeEvent.layout.height), [onLeadHeight]);
+  const playTrailer = useCallback((request: HeroTrailer) => setTrailer({...request, open: true}), []);
   const closeTrailer = useCallback(() => {
     setTrailer((current) => (current === null ? null : {...current, open: false}));
   }, []);
 
-  const renderSection = (section: HomeSection, sectionMounted: boolean): ReactNode => {
-    if (section.kind === 'featured') {
-      if (section.hero === null || windowClass === null) return <FeaturedSkeleton windowClass={windowClass}/>;
-      return <FeaturedTitle hero={section.hero} details={details} windowClass={windowClass} onOpen={open} onPlayTrailer={playTrailer}/>;
+  const renderBlock = (block: HomeBlock, blockMounted: boolean): ReactNode => {
+    if (block.kind === 'hero') {
+      if (block.heroes === null || windowClass === null) return <HeroSkeleton windowClass={windowClass}/>;
+      return <HeroBillboard heroes={block.heroes} windowClass={windowClass} visible={heroVisible} onOpen={open} onPlayTrailer={playTrailer}/>;
     }
-    if (section.kind === 'rail') return <RailSection section={section} watched={watched} mounted={sectionMounted} onOpen={open}/>;
-    if (section.kind === 'shows') return <ShowsSection section={section} watched={watched} mounted={sectionMounted} onOpen={open}/>;
-    return <GenresSection title={section.title}/>;
+    if (block.kind === 'shelf') {
+      return (
+        <ShelfSection
+          shelf={block.shelf}
+          movies={block.visible.movies}
+          status={block.visible.status}
+          watched={watched}
+          mounted={blockMounted}
+          onOpen={open}
+          onRetry={retry}
+        />
+      );
+    }
+    if (block.kind === 'shows') {
+      return <ShowsSection title={block.title} seeAll={block.seeAll} shows={block.shows} watched={watched} mounted={blockMounted} onOpen={open}/>;
+    }
+    return <WatchlistSection title={block.title} seeAll={block.seeAll} entries={watchlist} watched={watched} mounted={blockMounted} onOpen={open}/>;
   };
 
   let body: ReactNode;
@@ -109,9 +127,9 @@ export function HomeScreen() {
   } else if (home.page === 'offline') {
     body = <EmptyState icon="cloud_off" title={HOME_COPY.offlineTitle} body={HOME_COPY.offlineBody} primary={{label: HOME_COPY.openLibrary, href: LIBRARY_HREF}}/>;
   } else {
-    body = sections.map((section, index) => (
-      <SectionSlot key={section.id} id={section.id} first={index === 0} onTop={onSectionTop}>
-        {renderSection(section, isSectionMounted(section.id, index, mounted))}
+    body = blocks.map((block, index) => (
+      <SectionSlot key={block.id} id={block.id} first={index === 0} onHeight={onSectionHeight}>
+        {renderBlock(block, isSectionMounted(block.id, index, mounted))}
       </SectionSlot>
     ));
   }
@@ -119,7 +137,9 @@ export function HomeScreen() {
   return (
     <ScreenScaffold title={HOME_COPY.screenTitle} documentTitle={HOME_TITLE} topBar={<TopAppBar variant="small" wordmark scrollY={scrollY}/>}>
       <ScrollView ref={scrollRef} onScroll={onScroll} onLayout={onLayout} scrollEventThrottle={SCROLL_THROTTLE_MS}>
-        <HomeNotice notice={home.notice} onRetry={home.retry}/>
+        <View onLayout={onLeadLayout}>
+          <HomeNotice notice={home.notice} onRetry={home.retry}/>
+        </View>
         {body}
         <View style={{paddingTop: theme.space.xxl}}>
           <SiteFooter/>
@@ -133,7 +153,7 @@ export function HomeScreen() {
           title={trailer.hero.title}
           titleKey={trailer.hero.key}
           surface="home"
-          backdropPath={trailer.hero.backdropPath}
+          backdropPath={trailer.backdropPath}
         />
       )}
     </ScreenScaffold>
