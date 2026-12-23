@@ -17,6 +17,7 @@ export interface IconButtonProps {
   variant?: IconButtonVariant;
   selected?: boolean;
   disabled?: boolean;
+  focusable?: boolean;
 }
 
 interface Palette {
@@ -41,7 +42,7 @@ const SELECTED: Readonly<Partial<Record<IconButtonVariant, Palette>>> = {
 const SIZE = 40;
 const HIT_SLOP = 4;
 
-export function IconButton({icon, label, onPress, href, variant = 'standard', selected, disabled = false}: IconButtonProps) {
+export function IconButton({icon, label, onPress, href, variant = 'standard', selected, disabled = false, focusable}: IconButtonProps) {
   const theme = useTheme();
   const palette = (selected ? SELECTED[variant] : undefined) ?? PALETTES[variant];
   const toggle = selected === undefined ? {} : toggleProps(selected);
@@ -51,6 +52,7 @@ export function IconButton({icon, label, onPress, href, variant = 'standard', se
       onPress={onPress}
       href={href}
       disabled={disabled}
+      focusable={focusable}
       aria-label={label}
       contentColor={palette.content}
       shape="full"

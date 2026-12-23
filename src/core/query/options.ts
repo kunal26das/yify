@@ -133,6 +133,14 @@ export function discoverQueryOptions(filters: CatalogFilters) {
   });
 }
 
+export function discoverPageQueryOptions(filters: CatalogFilters, page: number) {
+  return queryOptions({
+    queryKey: queryKeys.discoverPage(filters, page),
+    queryFn: ({signal}) => fetchCatalogList(filters, page, signal),
+    ...QUERY_TIMES.discover,
+  });
+}
+
 export function searchQueryOptions(q: string, filters: CatalogFilters) {
   const query = normalizeSearchQuery(q);
   return infiniteQueryOptions({

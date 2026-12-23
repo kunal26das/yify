@@ -24,6 +24,7 @@ export function canonicalFilters(filters: CatalogFilters): CanonicalFilters {
 export const queryKeys = {
   home: () => ['v2', 'home'] as const,
   discover: (filters: CatalogFilters) => ['v2', 'discover', canonicalFilters(filters)] as const,
+  discoverPage: (filters: CatalogFilters, page: number) => ['v2', 'discover-page', canonicalFilters(filters), page] as const,
   search: (q: string, filters: CatalogFilters) => ['v2', 'search', normalizeSearchQuery(q), canonicalFilters(filters)] as const,
   title: (key: TitleKey) => ['v2', 'title', key] as const,
   releases: (key: TitleKey) => ['v2', 'releases', key] as const,

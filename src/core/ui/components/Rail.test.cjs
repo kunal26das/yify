@@ -103,3 +103,22 @@ test('Android rails pad with the window class gutter', () => {
   assert.equal(list.paddingRight, 32);
   assert.deepEqual(railGutter(16, 8), {paddingLeft: 16, paddingRight: 8});
 });
+
+test('landscape rails size cards from the poster width, mark every card New when asked, and pass subtitles through', () => {
+  const kit = createKit();
+  const {Rail, railCardWidth} = kit.load('src/core/ui/components/Rail.tsx');
+  const {LANDSCAPE_SCALE} = kit.load('src/core/ui/components/MediaCard.tsx');
+  assert.equal(railCardWidth('landscape', 112), Math.round(112 * LANDSCAPE_SCALE));
+  assert.equal(railCardWidth('poster', 112), 112);
+  const items = [{...MEDIA[0], subtitle: 'Latest S01E05'}, MEDIA[1]];
+  const view = render(React.createElement(Rail, {title: 'Just Added', variant: 'landscape', markNew: true, items, status: 'ready', surface: 'home'}));
+  assert.equal(texts(view.root).filter((text) => text === 'New').length, 2);
+  assert.ok(texts(view.root).includes('Latest S01E05'));
+  const loading = render(React.createElement(Rail, {title: 'Just Added', variant: 'landscape', items: [], status: 'loading', surface: 'home'}));
+  const shapes = loading.root.findAll((node) => typeof node.type === 'string' && [node.props.style].flat(Infinity).some((style) => style?.aspectRatio === 16 / 9));
+  assert.equal(shapes.length, 6);
+  const web = createKit({web: true});
+  const {railCardWidth: webWidth} = web.load('src/core/ui/components/Rail.tsx');
+  assert.equal(webWidth('landscape', 112), 'clamp(213px, 22.8vw, 319px)');
+  assert.equal(webWidth('poster', 112), 'clamp(112px, 12vw, 168px)');
+});
