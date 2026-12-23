@@ -41,6 +41,7 @@ export interface PlusController {
   start(): void;
   boot(): void;
   status(): PlusStatus;
+  statusOf(state: PlusState): PlusStatus;
   ensureKnown(): Promise<'free' | 'plus'>;
   attachPaywall(): () => void;
 }
@@ -62,8 +63,12 @@ export function createPlusController(deps: PlusControllerDeps): PlusController {
   let surfaces = 0;
   let refreshPending = false;
 
+  function statusOf(state: PlusState): PlusStatus {
+    return plusStatusAt(state, deps.now());
+  }
+
   function status(): PlusStatus {
-    return plusStatusAt(store.get(), deps.now());
+    return statusOf(store.get());
   }
 
   function dispatch(event: PlusEvent): void {
@@ -288,5 +293,5 @@ export function createPlusController(deps: PlusControllerDeps): PlusController {
     };
   }
 
-  return {mode: deps.mode, store, dispatch, start, boot, status, ensureKnown, attachPaywall};
+  return {mode: deps.mode, store, dispatch, start, boot, status, statusOf, ensureKnown, attachPaywall};
 }

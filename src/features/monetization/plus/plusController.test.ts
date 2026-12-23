@@ -603,4 +603,15 @@ describe('plusController on the website', () => {
     assert.equal(await h.controller.ensureKnown(), 'plus');
     assert.deepEqual(h.calls, []);
   });
+
+  it('statusOf reads any state on the controller clock, so an entitlement expires on that clock and not the wall clock', () => {
+    const expiring = {...cached('uid-a', true, NOW - 1000), expiresAt: new Date(NOW + 60_000).toISOString()};
+    const h = harness({mode: 'web_checkout', uid: 'uid-a', cache: expiring});
+    const state = h.controller.store.get();
+    assert.equal(h.controller.statusOf(state), 'plus');
+    assert.equal(h.controller.statusOf(h.controller.store.serverState), 'unknown');
+    h.advance(60_000);
+    assert.equal(h.controller.statusOf(state), 'free');
+    assert.equal(h.controller.status(), 'free');
+  });
 });

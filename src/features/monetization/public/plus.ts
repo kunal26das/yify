@@ -3,7 +3,6 @@ import {useStore} from '@/core/store/createStore';
 import {isPaywallSheetOpen, paywallSheet, showPaywallSheet} from '../plus/paywallSheet';
 import type {PaywallSheetState} from '../plus/paywallSheet';
 import type {PlusState} from '../plus/plusMachine';
-import {plusStatusAt} from '../plus/plusMachine';
 import {plusController} from '../plus/plusRuntime';
 import type {PaywallPlacement, PlusEntitlement, PlusStatus} from './types';
 
@@ -12,10 +11,6 @@ export {canCreateCustomList, effectiveAccent, insightsAccess} from '../plus/gate
 
 function selectEntitlement(state: PlusState): PlusEntitlement {
   return state.entitlement;
-}
-
-function selectStatus(state: PlusState): PlusStatus {
-  return plusStatusAt(state, Date.now());
 }
 
 function selectSheetOpen(state: PaywallSheetState): boolean {
@@ -38,9 +33,9 @@ function ensureKnown(): Promise<'free' | 'plus'> {
 }
 
 export function usePlus(): {status: PlusStatus; entitlement: PlusEntitlement; ensureKnown(): Promise<'free' | 'plus'>; openPaywall(placement: PaywallPlacement): void} {
-  const {store} = plusController();
+  const {store, statusOf} = plusController();
   const entitlement = useStore(store, selectEntitlement);
-  const status = useStore(store, selectStatus);
+  const status = useStore(store, statusOf);
   return useMemo(() => ({status, entitlement, ensureKnown, openPaywall}), [status, entitlement]);
 }
 
