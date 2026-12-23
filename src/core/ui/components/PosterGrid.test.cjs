@@ -52,15 +52,14 @@ test('reaching the end loads more only when more exists and nothing is loading',
 test('loading, empty, page error and load-more error states', () => {
   const kit = createKit();
   const loading = render(grid(kit, {items: [], status: 'loading'}));
-  const list = hosts(loading.root, 'FlatList')[0];
-  const placeholder = render(list.props.ListEmptyComponent);
-  assert.equal(findByProp(placeholder.root, 'aria-busy', true).length, 1);
-  assert.ok(texts(placeholder.root).includes('Loading titles'));
-  const empty = render(hosts(render(grid(kit, {items: []})).root, 'FlatList')[0].props.ListEmptyComponent);
-  assert.deepEqual(texts(empty.root), ['Nothing']);
-  const failed = render(hosts(render(grid(kit, {items: [], status: 'error'})).root, 'FlatList')[0].props.ListEmptyComponent);
+  assert.equal(findByProp(loading.root, 'aria-busy', true).length, 1);
+  assert.ok(texts(loading.root).includes('Loading titles'));
+  const empty = render(grid(kit, {items: [], header: React.createElement('Text', null, 'Chips')}));
+  assert.deepEqual(texts(empty.root), ['Chips', 'Nothing']);
+  const failed = render(grid(kit, {items: [], status: 'error'}));
   assert.equal(findByProp(failed.root, 'role', 'alert').length, 1);
-  const moreFailed = render(hosts(render(grid(kit, {status: 'error'})).root, 'FlatList')[0].props.ListFooterComponent);
+  const moreFailed = render(grid(kit, {status: 'error'}));
+  assert.equal(findByProp(moreFailed.root, 'role', 'listitem').length, 4);
   assert.ok(texts(moreFailed.root).includes("Couldn't load more titles."));
 });
 

@@ -43,13 +43,6 @@ function discoverKey(filters = {}) {
   return ['v2', 'discover', filters];
 }
 
-const ListFlat = React.forwardRef(function FlatList(props, ref) {
-  const {data = [], renderItem, keyExtractor, ListHeaderComponent, ListEmptyComponent, ListFooterComponent} = props;
-  const part = (component) => (component == null ? null : React.isValidElement(component) ? component : React.createElement(component));
-  const items = data.map((item, index) => React.createElement(React.Fragment, {key: keyExtractor ? keyExtractor(item, index) : String(index)}, renderItem({item, index, separators: {}})));
-  return React.createElement('FlatList', {...props, ref}, part(ListHeaderComponent), data.length === 0 ? part(ListEmptyComponent) : items, part(ListFooterComponent));
-});
-
 function createQueries() {
   let version = 0;
   const listeners = new Set();
@@ -230,7 +223,6 @@ function setup(t, options = {}) {
     t.mock.timers.enable({apis: ['setTimeout']});
   }
   const kit = createKit({web: options.web});
-  kit.rn.FlatList = ListFlat;
   if (options.width !== undefined) kit.rn.setWindowDimensions({width: options.width});
   if (options.recent) kit.kv.data.set(RECENT_KEY, JSON.stringify({v: 1, d: {terms: options.recent}}));
   const route = createRoute(options.params ?? {});
