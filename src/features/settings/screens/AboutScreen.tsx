@@ -1,8 +1,8 @@
 import {Image} from 'expo-image';
 import {useState} from 'react';
 import {ScrollView, StyleSheet, View} from 'react-native';
-import {APP_NAME, SITE_ORIGIN} from '@/core/config/app';
-import {GUIDE_URL, PRIVACY_URL, SUPPORT_EMAIL, TERMS_URL} from '@/core/config/legal';
+import {APP_NAME} from '@/core/config/app';
+import {GUIDE_URL, LICENSES_URL, PRIVACY_URL, SUPPORT_EMAIL, TERMS_URL} from '@/core/config/legal';
 import {STATIC_PAGE_NAMES, staticPageTitle} from '@/core/config/seo';
 import {mailtoUrl} from '@/core/platform/openUrl';
 import type {DiagnosticKind} from '@/core/platform/telemetry/diagnostics';
@@ -47,7 +47,7 @@ export const ABOUT_LINKS = {
   justWatch: 'https://www.justwatch.com',
   youtubeTerms: 'https://www.youtube.com/t/terms',
   googlePrivacy: 'https://policies.google.com/privacy',
-  licenses: `${SITE_ORIGIN}/licenses.html`,
+  licenses: LICENSES_URL,
 } as const;
 
 export const DIAGNOSTIC_TAPS = 7;
