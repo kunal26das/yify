@@ -27,7 +27,8 @@ This branch rebuilds Yify as version 2.0.0 on version 1's catalog sources.
 - **New-movie alerts** on Android, in an open browser tab and in the desktop app.
 - **Yify Plus**, sold on the website: no Yify ads in the Android app, unlimited lists, the year
   in review, accent themes and anime. The Android and desktop apps open the website to
-  subscribe. The website and the desktop app show no ads.
+  subscribe. The website and the desktop app show no ads; [`docs/monetization.md`](docs/monetization.md)
+  has the details.
 
 The catalog comes from YTS (movies), EZTV (TV shows) and Nyaa (anime) through Yify's own API on
 EAS Hosting. TMDB supplies show artwork and where-to-watch data on the server; the apps never

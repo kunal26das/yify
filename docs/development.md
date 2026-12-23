@@ -23,6 +23,7 @@
 - Plus checkout takes real payments only on the production host with the production Web Billing key. Previews, local builds and test builds sell only when `EXPO_PUBLIC_REVENUECAT_WEB_SANDBOX_KEY` holds a Web Billing sandbox key (`rcb_sb_…`); otherwise checkout stays off.
 - Development and preview builds use Google's test ad unit IDs (`EXPO_PUBLIC_ADMOB_MODE=test` in the EAS profiles). `EXPO_PUBLIC_ADMOB_TEST_DEVICES` registers test devices for the consent form.
 - `EXPO_PUBLIC_DIAGNOSTICS=1` adds Sentry test buttons to About, including a native crash.
+- [`monetization.md`](monetization.md) describes the Plus modes, the RevenueCat identifiers the code relies on and the ad pacing.
 
 ## Checks
 
