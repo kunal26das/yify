@@ -50,7 +50,6 @@
           "autoVerify": true,
           "data": [
             {"scheme": "https", "host": "yify.expo.app", "pathPrefix": "/title"},
-            {"scheme": "https", "host": "yify.expo.app", "pathPrefix": "/person"},
             {"scheme": "https", "host": "yify.expo.app", "pathPrefix": "/search"},
             {"scheme": "https", "host": "yify.expo.app", "pathPrefix": "/plus"},
             {"scheme": "https", "host": "yify.expo.app", "pathPrefix": "/movie"},
