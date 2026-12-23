@@ -379,7 +379,9 @@ test('loading keeps the bar and shows busy skeletons; not found, error and offli
   assert.equal(show.state.view.retry.calls.length, 1);
   const failed = setup({view: viewOf(null, {status: 'error'})});
   const error = render(failed.element());
-  assert.ok(texts(error.root).includes("Couldn't load this title"));
+  assert.ok(texts(error.root).includes("Couldn't load this movie"));
+  assert.ok(texts(error.root).includes('Check your connection and try again.'));
+  assert.deepEqual(hosts(error.root, 'title').map((node) => node.props.children), [APP_NAME]);
   press(hosts(error.root, 'Pressable').find((node) => texts(node).includes('Try again')));
   assert.equal(failed.state.view.retry.calls.length, 1);
   const scan = setup({titleKey: 'tv:910001', view: viewOf(null, {key: 'tv:910001', status: 'error'})});
@@ -387,7 +389,7 @@ test('loading keeps the bar and shows busy skeletons; not found, error and offli
   const scanFailed = texts(scanView.root);
   assert.ok(scanFailed.includes('Series information couldn\u2019t load'));
   assert.ok(scanFailed.includes('We couldn\u2019t check this series right now. Check your connection and try again.'));
-  assert.equal(scanFailed.includes("Couldn't load this title"), false);
+  assert.equal(scanFailed.includes("Couldn't load this movie"), false);
   assert.deepEqual(hosts(scanView.root, 'title').map((node) => node.props.children), [`Series — ${APP_NAME}`]);
   press(byLabel(scanView.root, 'Retry series information'));
   assert.equal(scan.state.view.retry.calls.length, 1);
@@ -459,7 +461,7 @@ test('the error page has one H1 at every width: the bar keeps only Navigate up a
       assert.ok(bar, `${label}: no top app bar`);
       assert.deepEqual(headings(bar), [], label);
       assert.equal(findByProp(bar, 'aria-label', 'Navigate up').length, 1, label);
-      const heading = key.startsWith('tv:') ? 'Series information couldn\u2019t load' : "Couldn't load this title";
+      const heading = key.startsWith('tv:') ? 'Series information couldn\u2019t load' : "Couldn't load this movie";
       assert.deepEqual(headings(view.root, 1), [heading], label);
       assert.equal(texts(view.root).filter((text) => text === heading).length, 1, label);
       const [alert] = findByProp(view.root, 'role', 'alert');

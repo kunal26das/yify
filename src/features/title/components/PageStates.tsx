@@ -83,6 +83,14 @@ export function ErrorPage({title, onRetry}: {title: string; onRetry: () => void}
   );
 }
 
+export function MovieErrorPage({onRetry}: {onRetry: () => void}): JSX.Element {
+  return (
+    <StateScaffold title={MOVIE_NOT_FOUND.heading} documentTitle={MOVIE_NOT_FOUND.documentTitle}>
+      <ErrorState size="page" title={MOVIE_NOT_FOUND.heading} headingLevel={1} onRetry={onRetry}/>
+    </StateScaffold>
+  );
+}
+
 export function OfflinePage(): JSX.Element {
   return (
     <StateScaffold title={TITLE_COPY.offlineTitle}>

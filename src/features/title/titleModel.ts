@@ -77,7 +77,6 @@ export const TITLE_COPY = {
   details: 'Details',
   copyLink: 'Copy link',
   goHome: 'Go to Home',
-  pageError: "Couldn't load this title",
   loadingTitle: 'Loading title',
   added: 'Added to Watchlist',
   removed: 'Removed from Watchlist',

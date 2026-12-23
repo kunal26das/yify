@@ -656,7 +656,7 @@ test('a click-through step passes only on its own page: path, visible heading, c
 
 test('the title error page passes with one visible H1 inside the alert, shown once, at every width', async () => {
   const {errorPageVerdict} = await checker;
-  const TITLE = "Couldn't load this title";
+  const TITLE = "Couldn't load this movie";
   const label = 'title error page at 390 px';
   assert.deepEqual(errorPageVerdict(label, {path: '/title/movie/1', headings: [TITLE], inAlert: true, occurrences: 1}), []);
   assert.deepEqual(errorPageVerdict(label, {path: '/title/movie/1', headings: [TITLE, TITLE], inAlert: false, occurrences: 0}), [`${label}: 2 visible level-1 headings ["${TITLE}","${TITLE}"], expected one`]);

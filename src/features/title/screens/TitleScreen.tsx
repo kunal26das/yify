@@ -33,7 +33,7 @@ import {TrailerFrame} from '@/features/player/public/TrailerFrame';
 import {DetailsList} from '../components/DetailsList';
 import {DownloadsNoticeSheet} from '../components/DownloadsNoticeSheet';
 import {ImageViewer} from '../components/ImageViewer';
-import {ErrorPage, MovieNotFoundPage, OfflinePage, ShowNotFoundPage, ShowUnavailablePage} from '../components/PageStates';
+import {MovieErrorPage, MovieNotFoundPage, OfflinePage, ShowNotFoundPage, ShowUnavailablePage} from '../components/PageStates';
 import {ReleaseGrid} from '../components/ReleaseGrid';
 import {SeasonRail, SeasonsUnavailable} from '../components/SeasonRail';
 import {SimilarList} from '../components/SimilarList';
@@ -363,7 +363,7 @@ export interface MovieScreenProps {
 export function MovieScreen({titleKey, initialData}: MovieScreenProps): JSX.Element {
   const view = useMovie(titleKey, initialData);
   if (view.status === 'not_found') return <MovieNotFoundPage onRetry={view.retry}/>;
-  if (view.status === 'error') return <ErrorPage title={TITLE_COPY.pageError} onRetry={view.retry}/>;
+  if (view.status === 'error') return <MovieErrorPage onRetry={view.retry}/>;
   if (view.status === 'offline' && view.details === null && view.summary === null) return <OfflinePage/>;
   return <TitlePage model={movieModel(view)}/>;
 }
