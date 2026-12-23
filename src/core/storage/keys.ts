@@ -21,6 +21,7 @@ import {LIMITS} from '@/core/domain/library';
 import type {Accent, Consent, Preferences, PreferencesSectionState, ThemePreference} from '@/core/domain/preferences';
 import {DEFAULT_PREFERENCES} from '@/core/domain/preferences';
 import type {MyServices, Region, RegionCode} from '@/core/domain/providers';
+import {snapshotFacts} from '@/core/domain/sync/snapshot';
 import type {SectionName} from '@/core/domain/sync/types';
 import type {Codec} from './json';
 
@@ -224,6 +225,7 @@ function decodeSnapshot(value: unknown): TitleSnapshot | null {
     year: isYear(data.year) ? data.year : null,
     posterPath: typeof data.posterPath === 'string' ? data.posterPath : null,
     slug: typeof data.slug === 'string' ? data.slug : '',
+    ...snapshotFacts(data),
   };
 }
 

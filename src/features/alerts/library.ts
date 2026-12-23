@@ -17,7 +17,7 @@ export function readWatchlistMovies(store: KeyValueStore): AlertMovie[] {
   const movies: AlertMovie[] = [];
   for (const entry of liveWatchlistEntries(record.state)) {
     const id = movieId(entry.key);
-    if (id !== null) movies.push({id, title: entry.snapshot.title, year: entry.snapshot.year, rating: 0, genres: []});
+    if (id !== null) movies.push({id, title: entry.snapshot.title, year: entry.snapshot.year, rating: entry.snapshot.rating ?? 0, genres: [...(entry.snapshot.genres ?? [])]});
   }
   return movies;
 }

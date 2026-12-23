@@ -71,9 +71,9 @@ export function mediaCardFacts(item: MediaCardItem): MediaCardFacts {
     title: item.snapshot.title,
     year: item.snapshot.year,
     type: parseTitleKey(item.key)?.type ?? null,
-    rating: null,
+    rating: item.snapshot.rating ?? null,
     posterPath: item.snapshot.posterPath,
-    backdropPath: null,
+    backdropPath: item.snapshot.backdropPath ?? null,
   };
 }
 

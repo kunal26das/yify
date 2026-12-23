@@ -22,6 +22,8 @@ const V1_MAX_COLLECTION_RECORDS = 200;
 const V1_HISTORY_LIMIT = 500;
 const V1_MAX_STREAMING_COUNTRIES = 250;
 const V1_MAX_SERVICES_PER_COUNTRY = 64;
+const V1_MAX_GENRES = 20;
+const V1_GENRE_LENGTH = 64;
 
 type JsonRecord = Record<string, unknown>;
 
@@ -31,6 +33,9 @@ export interface V1Movie {
   title: string | null;
   year: number | null;
   posterUrl: string | null;
+  backdropUrl: string | null;
+  rating: number | null;
+  genres: string[];
 }
 
 export interface V1WatchlistMark {
@@ -67,6 +72,7 @@ export interface V1HistoryEntry {
   watchedAt: number;
   year: number | null;
   imageUrl: string | null;
+  rating: number | null;
 }
 
 export interface V1History {
@@ -81,6 +87,7 @@ export interface V1JournalEntry {
   title: string | null;
   year: number | null;
   posterUrl: string | null;
+  genres: string[];
   watchedOn: string;
   rating: number | null;
   note: string;
@@ -179,12 +186,33 @@ function firstImage(value: unknown): string | null {
   return Array.isArray(value) ? value.map(imageUrl).find((url) => url !== null) ?? null : null;
 }
 
+function rating(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 10 ? value : null;
+}
+
+function genres(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((genre) => {
+    const name = text(genre, V1_GENRE_LENGTH);
+    return name === null ? [] : [name];
+  }).slice(0, V1_MAX_GENRES);
+}
+
 function movie(value: unknown): V1Movie | null {
   const data = record(value);
   const id = positiveId(data?.id);
   if (data === null || id === null) return null;
   const imdbCode = typeof data.imdbCode === 'string' && IMDB_CODE.test(data.imdbCode) ? data.imdbCode : null;
-  return {id, imdbCode, title: text(data.title, 300), year: year(data.year), posterUrl: firstImage(data.posterUrls)};
+  return {
+    id,
+    imdbCode,
+    title: text(data.title, 300),
+    year: year(data.year),
+    posterUrl: firstImage(data.posterUrls),
+    backdropUrl: imageUrl(data.backgroundImageUrl),
+    rating: rating(data.rating),
+    genres: genres(data.genres),
+  };
 }
 
 function movies(value: unknown): V1Movie[] {
@@ -260,7 +288,7 @@ function historyEntry(value: unknown): V1HistoryEntry | null {
   if (data === null || typeof data.key !== 'string' || data.key.length === 0 || typeof data.title !== 'string') return null;
   const watchedAt = finiteStamp(data.watchedAt);
   if (watchedAt === null) return null;
-  return {key: data.key, title: data.title, watchedAt, year: year(data.year), imageUrl: imageUrl(data.imageUrl)};
+  return {key: data.key, title: data.title, watchedAt, year: year(data.year), imageUrl: imageUrl(data.imageUrl), rating: rating(data.rating)};
 }
 
 export function parseHistory(raw: string | undefined): V1History | null {
@@ -297,6 +325,7 @@ function journalEntry(id: string, value: unknown): V1JournalEntry | null {
     title: text(subject?.title, 300),
     year: year(subject?.year),
     posterUrl: imageUrl(subject?.posterUrl),
+    genres: genres(subject?.genres),
     watchedOn: data.watchedOn,
     rating,
     note: typeof data.note === 'string' ? data.note.slice(0, 1000) : '',

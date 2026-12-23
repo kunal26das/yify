@@ -5,6 +5,7 @@ import {parseTitleKey} from '@/core/domain/keys';
 import type {TitleSnapshot} from '@/core/domain/library';
 import type {OfferType, Provider, RegionAvailability} from '@/core/domain/providers';
 import {OFFER_TYPES} from '@/core/domain/providers';
+import {titleSnapshot} from '@/core/domain/sync/snapshot';
 import type {TitleSummary} from '@/core/domain/title';
 import type {ProviderMonetization} from '@/core/platform/telemetry/events';
 import type {RailPersonItem, RailStillItem} from '@/core/ui/components/Rail';
@@ -199,7 +200,7 @@ export function regionName(code: string, regions: readonly {code: string; name: 
 }
 
 export function snapshotOf(title: TitleSummary): TitleSnapshot {
-  return {title: title.title, year: title.year, posterPath: title.posterPath, slug: title.slug};
+  return titleSnapshot(title);
 }
 
 export function providerRows(availability: RegionAvailability, services: readonly number[]): ProviderRowModel[] {

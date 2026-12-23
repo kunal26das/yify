@@ -3,9 +3,14 @@ import {test} from 'node:test';
 import type {AlertPreferences} from '@/core/domain/alerts';
 import {DEFAULT_ALERT_PREFERENCES} from '@/core/domain/alerts';
 import type {CatalogQuality} from '@/core/domain/catalog';
+import type {TitleSnapshot} from '@/core/domain/library';
+import {writeValue} from '@/core/storage/json';
+import {CODECS, KEYS} from '@/core/storage/keys';
+import type {KeyValueStore} from '@/core/storage/kv';
 import type {AlertCoordinatorOptions, AlertDelivery, ScheduledAlert} from './coordinator';
 import {batchIdentifier, createAlertCoordinator} from './coordinator';
 import {localNotificationDateKey} from './dailyPicks';
+import {readWatchlistMovies} from './library';
 import type {AlertMovie} from './newMovies';
 import type {AlertStore} from './store';
 
@@ -419,6 +424,55 @@ test('watchlist entries without catalog facts borrow them from the latest catalo
   assert.equal(await f.coordinator.check(), 1);
   assert.equal(movieIdOf(f.state.scheduled[0]), 5);
   assert.match(f.state.scheduled[0].content.body, /^Movie 5 · 7\.5\/10 · Drama\./);
+});
+
+function savedWatchlist(snapshots: Record<number, TitleSnapshot>): AlertMovie[] {
+  const data = new Map<string, string>();
+  const kv: KeyValueStore = {
+    getString: (key) => data.get(key),
+    setString: (key, value) => {
+      data.set(key, value);
+      return true;
+    },
+    remove: (key) => {
+      data.delete(key);
+    },
+    keys: () => [...data.keys()],
+  };
+  const entries = Object.fromEntries(Object.entries(snapshots).map(([id, snapshot], index) => [`movie:${id}`, {addedAt: 100 - index, snapshot}]));
+  writeValue(kv, KEYS.watchlist, CODECS.watchlist, {rev: 1, state: {entries, removed: {}}});
+  return readWatchlistMovies(kv);
+}
+
+test('saved titles off the latest catalog page pass the rating and genre filters on the facts in their snapshots', async () => {
+  const f = fixture({minimumRating: 7, genre: 'sci-fi'});
+  f.state.movies = [movie(1, {rating: 6, genres: ['Drama']}), movie(2, {rating: 9, genres: ['Comedy']})];
+  const bare = (title: string): TitleSnapshot => ({title, year: 2016, posterPath: null, slug: ''});
+  f.state.watchlist = savedWatchlist({
+    101: {...bare('Arrival'), rating: 7.9, genres: ['Drama', 'Sci-Fi']},
+    102: {...bare('Low rated'), rating: 6.5, genres: ['Sci-Fi']},
+    103: {...bare('Other genre'), rating: 9, genres: ['Drama']},
+    104: bare('Saved before the facts'),
+  });
+  assert.equal(await f.coordinator.check(), 1);
+  assert.equal(movieIdOf(f.state.scheduled[0]), 101);
+  assert.equal(f.state.scheduled[0].content.title, 'One from your Watchlist');
+  assert.match(f.state.scheduled[0].content.body, /^Arrival · 7\.9\/10 · Sci-Fi\./);
+});
+
+test('without filters, saved titles rank by their snapshot genres and rating like v1 did', async () => {
+  const f = fixture({minimumRating: 0, genre: null});
+  f.state.movies = [];
+  const bare = (title: string): TitleSnapshot => ({title, year: 2016, posterPath: null, slug: ''});
+  f.state.watchlist = savedWatchlist({
+    201: {...bare('Lower'), rating: 6.1, genres: ['Drama']},
+    202: {...bare('Higher'), rating: 8.2, genres: ['Drama']},
+    203: bare('Unrated'),
+  });
+  assert.equal(await f.coordinator.check(), 3);
+  assert.deepEqual(f.state.scheduled.map((item) => movieIdOf(item)), [202, 201, 203]);
+  assert.match(f.state.scheduled[0].content.body, /^Higher · 8\.2\/10 · Drama\./);
+  assert.match(f.state.scheduled[2].content.body, /^Unrated\. Take a closer look\.$/);
 });
 
 test('the catalog cache is kept per quality and refreshed after six hours', async () => {

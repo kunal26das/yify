@@ -8,7 +8,10 @@ const RELEASES = require('../../../server/fixtures/v2/releases.movie.38698.json'
 const SHOW = require('../../../server/fixtures/v2/title.tv.910001.json').show;
 const PARTIAL_SHOW = require('../../../server/fixtures/v2/title.tv.9100002.json').show;
 const {appName: APP_NAME} = require('../../../../config/brand.json');
-const SNAPSHOT = {title: 'The Matrix Resurrections', year: 2021, posterPath: MOVIE.posterPath, slug: 'the-matrix-resurrections'};
+const SNAPSHOT = {
+  title: 'The Matrix Resurrections', year: 2021, posterPath: MOVIE.posterPath, slug: 'the-matrix-resurrections',
+  backdropPath: MOVIE.backdropPath, rating: MOVIE.rating, genres: MOVIE.genres.map((genre) => genre.name),
+};
 const IN_AVAILABILITY = {
   region: 'IN',
   offers: {
@@ -67,6 +70,7 @@ function setup(options = {}) {
     openUrl: spy(() => Promise.resolve(true)),
     openMedia: spy(),
     recordView: spy(),
+    backfill: spy(),
     find: [],
     releases: [],
   };
@@ -99,6 +103,7 @@ function setup(options = {}) {
     ...screenHooks,
     '../public/showArtwork': artwork,
     '../hooks/useRecordView': {useRecordView: calls.recordView},
+    '../hooks/useLibraryBackfill': {useLibraryBackfill: calls.backfill},
     '../public/useOpenMedia': {useOpenMedia: () => calls.openMedia},
     '@/core/platform/telemetry/events': {track: calls.track, contentId: (type, id) => `${type}:${id}`},
     '@/core/ui/components/SnackbarHost': {showSnackbar: calls.showSnackbar, useUndoSnackbar: () => calls.undo},
@@ -341,6 +346,9 @@ test('a show takes its name, poster, overview and rating from the TMDB find look
   assert.equal(findByProp(view.root, 'aria-label', 'Rated 7.4 out of 10').length, 1);
   assert.equal(findByProp(view.root, 'aria-label', 'Poster for Lantern Street (2024)').length, 1);
   assert.deepEqual(calls.recordView.calls.at(-1)[1].posterPath, '/lantern.jpg');
+  const [key, header] = calls.backfill.calls.at(-1);
+  assert.equal(key, 'tv:910001');
+  assert.deepEqual([header.posterPath, header.backdropPath, header.rating], ['/lantern.jpg', '/lantern-wide.jpg', 7.4]);
 });
 
 test('loading keeps the bar and shows busy skeletons; not found, error and offline get their own pages', () => {
@@ -386,16 +394,21 @@ test('while details load, a cached summary already renders the H1, the year and 
   assert.equal(texts(view.root).includes('Loading title'), false);
 });
 
-test('the page hands its key and current header to useRecordView, from the cached summary to the details', () => {
+test('the page hands its key and current header to useRecordView and useLibraryBackfill, from the cached summary to the details', () => {
   const {element, calls, state} = setup({view: viewOf(null, {status: 'loading', summary: SUMMARY})});
   const view = render(element());
-  assert.ok(calls.recordView.calls.length > 0);
-  assert.ok(calls.recordView.calls.every(([key, header]) => key === 'movie:38698' && header === SUMMARY));
+  for (const hook of [calls.recordView, calls.backfill]) {
+    assert.ok(hook.calls.length > 0);
+    assert.ok(hook.calls.every(([key, header]) => key === 'movie:38698' && header === SUMMARY));
+  }
   const loaded = calls.recordView.calls.length;
+  const filled = calls.backfill.calls.length;
   state.view = viewOf(MOVIE);
   view.update(element());
   assert.ok(calls.recordView.calls.length > loaded);
   assert.ok(calls.recordView.calls.slice(loaded).every(([key, header]) => key === 'movie:38698' && header === MOVIE));
+  assert.ok(calls.backfill.calls.length > filled);
+  assert.ok(calls.backfill.calls.slice(filled).every(([key, header]) => key === 'movie:38698' && header === MOVIE));
 });
 
 test('the not-found page says so once, as the single H1, with no repeated title in the bar', () => {

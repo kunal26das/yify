@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import type {EntryKey} from '../keys';
-import type {RecentState} from '../library';
+import type {RecentState, TitleSnapshot} from '../library';
 import {LIMITS} from '../library';
-import {clear, decode, empty, encode, liveEntries, merge, normalize, prune, record, remove} from './recent';
+import {utf8Bytes} from './canonical';
+import {clear, decode, empty, encode, liveEntries, merge, normalize, prune, RECENT_BUDGET_BYTES, record, remove, same} from './recent';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -148,4 +149,58 @@ test('a hostile document never pollutes Object.prototype', () => {
   decode('{"entries":{},"removed":{"__proto__":{"polluted":true}},"clearedAt":0}');
   merge(decode('{"entries":{},"removed":{"__proto__":7},"clearedAt":0}') ?? empty(), empty());
   assert.equal(({} as Record<string, unknown>).polluted, undefined);
+});
+
+const GENRE_SETS = [['Action', 'Adventure', 'Sci-Fi'], ['Drama'], ['Comedy', 'Romance'], ['Crime', 'Drama', 'Thriller'], ['Animation', 'Family']];
+
+function liveShaped(count: number, facts = true, firstId = 30_000): RecentState {
+  const result: RecentState = {entries: {}, removed: {}, clearedAt: 0};
+  for (let index = 0; index < count; index += 1) {
+    const year = 1990 + (index % 35);
+    const slug = `a-fairly-typical-feature-film-title-${index}-${year}`;
+    const folder = slug.replaceAll('-', '_');
+    const bare: TitleSnapshot = {title: `A Fairly Typical Feature Film Title ${index}`, year, posterPath: `https://images.filmhost.net/assets/images/movies/${folder}/medium-cover.jpg`, slug};
+    const snapshot: TitleSnapshot = facts
+      ? {...bare, backdropPath: `https://images.filmhost.net/assets/images/movies/${folder}/background.jpg`, rating: 5 + (index % 45) / 10, genres: GENRE_SETS[index % GENRE_SETS.length]}
+      : bare;
+    result.entries[`movie:${firstId + index}`] = {viewedAt: 1_760_000_000_000 + index * 60_000, snapshot};
+  }
+  return result;
+}
+
+function flags(state: RecentState, fact: 'backdropPath' | 'rating' | 'genres' | 'posterPath'): boolean[] {
+  return liveEntries(state).map((entry) => entry.snapshot[fact] !== undefined && entry.snapshot[fact] !== null);
+}
+
+function newestPrefix(values: readonly boolean[]): boolean {
+  const first = values.indexOf(false);
+  return first === -1 || values.slice(first).every((value) => !value);
+}
+
+test('500 live-shaped recent entries stay within 150,000 bytes, keep every poster and drop the new facts in order', () => {
+  const full = liveShaped(LIMITS.recent);
+  assert.ok(utf8Bytes(JSON.stringify(full)) > RECENT_BUDGET_BYTES);
+  const payload = encode(full);
+  assert.ok(utf8Bytes(payload) <= RECENT_BUDGET_BYTES, `${utf8Bytes(payload)} bytes`);
+  const decoded = decode(payload);
+  assert.ok(decoded);
+  assert.equal(liveEntries(decoded).length, LIMITS.recent);
+  assert.ok(flags(decoded, 'posterPath').every(Boolean));
+  const ratings = flags(decoded, 'rating');
+  assert.ok(newestPrefix(ratings) && ratings[0] && !ratings.at(-1));
+  for (const fact of ['genres', 'backdropPath'] as const) assert.ok(flags(decoded, fact).every((value) => !value), fact);
+  assert.equal(encode(decoded), payload);
+});
+
+test('two views of a title at the same instant keep the facts of both copies, and the device holds facts the payload drops', () => {
+  const poster = 'https://images.filmhost.net/assets/images/movies/heat_1995/medium-cover.jpg';
+  const mine: RecentState = {entries: {'movie:1': {viewedAt: 500, snapshot: {title: 'Heat', year: 1995, posterPath: null, slug: '', rating: 8.3}}}, removed: {}, clearedAt: 0};
+  const theirs: RecentState = {entries: {'movie:1': {viewedAt: 500, snapshot: {title: 'Heat', year: 1995, posterPath: poster, slug: 'heat', genres: ['Crime']}}}, removed: {}, clearedAt: 0};
+  const expected = {title: 'Heat', year: 1995, posterPath: poster, slug: 'heat', rating: 8.3, genres: ['Crime']};
+  assert.deepEqual(merge(mine, theirs).entries['movie:1']?.snapshot, expected);
+  assert.deepEqual(merge(theirs, mine).entries['movie:1']?.snapshot, expected);
+  const full = liveShaped(LIMITS.recent);
+  const remote = decode(encode(full));
+  assert.ok(remote);
+  assert.equal(same(merge(full, remote), full), true);
 });

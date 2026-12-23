@@ -75,7 +75,40 @@ test('watchlist order is kept from v1 marks, newest first, and deleted marks bec
   assert.equal(state.entries['movie:8462']?.addedAt, 1_700_000_000_500);
   assert.equal(state.entries['movie:77']?.addedAt, 1001);
   assert.equal(state.removed['movie:99'], 1_700_000_000_700);
-  assert.deepEqual(state.entries['movie:8462']?.snapshot, {title: 'The Matrix', year: 1999, posterPath: COVER, slug: ''});
+  assert.deepEqual(state.entries['movie:8462']?.snapshot, {title: 'The Matrix', year: 1999, posterPath: COVER, slug: '', genres: ['Action']});
+});
+
+test('v1 movie facts carry over: backdrop, rating and genres from the stored movie, genres from the journal and rating from history', () => {
+  const backdrop = 'https://images.filmhost.net/assets/images/movies/the_matrix_1999/background.jpg';
+  const items = parseWatchlistItems(JSON.stringify([
+    {id: 8462, imdbCode: 'tt0133093', title: 'The Matrix', year: 1999, rating: 8.7, genres: ['Action', 'Sci-Fi'], posterUrls: [COVER], backgroundImageUrl: backdrop},
+    {id: 321, imdbCode: '', title: 'Unsafe facts', year: 2004, rating: 42, genres: ['<b>bold</b>', 7], posterUrls: [], backgroundImageUrl: 'https://img.example.invalid/background.jpg'},
+    {id: 555, imdbCode: '', title: 'Only in journal', year: 2010},
+  ])) ?? [];
+  assert.deepEqual(items.map((item) => [item.backdropUrl, item.rating, item.genres]), [
+    [backdrop, 8.7, ['Action', 'Sci-Fi']],
+    [null, null, ['<b>bold</b>']],
+    [null, null, []],
+  ]);
+  const journal = parseJournal(JOURNAL);
+  const history = parseHistory(JSON.stringify({version: 1, clearedAt: 0, removed: {},
+    entries: [{key: 'movie:555', title: 'Only in journal', watchedAt: 40, rating: 6.4}, {key: 'movie:8462', title: 'The Matrix', watchedAt: 30, rating: 9.9}]}));
+  assert.ok(journal && history);
+  const legacy = buildLegacyIndex({watchlist: items, journals: [journal], histories: [history]});
+  const watchlist = convertWatchlist({items, marks: {}}, legacy);
+  assert.deepEqual(watchlist.entries['movie:8462']?.snapshot, {title: 'The Matrix', year: 1999, posterPath: COVER, slug: '', backdropPath: backdrop, rating: 8.7, genres: ['Action', 'Sci-Fi']});
+  assert.deepEqual(watchlist.entries['movie:321']?.snapshot, {title: 'Unsafe facts', year: 2004, posterPath: null, slug: ''});
+  assert.deepEqual(watchlist.entries['movie:555']?.snapshot, {title: 'Only in journal', year: 2010, posterPath: null, slug: '', rating: 6.4});
+  const diary = convertJournal(journal, legacy);
+  assert.deepEqual(diary.entries.j_a.snapshot, {title: 'The Matrix', year: 1999, posterPath: JOURNAL_COVER, slug: '', backdropPath: backdrop, rating: 8.7, genres: ['Action']});
+  assert.equal(diary.entries.j_a.rating, 9);
+  assert.deepEqual(diary.entries.j_b.snapshot.genres, ['Action', 'Sci-Fi']);
+  const recent = convertHistory(history, legacy);
+  assert.equal(recent.entries['movie:555']?.snapshot.rating, 6.4);
+  assert.equal(recent.entries['movie:8462']?.snapshot.rating, 9.9);
+  assert.equal(recent.entries['movie:8462']?.snapshot.backdropPath, backdrop);
+  const lists = convertCollections(parseLibrary(LIBRARY) ?? {watched: {}, collections: {}, memberships: {}, clearedAt: 0}, legacy);
+  assert.deepEqual(lists.lists.c_fav.items['movie:8462']?.snapshot?.genres, ['Action', 'Sci-Fi']);
 });
 
 test('safe v1 poster URLs carry over and unsafe or reserved hosts never do', () => {

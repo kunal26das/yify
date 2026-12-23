@@ -267,6 +267,20 @@ test('Plus members see the full card and insights view with month bars and a hid
   assert.deepEqual(insights.track.calls.map(([event]) => event), [{name: 'insights_view', params: {plus: 1, period: 'year'}}]);
 });
 
+test('a highest rated card never shows the catalog rating its saved snapshot carries', () => {
+  const year = new Date().getFullYear();
+  const kv = memoryKv();
+  const saved = {...snapshot('The Matrix'), backdropPath: '/matrixbackdrop1.jpg', rating: 6.1, genres: ['Action', 'Sci-Fi']};
+  seed(kv, KEYS.diary, diaryState([diaryEntry('d_1', 'movie:603', 'The Matrix', `${year}-03-12`, {rating: 10, snapshot: saved})]));
+  const insights = libraryUi({kv, plus: 'plus', pathname: '/library/watched', params: {view: 'insights'}});
+  const view = insights.mount(React.createElement(insights.lib.DiaryScreen));
+  assert.ok(textsOf(view.root).includes('Your highest rated'));
+  const cards = view.root.findAll((node) => node.type === 'Pressable' && String(node.props['aria-label'] ?? '').startsWith('The Matrix'));
+  assert.equal(cards.length, 1);
+  assert.equal(String(cards[0].props['aria-label']).includes('rated'), false);
+  assert.equal(textsOf(view.root).includes('6.1'), false);
+});
+
 test('the insights teaser keeps the title count real and locks the rest, and an empty year says so', () => {
   const year = new Date().getFullYear();
   const kv = memoryKv();

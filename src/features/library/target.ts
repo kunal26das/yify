@@ -1,5 +1,6 @@
 import type {EntryKey} from '@/core/domain/keys';
 import type {TitleSnapshot} from '@/core/domain/library';
+import {titleSnapshot} from '@/core/domain/sync/snapshot';
 import type {MediaCardItem} from '@/core/navigation/hrefs';
 
 export interface LibraryTarget {
@@ -13,6 +14,5 @@ export function entryItem(target: LibraryTarget): MediaCardItem {
 
 export function targetOf(item: MediaCardItem): LibraryTarget {
   if (item.kind === 'entry') return {key: item.key, snapshot: item.snapshot};
-  const {key, title, year, posterPath, slug} = item.title;
-  return {key, snapshot: {title, year, posterPath, slug}};
+  return {key: item.title.key, snapshot: titleSnapshot(item.title)};
 }

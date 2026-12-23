@@ -17,6 +17,7 @@ export interface SectionAdapter<S> extends SyncedStoreAccess<S> {
   name: SectionName;
   budgetBytes: number;
   encode(state: S): string;
+  same(a: S, b: S): boolean;
   decode(payload: string): S | null;
   merge(local: S, remote: S): S;
   clamp(state: S, ceilingMs: number): S;
@@ -126,21 +127,21 @@ export function sectionHandle<S>(adapter: SectionAdapter<S>): SectionHandle {
       const local = adapter.read().state;
       const merged = adapter.normalize(adapter.merge(local, remote));
       const clean = adapter.encode(merged) === adapter.encode(remote);
-      if (!clean || adapter.encode(merged) !== adapter.encode(local)) adapter.apply(merged, {dirty: !clean});
+      if (!clean || !adapter.same(merged, local)) adapter.apply(merged, {dirty: !clean});
       return {kind: 'merged', clean, rev: adapter.read().rev};
     },
     mergeLocal(value) {
       if (value === undefined) return false;
       const local = adapter.read().state;
       const merged = adapter.normalize(adapter.merge(local, value as S));
-      if (adapter.encode(merged) === adapter.encode(local)) return false;
+      if (adapter.same(merged, local)) return false;
       adapter.apply(merged, {dirty: true});
       return true;
     },
     clampLocal(ceilingMs) {
       const local = adapter.read().state;
       const clamped = adapter.clamp(local, ceilingMs);
-      if (adapter.encode(clamped) !== adapter.encode(local)) adapter.apply(clamped, {dirty: false});
+      if (!adapter.same(clamped, local)) adapter.apply(clamped, {dirty: false});
     },
     stashValue: () => adapter.read().state,
     reset: () => adapter.reset(),

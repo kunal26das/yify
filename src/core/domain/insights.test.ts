@@ -186,6 +186,16 @@ test('oversized inputs are refused rather than shown as complete totals, and inp
   assert.equal(source.snapshot.title, 'A movie');
 });
 
+test('a top rated title carries the rating the member gave it, never the catalog rating its snapshot keeps', () => {
+  const snapshot = {title: 'Heat', year: 1995, posterPath: '/heatposter12.jpg', slug: 'heat', backdropPath: '/heatbackdrop1.jpg', rating: 6.1, genres: ['Crime']};
+  const source = entry('one', {rating: 10, snapshot});
+  const result = diaryInsights([source], YEAR);
+  assert.equal(result.topRated[0].rating, 5);
+  assert.deepEqual(result.topRated[0].snapshot, {title: 'Heat', year: 1995, posterPath: '/heatposter12.jpg', slug: 'heat', backdropPath: '/heatbackdrop1.jpg', genres: ['Crime']});
+  assert.equal('rating' in result.topRated[0].snapshot, false);
+  assert.equal(source.snapshot.rating, 6.1);
+});
+
 test('years with dated watches are listed newest first', () => {
   assert.deepEqual(insightYears([entry('a', {watchedOn: '2024-01-02'}), entry('b'), entry('c', {watchedOn: '2024-05-01'})]), [2026, 2024]);
 });

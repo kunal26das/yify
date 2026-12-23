@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import type {EntryKey} from '../keys';
-import type {DiaryEntry, DiaryState} from '../library';
+import type {DiaryEntry, DiaryState, TitleSnapshot} from '../library';
+import {LIMITS} from '../library';
 import {canonicalJson, utf8Bytes} from './canonical';
-import {clamp, decode, DIARY_BUDGET_BYTES, empty, encode, encodedBytes, isBareWatchedMark, liveEntries, merge, normalize, tombstone} from './diary';
+import {clamp, decode, DIARY_BUDGET_BYTES, empty, encode, encodedBytes, isBareWatchedMark, liveEntries, merge, normalize, same, tombstone} from './diary';
 
 function entry(id: string, updatedAt: number, extra: Partial<DiaryEntry> = {}): DiaryEntry {
   return {
@@ -158,4 +159,112 @@ test('live entries are newest watched date first, undated marks last', () => {
   );
   assert.deepEqual(liveEntries(state).map((value) => value.id), ['c', 'a', 'b']);
   assert.equal(canonicalJson(liveEntries(state)[0]).includes('"deletedAt":0'), true);
+});
+
+const GENRE_SETS = [['Action', 'Adventure', 'Sci-Fi'], ['Drama'], ['Comedy', 'Romance'], ['Crime', 'Drama', 'Thriller'], ['Animation', 'Family']];
+
+function liveShaped(count: number, facts = true): DiaryState {
+  const entries: DiaryEntry[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const year = 1990 + (index % 35);
+    const slug = `a-fairly-typical-feature-film-title-${index}-${year}`;
+    const folder = slug.replaceAll('-', '_');
+    const bare: TitleSnapshot = {title: `A Fairly Typical Feature Film Title ${index}`, year, posterPath: `https://images.filmhost.net/assets/images/movies/${folder}/medium-cover.jpg`, slug};
+    const snapshot: TitleSnapshot = facts
+      ? {...bare, backdropPath: `https://images.filmhost.net/assets/images/movies/${folder}/background.jpg`, rating: 5 + (index % 45) / 10, genres: GENRE_SETS[index % GENRE_SETS.length]}
+      : bare;
+    const day = String(1 + (index % 28)).padStart(2, '0');
+    entries.push(entry(`j_${String(index).padStart(5, '0')}`, 1_760_000_000_000 + index * 60_000, {
+      key: `movie:${30_000 + index}`, snapshot, watchedOn: `2025-11-${day}`, rating: index % 3 === 0 ? null : 7, note: index % 4 === 0 ? 'Watched with friends.' : '',
+    }));
+  }
+  return diary(...entries);
+}
+
+function newestFirst(state: DiaryState): TitleSnapshot[] {
+  return Object.values(state.entries).sort((a, b) => b.updatedAt - a.updatedAt).map((value) => value.snapshot);
+}
+
+function flags(snapshots: readonly TitleSnapshot[], fact: 'backdropPath' | 'rating' | 'genres' | 'posterPath'): boolean[] {
+  return snapshots.map((snapshot) => snapshot[fact] !== undefined && snapshot[fact] !== null);
+}
+
+function newestPrefix(values: readonly boolean[]): boolean {
+  const first = values.indexOf(false);
+  return first === -1 || values.slice(first).every((value) => !value);
+}
+
+test('2,000 live-shaped diary entries stay within 800,000 bytes and drop every new fact before any poster', () => {
+  const count = 2_000;
+  assert.ok(count <= LIMITS.diary);
+  const full = liveShaped(count);
+  const payload = encode(full);
+  assert.ok(utf8Bytes(payload) <= DIARY_BUDGET_BYTES, `${utf8Bytes(payload)} bytes`);
+  assert.equal(payload, encode(liveShaped(count, false)));
+  const decoded = decode(payload);
+  assert.ok(decoded);
+  const snapshots = newestFirst(decoded);
+  assert.equal(snapshots.length, count);
+  for (const fact of ['backdropPath', 'rating', 'genres'] as const) assert.ok(flags(snapshots, fact).every((value) => !value), fact);
+  const posters = flags(snapshots, 'posterPath');
+  assert.ok(newestPrefix(posters) && posters[0] && !posters.at(-1));
+});
+
+test('1,500 live-shaped diary entries keep every poster, rating and genre and drop backdrops from the oldest revisions first', () => {
+  const full = liveShaped(1_500);
+  assert.ok(utf8Bytes(JSON.stringify(full)) > DIARY_BUDGET_BYTES);
+  const payload = encode(full);
+  assert.ok(utf8Bytes(payload) <= DIARY_BUDGET_BYTES, `${utf8Bytes(payload)} bytes`);
+  const decoded = decode(payload);
+  assert.ok(decoded);
+  const snapshots = newestFirst(decoded);
+  for (const fact of ['posterPath', 'rating', 'genres'] as const) assert.ok(flags(snapshots, fact).every(Boolean), fact);
+  const backdrops = flags(snapshots, 'backdropPath');
+  assert.ok(newestPrefix(backdrops) && backdrops[0] && !backdrops.at(-1));
+  assert.equal(encode(decoded), payload);
+});
+
+test('a revision tie joins the snapshot facts of both copies while the other fields still pick one winner', () => {
+  const poster = 'https://images.filmhost.net/assets/images/movies/heat_1995/medium-cover.jpg';
+  const a = entry('one', 10, {note: 'a', snapshot: {title: 'Heat', year: 1995, posterPath: null, slug: '', rating: 8.3}});
+  const b = entry('one', 10, {note: 'b', snapshot: {title: 'Heat', year: 1995, posterPath: poster, slug: 'heat', genres: ['Crime']}});
+  const expected = {title: 'Heat', year: 1995, posterPath: poster, slug: 'heat', rating: 8.3, genres: ['Crime']};
+  for (const merged of [merge(diary(a), diary(b)), merge(diary(b), diary(a))]) {
+    assert.equal(merged.entries.one.note, 'b');
+    assert.deepEqual(merged.entries.one.snapshot, expected);
+  }
+  const removed = tombstone(a, 10);
+  assert.equal(merge(diary(b), diary(removed)).entries.one.deletedAt, 10);
+});
+
+test('two devices with different diary facts converge on one payload and then stop writing', () => {
+  const phone = liveShaped(1_800);
+  const laptop = liveShaped(1_800, false);
+  laptop.entries.j_01799 = {...laptop.entries.j_01799, snapshot: {...laptop.entries.j_01799.snapshot, rating: 9.9}};
+  laptop.entries.j_00004 = tombstone(laptop.entries.j_00004, 1_900_000_000_000);
+  const devices = [phone, laptop];
+  let server = encode(empty());
+  const writes: number[] = [];
+  for (let round = 0; round < 5; round += 1) {
+    let written = 0;
+    for (let index = 0; index < devices.length; index += 1) {
+      const remote = decode(server);
+      assert.ok(remote);
+      devices[index] = merge(devices[index], remote);
+      const payload = encode(devices[index]);
+      if (payload !== server) {
+        server = payload;
+        written += 1;
+      }
+    }
+    writes.push(written);
+  }
+  assert.deepEqual(writes.slice(-2), [0, 0]);
+  assert.equal(encode(devices[0]), server);
+  assert.equal(encode(devices[1]), server);
+  assert.ok(utf8Bytes(server) <= DIARY_BUDGET_BYTES);
+  assert.ok(devices[0].entries.j_00004.deletedAt > 0);
+  assert.equal(decode(server)?.entries.j_01799.snapshot.rating, 9.9);
+  assert.ok(devices[0].entries.j_00001.snapshot.backdropPath);
+  assert.equal(same(merge(devices[0], decode(server) ?? empty()), devices[0]), true);
 });

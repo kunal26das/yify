@@ -3,10 +3,11 @@ import type {EntryKey} from '../keys';
 import {isEntryKey} from '../keys';
 import type {DiaryEntry, DiaryState, HalfStars} from '../library';
 import {LIMITS} from '../library';
-import {asRecord, canonicalJson, compareText, postersToDrop, readSectionPayload, utf8Bytes} from './canonical';
+import {asRecord, canonicalJson, compareText, readSectionPayload, utf8Bytes} from './canonical';
 import {clampStamp} from './clamp';
-import {decodeSnapshot, removedSnapshot} from './snapshot';
+import {decodeSnapshot, joinSnapshots, removedSnapshot} from './snapshot';
 import {isStamp, maxOf, stampOr} from './stamps';
+import {fitSnapshots} from './trim';
 
 export const DIARY_SCHEMA = 2;
 export const DIARY_BUDGET_BYTES = 800_000;
@@ -100,19 +101,24 @@ function encodeAll(state: DiaryState): string {
 }
 
 export function fit(state: DiaryState, budgetBytes: number = DIARY_BUDGET_BYTES): DiaryState {
-  const over = utf8Bytes(encodeAll(state)) - budgetBytes;
-  if (over <= 0) return state;
-  const oldestFirst = Object.values(state.entries).sort((a, b) => a.updatedAt - b.updatedAt || compareText(a.id, b.id));
-  const dropped = new Set([...postersToDrop(oldestFirst, over, (entry) => entry.snapshot.posterPath)].map((entry) => entry.id));
-  const entries: Record<string, DiaryEntry> = {};
-  for (const [id, entry] of Object.entries(state.entries)) {
-    entries[id] = dropped.has(id) ? {...entry, snapshot: {...entry.snapshot, posterPath: null}} : entry;
+  const ordered = Object.values(state.entries).sort((a, b) => b.updatedAt - a.updatedAt || compareText(b.id, a.id));
+  const kept = fitSnapshots(ordered.map((entry) => entry.snapshot), budgetBytes, utf8Bytes(encodeAll(state)));
+  let entries: Record<string, DiaryEntry> | null = null;
+  for (let index = 0; index < ordered.length; index += 1) {
+    const entry = ordered[index];
+    if (kept[index] === entry.snapshot) continue;
+    entries ??= {...state.entries};
+    entries[entry.id] = {...entry, snapshot: kept[index]};
   }
-  return {entries, clearedAt: state.clearedAt};
+  return entries === null ? state : {entries, clearedAt: state.clearedAt};
 }
 
 export function encode(state: DiaryState): string {
   return encodeAll(fit(state));
+}
+
+export function same(a: DiaryState, b: DiaryState): boolean {
+  return a === b || encodeAll(a) === encodeAll(b);
 }
 
 export function encodedBytes(state: DiaryState): number {
@@ -124,7 +130,9 @@ function preferred(a: DiaryEntry, b: DiaryEntry): DiaryEntry {
   const rb = revision(b);
   if (ra !== rb) return ra > rb ? a : b;
   if (a.deletedAt !== b.deletedAt) return a.deletedAt > b.deletedAt ? a : b;
-  return compareText(canonicalJson(a), canonicalJson(b)) >= 0 ? a : b;
+  const winner = compareText(canonicalJson({...a, snapshot: null}), canonicalJson({...b, snapshot: null})) >= 0 ? a : b;
+  const snapshot = joinSnapshots(a.snapshot, b.snapshot);
+  return snapshot === winner.snapshot ? winner : {...winner, snapshot};
 }
 
 export function merge(local: DiaryState, remote: DiaryState): DiaryState {

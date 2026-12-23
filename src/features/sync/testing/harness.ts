@@ -37,7 +37,7 @@ export interface DeviceOptions {
 }
 
 function codecAdapter<S>(name: SectionAdapter<S>['name'], budgetBytes: number, codec: {
-  empty(): S; encode(state: S): string; decode(payload: string): S | null; merge(a: S, b: S): S; clamp(state: S, ceiling: number): S;
+  empty(): S; encode(state: S): string; same(a: S, b: S): boolean; decode(payload: string): S | null; merge(a: S, b: S): S; clamp(state: S, ceiling: number): S;
 }, access: MemoryAccess<S>, normalize: (state: S) => S): SectionAdapter<S> {
   return {
     name,
@@ -47,6 +47,7 @@ function codecAdapter<S>(name: SectionAdapter<S>['name'], budgetBytes: number, c
     subscribe: (listener) => access.subscribe(listener),
     reset: () => access.reset(),
     encode: codec.encode,
+    same: codec.same,
     decode: codec.decode,
     merge: codec.merge,
     clamp: codec.clamp,

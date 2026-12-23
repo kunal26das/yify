@@ -3,8 +3,9 @@ import {test} from 'node:test';
 import type {EntryKey} from '../keys';
 import type {TitleSnapshot, WatchlistState} from '../library';
 import {LIMITS} from '../library';
-import {utf8Bytes} from './canonical';
-import {clamp, decode, empty, encode, liveEntries, merge, normalize, prune, WATCHLIST_BUDGET_BYTES} from './watchlist';
+import {readSectionPayload, utf8Bytes} from './canonical';
+import {decodeSnapshot} from './snapshot';
+import {clamp, decode, empty, encode, liveEntries, merge, normalize, prune, same, WATCHLIST_BUDGET_BYTES, WATCHLIST_SCHEMA} from './watchlist';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -214,4 +215,164 @@ test('two devices that sync through budget-trimmed payloads converge on the same
   assert.ok(utf8Bytes(encode(phoneAfter)) <= WATCHLIST_BUDGET_BYTES);
   assert.equal(phoneAfter.entries['movie:30005'], undefined);
   assert.equal(liveEntries(phoneAfter).length, 1_900 - 1 + 60 + 80);
+});
+
+const GENRE_SETS = [['Action', 'Adventure', 'Sci-Fi'], ['Drama'], ['Comedy', 'Romance'], ['Crime', 'Drama', 'Thriller'], ['Animation', 'Family']];
+
+function withFacts(base: WatchlistState): WatchlistState {
+  const result: WatchlistState = {entries: {}, removed: {...base.removed}};
+  for (const [index, entry] of liveEntries(base).reverse().entries()) {
+    const folder = entry.snapshot.slug.replaceAll('-', '_');
+    result.entries[entry.key] = {
+      addedAt: entry.addedAt,
+      snapshot: {
+        ...entry.snapshot,
+        backdropPath: `https://images.filmhost.net/assets/images/movies/${folder}/background.jpg`,
+        rating: 5 + (index % 45) / 10,
+        genres: GENRE_SETS[index % GENRE_SETS.length],
+      },
+    };
+  }
+  return result;
+}
+
+function factFlags(state: WatchlistState, fact: 'backdropPath' | 'rating' | 'genres' | 'posterPath'): boolean[] {
+  return liveEntries(state).map((entry) => entry.snapshot[fact] !== undefined && entry.snapshot[fact] !== null);
+}
+
+function newestPrefix(flags: readonly boolean[]): boolean {
+  const first = flags.indexOf(false);
+  return first === -1 || flags.slice(first).every((flag) => !flag);
+}
+
+test('2,000 live-shaped entries with backdrops, ratings and genres drop every new fact before any poster', () => {
+  const bare = liveShaped(LIMITS.watchlist);
+  const full = withFacts(bare);
+  assert.ok(utf8Bytes(JSON.stringify(full)) > WATCHLIST_BUDGET_BYTES + 200_000);
+  const payload = encode(full);
+  assert.ok(utf8Bytes(payload) <= WATCHLIST_BUDGET_BYTES, `${utf8Bytes(payload)} bytes`);
+  assert.equal(payload, encode(bare));
+  const decoded = decode(payload);
+  assert.ok(decoded);
+  assert.equal(liveEntries(decoded).length, LIMITS.watchlist);
+  for (const fact of ['backdropPath', 'rating', 'genres'] as const) assert.ok(factFlags(decoded, fact).every((flag) => !flag), fact);
+  const posters = factFlags(decoded, 'posterPath');
+  assert.ok(newestPrefix(posters) && posters[0] && !posters.at(-1));
+});
+
+test('1,000 live-shaped entries keep every poster, rating and genre and drop backdrops from the oldest entries first', () => {
+  const full = withFacts(liveShaped(1_000));
+  assert.ok(utf8Bytes(JSON.stringify(full)) > WATCHLIST_BUDGET_BYTES);
+  const payload = encode(full);
+  assert.ok(utf8Bytes(payload) <= WATCHLIST_BUDGET_BYTES, `${utf8Bytes(payload)} bytes`);
+  assert.ok(utf8Bytes(payload) > WATCHLIST_BUDGET_BYTES - 1_000);
+  const decoded = decode(payload);
+  assert.ok(decoded);
+  for (const fact of ['posterPath', 'rating', 'genres'] as const) assert.ok(factFlags(decoded, fact).every(Boolean), fact);
+  const backdrops = factFlags(decoded, 'backdropPath');
+  assert.ok(newestPrefix(backdrops) && backdrops[0] && !backdrops.at(-1));
+  const newest = liveEntries(full)[0];
+  assert.deepEqual(decoded.entries[newest.key], {addedAt: newest.addedAt, snapshot: newest.snapshot});
+  assert.equal(encode(decoded), payload);
+});
+
+test('a payload trimmed of facts never erases the facts a device holds, and the device sends them back', () => {
+  const full = withFacts(liveShaped(40));
+  const trimmed = decode(encode(liveShaped(40)));
+  assert.ok(trimmed);
+  const merged = merge(full, trimmed);
+  assert.equal(same(merged, full), true);
+  assert.equal(same(merge(trimmed, full), full), true);
+  assert.notEqual(encode(merged), encode(trimmed));
+});
+
+test('equal stamps join the facts each copy knows, in either order', () => {
+  const poster = 'https://images.filmhost.net/assets/images/movies/heat_1995/medium-cover.jpg';
+  const left: WatchlistState = {entries: {'movie:1': {addedAt: 5, snapshot: {title: 'Heat', year: 1995, posterPath: null, slug: '', rating: 8.3}}}, removed: {}};
+  const right: WatchlistState = {entries: {'movie:1': {addedAt: 5, snapshot: {title: 'Heat', year: 1995, posterPath: poster, slug: 'heat', genres: ['Crime']}}}, removed: {}};
+  const expected = {title: 'Heat', year: 1995, posterPath: poster, slug: 'heat', rating: 8.3, genres: ['Crime']};
+  assert.deepEqual(merge(left, right).entries['movie:1']?.snapshot, expected);
+  assert.deepEqual(merge(right, left).entries['movie:1']?.snapshot, expected);
+  const newer: WatchlistState = {entries: {'movie:1': {addedAt: 6, snapshot: {title: 'Heat', year: 1995, posterPath: null, slug: ''}}}, removed: {}};
+  assert.deepEqual(merge(left, newer).entries['movie:1'], newer.entries['movie:1']);
+});
+
+function stripFacts(state: WatchlistState): WatchlistState {
+  const result: WatchlistState = {entries: {}, removed: {...state.removed}};
+  for (const entry of liveEntries(state)) {
+    const {title, year, posterPath, slug} = entry.snapshot;
+    result.entries[entry.key] = {addedAt: entry.addedAt, snapshot: {title, year, posterPath, slug}};
+  }
+  return result;
+}
+
+function olderClientRead(payload: string): WatchlistState | null {
+  const data = readSectionPayload(payload, 2);
+  if (data === null) return null;
+  const result: WatchlistState = {entries: {}, removed: {}};
+  for (const [key, value] of Object.entries((data.entries ?? {}) as Record<string, {addedAt: number; snapshot: unknown}>)) {
+    const snapshot = decodeSnapshot(value.snapshot);
+    if (snapshot === null) continue;
+    result.entries[key as EntryKey] = {addedAt: value.addedAt, snapshot: {title: snapshot.title, year: snapshot.year, posterPath: snapshot.posterPath, slug: snapshot.slug}};
+  }
+  return result;
+}
+
+test('an older client reads the new payload as before: same version, same four fields, and the facts are only extra members', () => {
+  const full = withFacts(liveShaped(300));
+  const payload = encode(full);
+  assert.equal(WATCHLIST_SCHEMA, 2);
+  assert.equal(JSON.parse(payload).v, 2);
+  const older = olderClientRead(payload);
+  assert.ok(older);
+  assert.deepEqual(older, stripFacts(decode(payload) ?? empty()));
+  assert.equal(liveEntries(older).length, 300);
+  assert.equal(olderClientRead(payload.replace('"v":2}', '"v":3}')), null);
+});
+
+function syncRounds(devices: WatchlistState[], rounds: number): {server: string; writes: number[]} {
+  let server = encode(empty());
+  const writes: number[] = [];
+  for (let round = 0; round < rounds; round += 1) {
+    let written = 0;
+    for (let index = 0; index < devices.length; index += 1) {
+      const remote = decode(server);
+      assert.ok(remote);
+      const merged = merge(devices[index], remote);
+      devices[index] = merged;
+      const payload = encode(merged);
+      if (payload !== server) {
+        server = payload;
+        written += 1;
+      }
+    }
+    writes.push(written);
+  }
+  return {server, writes};
+}
+
+test('two devices with different facts converge on one payload within the budget and then stop writing', () => {
+  const shared = liveShaped(1_150);
+  const phone = withFacts(merge(shared, liveShaped(40, 40_000)));
+  const laptopFacts = withFacts(shared);
+  const laptop: WatchlistState = merge(stripFacts(laptopFacts), {entries: liveShaped(50, 50_000).entries, removed: {'movie:30005': 1_900_000_000_000}});
+  for (const key of ['movie:30010', 'movie:31100', 'movie:31149'] as const) {
+    const entry = laptop.entries[key];
+    assert.ok(entry);
+    laptop.entries[key] = {...entry, snapshot: {...entry.snapshot, rating: 9.9}};
+  }
+  const devices = [phone, laptop];
+  const {server, writes} = syncRounds(devices, 5);
+  assert.deepEqual(writes.slice(-2), [0, 0]);
+  assert.equal(encode(devices[0]), server);
+  assert.equal(encode(devices[1]), server);
+  assert.ok(utf8Bytes(server) <= WATCHLIST_BUDGET_BYTES);
+  assert.equal(liveEntries(devices[0]).length, 1_150 - 1 + 40 + 50);
+  assert.equal(devices[0].entries['movie:30005'], undefined);
+  const synced = decode(server);
+  assert.ok(synced);
+  assert.equal(synced.entries['movie:31149']?.snapshot.rating, 9.9);
+  assert.equal(devices[0].entries['movie:30000']?.snapshot.backdropPath, phone.entries['movie:30000']?.snapshot.backdropPath);
+  assert.ok(devices[0].entries['movie:30000']?.snapshot.backdropPath);
+  assert.equal(synced.entries['movie:30000']?.snapshot.backdropPath, undefined);
 });

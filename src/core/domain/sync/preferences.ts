@@ -84,6 +84,10 @@ export function encode(state: PreferencesSectionState): string {
   return canonicalJson({stamps: state.stamps, v: PREFERENCES_SCHEMA, values: state.values});
 }
 
+export function same(a: PreferencesSectionState, b: PreferencesSectionState): boolean {
+  return a === b || encode(a) === encode(b);
+}
+
 function takeField<K extends keyof Preferences>(field: K, from: PreferencesSectionState, target: PreferencesSectionState): void {
   target.values[field] = from.values[field];
   target.stamps[field] = from.stamps[field];

@@ -2,10 +2,11 @@ import type {EntryKey} from '../keys';
 import {isEntryKey} from '../keys';
 import type {RecentEntry, RecentState, TitleSnapshot} from '../library';
 import {LIMITS} from '../library';
-import {asRecord, canonicalJson, compareText, postersToDrop, readSectionPayload, utf8Bytes} from './canonical';
+import {asRecord, canonicalJson, compareText, readSectionPayload, utf8Bytes} from './canonical';
 import {clampStamp, clampStamps} from './clamp';
-import {cleanSnapshot, decodeSnapshot} from './snapshot';
+import {cleanSnapshot, decodeSnapshot, joinSnapshots} from './snapshot';
 import {isStamp, maxOf, nextStamp, stampOr} from './stamps';
+import {fitSnapshots} from './trim';
 
 export const RECENT_SCHEMA = 2;
 export const RECENT_BUDGET_BYTES = 150_000;
@@ -48,32 +49,33 @@ function encodeAll(state: RecentState): string {
 }
 
 export function fit(state: RecentState, budgetBytes: number = RECENT_BUDGET_BYTES): RecentState {
-  const over = utf8Bytes(encodeAll(state)) - budgetBytes;
-  if (over <= 0) return state;
-  const keyed: KeyedRecentEntry[] = [];
-  for (const key of Object.keys(state.entries) as EntryKey[]) {
-    const entry = state.entries[key];
-    if (entry !== undefined) keyed.push({...entry, key});
+  const ordered = liveEntries(state);
+  const kept = fitSnapshots(ordered.map((entry) => entry.snapshot), budgetBytes, utf8Bytes(encodeAll(state)));
+  let entries: Partial<Record<EntryKey, RecentEntry>> | null = null;
+  for (let index = 0; index < ordered.length; index += 1) {
+    const entry = ordered[index];
+    if (kept[index] === entry.snapshot) continue;
+    entries ??= {...state.entries};
+    entries[entry.key] = {viewedAt: entry.viewedAt, snapshot: kept[index]};
   }
-  keyed.sort((a, b) => a.viewedAt - b.viewedAt || compareText(a.key, b.key));
-  const dropped = new Set([...postersToDrop(keyed, over, (entry) => entry.snapshot.posterPath)].map((entry) => entry.key));
-  const entries: Partial<Record<EntryKey, RecentEntry>> = {};
-  for (const key of Object.keys(state.entries) as EntryKey[]) {
-    const entry = state.entries[key];
-    if (entry !== undefined) entries[key] = dropped.has(key) ? {...entry, snapshot: {...entry.snapshot, posterPath: null}} : entry;
-  }
-  return {entries, removed: state.removed, clearedAt: state.clearedAt};
+  return entries === null ? state : {entries, removed: state.removed, clearedAt: state.clearedAt};
 }
 
 export function encode(state: RecentState): string {
   return encodeAll(fit(state));
 }
 
+export function same(a: RecentState, b: RecentState): boolean {
+  return a === b || encodeAll(a) === encodeAll(b);
+}
+
 function newerEntry(a: RecentEntry | undefined, b: RecentEntry | undefined): RecentEntry | undefined {
   if (a === undefined) return b;
   if (b === undefined) return a;
   if (a.viewedAt !== b.viewedAt) return a.viewedAt > b.viewedAt ? a : b;
-  return compareText(canonicalJson(a), canonicalJson(b)) >= 0 ? a : b;
+  const snapshot = joinSnapshots(a.snapshot, b.snapshot);
+  if (snapshot === a.snapshot) return a;
+  return snapshot === b.snapshot ? b : {viewedAt: a.viewedAt, snapshot};
 }
 
 function newerTombstone(a: number | undefined, b: number | undefined): number | undefined {

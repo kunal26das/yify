@@ -3,11 +3,11 @@ import type {EntryKey} from '@/core/domain/keys';
 import type {DiaryEntry, DiaryState, HalfStars, TitleSnapshot} from '@/core/domain/library';
 import {LIMITS} from '@/core/domain/library';
 import {DIARY_BUDGET_BYTES, empty, encodedBytes, isHalfStars, isLive, latestStamp, liveCount, liveEntries, tombstone} from '@/core/domain/sync/diary';
-import {cleanSnapshot} from '@/core/domain/sync/snapshot';
+import {cleanSnapshot, fillSnapshot} from '@/core/domain/sync/snapshot';
 import {nextStamp} from '@/core/domain/sync/stamps';
 import {CODECS, KEYS} from '@/core/storage/keys';
 import {clock, newRecordId} from './clock';
-import {createSectionStore, memoizeByState} from './sectionStore';
+import {createSectionStore, keepsBudget, memoizeByState} from './sectionStore';
 
 export interface DiaryDraft {
   key: EntryKey;
@@ -135,4 +135,19 @@ export function restoreDiaryEntry(entry: DiaryEntry): DiaryEntry | null {
     return {entries: {...state.entries, [entry.id]: next}, clearedAt: state.clearedAt};
   });
   return restored;
+}
+
+export function fillDiarySnapshots(key: EntryKey, fresh: TitleSnapshot): void {
+  diaryStore.mutate((state) => {
+    let entries: Record<string, DiaryEntry> | null = null;
+    for (const entry of byKey(state).get(key) ?? []) {
+      const snapshot = fillSnapshot(entry.snapshot, fresh);
+      if (snapshot === entry.snapshot) continue;
+      entries ??= {...state.entries};
+      entries[entry.id] = {...entry, snapshot};
+    }
+    if (entries === null) return state;
+    const next = {entries, clearedAt: state.clearedAt};
+    return keepsBudget(next, state, encodedBytes, DIARY_BUDGET_BYTES) ? next : state;
+  });
 }

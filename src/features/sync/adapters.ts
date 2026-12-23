@@ -19,6 +19,7 @@ import type {ImportAdapters} from './importV1';
 interface Codec<S> {
   empty(): S;
   encode(state: S): string;
+  same(a: S, b: S): boolean;
   decode(payload: string): S | null;
   merge(local: S, remote: S): S;
   clamp(state: S, ceiling: number): S;
@@ -33,6 +34,7 @@ function adapter<S>(name: SectionName, budgetBytes: number, codec: Codec<S>, acc
     subscribe: (listener) => access.subscribe(listener),
     reset: () => access.reset(),
     encode: (state) => codec.encode(state),
+    same: (a, b) => codec.same(a, b),
     decode: (payload) => codec.decode(payload),
     merge: (local, remote) => codec.merge(local, remote),
     clamp: (state, ceiling) => codec.clamp(state, ceiling),

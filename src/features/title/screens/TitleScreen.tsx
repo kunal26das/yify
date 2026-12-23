@@ -40,6 +40,7 @@ import {SimilarList} from '../components/SimilarList';
 import {TitleActions} from '../components/TitleActions';
 import {backdropHeight, TitleHeader} from '../components/TitleHeader';
 import {WhereToWatch} from '../components/WhereToWatch';
+import {useLibraryBackfill} from '../hooks/useLibraryBackfill';
 import {useRecordView} from '../hooks/useRecordView';
 import {useReleases} from '../hooks/useReleases';
 import type {DetailsView} from '../hooks/useTitle';
@@ -151,6 +152,7 @@ function TitlePage({model}: {model: TitlePageModel}) {
   const releases = useReleases(key);
   const showUndo = useUndoSnackbar();
   useRecordView(key, header);
+  useLibraryBackfill(key, header);
   useRefreshFailedSnackbar(model.refreshFailed);
 
   const name = header?.title ?? TITLE_COPY.fallbackTitle;

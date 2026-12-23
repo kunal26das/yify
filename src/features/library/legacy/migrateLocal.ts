@@ -47,7 +47,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 interface SectionCodec<S> {
   empty(): S;
-  encode(state: S): string;
+  same(a: S, b: S): boolean;
   merge(local: S, remote: S): S;
   normalize(state: S): S;
 }
@@ -80,7 +80,7 @@ function mergeSection<S>(writer: Writer, key: string, codec: Codec<Revisioned<S>
   const existing = readValue(writer.store, key, codec);
   const current = existing?.state ?? section.empty();
   const merged = section.normalize(section.merge(current, converted));
-  if (existing !== null && section.encode(merged) === section.encode(current)) return;
+  if (existing !== null && section.same(merged, current)) return;
   writer.write(key, codec, {rev: (existing?.rev ?? 0) + 1, state: merged});
 }
 
@@ -91,7 +91,7 @@ function mergeOptional<S>(section: SectionCodec<S>, current: S | undefined, conv
 
 function sameOptional<S>(section: SectionCodec<S>, a: S | undefined, b: S | undefined): boolean {
   if (a === undefined || b === undefined) return a === b;
-  return section.encode(a) === section.encode(b);
+  return section.same(a, b);
 }
 
 function nonEmpty(value: string | undefined): string | null {
@@ -144,7 +144,7 @@ function migratePreferences(writer: Writer, snapshot: V1Snapshot): void {
   const converted: PreferencesSectionState = convertPreferences(parsed, parseStampString(values.preferencesUpdatedAt) ?? 1);
   const existing = readValue(writer.store, KEYS.prefs, CODECS.prefs);
   const merged = preferences.merge(existing ?? preferences.empty(), converted);
-  if (existing !== null && preferences.encode(merged) === preferences.encode(existing)) return;
+  if (existing !== null && preferences.same(merged, existing)) return;
   writer.write(KEYS.prefs, CODECS.prefs, merged);
 }
 

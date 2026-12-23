@@ -51,6 +51,23 @@ test('saved order is newest first, sorting is stable and never mutates saved dat
   assert.deepEqual(entries, original);
 });
 
+test('the rating sort uses the rating each saved title shows, and the cached title rating where the snapshot has none', () => {
+  const rated = [
+    {...entry('movie:5', 'Saved with a rating', 50), snapshot: {title: 'Saved with a rating', year: 2020, posterPath: null, slug: '', rating: 8.4}},
+    {...entry('movie:1', 'Zulu', 40, 2010), snapshot: {title: 'Zulu', year: 2010, posterPath: null, slug: '', rating: 5.2}},
+    ...entries.slice(1),
+  ];
+  const order = selectWatchlist(rated, {
+    query: '',
+    filters: NO_FILTERS,
+    sort: 'rating',
+    isWatched: () => false,
+    isOnServices: () => false,
+    ratingOf: (key) => ratings[key] ?? null,
+  }).map((item) => item.key);
+  assert.deepEqual(order, ['movie:5', 'movie:2', 'tv:3', 'movie:1', 'movie:4']);
+});
+
 test('filter state and counts read naturally', () => {
   assert.equal(hasFilters(NO_FILTERS), false);
   assert.equal(hasFilters({...NO_FILTERS, notWatched: true}), true);

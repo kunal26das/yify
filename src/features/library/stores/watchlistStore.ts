@@ -2,12 +2,12 @@ import type {EntryKey} from '@/core/domain/keys';
 import type {LibraryEntry, TitleSnapshot, WatchlistState} from '@/core/domain/library';
 import {LIMITS} from '@/core/domain/library';
 import {utf8Bytes} from '@/core/domain/sync/canonical';
-import {cleanSnapshot} from '@/core/domain/sync/snapshot';
+import {cleanSnapshot, fillSnapshot} from '@/core/domain/sync/snapshot';
 import {nextStamp} from '@/core/domain/sync/stamps';
 import {empty, encode, latestStamp, liveCount, liveEntries, prune, WATCHLIST_BUDGET_BYTES} from '@/core/domain/sync/watchlist';
 import {CODECS, KEYS} from '@/core/storage/keys';
 import {clock} from './clock';
-import {createSectionStore, memoizeByState} from './sectionStore';
+import {createSectionStore, keepsBudget, memoizeByState} from './sectionStore';
 
 export type AddResult = 'added' | 'present' | 'full';
 
@@ -70,4 +70,19 @@ export function removeWatchlistKey(key: EntryKey): LibraryEntry | null {
 
 export function restoreWatchlistKey(entry: LibraryEntry): AddResult {
   return addToWatchlist(entry.key, entry.snapshot);
+}
+
+function payloadBytes(state: WatchlistState): number {
+  return utf8Bytes(encode(state));
+}
+
+export function fillWatchlistSnapshot(key: EntryKey, fresh: TitleSnapshot): void {
+  watchlistStore.mutate((state) => {
+    const entry = state.entries[key];
+    if (entry === undefined) return state;
+    const snapshot = fillSnapshot(entry.snapshot, fresh);
+    if (snapshot === entry.snapshot) return state;
+    const next = {entries: {...state.entries, [key]: {addedAt: entry.addedAt, snapshot}}, removed: state.removed};
+    return keepsBudget(next, state, payloadBytes, WATCHLIST_BUDGET_BYTES) ? next : state;
+  });
 }
