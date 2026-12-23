@@ -614,3 +614,28 @@ test('the client scan bans the ads SDK, the server-only markers and the TMDB key
   assert.deepEqual([...LEGAL_PAGES], ['privacy.html', 'privacy/index.html']);
   assert.deepEqual(NAV_WIDTHS.map(({width, nav}) => `${width}:${nav}`), ['360:bar', '700:rail', '1280:header']);
 });
+
+test('the Home genre rail check fails a cold Home that asks for rails before scrolling or reaches beyond one screen', async () => {
+  const {FIRST_GENRE_RAIL, GENRE_RAIL_REACH_SCREENS, genreRailVerdict, maxInFlight} = await checker;
+  assert.equal(maxInFlight([]), 0);
+  assert.equal(maxInFlight([{start: 1, end: 2}, {start: 2, end: 3}, {start: 3, end: 4}]), 1);
+  assert.equal(maxInFlight([{start: 1, end: 3}, {start: 2, end: 4}]), 2);
+  assert.equal(maxInFlight([{start: 1, end: null}, {start: 5, end: 6}]), 2);
+  assert.equal(FIRST_GENRE_RAIL, 'Action');
+  assert.equal(GENRE_RAIL_REACH_SCREENS, 2);
+  const action = '?genre=action&page=1&sort=download_count';
+  const adventure = '?genre=adventure&page=1&sort=download_count';
+  const lazy = [
+    {offset: 0, actionTop: null, requests: []},
+    {offset: 400, actionTop: 2000, requests: []},
+    {offset: 800, actionTop: 1500, requests: [action]},
+    {offset: 1200, actionTop: null, requests: [action, adventure]},
+  ];
+  assert.deepEqual(genreRailVerdict(lazy, 800), {first: 2, failures: [], notes: ['Action was requested at scroll 800 px, when its heading came within 700 px below the fold']});
+  assert.deepEqual(genreRailVerdict([{offset: 0, actionTop: null, requests: [action]}, ...lazy.slice(1)], 800).failures, [`the cold Home requested 1 genre rail page before any scroll (${action})`]);
+  assert.deepEqual(genreRailVerdict(lazy.slice(0, 2), 800), {first: -1, failures: ['no genre rail was requested after scrolling to the end of Home'], notes: []});
+  assert.deepEqual(genreRailVerdict([lazy[0], {offset: 400, actionTop: 2400, requests: [action]}], 800).failures, ['Action was requested at scroll 400 px while its heading was 1600 px below the fold, more than one screen away']);
+  assert.deepEqual(genreRailVerdict([lazy[0], {offset: 400, actionTop: 900, requests: [adventure]}], 800).failures, [`the first genre request was ${adventure}, expected the first page of Action`]);
+  assert.deepEqual(genreRailVerdict([lazy[0], {offset: 400, actionTop: null, requests: [action]}], 800).notes, ['the Action heading was not on the page when its rail was requested at scroll 400 px']);
+  assert.deepEqual(genreRailVerdict(lazy, 800, 3).failures, ['3 genre rail requests were in flight at once; Home reads one page at a time']);
+});
