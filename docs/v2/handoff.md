@@ -376,7 +376,7 @@ Each stage merged into `redesign/v2` through its own pull request, in this order
 | D | Readiness | | Every gate, a fixture-mode click-through at 1280 and 390 px, the v1 goldens, the tester APK and offline API 37 and API 25 smoke runs, on the integrated branch |
 | D | S9 | | Run by the lead: the preview redeploy, hosted parity and the App Distribution upload (decision 4) |
 | Fix | T | #1183 | Clock-independent tests and pre-merge hygiene: tests on injected clocks, the `yarn test:future` sweep, no clock captured at module load, the availability check on the server clock, `check:expo`'s offline warning and this table (see "Rebuild T" below) |
-| Cutover | X | this pull request | Main's workflows, records and deploy for v2: "Test locked EAS CLI" in CI, the production deploy from `main` through `deploy-hosting.yml` checked by `scripts/main-ci.mjs`, the Sentry upload and map removal, the private-route and preflight probes, and the docs as `main` will carry them (see "Cutover X" below) |
+| Cutover | X | #1184 | Main's workflows, records and deploy for v2: "Test locked EAS CLI" in CI, the production deploy from `main` through `deploy-hosting.yml` checked by `scripts/main-ci.mjs`, the Sentry upload and map removal, the private-route and preflight probes, and the docs as `main` will carry them (see "Cutover X" below) |
 
 ### Rules for every rebuild stage
 
