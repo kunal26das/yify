@@ -1517,6 +1517,8 @@ Superseded: search covers movies only, with v1's filters and lookup by IMDb code
 
 Superseded: a movie's details and suggestions come from the YTS adapter (`movie:<YTS id>`). A show's details come from one cached EZTV scan keyed by its IMDb number (`tv:<IMDb number>`), with TMDB's find supplying the show's artwork and title. Crew, collection, tagline, vote counts and TMDB recommendations are dropped. Where to watch comes from `/availability`, so the title request carries no region ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 1; stages S2, S3 and S4).
 
+Stage P: a show answer whose episode pages failed (`releaseStatus: "unavailable"`) keeps the short `lastGood` policy. When the client asks again for a show it last received as partial, it adds `fresh=1`, the only parameter the route accepts and only for shows. A partial answer to that request is `private, no-store`, so Try again always reaches the server, as v1's retry did; a full answer keeps `detail`, and the plain URL keeps its edge caching.
+
 #### A3.4.5 `GET /title/tv/{id}/season/{season}`
 
 Superseded: a season lists v1's release rows from the cached EZTV scan: episode code, release name, size, seeds and peers. Episode names, stills, ratings and overviews are dropped ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 1; stages S3 and S4).

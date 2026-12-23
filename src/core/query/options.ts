@@ -16,7 +16,9 @@ import {
   loadAvailability,
   normalizeSearchQuery,
 } from '@/core/api/endpoints';
-import type {CatalogFilters, CatalogHomeResponse, CatalogListResponse, CatalogPage, CatalogSearchResponse, MovieSummary, ShowsResponse} from '@/core/domain/catalog';
+import type {
+  CatalogFilters, CatalogHomeResponse, CatalogListResponse, CatalogPage, CatalogSearchResponse, MovieSummary, ShowDetails, ShowsResponse,
+} from '@/core/domain/catalog';
 import {catalogBatchPages, mergeCatalogBatch} from '@/core/domain/catalog';
 import type {TitleKey} from '@/core/domain/keys';
 import type {Region, RegionCode} from '@/core/domain/providers';
@@ -171,7 +173,7 @@ export function movieQueryOptions(key: TitleKey) {
 export function showQueryOptions(key: TitleKey) {
   return queryOptions({
     queryKey: queryKeys.title(key),
-    queryFn: ({signal}) => fetchShow(key, signal),
+    queryFn: ({signal, client, queryKey}) => fetchShow(key, signal, client.getQueryData<ShowDetails>(queryKey)?.releaseStatus === 'unavailable'),
     ...QUERY_TIMES.title,
   });
 }

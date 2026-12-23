@@ -222,6 +222,8 @@ export interface ShowSeasonSummary {
 
 export type ShowReleaseStatus = 'available' | 'unavailable';
 
+export const FRESH_SHOW_PARAM = 'fresh';
+
 export interface ShowDetails {
   key: TitleKey;
   type: 'tv';

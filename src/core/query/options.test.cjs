@@ -191,3 +191,26 @@ test('a batch fails when either of its pages fails, as v1 did', async () => {
     client.clear();
   }
 });
+
+test('a show query asks with fresh=1 only when it asks again after a partial answer, so no cache hands the partial answer back', async () => {
+  const {options} = load();
+  const partial = require('../../server/fixtures/v2/title.tv.9100002.json');
+  const full = require('../../server/fixtures/v2/title.tv.910001.json');
+  const answers = {'/api/v2/title/tv/9100002': [partial, {...partial, show: {...partial.show, releaseStatus: 'available'}}, partial], '/api/v2/title/tv/910001': [full, full]};
+  const calls = serve((url) => answers[url.pathname].shift());
+  const client = new QueryClient();
+  const fetchShow = (key) => client.fetchQuery({...options.showQueryOptions(key), staleTime: 0});
+  assert.equal((await fetchShow('tv:9100002')).releaseStatus, 'unavailable');
+  assert.equal((await fetchShow('tv:9100002')).releaseStatus, 'available');
+  await fetchShow('tv:9100002');
+  await fetchShow('tv:910001');
+  await fetchShow('tv:910001');
+  assert.deepEqual(calls.map((url) => `${url.pathname}${url.search}`), [
+    '/api/v2/title/tv/9100002',
+    '/api/v2/title/tv/9100002?fresh=1',
+    '/api/v2/title/tv/9100002',
+    '/api/v2/title/tv/910001',
+    '/api/v2/title/tv/910001',
+  ]);
+  client.clear();
+});
