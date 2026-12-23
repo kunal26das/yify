@@ -14,7 +14,7 @@
     "prebuild": "expo prebuild --platform android --clean",
     "typecheck": "tsc --noEmit",
     "lint": "eslint --max-warnings 0 .",
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/setup/register.mjs --test 'src/**/*.test.ts' 'src/**/*.test.cjs' 'desktop/**/*.test.cjs' 'tests/*/**/*.test.ts' 'tests/*/**/*.test.cjs' 'tests/*/**/*.test.mjs'",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/setup/register.mjs --test --test-timeout=120000 'src/**/*.test.ts' 'src/**/*.test.cjs' 'desktop/**/*.test.cjs' 'tests/*/**/*.test.ts' 'tests/*/**/*.test.cjs' 'tests/*/**/*.test.mjs'",
     "check:pins": "node scripts/check-dependency-pins.mjs",
     "check:release": "node scripts/brand/stamp-public.mjs --check --require-final",
     "check:expo": "node scripts/check-expo-doctor.mjs",
