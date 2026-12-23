@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
-import {finalizeWebExport, groupFreePage, hydratedCopies, perRequestRenderFailures, prerenderedFile} from '../../scripts/finalize-web-export.mjs';
+import {derivePreviewExport, EVERY_PATH, finalizeWebExport, groupFreePage, hydratedCopies, parseFinalizeArguments, perRequestRenderFailures, prerenderedFile, PREVIEW_ROBOTS, previewHtml, previewManifest} from '../../scripts/finalize-web-export.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const SCRIPT = join(root, 'scripts/finalize-web-export.mjs');
@@ -112,4 +112,79 @@ test('the command fails the export on a per-request page and rejects a missing d
   const usage = spawnSync(process.execPath, [SCRIPT], {encoding: 'utf8'});
   assert.equal(usage.status, 2);
   assert.match(usage.stderr, /^usage: node scripts\/finalize-web-export\.mjs <export-dir>/);
+});
+
+test('a preview page carries exactly one noindex,nofollow robots meta in its head, whatever robots it had', () => {
+  assert.equal(PREVIEW_ROBOTS, 'noindex, nofollow');
+  assert.equal(previewHtml('<html><head><title>Home</title></head><body></body></html>'), '<html><head><title>Home</title><meta name="robots" content="noindex, nofollow"></head><body></body></html>');
+  assert.equal(
+    previewHtml('<html><head><title>Shows</title><meta name="robots" content="noindex, follow"/></head><body><p>&lt;meta name="robots"&gt;</p></body></html>'),
+    '<html><head><title>Shows</title><meta name="robots" content="noindex, nofollow"></head><body><p>&lt;meta name="robots"&gt;</p></body></html>',
+  );
+  assert.equal(previewHtml('<HEAD><meta name="robots" content="index"><meta name="robots" content="noindex"></HEAD>'), '<HEAD><meta name="robots" content="noindex, nofollow"></HEAD>');
+  assert.throws(() => previewHtml('<title>no head</title>'), /no <\/head>/);
+});
+
+test('the preview routes make every page and the not-found page noindex,nofollow, and leave the global headers that reach API responses alone', () => {
+  const manifest = {
+    headers: {'X-Content-Type-Options': 'nosniff'},
+    htmlRoutes: [],
+    pageHeaders: [
+      {headers: {'Cache-Control': 'public, max-age=0'}, namedRegex: EVERY_PATH},
+      {headers: {'X-Robots-Tag': 'noindex'}, namedRegex: '^/shows(?:/)?$'},
+      {headers: {'x-robots-tag': 'noindex', 'Cache-Control': 'no-cache'}, namedRegex: '^/anime(?:/)?$'},
+    ],
+  };
+  const preview = previewManifest(manifest);
+  assert.deepEqual(preview.headers, manifest.headers);
+  assert.deepEqual(preview.pageHeaders, [
+    {headers: {'Cache-Control': 'public, max-age=0'}, namedRegex: EVERY_PATH},
+    {headers: {'X-Robots-Tag': 'noindex, nofollow'}, namedRegex: '^/shows(?:/)?$'},
+    {headers: {'x-robots-tag': 'noindex, nofollow', 'Cache-Control': 'no-cache'}, namedRegex: '^/anime(?:/)?$'},
+    {headers: {'X-Robots-Tag': 'noindex, nofollow'}, namedRegex: EVERY_PATH},
+  ]);
+  assert.deepEqual(manifest.pageHeaders[1].headers, {'X-Robots-Tag': 'noindex'});
+  for (const path of ['/', '/shows', '/no-such-page', '/_expo/loaders/x']) assert.equal(new RegExp(EVERY_PATH).test(path), true, path);
+  assert.deepEqual(previewManifest({htmlRoutes: []}).pageHeaders, [{headers: {'X-Robots-Tag': 'noindex, nofollow'}, namedRegex: EVERY_PATH}]);
+});
+
+test('the preview is derived only from a finalized export, into a directory of its own', (t) => {
+  const files = [...COPY_FILES, '+not-found.html'];
+  const unfinalized = exportFixture(t, {htmlRoutes: COPIES_AS_EXPORTED, files});
+  const target = join(unfinalized.dist, '..', `${unfinalized.dist.split('/').pop()}-preview`);
+  t.after(() => rmSync(target, {recursive: true, force: true}));
+  assert.match(derivePreviewExport(unfinalized.dist, target).failures[0], /is not finalized: run node scripts\/finalize-web-export\.mjs/);
+  assert.equal(existsSync(target), false);
+  finalizeWebExport(unfinalized.dist);
+  const derived = derivePreviewExport(unfinalized.dist, target);
+  assert.deepEqual(derived.failures, []);
+  assert.deepEqual(derived.rewritten, ['server/(tabs)/(home)/shows.html', 'server/+not-found.html', 'server/_expo/routes.json']);
+  assert.match(readFileSync(join(target, 'server/+not-found.html'), 'utf8'), /<meta name="robots" content="noindex, nofollow"><\/head>/);
+  assert.doesNotMatch(readFileSync(join(unfinalized.dist, 'server/+not-found.html'), 'utf8'), /robots/);
+  const again = derivePreviewExport(unfinalized.dist, target);
+  assert.deepEqual(again.failures, []);
+  assert.equal((readFileSync(join(target, 'server/+not-found.html'), 'utf8').match(/name="robots"/g) ?? []).length, 1);
+  assert.match(derivePreviewExport(unfinalized.dist, join(unfinalized.dist, 'server')).failures[0], /must be a directory of its own/);
+  const missing = join(unfinalized.dist, '..', 'no-export');
+  assert.match(derivePreviewExport(missing, target).failures[0], /no-export is not a web export \(no server\/_expo\/routes\.json\); run yarn export:web first/);
+  assert.equal(existsSync(join(target, 'server/+not-found.html')), true);
+});
+
+test('the command takes an export and, with --preview, the directory to derive the preview into', (t) => {
+  assert.deepEqual(parseFinalizeArguments(['dist']), {distDirectory: 'dist', previewDirectory: null});
+  assert.deepEqual(parseFinalizeArguments(['dist', '--preview', 'dist-preview']), {distDirectory: 'dist', previewDirectory: 'dist-preview'});
+  for (const argv of [[], ['--preview', 'dist-preview'], ['dist', '--preview'], ['dist', '--preview', '--x'], ['dist', 'extra'], ['dist', '--other', 'x']]) {
+    assert.equal(parseFinalizeArguments(argv), null, argv.join(' '));
+  }
+  const files = [...COPY_FILES, '+not-found.html'];
+  const fixture = exportFixture(t, {htmlRoutes: COPIES_AS_EXPORTED, files});
+  assert.equal(spawnSync(process.execPath, [SCRIPT, fixture.dist], {encoding: 'utf8'}).status, 0);
+  const target = `${fixture.dist}-preview`;
+  t.after(() => rmSync(target, {recursive: true, force: true}));
+  const derived = spawnSync(process.execPath, [SCRIPT, fixture.dist, '--preview', target], {encoding: 'utf8'});
+  assert.equal(derived.status, 0, derived.stderr);
+  assert.match(derived.stdout, /copied from .* with every page noindex, nofollow \(2 HTML files and routes\.json rewritten\)/);
+  const refused = spawnSync(process.execPath, [SCRIPT, fixture.dist, '--preview', fixture.dist], {encoding: 'utf8'});
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /FAIL the preview export .* must be a directory of its own/);
 });

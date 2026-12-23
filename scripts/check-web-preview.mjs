@@ -7,6 +7,7 @@ const APP_NAME = JSON.parse(readFileSync(new URL('../config/brand.json', import.
 export const PREVIEW_TITLE_PATH = '/title/movie/38698-the-matrix-resurrections';
 export const PREVIEW_API_PATH = '/api/v2/title/movie/38698';
 export const PREVIEW_LOADER_PATH = '/_expo/loaders/title/movie/38698';
+export const PREVIEW_TEMPLATE_TITLE = `Movie | ${APP_NAME}`;
 
 export function isPreviewRequestAllowed(requestUrl, previewUrl, assetOrigins = []) {
   try {
@@ -47,7 +48,7 @@ export async function checkWebPreview(previewUrl, {timeoutMs = 30_000} = {}) {
     }
     if (result.status !== 200) throw new Error(`${url.pathname}: expected HTTP 200, received ${result.status}`);
     if (!result.headers.get('content-type')?.toLowerCase().includes(contentType)) {
-      throw new Error(`${url.pathname}: expected ${contentType}; a static server cannot run the API routes or the server render`);
+      throw new Error(`${url.pathname}: expected ${contentType}; a static server cannot run the API routes`);
     }
     return result;
   }
@@ -75,8 +76,11 @@ export async function checkWebPreview(previewUrl, {timeoutMs = 30_000} = {}) {
 
   const titleResponse = await fetchChecked(PREVIEW_TITLE_PATH, 'text/html');
   const title = await titleResponse.text();
-  if (!/<script type="application\/ld\+json">/.test(title) || !/<link rel="canonical"/.test(title)) {
-    throw new Error(`${PREVIEW_TITLE_PATH}: no JSON-LD or canonical link; serve the server export, not a static fallback`);
+  if (title.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] !== PREVIEW_TEMPLATE_TITLE || !/<div[^>]*\bid="root"/.test(title)) {
+    throw new Error(`${PREVIEW_TITLE_PATH}: expected the prerendered movie template "${PREVIEW_TEMPLATE_TITLE}"; serve the web export with its API routes`);
+  }
+  if (/<script type="application\/ld\+json">/.test(title) || /<link rel="canonical"/.test(title)) {
+    throw new Error(`${PREVIEW_TITLE_PATH}: the template carries JSON-LD or a canonical link; pages are prerendered without per-title metadata`);
   }
   if (!/<meta name="robots" content="[^"]*noindex/.test(title) || !/noindex/i.test(titleResponse.headers.get('x-robots-tag') ?? '')) {
     throw new Error(`${PREVIEW_TITLE_PATH}: movie pages must be noindex in the robots meta and the X-Robots-Tag header`);
@@ -87,8 +91,17 @@ export async function checkWebPreview(previewUrl, {timeoutMs = 30_000} = {}) {
   if (api?.v !== 2 || api.title?.key !== 'movie:38698') throw new Error(`${PREVIEW_API_PATH}: invalid title response shape`);
   checks.push({path: PREVIEW_API_PATH, status: 200});
 
-  if (await json(PREVIEW_LOADER_PATH) !== null) throw new Error(`${PREVIEW_LOADER_PATH}: loader-data requests must answer null`);
-  checks.push({path: PREVIEW_LOADER_PATH, status: 200});
+  let loader;
+  try {
+    loader = await fetch(new URL(PREVIEW_LOADER_PATH, base), {credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(timeoutMs)});
+  } catch {
+    throw new Error(`${PREVIEW_LOADER_PATH}: preview request failed, timed out or redirected`);
+  }
+  await loader.arrayBuffer();
+  if (loader.status !== 404 || !loader.headers.get('content-type')?.toLowerCase().includes('text/html')) {
+    throw new Error(`${PREVIEW_LOADER_PATH}: expected the 404 not-found page, received ${loader.status}; no page has a loader`);
+  }
+  checks.push({path: PREVIEW_LOADER_PATH, status: 404});
 
   return {baseUrl: base.href, checks};
 }

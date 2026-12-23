@@ -28,6 +28,13 @@ test('yarn export:web writes and finalizes the production export, then the fixtu
   assert.equal(relative(root, DEFAULT_FIXTURE_BUILD), `${FIXTURE_EXPORT}/server`);
 });
 
+test('yarn deploy:web:preview deploys the preview export derived from the checked production export, without source maps', () => {
+  assert.equal(scripts['export:web:preview'], 'node scripts/finalize-web-export.mjs dist --preview dist-preview && node scripts/check-web-export.mjs dist-preview --preview-of dist');
+  assert.equal(scripts['deploy:web:preview'], 'yarn export:web && yarn check:web && yarn export:web:preview && node scripts/web-deploy.mjs strip-maps dist-preview && bash scripts/eas.sh deploy --export-dir dist-preview --environment production --no-source-maps --alias v2');
+  assert.doesNotMatch(scripts['deploy:web:preview'], /--prod\b|--export-dir dist(?![-\w])/);
+  assert.match(read('.gitignore'), /^dist-preview\/$/m);
+});
+
 test('the docs serve fixture mode from the fixture export, never from the production export', () => {
   const development = read('docs/development.md');
   const claude = read('CLAUDE.md');

@@ -7,10 +7,12 @@ import {dirname, join, relative, resolve, sep} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {createContext as createSandbox, runInContext} from 'node:vm';
 import {CASES} from '../tests/contracts/v1-goldens/harness.mjs';
+import {exportFiles, groupFreePage, htmlFiles, hydratedCopies, MANIFEST_FILE, perRequestRenderFailures, PREVIEW_ROBOTS, previewHtml, previewManifest, previewRewrites} from './finalize-web-export.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const {bannedMatches} = createRequire(import.meta.url)('../tests/policy/bannedStrings.cjs');
 const {CLIENT_ONLY_MESSAGE, FIXTURE_FLAG, FIXTURE_STUB} = createRequire(import.meta.url)('./metro/serverBundles.cjs');
+const {HTML_CACHE, NOINDEX} = createRequire(import.meta.url)('../config/webHeaders.cjs');
 const APP_NAME = readJson('config/brand.json').appName;
 
 export const SITE_ORIGIN = 'https://yify.expo.app';
@@ -76,17 +78,21 @@ export const MANIFEST_API_ROUTES = [
   '/__/firebase/[...path]',
 ];
 export const REMOVED_ROUTES = ['/person/[id]', '/api/v2/genres', '/api/v2/person/[id]'];
-export const SSR_PAGES = [
-  {
-    path: MOVIE_PATH,
-    loader: `/_expo/loaders/title/movie/${FIXTURE_MOVIE.id}`,
-    schemaType: 'Movie',
-    name: FIXTURE_MOVIE.title,
-    synopsis: FIXTURE_MOVIE.overview,
-    title: `${FIXTURE_MOVIE.title} (${FIXTURE_MOVIE.year}) — trailer, cast & where to watch | ${APP_NAME}`,
-    ogType: 'video.movie',
-    image: FIXTURE_MOVIE.posterLargePath,
-  },
+export const MOVIE_DOCUMENT_TITLE = `${FIXTURE_MOVIE.title} (${FIXTURE_MOVIE.year}) — trailer, cast & where to watch | ${APP_NAME}`;
+export const SHARE_CARD = {
+  title: `${APP_NAME} — Movie Discovery App for the Web`,
+  description: 'Discover popular and newly added movies, explore trailers and ratings, and find where to watch. Keep your favorites in a personal watchlist.',
+  image: `${SITE_ORIGIN}/og-card.png`,
+  width: '1200',
+  height: '630',
+  alt: `${APP_NAME} — movie discovery app`,
+};
+export const TEMPLATE_PAGES = [
+  {path: MOVIE_PATH, title: `Movie | ${APP_NAME}`, tab: true},
+  {path: SHOW_PATH, title: `TV series | ${APP_NAME}`, tab: true},
+  {path: SEASON_PATH, title: `Season | ${APP_NAME}`, tab: true},
+  {path: '/movie/abc', title: `Opening link | ${APP_NAME}`, tab: false},
+  {path: '/show/abc', title: `Opening link | ${APP_NAME}`, tab: false},
 ];
 export const RELEASE_VALUES = [...new Set(readJson('src/server/fixtures/v2/releases.movie.38698.json').releases.map((release) => release.size))];
 export const RELEASE_WORDS = /\b(?:seeds|peers|bluray|magnet|torrent)\b|urn:btih/i;
@@ -97,26 +103,28 @@ export const STATIC_PAGES = [
   {path: '/anime', title: `Anime | ${APP_NAME}`, indexable: false, nofollow: true},
   {path: SHOWS_PATH, title: SHOWS_TITLE, indexable: false},
 ];
+export const HOME_CANONICAL = `${SITE_ORIGIN}/`;
 export const NOINDEX_PAGES = [
-  {path: SHOW_PATH, title: SHOW_TITLE, canonical: `${SITE_ORIGIN}${SHOW_PATH}`},
-  {path: `${SHOW_PATH}-${FIXTURE_SHOW.slug}`, title: SHOW_TITLE, canonical: `${SITE_ORIGIN}${SHOW_PATH}`},
-  {path: SEASON_PATH, title: null, canonical: null},
-  {path: `${SHOW_PATH}/season/0`, title: null, canonical: null},
-  {path: PARTIAL_SHOW_PATH, title: PARTIAL_SHOW_TITLE, canonical: `${SITE_ORIGIN}${PARTIAL_SHOW_PATH}`},
-  {path: SHOWS_PATH, title: SHOWS_TITLE, canonical: null},
+  {path: MOVIE_PATH, robots: 'noindex, nofollow'},
+  {path: `/title/movie/${FIXTURE_MOVIE.id}`, robots: 'noindex, nofollow'},
+  {path: SHOW_PATH, robots: 'noindex, nofollow'},
+  {path: `${SHOW_PATH}-${FIXTURE_SHOW.slug}`, robots: 'noindex, nofollow'},
+  {path: SEASON_PATH, robots: 'noindex, nofollow'},
+  {path: `${SHOW_PATH}/season/0`, robots: 'noindex, nofollow'},
+  {path: PARTIAL_SHOW_PATH, robots: 'noindex, nofollow'},
+  {path: SHOWS_PATH, robots: 'noindex, follow'},
+  {path: '/anime', robots: 'noindex, nofollow'},
 ];
-export const CANONICAL_REDIRECTS = [
-  {path: `/title/movie/${FIXTURE_MOVIE.id}`, location: MOVIE_PATH},
-  {path: `/title/movie/${FIXTURE_MOVIE.id}-matrix?ref=share`, location: `${MOVIE_PATH}?ref=share`},
+export const CANONICAL_REPLACEMENTS = [
+  {path: `/title/movie/${FIXTURE_MOVIE.id}`, url: MOVIE_PATH},
+  {path: `/title/movie/${FIXTURE_MOVIE.id}-matrix?ref=share`, url: `${MOVIE_PATH}?ref=share`},
 ];
-export const NOT_FOUND_PATHS = [
-  {path: '/title/movie/999999', noindex: true, text: 'This movie is no longer available in the catalog.', title: APP_NAME, heading: "Couldn't load this movie"},
-  {path: '/title/tv/abc', noindex: true},
-  {path: '/title/tv/9999999', noindex: true, text: 'This series is not listed in the catalog. Browse other shows or try again.', title: `Series — ${APP_NAME}`},
-  {path: '/person/6384-keanu-reeves', noindex: false},
-  {path: '/no-such-page', noindex: false},
+export const CLIENT_NOT_FOUND_PATHS = [
+  {path: '/title/movie/999999', template: `Movie | ${APP_NAME}`, title: APP_NAME, heading: "Couldn't load this movie", text: 'This movie is no longer available in the catalog.'},
+  {path: '/title/tv/abc', template: `TV series | ${APP_NAME}`, title: `Series — ${APP_NAME}`, heading: 'Series not found', text: 'This series is not listed in the catalog. Browse other shows or try again.'},
+  {path: '/title/tv/9999999', template: `TV series | ${APP_NAME}`, title: `Series — ${APP_NAME}`, heading: 'Series not found', text: 'This series is not listed in the catalog. Browse other shows or try again.'},
 ];
-export const MISSING_LOADER_PATH = '/_expo/loaders/title/movie/999999';
+export const SERVER_NOT_FOUND_PATHS = ['/person/6384-keanu-reeves', '/no-such-page', `/_expo/loaders/title/movie/${FIXTURE_MOVIE.id}`, '/_expo/loaders/title/movie/999999'];
 export const LEGAL_REDIRECTS = ['/privacy', '/privacy/', '/terms/', '/delete-account/', '/support/'];
 export const GUIDE_PAGE = {paths: ['/guide', '/guide/', '/guide.html'], title: `How ${APP_NAME} works · ${APP_NAME}`, canonical: `${SITE_ORIGIN}/guide.html`, widths: [1280, 390]};
 export const PUBLIC_PAGES = [
@@ -130,8 +138,8 @@ export const STATIC_SITEMAP_URLS = ['/', '/guide.html', '/privacy.html', '/terms
 export const RETIRED_SITEMAPS = ['/sitemaps/movie-1.xml', '/sitemaps/tv-1.xml', '/sitemaps/person-1.xml'];
 export const LEGACY_REDIRECT_ROWS = [
   {path: `/movie/${FIXTURE_MOVIE.id}`, location: MOVIE_PATH, status: 200},
-  {path: '/movie/999999', location: '/title/movie/999999', status: 404},
-  {path: '/show/0069658', location: '/title/tv/69658', status: 404},
+  {path: '/movie/999999', location: '/title/movie/999999', status: 200, text: CLIENT_NOT_FOUND_PATHS[0].text},
+  {path: '/show/0069658', location: '/title/tv/69658', status: 200, text: CLIENT_NOT_FOUND_PATHS[2].text},
   {path: `/show/0${FIXTURE_SHOW.id}`, location: SHOW_PATH, status: 200},
   {path: '/movies?genre=action&quality=2160p&minimum_rating=7&sort_by=like_count&order_by=asc', location: '/search?genre=action&quality=2160p&rating=7&sort=like_count&order=asc', status: 200},
   {path: '/movies?query=the%20matrix&genre=sci-fi&minimum_rating=7.4&sort_by=rating&quality=1080p&focus=search', location: '/search?q=the%20matrix&genre=sci-fi&quality=1080p&rating=7&sort=rating', status: 200},
@@ -143,17 +151,28 @@ export const CLIENT_LEGACY_ROWS = [
 export const QUERY_KEPT_REDIRECTS = {'/journal': '?tab=insights', '/upgrade': '?source=website'};
 export const LOADER_DATA_ACCEPT = 'application/json';
 export const API_CLIENT_ACCEPT = 'application/json, text/plain, */*';
-export const UNTITLED_ROUTE_PATHS = [SEASON_PATH, '/movie/abc', '/show/abc', '/no-such-page'];
+export const ACCEPT_VARIANTS = [LOADER_DATA_ACCEPT, API_CLIENT_ACCEPT, 'text/html'];
+export const TITLED_PATHS = [
+  {path: SEASON_PATH, title: `Season | ${APP_NAME}`},
+  {path: '/movie/abc', title: `Opening link | ${APP_NAME}`},
+  {path: '/show/abc', title: `Opening link | ${APP_NAME}`},
+  {path: '/no-such-page', title: APP_NAME},
+];
+export const SECURITY_HEADERS = {
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+};
 export const BROWSER_PAGES = [
-  {path: '/', title: STATIC_PAGES[0].title, jsonLd: 0},
-  {path: '/search', title: STATIC_PAGES[1].title, jsonLd: 0},
-  {path: MOVIE_PATH, title: SSR_PAGES[0].title, jsonLd: 1, name: FIXTURE_MOVIE.title, texts: ['Available qualities']},
-  {path: SHOW_PATH, title: SHOW_TITLE, jsonLd: 0, name: FIXTURE_SHOW.title},
-  {path: SEASON_PATH, title: `Season 2 — ${FIXTURE_SHOW.title} | ${APP_NAME}`, jsonLd: 0, name: 'Season 2'},
-  {path: PARTIAL_SHOW_PATH, title: PARTIAL_SHOW_TITLE, jsonLd: 0, name: FIXTURE_PARTIAL_SHOW.title, texts: ['Episode releases unavailable', 'Episode releases couldn’t load']},
-  {path: SHOWS_PATH, title: SHOWS_TITLE, jsonLd: 0, name: FIXTURE_SHOWS[0].title, texts: [latestLabel(FIXTURE_SHOWS[0])]},
-  {path: '/library', title: `Watchlist | ${APP_NAME}`, jsonLd: 0},
-  {path: '/you', title: `You | ${APP_NAME}`, jsonLd: 0},
+  {path: '/', title: STATIC_PAGES[0].title},
+  {path: '/search', title: STATIC_PAGES[1].title},
+  {path: MOVIE_PATH, title: MOVIE_DOCUMENT_TITLE, name: FIXTURE_MOVIE.title, texts: ['Available qualities']},
+  {path: SHOW_PATH, title: SHOW_TITLE, name: FIXTURE_SHOW.title},
+  {path: SEASON_PATH, title: `Season 2 — ${FIXTURE_SHOW.title} | ${APP_NAME}`, name: 'Season 2'},
+  {path: PARTIAL_SHOW_PATH, title: PARTIAL_SHOW_TITLE, name: FIXTURE_PARTIAL_SHOW.title, texts: ['Episode releases unavailable', 'Episode releases couldn’t load']},
+  {path: SHOWS_PATH, title: SHOWS_TITLE, name: FIXTURE_SHOWS[0].title, texts: [latestLabel(FIXTURE_SHOWS[0])]},
+  {path: '/library', title: `Watchlist | ${APP_NAME}`},
+  {path: '/you', title: `You | ${APP_NAME}`},
 ];
 export const BROWSER_WIDTHS = [1280, 390];
 export const SERVER_BUDGET_BYTES = 5_000_000;
@@ -415,9 +434,110 @@ export function removedRoutes(manifest) {
   return REMOVED_ROUTES.filter((route) => present.has(route));
 }
 
-export function pageCacheControl(manifest, path) {
-  const entry = (manifest.pageHeaders ?? []).find((candidate) => new RegExp(candidate.namedRegex).test(path));
-  return entry?.headers?.['Cache-Control'] ?? null;
+export function resolvePageHeaders(manifest, path) {
+  const merged = Object.fromEntries(Object.entries(manifest.headers ?? {}).map(([name, value]) => [name.toLowerCase(), value]));
+  for (const rule of manifest.pageHeaders ?? []) {
+    if (!new RegExp(rule.namedRegex).test(path)) continue;
+    for (const [name, value] of Object.entries(rule.headers ?? {})) if (value !== null && value !== undefined) merged[name.toLowerCase()] = value;
+  }
+  return merged;
+}
+
+export function cacheDirectives(value) {
+  return (value ?? '').split(',').map((directive) => directive.trim().toLowerCase()).filter(Boolean).sort();
+}
+
+export function sameCacheControl(actual, expected) {
+  return JSON.stringify(cacheDirectives(actual)) === JSON.stringify(cacheDirectives(expected));
+}
+
+export function securityHeaderFailures(label, read) {
+  const failures = [];
+  const csp = read('content-security-policy') ?? '';
+  if (!csp.includes("frame-ancestors 'none'")) failures.push(`${label}: content-security-policy lacks frame-ancestors 'none' (${csp || 'absent'})`);
+  if (!(read('content-security-policy-report-only') ?? '').includes('report-uri')) failures.push(`${label}: content-security-policy-report-only is ${read('content-security-policy-report-only') ?? 'absent'}`);
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+    if ((read(name) ?? '').toLowerCase() !== value) failures.push(`${label}: ${name} is ${read(name) ?? 'absent'}, expected ${value}`);
+  }
+  return failures;
+}
+
+export function urlGroups(routes) {
+  const groups = new Map();
+  for (const route of routes) {
+    const key = routePattern(groupFreePage(route.page));
+    groups.set(key, [...(groups.get(key) ?? []), route.page]);
+  }
+  return groups;
+}
+
+export function staticExportFailures(manifest, serverDirectory) {
+  const failures = perRequestRenderFailures(manifest, serverDirectory).map((failure) => `routes.json: ${failure}`);
+  for (const [url, pages] of urlGroups(manifest.htmlRoutes ?? [])) {
+    if (pages.length !== 1) failures.push(`routes.json: ${url} has ${pages.length} htmlRoutes (${pages.join(', ')}); finalize keeps only the copy the client hydrates`);
+  }
+  const kept = new Set(hydratedCopies(manifest.htmlRoutes ?? []));
+  for (const route of manifest.htmlRoutes ?? []) if (!kept.has(route)) failures.push(`routes.json: ${route.page} is not the grouped copy the client hydrates`);
+  if (typeof manifest.middleware?.file !== 'string') failures.push('routes.json: the legacy redirect middleware is missing');
+  return failures;
+}
+
+export function titleFailures(dist) {
+  const failures = [];
+  for (const file of [...htmlFiles(join(dist, 'server')), ...htmlFiles(join(dist, 'client'))]) {
+    const titles = documentTitles(readFileSync(file, 'utf8'));
+    if (titles.length !== 1 || titles[0] === '') failures.push(`${displayDirectory(file)}: has ${titles.length} <title> elements${titles.length === 1 ? ' and it is empty' : ''}; every exported page has exactly one`);
+  }
+  return failures;
+}
+
+export function robotsMetas(html) {
+  return tagAttributes(headOf(html), 'meta').filter((attributes) => attributes.name === 'robots').map((attributes) => attributes.content ?? '');
+}
+
+export function previewExportFailures(preview, dist) {
+  const failures = [];
+  const label = displayDirectory(preview);
+  const distLabel = displayDirectory(dist);
+  const previewListing = exportFiles(preview);
+  const distListing = exportFiles(dist);
+  const only = (left, right) => left.filter((file) => !right.includes(file));
+  for (const file of only(previewListing, distListing)) failures.push(`${label}/${file} is not in ${distLabel}`);
+  for (const file of only(distListing, previewListing)) failures.push(`${distLabel}/${file} is missing from ${label}`);
+  const rewritten = new Set(previewRewrites(distListing));
+  for (const file of previewListing.filter((entry) => distListing.includes(entry))) {
+    const actual = readFileSync(join(preview, file));
+    const original = readFileSync(join(dist, file));
+    if (!rewritten.has(file)) {
+      if (!actual.equals(original)) failures.push(`${label}/${file} differs from ${distLabel}; only the HTML files and routes.json may change`);
+      continue;
+    }
+    if (file === MANIFEST_FILE) {
+      if (JSON.stringify(JSON.parse(actual.toString('utf8'))) !== JSON.stringify(previewManifest(JSON.parse(original.toString('utf8'))))) failures.push(`${label}/${file} is not ${distLabel}'s routes.json with the preview robots rules`);
+      continue;
+    }
+    const html = actual.toString('utf8');
+    if (html !== previewHtml(original.toString('utf8'))) failures.push(`${label}/${file} is not ${distLabel}'s page with the preview robots meta`);
+    const metas = robotsMetas(html);
+    if (metas.length !== 1 || metas[0] !== PREVIEW_ROBOTS) failures.push(`${label}/${file}: robots meta ${JSON.stringify(metas)}, expected exactly ["${PREVIEW_ROBOTS}"]`);
+  }
+  const manifest = JSON.parse(readFileSync(join(preview, MANIFEST_FILE), 'utf8'));
+  const original = JSON.parse(readFileSync(join(dist, MANIFEST_FILE), 'utf8'));
+  if (JSON.stringify(manifest.headers) !== JSON.stringify(original.headers)) failures.push(`${label}: the global headers differ from ${distLabel}, so API responses would change`);
+  if (Object.keys(manifest.headers ?? {}).some((name) => name.toLowerCase() === 'x-robots-tag')) failures.push(`${label}: the global headers carry X-Robots-Tag, which would reach API responses`);
+  for (const key of Object.keys({...manifest, ...original})) {
+    if (key !== 'pageHeaders' && JSON.stringify(manifest[key]) !== JSON.stringify(original[key])) failures.push(`${label}: routes.json ${key} differs from ${distLabel}`);
+  }
+  const paths = [...new Set([...(manifest.htmlRoutes ?? []).map((route) => samplePath(route.page)), '/no-such-page', '/_expo/loaders/title/movie/1'])];
+  for (const path of paths) {
+    const robots = resolvePageHeaders(manifest, path)['x-robots-tag'];
+    if (robots !== PREVIEW_ROBOTS) failures.push(`${label}: ${path} would answer X-Robots-Tag ${robots ?? 'absent'}, expected ${PREVIEW_ROBOTS}`);
+  }
+  return failures;
+}
+
+export function samplePath(page) {
+  return routePattern(groupFreePage(page)).replace(/\[\.\.\.[^\]]+\]/g, 'a/b').replace(/\[[^\]]+\]/g, '1');
 }
 
 export function isAllowedLocation(location) {
@@ -921,10 +1041,9 @@ function createContext(origin, manifest) {
   return {origin, manifest, failures, notes, rows, redirects, fetchPage, follow};
 }
 
-function checkHeaders(context, path, response) {
-  const csp = response.headers.get('content-security-policy') ?? '';
-  if (!csp.includes("frame-ancestors 'none'")) context.failures.push(`${path}: content-security-policy lacks frame-ancestors 'none' (${csp || 'absent'})`);
-  if ((response.headers.get('x-content-type-options') ?? '').toLowerCase() !== 'nosniff') context.failures.push(`${path}: x-content-type-options is not nosniff`);
+function checkHeaders(context, path, response, {page = false} = {}) {
+  context.failures.push(...securityHeaderFailures(path, (name) => response.headers.get(name)));
+  if (page && !sameCacheControl(response.headers.get('cache-control'), HTML_CACHE)) context.failures.push(`${path}: Cache-Control is ${response.headers.get('cache-control') ?? 'absent'}, expected the directives of ${HTML_CACHE}`);
 }
 
 function checkManifest(context) {
@@ -932,8 +1051,27 @@ function checkManifest(context) {
   for (const route of html) context.failures.push(`routes.json: htmlRoutes has no ${route}`);
   for (const route of api) context.failures.push(`routes.json: apiRoutes has no ${route}`);
   for (const route of removedRoutes(context.manifest)) context.failures.push(`routes.json: still serves the removed route ${route}`);
-  if (context.manifest.rendering?.mode !== 'ssr') context.failures.push(`routes.json: rendering mode is ${context.manifest.rendering?.mode ?? 'absent'}, expected ssr`);
   context.rows.push({check: 'route manifest', path: 'routes.json', status: '-', detail: `${context.manifest.htmlRoutes?.length ?? 0} html, ${context.manifest.apiRoutes?.length ?? 0} api`});
+  const pages = [...MANIFEST_HTML_ROUTES.map((route) => route.replace(/\[[^\]]+\]/g, '1')), '/no-such-page'];
+  for (const path of pages) {
+    const headers = resolvePageHeaders(context.manifest, path);
+    context.failures.push(...securityHeaderFailures(`routes.json headers for ${path}`, (name) => headers[name]));
+    if (!sameCacheControl(headers['cache-control'], HTML_CACHE)) context.failures.push(`routes.json headers for ${path}: Cache-Control is ${headers['cache-control'] ?? 'absent'}, expected ${HTML_CACHE}`);
+  }
+  for (const page of NOINDEX_PAGES) {
+    const robots = resolvePageHeaders(context.manifest, page.path)['x-robots-tag'];
+    if (robots !== NOINDEX) context.failures.push(`routes.json headers for ${page.path}: X-Robots-Tag is ${robots ?? 'absent'}, expected ${NOINDEX}`);
+  }
+  if (resolvePageHeaders(context.manifest, '/')['x-robots-tag'] !== undefined) context.failures.push('routes.json headers for /: Home carries X-Robots-Tag, so production Home would not be indexable');
+  context.rows.push({check: 'page headers', path: 'routes.json', status: '-', detail: `${pages.length} page paths carry CSP, report-only CSP, nosniff, referrer-policy, permissions-policy and ${HTML_CACHE}`});
+}
+
+function checkStaticExport(context, dist, label) {
+  const manifest = JSON.parse(readFileSync(join(dist, MANIFEST_FILE), 'utf8'));
+  const failures = [...staticExportFailures(manifest, join(dist, 'server')).map((failure) => `${label}/${failure}`), ...titleFailures(dist)];
+  context.failures.push(...failures);
+  const pages = (manifest.htmlRoutes ?? []).length + (manifest.notFoundRoutes ?? []).length;
+  context.rows.push({check: 'per-request render', path: `${label}/server`, status: failures.length === 0 ? 'none' : 'fail', detail: `${pages} prerendered pages, ${(manifest.htmlRoutes ?? []).filter((route) => route.loader).length} loaders, rendering ${manifest.rendering?.mode ?? 'absent'}, one route per URL, one <title> in each of ${htmlFiles(join(dist, 'server')).length + htmlFiles(join(dist, 'client')).length} HTML files`});
 }
 
 async function checkHtmlRoutes(context) {
@@ -950,66 +1088,74 @@ async function checkHtmlRoutes(context) {
     if ((html.match(/\bid="main"/g) ?? []).length !== 1) context.failures.push(`${path}: expected exactly one id="main"`);
     if (visibleText(html).includes('18+')) context.failures.push(`${path}: the page text contains "18+"`);
     if (/aria-modal="true"/.test(html)) context.failures.push(`${path}: the server HTML renders a modal over the page`);
-    checkHeaders(context, path, response);
+    if (safeJsonLdBlocks(html).length > 0) context.failures.push(`${path}: the page carries JSON-LD`);
+    if (loaderDataKeys(html) !== null) context.failures.push(`${path}: the page embeds loader data`);
+    checkHeaders(context, path, response, {page: true});
   }
   for (const page of STATIC_PAGES) {
     const response = await context.fetchPage(page.path);
     const html = await response.text();
-    if (documentTitle(html) !== page.title) context.failures.push(`${page.path}: <title> is "${documentTitle(html)}", expected "${page.title}" from its synchronous generateMetadata`);
+    if (documentTitle(html) !== page.title) context.failures.push(`${page.path}: <title> is "${documentTitle(html)}", expected "${page.title}" from its export-time generateMetadata`);
     if (isNoindex(html, response.headers) === page.indexable) context.failures.push(`${page.path}: expected ${page.indexable ? 'an indexable page' : 'robots noindex'}`);
-    if (page.nofollow && !/nofollow/.test(metaContent(html, 'robots') ?? '')) context.failures.push(`${page.path}: expected robots noindex, nofollow on the production host`);
+    if (page.nofollow && !/nofollow/.test(metaContent(html, 'robots') ?? '')) context.failures.push(`${page.path}: expected robots noindex, nofollow`);
+    if (page.indexable) {
+      if (JSON.stringify(linkHrefs(html, 'canonical')) !== JSON.stringify([HOME_CANONICAL])) context.failures.push(`${page.path}: canonical links ${JSON.stringify(linkHrefs(html, 'canonical'))}, expected ["${HOME_CANONICAL}"]`);
+      if (metaContent(html, 'og:url') !== HOME_CANONICAL || metaContent(html, 'og:image') !== SHARE_CARD.image) context.failures.push(`${page.path}: og:url ${metaContent(html, 'og:url') ?? 'absent'} and og:image ${metaContent(html, 'og:image') ?? 'absent'}, expected ${HOME_CANONICAL} and ${SHARE_CARD.image}`);
+    } else if (linkHrefs(html, 'canonical').length > 0) context.failures.push(`${page.path}: a noindex page carries a canonical link`);
   }
 }
 
-async function checkSsrPages(context) {
-  for (const page of SSR_PAGES) {
+export function templateFailures(page, html, headers) {
+  const failures = [];
+  const fail = (message) => failures.push(`${page.path}: ${message}`);
+  if (documentTitle(html) !== page.title) fail(`<title> is "${documentTitle(html)}", expected "${page.title}"`);
+  if (robotsMetas(html).join() !== 'noindex, nofollow') fail(`robots meta is ${JSON.stringify(robotsMetas(html))}, expected ["noindex, nofollow"]`);
+  if (linkHrefs(html, 'canonical').length > 0) fail(`carries canonical links ${JSON.stringify(linkHrefs(html, 'canonical'))}; a template has no canonical`);
+  if (metaContent(html, 'og:url') !== null) fail(`carries og:url ${metaContent(html, 'og:url')}; a template has none`);
+  const expected = {
+    description: SHARE_CARD.description,
+    'og:site_name': APP_NAME,
+    'og:title': SHARE_CARD.title,
+    'og:description': SHARE_CARD.description,
+    'og:type': 'website',
+    'og:image': SHARE_CARD.image,
+    'og:image:width': SHARE_CARD.width,
+    'og:image:height': SHARE_CARD.height,
+    'og:image:alt': SHARE_CARD.alt,
+    'twitter:card': 'summary_large_image',
+    'twitter:title': SHARE_CARD.title,
+    'twitter:description': SHARE_CARD.description,
+    'twitter:image': SHARE_CARD.image,
+  };
+  for (const [key, value] of Object.entries(expected)) if (metaContent(html, key) !== value) fail(`${key} is ${JSON.stringify(metaContent(html, key))}, expected ${JSON.stringify(value)}`);
+  if (safeJsonLdBlocks(html).length > 0) fail('carries JSON-LD');
+  if (loaderDataKeys(html) !== null) fail('embeds loader data');
+  const leaks = releaseLeaks(html);
+  if (leaks.length > 0) fail(`carries release values: ${leaks.join(', ')}`);
+  if (page.tab) {
+    if (!visibleText(html).includes('Loading title')) fail('does not render the title template ("Loading title")');
+    if (!/<a\b[^>]*href="\/"[^>]*aria-current="page"/.test(html)) fail('does not render inside the Home tab (no current Home tab link)');
+  }
+  if (headers !== null) {
+    if (headers.get('x-robots-tag') !== NOINDEX && page.tab) fail(`X-Robots-Tag is ${headers.get('x-robots-tag') ?? 'absent'}, expected ${NOINDEX}`);
+    if (!sameCacheControl(headers.get('cache-control'), HTML_CACHE)) fail(`Cache-Control is ${headers.get('cache-control') ?? 'absent'}, expected ${HTML_CACHE}`);
+  }
+  return failures;
+}
+
+async function checkTemplatePages(context) {
+  for (const page of TEMPLATE_PAGES) {
     const response = await context.fetchPage(page.path);
     const html = await response.text();
-    const canonical = `${SITE_ORIGIN}${page.path}`;
-    const fail = (message) => context.failures.push(`${page.path}: ${message}`);
-    if (response.status !== 200) fail(`expected HTTP 200, received ${response.status}`);
-    if (documentTitle(html) !== page.title) fail(`<title> is "${documentTitle(html)}", expected "${page.title}"`);
-    const canonicals = linkHrefs(html, 'canonical');
-    if (canonicals.length !== 1 || canonicals[0] !== canonical) fail(`canonical links ${JSON.stringify(canonicals)}, expected ["${canonical}"]`);
-    if (metaContent(html, 'og:image') !== page.image) fail(`og:image is ${metaContent(html, 'og:image') ?? 'absent'}, expected the poster ${page.image}`);
-    if (metaContent(html, 'og:type') !== page.ogType) fail(`og:type is ${metaContent(html, 'og:type') ?? 'absent'}, expected ${page.ogType}`);
-    if (metaContent(html, 'og:url') !== canonical) fail(`og:url is ${metaContent(html, 'og:url') ?? 'absent'}`);
-    if (metaContent(html, 'twitter:card') !== 'summary_large_image') fail('twitter:card is not summary_large_image');
-    if (!/noindex/i.test(metaContent(html, 'robots') ?? '')) fail(`robots meta is ${metaContent(html, 'robots') ?? 'absent'}, expected noindex`);
-    if (!/noindex/i.test(response.headers.get('x-robots-tag') ?? '')) fail(`X-Robots-Tag is ${response.headers.get('x-robots-tag') ?? 'absent'}, expected noindex`);
-    const description = metaContent(html, 'description') ?? '';
-    if (description.length === 0 || description.length > 156) fail(`description has ${description.length} characters`);
-    let blocks = [];
-    try {
-      blocks = jsonLdBlocks(html);
-    } catch (error) {
-      fail(`JSON-LD does not parse: ${error.message}`);
-    }
-    const data = blocks[0] ?? {};
-    if (blocks.length !== 1) fail(`expected one JSON-LD block, found ${blocks.length}`);
-    if (data['@context'] !== 'https://schema.org' || data['@type'] !== page.schemaType) fail(`JSON-LD is ${data['@type'] ?? 'untyped'}, expected ${page.schemaType}`);
-    if (data.name !== page.name || data.url !== canonical) fail(`JSON-LD name or url is wrong (${data.name}, ${data.url})`);
-    if (data.image !== page.image) fail(`JSON-LD image is ${data.image ?? 'absent'}, expected the poster`);
-    if (data.description !== page.synopsis) fail('JSON-LD description is not the synopsis');
-    if ('aggregateRating' in data) fail('JSON-LD carries aggregateRating');
-    const text = visibleText(html);
-    if (!text.includes(page.name)) fail(`the body text does not contain "${page.name}"`);
-    if (!text.includes(page.synopsis)) fail('the body text does not contain the synopsis');
-    const leaks = releaseLeaks(html);
-    if (leaks.length > 0) fail(`the HTML carries release values: ${leaks.join(', ')}`);
-    if (!/<a\b[^>]*href="\/"[^>]*aria-current="page"/.test(html)) fail('the HTML does not render inside the Home tab (no current Home tab link)');
-    const keys = loaderDataKeys(html);
-    if (keys === null || keys.length !== 1) fail(`expected one loader data entry, found ${keys?.length ?? 0}`);
-    else if (keys[0].includes('(') || routePattern(keys[0]) !== page.path) fail(`the loader data key ${keys[0]} is not the group-free route path`);
-    const expectedCache = pageCacheControl(context.manifest, page.path);
+    if (response.status !== 200) context.failures.push(`${page.path}: expected HTTP 200, received ${response.status}`);
+    context.failures.push(...templateFailures(page, html, response.headers));
     const head = await context.fetchPage(page.path, {method: 'HEAD'});
     await head.arrayBuffer();
-    if (expectedCache === null || !expectedCache.includes('s-maxage')) fail('routes.json has no HTML cache pageHeaders entry for this path');
-    if (head.headers.get('cache-control') !== expectedCache) fail(`HEAD Cache-Control is ${head.headers.get('cache-control')}, expected ${expectedCache}`);
-    if (!/noindex/i.test(head.headers.get('x-robots-tag') ?? '')) fail('HEAD has no X-Robots-Tag: noindex');
-    checkHeaders(context, page.path, response);
-    context.rows.push({check: `SSR ${page.schemaType}`, path: page.path, status: response.status, detail: `${blocks.length} JSON-LD, og:image poster, noindex, loader key ${keys?.[0] ?? 'none'}, HEAD ${head.status}`});
-    await checkSsrAccept(context, page, canonical);
+    for (const name of ['cache-control', 'x-robots-tag', 'content-security-policy']) {
+      if (head.headers.get(name) !== response.headers.get(name)) context.failures.push(`${page.path}: HEAD ${name} is ${head.headers.get(name)}, GET answered ${response.headers.get(name)}`);
+    }
+    checkHeaders(context, page.path, response, {page: true});
+    context.rows.push({check: 'template page', path: page.path, status: response.status, detail: `${documentTitle(html)}, robots ${robotsMetas(html).join() || 'none'}, X-Robots-Tag ${response.headers.get('x-robots-tag') ?? 'none'}, share card ${metaContent(html, 'og:image') ?? 'none'}, HEAD ${head.status}`});
   }
 }
 
@@ -1021,59 +1167,54 @@ function safeJsonLdBlocks(html) {
   }
 }
 
-async function checkSsrAccept(context, page, canonical) {
-  for (const accept of [API_CLIENT_ACCEPT, LOADER_DATA_ACCEPT]) {
-    const response = await context.fetchPage(page.path, {headers: {accept}});
-    const html = await response.text();
-    const fail = (message) => context.failures.push(`${page.path} with Accept: ${accept}: ${message}`);
-    const blocks = safeJsonLdBlocks(html);
-    if (response.status !== 200) fail(`expected HTTP 200, received ${response.status}`);
-    if (documentTitle(html) !== page.title) fail(`<title> is "${documentTitle(html)}", expected "${page.title}"`);
-    if (JSON.stringify(linkHrefs(html, 'canonical')) !== JSON.stringify([canonical])) fail(`canonical links ${JSON.stringify(linkHrefs(html, 'canonical'))}`);
-    if (metaContent(html, 'og:image') !== page.image) fail(`og:image is ${metaContent(html, 'og:image') ?? 'absent'}`);
-    if (!isNoindex(html, response.headers)) fail('the document is not noindex');
-    if (accept === API_CLIENT_ACCEPT) {
-      if (blocks.length !== 1 || blocks[0]['@type'] !== page.schemaType) fail(`expected one ${page.schemaType} JSON-LD block, found ${blocks.length}`);
-      if (!visibleText(html).includes(page.name)) fail(`the body text does not contain "${page.name}"`);
+export function headerDifferences(left, right) {
+  const names = new Set([...left.keys(), ...right.keys()].filter((name) => name !== 'date'));
+  return [...names].filter((name) => left.get(name) !== right.get(name)).map((name) => `${name}: ${right.get(name) ?? 'absent'} instead of ${left.get(name) ?? 'absent'}`);
+}
+
+async function checkAcceptInvariance(context) {
+  const paths = [...new Set([...HTML_ROUTES, ...TEMPLATE_PAGES.map((page) => page.path), ...CLIENT_NOT_FOUND_PATHS.map((row) => row.path), ...CANONICAL_REPLACEMENTS.map((row) => row.path), '/no-such-page'])];
+  let compared = 0;
+  for (const path of paths) {
+    const plain = await context.fetchPage(path);
+    const body = await plain.text();
+    for (const accept of ACCEPT_VARIANTS) {
+      const variant = await context.fetchPage(path, {headers: {accept}});
+      const text = await variant.text();
+      compared += 1;
+      if (variant.status !== plain.status || text !== body) context.failures.push(`${path} with Accept: ${accept}: answered ${variant.status} with ${text === body ? 'the same' : 'a different'} body; a page is one file for every request`);
+      const differences = headerDifferences(plain.headers, variant.headers);
+      if (differences.length > 0) context.failures.push(`${path} with Accept: ${accept}: headers differ (${differences.join('; ')})`);
     }
-    context.rows.push({check: 'SSR by Accept', path: `${page.path} [${accept}]`, status: response.status, detail: `${documentTitles(html).length} title, ${blocks.length} JSON-LD`});
   }
+  context.rows.push({check: 'Accept invariance', path: `${paths.length} page paths`, status: '-', detail: `${compared} Accept variants (${ACCEPT_VARIANTS.join(' | ')}) answered the same status, headers and bytes as a plain request; no page varies by Accept`});
 }
 
 async function checkDocumentErrors(context) {
-  for (const {path, noindex, text, title, heading} of NOT_FOUND_PATHS) {
-    for (const accept of [null, API_CLIENT_ACCEPT, LOADER_DATA_ACCEPT]) {
-      const label = accept === null ? path : `${path} with Accept: ${accept}`;
-      const response = await context.fetchPage(path, accept === null ? {} : {headers: {accept}});
-      const html = await response.text();
-      if (response.status !== 404) context.failures.push(`${label}: expected HTTP 404, received ${response.status}`);
-      if (!(response.headers.get('content-type') ?? '').includes('text/html') || !/<html/i.test(html)) context.failures.push(`${label}: the 404 has no HTML body`);
-      if (noindex && !isNoindex(html, response.headers)) context.failures.push(`${label}: the 404 is not noindex`);
-      if (text !== undefined && !visibleText(html).includes(text)) context.failures.push(`${label}: the 404 does not say "${text}"`);
-      if (heading !== undefined && !visibleText(html).includes(heading)) context.failures.push(`${label}: the 404 heading is not "${heading}"`);
-      if (title !== undefined && documentTitle(html) !== title) context.failures.push(`${label}: the 404 <title> is "${documentTitle(html)}", expected "${title}"`);
-      checkHeaders(context, label, response);
-      context.rows.push({check: 'not found', path: accept === null ? path : `${path} [${accept}]`, status: response.status, detail: documentTitle(html) ?? '(no title)'});
-    }
+  for (const row of CLIENT_NOT_FOUND_PATHS) {
+    const response = await context.fetchPage(row.path);
+    const html = await response.text();
+    if (response.status !== 200) context.failures.push(`${row.path}: expected the 200 template the client turns into the not-found page, received ${response.status}`);
+    if (documentTitle(html) !== row.template) context.failures.push(`${row.path}: <title> is "${documentTitle(html)}", expected the template "${row.template}"`);
+    if (!isNoindex(html, response.headers)) context.failures.push(`${row.path}: the template is not noindex`);
+    checkHeaders(context, row.path, response, {page: true});
+    context.rows.push({check: 'client not found', path: row.path, status: response.status, detail: `template ${documentTitle(html) ?? '(no title)'}; the browser check reads "${row.heading}"`});
   }
-  for (const {path, location} of CANONICAL_REDIRECTS) {
-    for (const accept of [null, API_CLIENT_ACCEPT, LOADER_DATA_ACCEPT]) {
-      const label = accept === null ? path : `${path} with Accept: ${accept}`;
-      const response = await context.fetchPage(path, accept === null ? {} : {headers: {accept}});
-      await response.arrayBuffer();
-      if (response.status !== 301 || response.headers.get('location') !== location) {
-        context.failures.push(`${label}: expected 301 to ${location}, received ${response.status} ${response.headers.get('location') ?? ''}`);
-      }
-      if (!response.headers.get('cache-control')) context.failures.push(`${label}: the 301 has no Cache-Control`);
-      context.rows.push({check: 'canonical redirect', path: accept === null ? path : `${path} [${accept}]`, status: response.status, detail: response.headers.get('location') ?? ''});
-    }
+  for (const path of SERVER_NOT_FOUND_PATHS) {
+    const response = await context.fetchPage(path);
+    const html = await response.text();
+    if (response.status !== 404) context.failures.push(`${path}: expected HTTP 404, received ${response.status}`);
+    if (!(response.headers.get('content-type') ?? '').includes('text/html') || !/<html/i.test(html)) context.failures.push(`${path}: the 404 has no HTML body`);
+    if (documentTitles(html).length !== 1) context.failures.push(`${path}: the 404 has ${documentTitles(html).length} <title> elements`);
+    checkHeaders(context, path, response, {page: true});
+    context.rows.push({check: 'not found', path, status: response.status, detail: documentTitle(html) ?? '(no title)'});
   }
-  for (const path of [...SSR_PAGES.map((page) => page.loader), `${SSR_PAGES[0].loader}-the-matrix`, MISSING_LOADER_PATH]) {
-    const response = await context.fetchPage(path, {headers: {accept: LOADER_DATA_ACCEPT}});
-    const body = (await response.text()).trim();
-    if (response.status !== 200 || body !== 'null') context.failures.push(`${path}: expected 200 null for a loader-data request, received ${response.status} ${body.slice(0, 80)}`);
-    if (!(response.headers.get('cache-control') ?? '').includes('no-store')) context.failures.push(`${path}: loader data must be Cache-Control: no-store`);
-    context.rows.push({check: 'loader data', path, status: response.status, detail: `${body.slice(0, 20)} ${response.headers.get('cache-control') ?? ''}`});
+  for (const {path} of CANONICAL_REPLACEMENTS) {
+    const response = await context.fetchPage(path);
+    const html = await response.text();
+    if (response.status !== 200 || response.headers.get('location') !== null) context.failures.push(`${path}: expected the 200 movie template the client replaces in place, received ${response.status} ${response.headers.get('location') ?? ''}`);
+    if (documentTitle(html) !== TEMPLATE_PAGES[0].title) context.failures.push(`${path}: <title> is "${documentTitle(html)}", expected "${TEMPLATE_PAGES[0].title}"`);
+    context.rows.push({check: 'canonical template', path, status: response.status, detail: 'no server redirect; the browser check replaces the URL in place'});
   }
 }
 
@@ -1083,14 +1224,13 @@ async function checkNoindexPages(context) {
     const html = await response.text();
     const fail = (message) => context.failures.push(`${page.path}: ${message}`);
     if (response.status !== 200) fail(`expected HTTP 200 without a redirect, received ${response.status} ${response.headers.get('location') ?? ''}`);
-    if (!/noindex/i.test(response.headers.get('x-robots-tag') ?? '')) fail(`X-Robots-Tag is ${response.headers.get('x-robots-tag') ?? 'absent'}, expected noindex`);
-    if (page.title !== null && documentTitle(html) !== page.title) fail(`<title> is "${documentTitle(html)}", expected "${page.title}"`);
-    if (page.title !== null && !/noindex/i.test(metaContent(html, 'robots') ?? '')) fail(`robots meta is ${metaContent(html, 'robots') ?? 'absent'}, expected noindex`);
-    if (page.canonical !== null && JSON.stringify(linkHrefs(html, 'canonical')) !== JSON.stringify([page.canonical])) fail(`canonical links ${JSON.stringify(linkHrefs(html, 'canonical'))}, expected ["${page.canonical}"]`);
-    if (safeJsonLdBlocks(html).length > 0) fail('the page carries JSON-LD; show pages are metadata only');
-    if ((loaderDataKeys(html) ?? []).length > 0) fail(`the page embeds loader data (${loaderDataKeys(html).join(', ')}); show pages are metadata only`);
-    checkHeaders(context, page.path, response);
-    context.rows.push({check: 'noindex page', path: page.path, status: response.status, detail: `X-Robots-Tag ${response.headers.get('x-robots-tag') ?? 'absent'}, ${documentTitle(html) ?? '(no title)'}`});
+    if (response.headers.get('x-robots-tag') !== NOINDEX) fail(`X-Robots-Tag is ${response.headers.get('x-robots-tag') ?? 'absent'}, expected ${NOINDEX}`);
+    if (robotsMetas(html).join() !== page.robots) fail(`robots meta is ${JSON.stringify(robotsMetas(html))}, expected ["${page.robots}"]`);
+    if (linkHrefs(html, 'canonical').length > 0) fail(`canonical links ${JSON.stringify(linkHrefs(html, 'canonical'))}; noindex pages carry none`);
+    if (safeJsonLdBlocks(html).length > 0) fail('the page carries JSON-LD');
+    if (loaderDataKeys(html) !== null) fail('the page embeds loader data');
+    checkHeaders(context, page.path, response, {page: true});
+    context.rows.push({check: 'noindex page', path: page.path, status: response.status, detail: `X-Robots-Tag ${response.headers.get('x-robots-tag') ?? 'absent'}, robots ${robotsMetas(html).join() || 'none'}, ${documentTitle(html) ?? '(no title)'}`});
   }
 }
 
@@ -1168,22 +1308,24 @@ async function checkGuide(context) {
   context.rows.push({check: 'guide sitemap', path: '/sitemaps/static.xml', status: sitemap.status, detail: `${listed.length} URLs${listed.includes(GUIDE_PAGE.canonical) ? `, ${GUIDE_PAGE.canonical} included` : ', guide missing'}`});
 }
 
-async function checkHosts(context) {
+async function checkIndexing(context) {
   const home = await context.fetchPage('/');
-  if (isNoindex(await home.text(), home.headers)) context.failures.push('/: production HTML is noindex');
-  const named = await context.fetchPage('/', {headers: {'x-forwarded-host': 'yify.expo.app'}});
-  if (isNoindex(await named.text(), named.headers)) context.failures.push('/: X-Forwarded-Host yify.expo.app is noindex');
-  const path = SSR_PAGES[0].path;
-  const production = await context.fetchPage(path);
-  if (!isNoindex(await production.text(), production.headers)) context.failures.push(`${path}: production HTML is indexable; movie pages are noindex on every host`);
-  for (const target of [path, '/']) {
-    const preview = await context.fetchPage(target, {headers: {'x-forwarded-host': PREVIEW_HOST}});
-    const html = await preview.text();
-    if (!/noindex/.test(metaContent(html, 'robots') ?? '') || !/nofollow/.test(metaContent(html, 'robots') ?? '')) {
-      context.failures.push(`${target}: X-Forwarded-Host ${PREVIEW_HOST} is not noindex, nofollow`);
+  const homeHtml = await home.text();
+  if (isNoindex(homeHtml, home.headers)) context.failures.push('/: production HTML is noindex');
+  if (JSON.stringify(linkHrefs(homeHtml, 'canonical')) !== JSON.stringify([HOME_CANONICAL])) context.failures.push(`/: canonical links ${JSON.stringify(linkHrefs(homeHtml, 'canonical'))}, expected ["${HOME_CANONICAL}"]`);
+  for (const path of ['/', MOVIE_PATH]) {
+    const plain = await context.fetchPage(path);
+    const body = await plain.text();
+    for (const host of [PREVIEW_HOST, 'yify.expo.app', 'yify--abc123.expo.app']) {
+      const named = await context.fetchPage(path, {headers: {'x-forwarded-host': host}});
+      const text = await named.text();
+      const differences = headerDifferences(plain.headers, named.headers);
+      if (text !== body || differences.length > 0) context.failures.push(`${path}: X-Forwarded-Host ${host} changed the response (${text === body ? differences.join('; ') : 'the body differs'}); pages are one file for every host`);
     }
   }
-  context.rows.push({check: 'hosts', path: '/', status: home.status, detail: `Home indexable on ${SITE_ORIGIN}; ${path} noindex everywhere; noindex, nofollow on ${PREVIEW_HOST}`});
+  const movie = await context.fetchPage(MOVIE_PATH);
+  if (!isNoindex(await movie.text(), movie.headers)) context.failures.push(`${MOVIE_PATH}: production HTML is indexable; movie pages are noindex in every build`);
+  context.rows.push({check: 'indexing', path: '/', status: home.status, detail: `Home indexable with canonical ${HOME_CANONICAL}; ${MOVIE_PATH} noindex; every host gets the same bytes, so the preview is built as its own export`});
 }
 
 async function checkLegacyRows(context) {
@@ -1264,11 +1406,11 @@ async function checkV1Goldens(context) {
   context.notes.push(`v1 goldens over the export: ${matched}/${cases.length} match; headers the export adds to v1 route responses: ${extra || 'none'}`);
 }
 
-async function checkUntitledRoutes(context) {
-  for (const path of UNTITLED_ROUTE_PATHS) {
+async function checkTitledRoutes(context) {
+  for (const {path, title} of TITLED_PATHS) {
     const response = await context.fetchPage(path);
     const titles = documentTitles(await response.text());
-    if (titles.length !== 1) context.notes.push(`${path}: the server HTML (${response.status}) has ${titles.length} <title> elements; Q2 expects one`);
+    if (titles.length !== 1 || titles[0] !== title) context.failures.push(`${path}: the server HTML (${response.status}) has the titles ${JSON.stringify(titles)}, expected ["${title}"]`);
     context.rows.push({check: 'title coverage', path, status: response.status, detail: `${titles.length} title${titles.length === 1 ? `: ${titles[0]}` : 's'}`});
   }
 }
@@ -1304,18 +1446,18 @@ function displayDirectory(directory) {
 
 async function measureRender(context) {
   const timings = [];
-  for (const page of SSR_PAGES) {
-    for (let warm = 0; warm < 3; warm += 1) await (await request(context.origin, page.path)).arrayBuffer();
+  for (const path of [MOVIE_PATH, '/']) {
+    for (let warm = 0; warm < 3; warm += 1) await (await request(context.origin, path)).arrayBuffer();
     const samples = [];
     for (let index = 0; index < RENDER_SAMPLES; index += 1) {
       const started = performance.now();
-      await (await request(context.origin, page.path)).arrayBuffer();
+      await (await request(context.origin, path)).arrayBuffer();
       samples.push(performance.now() - started);
     }
     const p50 = percentile(samples, 0.5);
-    timings.push({path: page.path, p50, p90: percentile(samples, 0.9)});
-    if (p50 > RENDER_P50_BUDGET_MS) context.failures.push(`${page.path}: render p50 ${p50.toFixed(1)} ms is over ${RENDER_P50_BUDGET_MS} ms`);
-    context.rows.push({check: 'render time', path: page.path, status: 200, detail: `p50 ${p50.toFixed(1)} ms, p90 ${percentile(samples, 0.9).toFixed(1)} ms over ${RENDER_SAMPLES}`});
+    timings.push({path, p50, p90: percentile(samples, 0.9)});
+    if (p50 > RENDER_P50_BUDGET_MS) context.failures.push(`${path}: response p50 ${p50.toFixed(1)} ms is over ${RENDER_P50_BUDGET_MS} ms`);
+    context.rows.push({check: 'page time', path, status: 200, detail: `p50 ${p50.toFixed(1)} ms, p90 ${percentile(samples, 0.9).toFixed(1)} ms over ${RENDER_SAMPLES} prerendered responses`});
   }
   return {timings};
 }
@@ -1380,6 +1522,7 @@ function connectDevTools(endpoint) {
     const listeners = new Set();
     let nextId = 1;
     socket.addEventListener('open', () => resolveConnection({
+      logs: [],
       send(method, params = {}, sessionId = undefined) {
         const id = nextId;
         nextId += 1;
@@ -1482,6 +1625,7 @@ async function openTab(devTools, origin, {width = 1280, height = 800, scripts = 
   const {sessionId} = await devTools.send('Target.attachToTarget', {targetId, flatten: true});
   const send = (method, params = {}) => devTools.send(method, params, sessionId);
   const log = {requests: [], network: [], responses: [], blocked: [], console: [], exceptions: [], timeline: new Map()};
+  devTools.logs?.push(log);
   const waiters = new Set();
   const local = new URL(origin).origin;
   const stop = devTools.listen((message) => {
@@ -1774,6 +1918,18 @@ function loaderRequests(tab) {
   return tab.log.requests.filter((url) => new URL(url).pathname.startsWith('/_expo/loaders/'));
 }
 
+export function consoleSummary(logs) {
+  const summary = {tabs: logs.length, exceptions: 0, hydration: 0, other: 0};
+  for (const log of logs) {
+    summary.exceptions += log.exceptions.length;
+    for (const line of log.console) {
+      if (HYDRATION_ERROR.test(line)) summary.hydration += 1;
+      else summary.other += 1;
+    }
+  }
+  return summary;
+}
+
 function reportConsole(context, label, tab) {
   for (const exception of tab.log.exceptions) context.failures.push(`${label}: uncaught ${exception.split('\n')[0]}`);
   for (const line of tab.log.console) {
@@ -1810,7 +1966,7 @@ async function seedWelcome(devTools, origin) {
 }
 
 async function browserWelcome(context, devTools, shots) {
-  const page = SSR_PAGES[0];
+  const page = TEMPLATE_PAGES[0];
   const label = 'first visit';
   const first = await openTab(devTools, context.origin);
   try {
@@ -1824,8 +1980,7 @@ async function browserWelcome(context, devTools, shots) {
     const early = serviceRequests(first.log.network, context.origin);
     if (!state.modal) context.failures.push(`${label}: the welcome is not a modal dialog (role="dialog" with aria-modal)`);
     for (const line of WELCOME_LINES) if (!state.text.includes(line)) context.failures.push(`${label}: the welcome does not show "${line}"`);
-    if (!state.main.includes(page.name)) context.failures.push(`${label}: the server-rendered title "${page.name}" is not in the page under the welcome`);
-    if (!state.main.includes(page.synopsis)) context.failures.push(`${label}: the server-rendered synopsis is not in the page under the welcome`);
+    if (state.main.includes(FIXTURE_MOVIE.title)) context.failures.push(`${label}: the page under the welcome shows "${FIXTURE_MOVIE.title}" before anything was requested`);
     if (state.stored !== null) context.failures.push(`${label}: ${WELCOME_KEY} was already stored before the welcome was answered`);
     if (early.length > 0) context.failures.push(`${label}: requested ${early.join(', ')} before the welcome was confirmed`);
     reportConsole(context, label, first);
@@ -1842,7 +1997,9 @@ async function browserWelcome(context, devTools, shots) {
       if (resumed.length === 0) await delay(150);
     }
     if (resumed.length === 0) context.failures.push(`${label}: no API request started within ${WELCOME_RESUME_MS} ms of confirming the welcome`);
-    context.rows.push({check: 'browser welcome', path: page.path, status: state.open && early.length === 0 ? 'held' : 'leaked', detail: `${early.length} service requests before confirming, ${resumed.length} API requests after (${resumed.slice(0, 2).map((url) => new URL(url).pathname).join(' ') || 'none'})`});
+    const loaded = await first.waitUntil(textsShown([FIXTURE_MOVIE.title]), 15_000, `${label}: the title after confirming`).then(() => true, () => false);
+    if (!loaded) context.failures.push(`${label}: "${FIXTURE_MOVIE.title}" did not load after the welcome was confirmed`);
+    context.rows.push({check: 'browser welcome', path: page.path, status: state.open && early.length === 0 ? 'held' : 'leaked', detail: `${early.length} service requests before confirming, ${resumed.length} API requests after (${resumed.slice(0, 2).map((url) => new URL(url).pathname).join(' ') || 'none'}), title ${loaded ? 'loaded' : 'missing'} after confirming`});
   } catch (error) {
     context.failures.push(`${label}: ${error.message}`);
   } finally {
@@ -1880,7 +2037,7 @@ async function browserColdLoads(context, devTools, shots) {
         if (loaders.length > 0) context.failures.push(`${label}: the cold load requested loader data (${loaders.join(', ')})`);
         if (state.mains !== 1) context.failures.push(`${label}: ${state.mains} elements carry id="main" after hydration`);
         if (state.title !== page.title) context.failures.push(`${label}: document.title is "${state.title}" after hydration, expected "${page.title}"`);
-        if (state.jsonLd !== page.jsonLd) context.failures.push(`${label}: ${state.jsonLd} JSON-LD scripts after hydration, expected ${page.jsonLd}`);
+        if (state.jsonLd !== 0) context.failures.push(`${label}: ${state.jsonLd} JSON-LD scripts after hydration, expected none`);
         if (page.name && !state.text.includes(page.name)) context.failures.push(`${label}: the hydrated screen does not show "${page.name}"`);
         for (const value of page.texts ?? []) if (!state.text.includes(value)) context.failures.push(`${label}: the hydrated screen does not show "${value}"`);
         reportConsole(context, label, tab);
@@ -2142,7 +2299,7 @@ async function browserTitleErrorPage(context, devTools, shots) {
 
 async function browserNoScriptNavigation(context, devTools, shots) {
   for (const {width, nav} of NAV_WIDTHS) {
-    for (const path of ['/', '/search', SSR_PAGES[0].path]) {
+    for (const path of ['/', '/search', MOVIE_PATH]) {
       const tab = await openTab(devTools, context.origin, {width, scripts: false});
       try {
         await tab.navigate(path);
@@ -2158,7 +2315,7 @@ async function browserNoScriptNavigation(context, devTools, shots) {
 }
 
 async function browserLightTheme(context, devTools, shots) {
-  const path = SSR_PAGES[0].path;
+  const path = MOVIE_PATH;
   const colors = bootColors(await (await request(context.origin, path)).text());
   if (colors === null) {
     context.failures.push(`${path}: the server HTML has no theme boot script`);
@@ -2191,7 +2348,7 @@ async function browserLightTheme(context, devTools, shots) {
 async function browserLegacy(context, devTools, shots) {
   const rows = [
     ...CLIENT_LEGACY_ROWS,
-    ...LEGACY_REDIRECT_ROWS.map((row) => ({path: row.path, destination: row.location})),
+    ...LEGACY_REDIRECT_ROWS.map((row) => ({path: row.path, destination: row.location, text: row.text})),
     ...readJson('config/legacy-redirects.json')
       .filter((entry) => entry.destination.startsWith('/'))
       .map((entry) => ({path: `${entry.source}${QUERY_KEPT_REDIRECTS[entry.source] ?? ''}`, destination: `${entry.destination}${QUERY_KEPT_REDIRECTS[entry.source] ?? ''}`})),
@@ -2217,6 +2374,98 @@ async function browserLegacy(context, devTools, shots) {
       reportConsole(context, row.path, tab);
       if (row.text) await tab.screenshot(shotPath(shots, `legacy${row.path.split('?')[0].replaceAll('/', '-')}`));
       context.rows.push({check: 'browser legacy', path: row.path, status: reached ? 'reached' : 'missed', detail: state?.path ?? ''});
+    } finally {
+      await tab.close();
+    }
+  }
+}
+
+const CANONICAL_PROBE = `(() => {
+  const probe = {pushes: 0, replaces: [], frames: [], startLength: history.length};
+  window.__canonicalProbe = probe;
+  const push = history.pushState.bind(history);
+  const replace = history.replaceState.bind(history);
+  history.pushState = (...args) => {
+    probe.pushes += 1;
+    return push(...args);
+  };
+  history.replaceState = (...args) => {
+    probe.replaces.push(String(args[2] ?? ''));
+    return replace(...args);
+  };
+  const ids = new WeakMap();
+  let next = 1;
+  const sample = () => {
+    const screens = document.querySelectorAll('main[data-screen]');
+    const top = screens[screens.length - 1] ?? null;
+    if (top !== null && !ids.has(top)) ids.set(top, next++);
+    const heading = top ? [...top.querySelectorAll('h1, [role="heading"][aria-level="1"]')].map((node) => node.textContent.trim()).join(' | ') : '';
+    probe.frames.push({path: location.pathname + location.search, screen: top === null ? 0 : ids.get(top), heading, length: history.length});
+    if (probe.frames.length < 1200) requestAnimationFrame(sample);
+  };
+  requestAnimationFrame(sample);
+})();`;
+
+export function canonicalVerdict(row, probe, name) {
+  const failures = [];
+  if (probe === null) return [`${row.path}: the canonical probe did not run`];
+  const titled = probe.frames.findIndex((frame) => frame.heading.includes(name));
+  const replaced = probe.frames.findIndex((frame) => frame.path === row.url);
+  const last = probe.frames[probe.frames.length - 1];
+  if (titled < 0) failures.push(`${row.path}: "${name}" never painted`);
+  if (replaced < 0 || last?.path !== row.url) failures.push(`${row.path}: the address bar ended at ${last?.path ?? 'nothing'}, expected ${row.url}`);
+  if (probe.pushes > 0) failures.push(`${row.path}: ${probe.pushes} history entries were pushed; the canonical URL replaces the entry`);
+  if (!probe.replaces.some((url) => url === row.url || url.endsWith(row.url))) failures.push(`${row.path}: history.replaceState never wrote ${row.url}`);
+  if (last !== undefined && last.length !== probe.startLength) failures.push(`${row.path}: history.length went from ${probe.startLength} to ${last.length}`);
+  if (titled >= 0 && replaced >= 0) {
+    const before = probe.frames[Math.min(titled, replaced)].screen;
+    const remounted = probe.frames.slice(Math.min(titled, replaced)).some((frame) => frame.screen !== before);
+    if (remounted) failures.push(`${row.path}: the title screen remounted when the URL changed (screen ${before} was replaced)`);
+  }
+  return failures;
+}
+
+async function browserCanonicalReplacement(context, devTools, shots) {
+  for (const row of CANONICAL_REPLACEMENTS) {
+    const tab = await openTab(devTools, context.origin);
+    let probe = null;
+    try {
+      await tab.send('Page.addScriptToEvaluateOnNewDocument', {source: CANONICAL_PROBE});
+      await tab.navigate(row.path);
+      await tab.waitUntil(HYDRATED, 20_000, `${row.path} hydration`);
+      await tab.waitUntil(`location.pathname + location.search === ${JSON.stringify(row.url)}`, 15_000, `${row.path}: the canonical URL`).catch(() => null);
+      await delay(1000);
+      probe = await tab.evaluate('window.__canonicalProbe ?? null');
+      context.failures.push(...canonicalVerdict(row, probe, FIXTURE_MOVIE.title));
+      reportConsole(context, row.path, tab);
+      await tab.screenshot(shotPath(shots, `canonical${row.path.split('?')[0].replaceAll('/', '-')}`));
+    } catch (error) {
+      context.failures.push(`${row.path}: ${error.message}`);
+    } finally {
+      await tab.close();
+    }
+    const last = probe?.frames?.at(-1);
+    context.rows.push({check: 'browser canonical URL', path: row.path, status: last?.path === row.url ? 'replaced' : 'kept', detail: `${last?.path ?? '?'}; ${probe?.pushes ?? '?'} pushes, ${probe?.replaces?.length ?? '?'} replaceState calls, history.length ${probe?.startLength ?? '?'} > ${last?.length ?? '?'}, screens ${[...new Set((probe?.frames ?? []).map((frame) => frame.screen))].join(',')}`});
+  }
+}
+
+async function browserClientNotFound(context, devTools, shots) {
+  for (const row of CLIENT_NOT_FOUND_PATHS) {
+    const tab = await openTab(devTools, context.origin);
+    let state = null;
+    try {
+      await tab.navigate(row.path);
+      await tab.waitUntil(HYDRATED, 20_000, `${row.path} hydration`);
+      state = await tab.waitUntil(`(() => { const state = ${screenState([])}; return state.headings.includes(${JSON.stringify(row.heading)}) && state.text.includes(${JSON.stringify(row.text)}) ? {...state, title: document.title} : null; })()`, 15_000, `${row.path}: the not-found page`).catch(() => null);
+      await delay(500);
+      const title = await tab.evaluate('document.title');
+      if (state === null) context.failures.push(`${row.path}: the not-found page ("${row.heading}", "${row.text}") never rendered`);
+      if (title !== row.title) context.failures.push(`${row.path}: document.title is "${title}", expected "${row.title}"`);
+      reportConsole(context, row.path, tab);
+      await tab.screenshot(shotPath(shots, `not-found${row.path.replaceAll('/', '-')}`));
+      context.rows.push({check: 'browser not found', path: row.path, status: state === null ? 'missing' : 'shown', detail: `${title}; ${state?.headings?.join(' | ') ?? 'no heading'}`});
+    } catch (error) {
+      context.failures.push(`${row.path}: ${error.message}`);
     } finally {
       await tab.close();
     }
@@ -2411,6 +2660,8 @@ async function browserChecks(context, {browser, profile, shots}) {
     await browserClientNavigation(context, chrome.devTools, shots);
     await browserClickThrough(context, chrome.devTools, shots);
     await browserTitleErrorPage(context, chrome.devTools, shots);
+    await browserCanonicalReplacement(context, chrome.devTools, shots);
+    await browserClientNotFound(context, chrome.devTools, shots);
     await browserNoScriptNavigation(context, chrome.devTools, shots);
     await browserLightTheme(context, chrome.devTools, shots);
     await browserLegacy(context, chrome.devTools, shots);
@@ -2418,12 +2669,54 @@ async function browserChecks(context, {browser, profile, shots}) {
   } finally {
     await chrome.close();
   }
+  const summary = consoleSummary(chrome.devTools.logs);
+  if (summary.hydration + summary.exceptions > 0) context.failures.push(`browser: ${summary.hydration} hydration errors and ${summary.exceptions} page exceptions across ${summary.tabs} tabs`);
+  context.rows.push({check: 'browser console', path: '*', status: summary.hydration + summary.exceptions === 0 ? 'clean' : 'errors', detail: `${summary.tabs} tabs: ${summary.hydration} hydration errors, ${summary.exceptions} page exceptions, ${summary.other} other console warnings or errors`});
+}
+
+async function checkPreviewServe(context) {
+  for (const path of ['/', MOVIE_PATH, SEASON_PATH, SHOWS_PATH, '/no-such-page']) {
+    const response = await context.fetchPage(path);
+    const html = await response.text();
+    if (response.headers.get('x-robots-tag') !== PREVIEW_ROBOTS) context.failures.push(`${path}: the preview answers X-Robots-Tag ${response.headers.get('x-robots-tag') ?? 'absent'}, expected ${PREVIEW_ROBOTS}`);
+    if (robotsMetas(html).join() !== PREVIEW_ROBOTS) context.failures.push(`${path}: the preview robots meta is ${JSON.stringify(robotsMetas(html))}, expected ["${PREVIEW_ROBOTS}"]`);
+    checkHeaders(context, path, response, {page: true});
+    context.rows.push({check: 'preview page', path, status: response.status, detail: `X-Robots-Tag ${response.headers.get('x-robots-tag') ?? 'absent'}, robots ${robotsMetas(html).join() || 'none'}`});
+  }
+  for (const page of [GUIDE_PAGE.paths[2], ...PUBLIC_PAGES.map((entry) => entry.path)]) {
+    const response = await context.fetchPage(page);
+    const html = await response.text();
+    if (robotsMetas(html).join() !== PREVIEW_ROBOTS) context.failures.push(`${page}: the preview's static page has robots meta ${JSON.stringify(robotsMetas(html))}, expected ["${PREVIEW_ROBOTS}"]; the platform serves these files without the route headers`);
+    context.rows.push({check: 'preview static page', path: page, status: response.status, detail: `robots ${robotsMetas(html).join() || 'none'}`});
+  }
+  const api = await context.fetchPage('/api/v2/health');
+  await api.arrayBuffer();
+  if (api.headers.get('x-robots-tag') !== null) context.failures.push(`/api/v2/health: the preview adds X-Robots-Tag ${api.headers.get('x-robots-tag')} to API responses`);
+  context.rows.push({check: 'preview API', path: '/api/v2/health', status: api.status, detail: `X-Robots-Tag ${api.headers.get('x-robots-tag') ?? 'absent'}`});
+}
+
+export async function checkPreviewExport(previewDirectory, distDirectory) {
+  const preview = resolve(ROOT, previewDirectory);
+  const dist = resolve(ROOT, distDirectory);
+  for (const directory of [preview, dist]) {
+    if (!existsSync(join(directory, MANIFEST_FILE))) throw new Error(`${displayDirectory(directory)} is not a web export (no ${MANIFEST_FILE}). Run yarn export:web and yarn export:web:preview first.`);
+  }
+  const failures = previewExportFailures(preview, dist);
+  const rows = [{check: 'preview files', path: displayDirectory(preview), status: failures.length === 0 ? 'derived' : 'fail', detail: `every file equals ${displayDirectory(dist)} except routes.json and ${previewRewrites(exportFiles(preview)).length - 1} HTML files, which carry ${PREVIEW_ROBOTS}`}];
+  const server = await serveExport(previewDirectory);
+  const context = createContext(server.origin, JSON.parse(readFileSync(join(preview, MANIFEST_FILE), 'utf8')));
+  try {
+    await checkPreviewServe(context);
+  } finally {
+    await server.stop();
+  }
+  return {failures: [...failures, ...context.failures], notes: context.notes, rows: [...rows, ...context.rows], scanned: 0, metrics: null};
 }
 
 export async function checkWebExport(distDirectory, {fixtures = null, browser = null, profile = null, shots = null} = {}) {
   const dist = resolve(ROOT, distDirectory);
   if (!existsSync(join(dist, 'server')) || !existsSync(join(dist, 'client'))) {
-    throw new Error(`${displayDirectory(dist)} is not a server-output web export (expected client/ and server/). Run yarn export:web first.`);
+    throw new Error(`${displayDirectory(dist)} is not a web export with API routes (expected client/ and server/). Run yarn export:web first.`);
   }
   const fixtureDirectory = fixtureExportDirectory(distDirectory, fixtures);
   const server = await serveExport(fixtureDirectory);
@@ -2435,18 +2728,21 @@ export async function checkWebExport(distDirectory, {fixtures = null, browser = 
     context.failures.push(...production.failures);
     context.notes.push(...production.notes);
     context.rows.push(...production.rows);
+    checkStaticExport(context, dist, displayDirectory(dist));
+    checkStaticExport(context, server.dist, displayDirectory(server.dist));
     checkManifest(context);
     await checkHealth(context);
     await checkV1Goldens(context);
     await checkHtmlRoutes(context);
-    await checkSsrPages(context);
+    await checkTemplatePages(context);
+    await checkAcceptInvariance(context);
     await checkDocumentErrors(context);
     await checkNoindexPages(context);
     await checkFiles(context);
     await checkGuide(context);
-    await checkHosts(context);
+    await checkIndexing(context);
     await checkLegacyRows(context);
-    await checkUntitledRoutes(context);
+    await checkTitledRoutes(context);
     metrics = await measureRender(context);
     if (browser !== null) await browserChecks(context, {browser, profile, shots});
     checkRedirectLocations(context);
@@ -2458,40 +2754,53 @@ export async function checkWebExport(distDirectory, {fixtures = null, browser = 
 }
 
 export function parseArguments(argv) {
-  const options = {fixtures: null, browser: null, profile: null, shots: null};
+  const options = {fixtures: null, browser: null, profile: null, shots: null, previewOf: null};
   const positional = [];
+  const names = {'--fixtures': 'fixtures', '--browser': 'browser', '--profile': 'profile', '--shots': 'shots', '--preview-of': 'previewOf'};
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
-    if (flag === '--fixtures' || flag === '--browser' || flag === '--profile' || flag === '--shots') {
+    if (names[flag] !== undefined) {
       const value = argv[index + 1];
       if (value === undefined || value.startsWith('--')) return null;
-      options[flag.slice(2)] = value;
+      options[names[flag]] = value;
       index += 1;
     } else if (flag.startsWith('--')) return null;
     else positional.push(flag);
   }
   if (positional.length !== 1) return null;
+  if (options.previewOf !== null && (options.fixtures !== null || options.browser !== null || options.profile !== null || options.shots !== null)) return null;
   return {distDirectory: positional[0], ...options};
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const parsed = parseArguments(process.argv.slice(2));
   if (parsed === null) {
-    console.error('usage: node scripts/check-web-export.mjs <export-dir> [--fixtures <fixture-export-dir>] [--browser <chrome-binary>] [--profile <dir>] [--shots <dir>]');
+    console.error('usage: node scripts/check-web-export.mjs <export-dir> [--fixtures <fixture-export-dir>] [--browser <chrome-binary>] [--profile <dir>] [--shots <dir>]\n       node scripts/check-web-export.mjs <preview-export-dir> --preview-of <export-dir>');
     process.exit(2);
   }
   try {
-    const {failures, notes, rows, scanned} = await checkWebExport(parsed.distDirectory, parsed);
-    console.table(rows);
-    console.log(`Scanned ${scanned} text files in ${parsed.distDirectory}/client for banned strings and server-only markers.`);
-    console.log(`Pages were served from ${fixtureExportDirectory(parsed.distDirectory, parsed.fixtures)}, the fixture export of the same tree.`);
-    if (parsed.browser !== null) console.log(`Browser checks blocked every request outside the export origin, including ${TELEMETRY_HOSTS.join(', ')}, and every host but 127.0.0.1 at the resolver.`);
-    for (const note of notes) console.log(`note: ${note}`);
-    if (failures.length > 0) {
-      for (const failure of failures) console.error(`FAIL ${failure}`);
-      process.exitCode = 1;
+    if (parsed.previewOf !== null) {
+      const {failures, rows} = await checkPreviewExport(parsed.distDirectory, parsed.previewOf);
+      console.table(rows);
+      if (failures.length > 0) {
+        for (const failure of failures) console.error(`FAIL ${failure}`);
+        process.exitCode = 1;
+      } else {
+        console.log(`Preview export check passed: ${parsed.distDirectory} is ${parsed.previewOf} with every page ${PREVIEW_ROBOTS}.`);
+      }
     } else {
-      console.log(`Web export check passed (C3.8${parsed.browser === null ? '' : ' with browser checks'}).`);
+      const {failures, notes, rows, scanned} = await checkWebExport(parsed.distDirectory, parsed);
+      console.table(rows);
+      console.log(`Scanned ${scanned} text files in ${parsed.distDirectory}/client for banned strings and server-only markers.`);
+      console.log(`Pages were served from ${fixtureExportDirectory(parsed.distDirectory, parsed.fixtures)}, the fixture export of the same tree.`);
+      if (parsed.browser !== null) console.log(`Browser checks blocked every request outside the export origin, including ${TELEMETRY_HOSTS.join(', ')}, and every host but 127.0.0.1 at the resolver.`);
+      for (const note of notes) console.log(`note: ${note}`);
+      if (failures.length > 0) {
+        for (const failure of failures) console.error(`FAIL ${failure}`);
+        process.exitCode = 1;
+      } else {
+        console.log(`Web export check passed (C3.8${parsed.browser === null ? '' : ' with browser checks'}).`);
+      }
     }
   } catch (error) {
     console.error(`FAIL ${describeError(error)}`);

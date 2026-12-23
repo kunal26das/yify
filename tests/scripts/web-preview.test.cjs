@@ -9,7 +9,8 @@ const checker = import('../../scripts/check-web-preview.mjs');
 const SCRIPT = join(__dirname, '../../scripts/check-web-preview.mjs');
 
 const HOME = '<!DOCTYPE html><html><head><title>Yify — find where to watch movies and TV</title></head><body><div id="root"></div></body></html>';
-const TITLE = '<!DOCTYPE html><html><head><title>The Matrix Resurrections | Yify</title><meta name="robots" content="noindex, nofollow"/><link rel="canonical" href="https://yify.expo.app/title/movie/38698-the-matrix-resurrections"/></head><body><div id="root"></div><script type="application/ld+json">{"@type":"Movie"}</script></body></html>';
+const TITLE = '<!DOCTYPE html><html><head><title>Movie | Yify</title><meta name="robots" content="noindex, nofollow"/></head><body><div id="root"></div></body></html>';
+const NOT_FOUND = '<!DOCTYPE html><html><head><title>Yify</title></head><body><div id="root"></div></body></html>';
 
 function serverExport(overrides = {}) {
   return {
@@ -17,7 +18,7 @@ function serverExport(overrides = {}) {
     '/': () => ({type: 'text/html; charset=utf-8', body: HOME}),
     '/title/movie/38698-the-matrix-resurrections': () => ({type: 'text/html', body: TITLE, headers: {'x-robots-tag': 'noindex'}}),
     '/api/v2/title/movie/38698': () => ({type: 'application/json', body: JSON.stringify({v: 2, title: {key: 'movie:38698'}})}),
-    '/_expo/loaders/title/movie/38698': () => ({type: 'application/json', body: 'null'}),
+    '/_expo/loaders/title/movie/38698': () => ({status: 404, type: 'text/html', body: NOT_FOUND}),
     ...overrides,
   };
 }
@@ -82,10 +83,13 @@ test('a static server without API routes reports the missing health route', asyn
   await assert.rejects(checkWebPreview(server.url), /\/api\/v2\/health: expected HTTP 200, received 404/);
 });
 
-test('a client-rendered title page without JSON-LD is not a server export', async (t) => {
+test('the movie page must be the prerendered template, without per-title JSON-LD or a canonical link', async (t) => {
   const {checkWebPreview} = await checker;
-  const server = await serve(t, serverExport({'/title/movie/38698-the-matrix-resurrections': () => ({type: 'text/html', body: HOME})}));
-  await assert.rejects(checkWebPreview(server.url), /no JSON-LD or canonical link; serve the server export/);
+  const fallback = await serve(t, serverExport({'/title/movie/38698-the-matrix-resurrections': () => ({type: 'text/html', body: HOME, headers: {'x-robots-tag': 'noindex'}})}));
+  await assert.rejects(checkWebPreview(fallback.url), /expected the prerendered movie template "Movie \| Yify"; serve the web export with its API routes/);
+  const rendered = TITLE.replace('</head>', '<link rel="canonical" href="https://yify.expo.app/title/movie/38698-the-matrix-resurrections"/></head>').replace('</body>', '<script type="application/ld+json">{"@type":"Movie"}</script></body>');
+  const server = await serve(t, serverExport({'/title/movie/38698-the-matrix-resurrections': () => ({type: 'text/html', body: rendered, headers: {'x-robots-tag': 'noindex'}})}));
+  await assert.rejects(checkWebPreview(server.url), /the template carries JSON-LD or a canonical link/);
 });
 
 test('an indexable movie page fails: movie pages are noindex in the meta and the header', async (t) => {
@@ -96,7 +100,7 @@ test('an indexable movie page fails: movie pages are noindex in the meta and the
   await assert.rejects(checkWebPreview(meta.url), /movie pages must be noindex/);
 });
 
-test('health, title data and loader data must keep their v2 shapes', async (t) => {
+test('health and title data keep their v2 shapes, and a loader path is the not-found page', async (t) => {
   const {checkWebPreview} = await checker;
   const legacy = await serve(t, serverExport({'/api/v2/health': () => ({type: 'application/json', body: '{"ok":true}'})}));
   await assert.rejects(checkWebPreview(legacy.url), /\/api\/v2\/health: expected \{v: 2, ok: true, upstream: "ok"\}/);
@@ -104,8 +108,8 @@ test('health, title data and loader data must keep their v2 shapes', async (t) =
   await assert.rejects(checkWebPreview(tmdbEra.url), /\/api\/v2\/health: expected \{v: 2, ok: true, upstream: "ok"\}/);
   const title = await serve(t, serverExport({'/api/v2/title/movie/38698': () => ({type: 'application/json', body: '{"v":2,"title":{"key":"movie:603"}}'})}));
   await assert.rejects(checkWebPreview(title.url), /invalid title response shape/);
-  const loader = await serve(t, serverExport({'/_expo/loaders/title/movie/38698': () => ({type: 'application/json', body: '{"title":{}}'})}));
-  await assert.rejects(checkWebPreview(loader.url), /loader-data requests must answer null/);
+  const loader = await serve(t, serverExport({'/_expo/loaders/title/movie/38698': () => ({type: 'application/json', body: 'null'})}));
+  await assert.rejects(checkWebPreview(loader.url), /expected the 404 not-found page, received 200; no page has a loader/);
   const broken = await serve(t, serverExport({'/api/v2/health': () => ({type: 'application/json', body: '{'})}));
   await assert.rejects(checkWebPreview(broken.url), /\/api\/v2\/health: invalid JSON/);
   const untitled = await serve(t, serverExport({'/': () => ({type: 'text/html', body: '<html><head><title>Other</title></head><body><div id="root"></div></body></html>'})}));

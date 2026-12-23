@@ -1,8 +1,14 @@
-import {existsSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {join, relative, resolve, sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
 const GROUP_SEGMENT = /\/\([^/]+\)/g;
+const ROBOTS_META = /<meta\s+name="robots"[^>]*>/gi;
+
+export const PREVIEW_ROBOTS = 'noindex, nofollow';
+export const PREVIEW_ROBOTS_META = `<meta name="robots" content="${PREVIEW_ROBOTS}">`;
+export const EVERY_PATH = '^(?:/(?<path>.+?))?(?:/)?$';
+export const MANIFEST_FILE = 'server/_expo/routes.json';
 
 export function groupFreePage(page) {
   return page.replace(GROUP_SEGMENT, '') || '/';
@@ -35,7 +41,8 @@ export function perRequestRenderFailures(manifest, serverDirectory) {
   return failures;
 }
 
-function htmlFiles(directory) {
+export function htmlFiles(directory) {
+  if (!existsSync(directory)) return [];
   return readdirSync(directory, {withFileTypes: true}).flatMap((entry) => {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) return htmlFiles(path);
@@ -58,14 +65,86 @@ export function finalizeWebExport(distDirectory) {
   return {failures, dropped, removed};
 }
 
+export function previewHtml(html) {
+  const bare = html.replace(ROBOTS_META, '');
+  const end = bare.search(/<\/head>/i);
+  if (end < 0) throw new Error('the page has no </head> to carry the preview robots meta');
+  return `${bare.slice(0, end)}${PREVIEW_ROBOTS_META}${bare.slice(end)}`;
+}
+
+function previewHeaders(headers) {
+  return Object.fromEntries(Object.entries(headers).map(([name, value]) => [name, name.toLowerCase() === 'x-robots-tag' ? PREVIEW_ROBOTS : value]));
+}
+
+export function previewManifest(manifest) {
+  const rules = (manifest.pageHeaders ?? []).map((rule) => ({...rule, headers: previewHeaders(rule.headers)}));
+  return {...manifest, pageHeaders: [...rules, {headers: {'X-Robots-Tag': PREVIEW_ROBOTS}, namedRegex: EVERY_PATH}]};
+}
+
+export function exportFiles(directory) {
+  return existsSync(directory) ? filesUnder(directory).map((file) => relative(directory, file).split(sep).join('/')).sort() : [];
+}
+
+function filesUnder(directory) {
+  return readdirSync(directory, {withFileTypes: true}).flatMap((entry) => {
+    const path = join(directory, entry.name);
+    return entry.isDirectory() ? filesUnder(path) : [path];
+  });
+}
+
+export function previewRewrites(files) {
+  return files.filter((file) => file === MANIFEST_FILE || (/^(?:server|client)\//.test(file) && file.endsWith('.html')));
+}
+
+export function derivePreviewExport(distDirectory, previewDirectory) {
+  const dist = resolve(distDirectory);
+  const preview = resolve(previewDirectory);
+  if (preview === dist || preview.startsWith(`${dist}${sep}`) || dist.startsWith(`${preview}${sep}`)) {
+    return {failures: [`the preview export ${previewDirectory} must be a directory of its own, outside ${distDirectory}`], rewritten: []};
+  }
+  if (existsSync(preview) && !existsSync(join(preview, MANIFEST_FILE))) {
+    return {failures: [`${previewDirectory} exists and is not a web export; remove it or choose another directory`], rewritten: []};
+  }
+  if (!existsSync(join(dist, MANIFEST_FILE))) return {failures: [`${distDirectory} is not a web export (no ${MANIFEST_FILE}); run yarn export:web first`], rewritten: []};
+  const server = join(dist, 'server');
+  const manifest = JSON.parse(readFileSync(join(dist, MANIFEST_FILE), 'utf8'));
+  const failures = perRequestRenderFailures(manifest, server);
+  if (hydratedCopies(manifest.htmlRoutes).length !== manifest.htmlRoutes.length) failures.push(`${distDirectory} is not finalized: run node scripts/finalize-web-export.mjs ${distDirectory} first`);
+  if (failures.length > 0) return {failures, rewritten: []};
+  rmSync(preview, {recursive: true, force: true});
+  cpSync(dist, preview, {recursive: true});
+  const rewritten = previewRewrites(exportFiles(preview));
+  for (const file of rewritten) {
+    const path = join(preview, file);
+    const text = readFileSync(path, 'utf8');
+    writeFileSync(path, file === MANIFEST_FILE ? `${JSON.stringify(previewManifest(JSON.parse(text)), null, 2)}\n` : previewHtml(text));
+  }
+  return {failures, rewritten};
+}
+
+export function parseFinalizeArguments(argv) {
+  const [distDirectory, ...rest] = argv;
+  if (!distDirectory || distDirectory.startsWith('--')) return null;
+  if (rest.length === 0) return {distDirectory, previewDirectory: null};
+  if (rest.length === 2 && rest[0] === '--preview' && !rest[1].startsWith('--')) return {distDirectory, previewDirectory: rest[1]};
+  return null;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [distDirectory, ...rest] = process.argv.slice(2);
-  if (!distDirectory || rest.length > 0) {
-    console.error('usage: node scripts/finalize-web-export.mjs <export-dir>');
+  const parsed = parseFinalizeArguments(process.argv.slice(2));
+  if (parsed === null) {
+    console.error('usage: node scripts/finalize-web-export.mjs <export-dir> [--preview <preview-dir>]');
     process.exit(2);
   }
-  const {failures, dropped, removed} = finalizeWebExport(distDirectory);
-  for (const failure of failures) console.error(`FAIL ${failure}`);
-  if (failures.length > 0) process.exitCode = 1;
-  else console.log(`${distDirectory}: every page is prerendered; dropped ${dropped.length} grouped copies the client never hydrates and ${removed.length} unserved HTML files.`);
+  if (parsed.previewDirectory === null) {
+    const {failures, dropped, removed} = finalizeWebExport(parsed.distDirectory);
+    for (const failure of failures) console.error(`FAIL ${failure}`);
+    if (failures.length > 0) process.exitCode = 1;
+    else console.log(`${parsed.distDirectory}: every page is prerendered; dropped ${dropped.length} grouped copies the client never hydrates and ${removed.length} unserved HTML files.`);
+  } else {
+    const {failures, rewritten} = derivePreviewExport(parsed.distDirectory, parsed.previewDirectory);
+    for (const failure of failures) console.error(`FAIL ${failure}`);
+    if (failures.length > 0) process.exitCode = 1;
+    else console.log(`${parsed.previewDirectory}: copied from ${parsed.distDirectory} with every page noindex, nofollow (${rewritten.length - 1} HTML files and routes.json rewritten).`);
+  }
 }

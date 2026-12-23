@@ -84,37 +84,63 @@ test('the route manifest check names every missing HTML and API route and every 
   assert.deepEqual(missingRoutes({}).html, MANIFEST_HTML_ROUTES);
 });
 
-test('the page expectations come from the committed fixtures: a noindex movie page with its poster, metadata-only show pages and static sitemaps', async () => {
-  const {BROWSER_PAGES, BROWSER_WIDTHS, CANONICAL_REDIRECTS, NOINDEX_PAGES, NOT_FOUND_PATHS, SSR_PAGES, STATIC_SITEMAP_URLS, UNTITLED_ROUTE_PATHS} = await checker;
-  const movie = require('../../src/server/fixtures/v2/title.movie.38698.json').title;
-  assert.deepEqual(SSR_PAGES.map((page) => [page.path, page.loader, page.schemaType, page.name, page.image]), [[
-    '/title/movie/38698-the-matrix-resurrections', '/_expo/loaders/title/movie/38698', 'Movie', 'The Matrix Resurrections', movie.posterLargePath,
-  ]]);
-  assert.equal(SSR_PAGES[0].title, 'The Matrix Resurrections (2021) — trailer, cast & where to watch | Yify');
-  assert.equal(SSR_PAGES[0].synopsis, movie.overview);
-  assert.deepEqual(NOINDEX_PAGES.map((page) => page.path), ['/title/tv/910001', '/title/tv/910001-lantern-street', '/title/tv/910001/season/2', '/title/tv/910001/season/0', '/title/tv/9100002', '/shows']);
-  assert.deepEqual(NOINDEX_PAGES.slice(-2).map((page) => page.title), ['The Quiet Orchard (TV series) — where to watch | Yify', 'Shows | Yify']);
-  assert.deepEqual(CANONICAL_REDIRECTS, [
-    {path: '/title/movie/38698', location: '/title/movie/38698-the-matrix-resurrections'},
-    {path: '/title/movie/38698-matrix?ref=share', location: '/title/movie/38698-the-matrix-resurrections?ref=share'},
+test('the page expectations come from the committed fixtures: prerendered templates with v1\'s share card, client not-found pages and static sitemaps', async () => {
+  const {BROWSER_PAGES, BROWSER_WIDTHS, CANONICAL_REPLACEMENTS, CLIENT_NOT_FOUND_PATHS, MOVIE_DOCUMENT_TITLE, NOINDEX_PAGES, SERVER_NOT_FOUND_PATHS, SHARE_CARD, STATIC_SITEMAP_URLS, TEMPLATE_PAGES, TITLED_PATHS} = await checker;
+  assert.deepEqual(TEMPLATE_PAGES.map((page) => [page.path, page.title, page.tab]), [
+    ['/title/movie/38698-the-matrix-resurrections', 'Movie | Yify', true],
+    ['/title/tv/910001', 'TV series | Yify', true],
+    ['/title/tv/910001/season/2', 'Season | Yify', true],
+    ['/movie/abc', 'Opening link | Yify', false],
+    ['/show/abc', 'Opening link | Yify', false],
   ]);
-  assert.deepEqual(NOT_FOUND_PATHS[0], {
-    path: '/title/movie/999999', noindex: true, text: 'This movie is no longer available in the catalog.', title: 'Yify', heading: "Couldn't load this movie",
+  assert.deepEqual(SHARE_CARD, {
+    title: 'Yify — Movie Discovery App for the Web',
+    description: 'Discover popular and newly added movies, explore trailers and ratings, and find where to watch. Keep your favorites in a personal watchlist.',
+    image: 'https://yify.expo.app/og-card.png',
+    width: '1200',
+    height: '630',
+    alt: 'Yify — movie discovery app',
   });
-  assert.deepEqual(NOT_FOUND_PATHS.find((row) => row.path === '/title/tv/9999999'), {
-    path: '/title/tv/9999999', noindex: true, text: 'This series is not listed in the catalog. Browse other shows or try again.', title: 'Series — Yify',
+  assert.equal(MOVIE_DOCUMENT_TITLE, 'The Matrix Resurrections (2021) — trailer, cast & where to watch | Yify');
+  assert.deepEqual(NOINDEX_PAGES.map((page) => [page.path, page.robots]), [
+    ['/title/movie/38698-the-matrix-resurrections', 'noindex, nofollow'],
+    ['/title/movie/38698', 'noindex, nofollow'],
+    ['/title/tv/910001', 'noindex, nofollow'],
+    ['/title/tv/910001-lantern-street', 'noindex, nofollow'],
+    ['/title/tv/910001/season/2', 'noindex, nofollow'],
+    ['/title/tv/910001/season/0', 'noindex, nofollow'],
+    ['/title/tv/9100002', 'noindex, nofollow'],
+    ['/shows', 'noindex, follow'],
+    ['/anime', 'noindex, nofollow'],
+  ]);
+  assert.deepEqual(CANONICAL_REPLACEMENTS, [
+    {path: '/title/movie/38698', url: '/title/movie/38698-the-matrix-resurrections'},
+    {path: '/title/movie/38698-matrix?ref=share', url: '/title/movie/38698-the-matrix-resurrections?ref=share'},
+  ]);
+  assert.deepEqual(CLIENT_NOT_FOUND_PATHS[0], {
+    path: '/title/movie/999999', template: 'Movie | Yify', title: 'Yify', heading: "Couldn't load this movie", text: 'This movie is no longer available in the catalog.',
   });
+  assert.deepEqual(CLIENT_NOT_FOUND_PATHS.find((row) => row.path === '/title/tv/9999999'), {
+    path: '/title/tv/9999999', template: 'TV series | Yify', title: 'Series — Yify', heading: 'Series not found', text: 'This series is not listed in the catalog. Browse other shows or try again.',
+  });
+  assert.deepEqual(SERVER_NOT_FOUND_PATHS, ['/person/6384-keanu-reeves', '/no-such-page', '/_expo/loaders/title/movie/38698', '/_expo/loaders/title/movie/999999']);
   assert.deepEqual(STATIC_SITEMAP_URLS, ['/', '/guide.html', '/privacy.html', '/terms.html', '/support.html'].map((path) => `https://yify.expo.app${path}`));
   assert.deepEqual(BROWSER_WIDTHS, [1280, 390]);
   assert.deepEqual(BROWSER_PAGES.map((page) => page.path), [
     '/', '/search', '/title/movie/38698-the-matrix-resurrections', '/title/tv/910001', '/title/tv/910001/season/2', '/title/tv/9100002', '/shows', '/library', '/you',
   ]);
+  assert.equal(BROWSER_PAGES.some((page) => 'jsonLd' in page), false);
   assert.deepEqual(BROWSER_PAGES.filter((page) => page.texts).map((page) => [page.path, page.texts]), [
     ['/title/movie/38698-the-matrix-resurrections', ['Available qualities']],
     ['/title/tv/9100002', ['Episode releases unavailable', 'Episode releases couldn’t load']],
     ['/shows', ['Latest S01E05']],
   ]);
-  assert.deepEqual(UNTITLED_ROUTE_PATHS, ['/title/tv/910001/season/2', '/movie/abc', '/show/abc', '/no-such-page']);
+  assert.deepEqual(TITLED_PATHS, [
+    {path: '/title/tv/910001/season/2', title: 'Season | Yify'},
+    {path: '/movie/abc', title: 'Opening link | Yify'},
+    {path: '/show/abc', title: 'Opening link | Yify'},
+    {path: '/no-such-page', title: 'Yify'},
+  ]);
 });
 
 test('the notice targets tap a movie quality, the Download pill and a season episode, and expect v1 copy with v1 fields, capitalised as v1 showed them', async () => {
@@ -162,28 +188,237 @@ test('the legacy rows answer the v1 paths with one 301 each, and malformed ids r
   const {CLIENT_LEGACY_ROWS, LEGACY_REDIRECT_ROWS} = await checker;
   assert.deepEqual(LEGACY_REDIRECT_ROWS.map((row) => [row.path, row.location, row.status]), [
     ['/movie/38698', '/title/movie/38698-the-matrix-resurrections', 200],
-    ['/movie/999999', '/title/movie/999999', 404],
-    ['/show/0069658', '/title/tv/69658', 404],
+    ['/movie/999999', '/title/movie/999999', 200],
+    ['/show/0069658', '/title/tv/69658', 200],
     ['/show/0910001', '/title/tv/910001', 200],
     ['/movies?genre=action&quality=2160p&minimum_rating=7&sort_by=like_count&order_by=asc', '/search?genre=action&quality=2160p&rating=7&sort=like_count&order=asc', 200],
     ['/movies?query=the%20matrix&genre=sci-fi&minimum_rating=7.4&sort_by=rating&quality=1080p&focus=search', '/search?q=the%20matrix&genre=sci-fi&quality=1080p&rating=7&sort=rating', 200],
   ]);
   assert.equal(LEGACY_REDIRECT_ROWS.some((row) => row.path.startsWith('/shows')), false);
+  assert.deepEqual(LEGACY_REDIRECT_ROWS.filter((row) => row.text).map((row) => [row.path, row.text]), [
+    ['/movie/999999', 'This movie is no longer available in the catalog.'],
+    ['/show/0069658', 'This series is not listed in the catalog. Browse other shows or try again.'],
+  ]);
   assert.deepEqual(CLIENT_LEGACY_ROWS.map((row) => row.path), ['/movie/abc', '/show/abc']);
 });
 
-test('page cache headers come from the manifest entry that matches the request path', async () => {
-  const {pageCacheControl} = await checker;
+test('page headers merge the global headers with every matching rule in order, as the server resolves them', async () => {
+  const {resolvePageHeaders} = await checker;
   const manifest = {
+    headers: {'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "frame-ancestors 'none'"},
     pageHeaders: [
-      {namedRegex: '^/_expo/loaders/.+$', headers: {'Cache-Control': 'no-store'}},
-      {namedRegex: '^/title/movie/(?<id>[^/]+?)(?:/)?$', headers: {'Cache-Control': 'public, s-maxage=600'}},
+      {namedRegex: '^(?:/(?<path>.+?))?(?:/)?$', headers: {'Cache-Control': 'public, max-age=0, s-maxage=600'}},
+      {namedRegex: '^/title/movie/(?<id>[^/]+?)(?:/)?$', headers: {'X-Robots-Tag': 'noindex'}},
+      {namedRegex: '^/title/movie/1(?:/)?$', headers: {'x-robots-tag': 'noindex, nofollow', 'Cache-Control': null}},
     ],
   };
-  assert.equal(pageCacheControl(manifest, '/title/movie/603-the-matrix'), 'public, s-maxage=600');
-  assert.equal(pageCacheControl(manifest, '/_expo/loaders/title/movie/603'), 'no-store');
-  assert.equal(pageCacheControl(manifest, '/person/6384'), null);
-  assert.equal(pageCacheControl({}, '/'), null);
+  assert.deepEqual(resolvePageHeaders(manifest, '/'), {'x-content-type-options': 'nosniff', 'content-security-policy': "frame-ancestors 'none'", 'cache-control': 'public, max-age=0, s-maxage=600'});
+  assert.equal(resolvePageHeaders(manifest, '/title/movie/603-the-matrix')['x-robots-tag'], 'noindex');
+  assert.equal(resolvePageHeaders(manifest, '/title/movie/1')['x-robots-tag'], 'noindex, nofollow');
+  assert.equal(resolvePageHeaders(manifest, '/title/movie/1')['cache-control'], 'public, max-age=0, s-maxage=600');
+  assert.deepEqual(resolvePageHeaders({}, '/'), {});
+});
+
+test('Cache-Control compares as a set of directives, in any order and case', async () => {
+  const {cacheDirectives, sameCacheControl} = await checker;
+  assert.deepEqual(cacheDirectives('public, max-age=0, s-maxage=600, stale-while-revalidate=600'), ['max-age=0', 'public', 's-maxage=600', 'stale-while-revalidate=600']);
+  assert.equal(sameCacheControl('s-maxage=600, public, stale-while-revalidate=600, max-age=0', 'public, max-age=0, s-maxage=600, stale-while-revalidate=600'), true);
+  assert.equal(sameCacheControl('PUBLIC,MAX-AGE=0,S-MAXAGE=600,STALE-WHILE-REVALIDATE=600', 'public, max-age=0, s-maxage=600, stale-while-revalidate=600'), true);
+  assert.equal(sameCacheControl('public, s-maxage=600', 'public, max-age=0, s-maxage=600, stale-while-revalidate=600'), false);
+  assert.equal(sameCacheControl(null, 'public'), false);
+});
+
+test('every page response carries CSP, the report-only CSP, nosniff, referrer-policy and permissions-policy', async () => {
+  const {securityHeaderFailures} = await checker;
+  const complete = {
+    'content-security-policy': "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    'content-security-policy-report-only': "default-src 'self'; report-uri https://example.ingest.us.sentry.io/api/1/security/",
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'strict-origin-when-cross-origin',
+    'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+  };
+  assert.deepEqual(securityHeaderFailures('/', (name) => complete[name]), []);
+  const missing = {...complete, 'permissions-policy': 'camera=()', 'content-security-policy-report-only': undefined};
+  assert.deepEqual(securityHeaderFailures('/', (name) => missing[name]), [
+    '/: content-security-policy-report-only is absent',
+    '/: permissions-policy is camera=(), expected camera=(), microphone=(), geolocation=()',
+  ]);
+  assert.match(securityHeaderFailures('/x', () => undefined)[0], /^\/x: content-security-policy lacks frame-ancestors 'none' \(absent\)$/);
+});
+
+test('a static export fails on a rendering mode, a loader, a page without its file, a second copy of a URL or a missing middleware', async (t) => {
+  const {staticExportFailures, titleFailures} = await checker;
+  const directory = scratch(t);
+  const server = join(directory, 'server');
+  for (const file of ['(tabs)/(home)/shows.html', '(tabs)/(home)/index.html', '+not-found.html']) write(join(server, file), '<html><head><title>Yify</title></head><body></body></html>');
+  const route = (file, page) => ({file, page, namedRegex: '^/x$', routeKeys: {}});
+  const good = {
+    htmlRoutes: [route('./(tabs)/(home,search)/shows.tsx', '/(tabs)/(home)/shows'), route('./(tabs)/(home)/index.tsx', '/(tabs)/(home)/index')],
+    notFoundRoutes: [route('./+not-found.tsx', '/+not-found')],
+    middleware: {file: '_expo/functions/+middleware.js'},
+  };
+  assert.deepEqual(staticExportFailures(good, server), []);
+  assert.deepEqual(staticExportFailures({...good, rendering: {mode: 'ssr'}}, server), ['routes.json: routes.json renders pages per request (rendering mode ssr)']);
+  assert.deepEqual(staticExportFailures({...good, middleware: undefined}, server), ['routes.json: the legacy redirect middleware is missing']);
+  const copies = {...good, htmlRoutes: [route('./(tabs)/(home,search)/shows.tsx', '/(tabs)/(search)/shows'), ...good.htmlRoutes]};
+  write(join(server, '(tabs)/(search)/shows.html'), '<title>Yify</title>');
+  assert.deepEqual(staticExportFailures(copies, server), [
+    'routes.json: /shows has 2 htmlRoutes (/(tabs)/(search)/shows, /(tabs)/(home)/shows); finalize keeps only the copy the client hydrates',
+    'routes.json: /(tabs)/(search)/shows is not the grouped copy the client hydrates',
+  ]);
+  const loader = {...good, htmlRoutes: [{...good.htmlRoutes[0], loader: '_expo/loaders/shows.js'}, good.htmlRoutes[1]]};
+  assert.deepEqual(staticExportFailures(loader, server), ['routes.json: /(tabs)/(home)/shows has a loader, which runs per request']);
+  assert.deepEqual(titleFailures(directory), []);
+  write(join(directory, 'client/guide.html'), '<html><head></head></html>');
+  write(join(server, 'movies.html'), '<title></title>');
+  assert.equal(titleFailures(directory).length, 2);
+  assert.match(titleFailures(directory).join('\n'), /client\/guide\.html: has 0 <title> elements/);
+  assert.match(titleFailures(directory).join('\n'), /server\/movies\.html: has 1 <title> elements and it is empty/);
+});
+
+test('a template carries v1\'s share card, noindex,nofollow and its own title, and no canonical, og:url, JSON-LD or loader data', async () => {
+  const {SHARE_CARD, templateFailures} = await checker;
+  const {HTML_CACHE} = require('../../config/webHeaders.cjs');
+  const page = {path: '/title/movie/1-x', title: 'Movie | Yify', tab: true};
+  const head = [
+    '<title>Movie | Yify</title>',
+    `<meta name="description" content="${SHARE_CARD.description}"/>`,
+    '<meta name="robots" content="noindex, nofollow"/>',
+    `<meta property="og:title" content="${SHARE_CARD.title}"/>`,
+    `<meta property="og:description" content="${SHARE_CARD.description}"/>`,
+    '<meta property="og:site_name" content="Yify"/>',
+    '<meta property="og:type" content="website"/>',
+    `<meta property="og:image" content="${SHARE_CARD.image}"/>`,
+    `<meta property="og:image:alt" content="${SHARE_CARD.alt}"/>`,
+    '<meta property="og:image:width" content="1200"/>',
+    '<meta property="og:image:height" content="630"/>',
+    '<meta name="twitter:card" content="summary_large_image"/>',
+    `<meta name="twitter:title" content="${SHARE_CARD.title}"/>`,
+    `<meta name="twitter:description" content="${SHARE_CARD.description}"/>`,
+    `<meta name="twitter:image" content="${SHARE_CARD.image}"/>`,
+  ].join('');
+  const body = '<div id="root"><a href="/" aria-current="page">Home</a><main id="main">Loading title</main></div>';
+  const html = `<html><head>${head}</head><body>${body}</body></html>`;
+  const headers = new Headers({'x-robots-tag': 'noindex', 'cache-control': 's-maxage=600, public, max-age=0, stale-while-revalidate=600'});
+  assert.equal(HTML_CACHE, 'public, max-age=0, s-maxage=600, stale-while-revalidate=600');
+  assert.deepEqual(templateFailures(page, html, headers), []);
+  const canonical = html.replace('</head>', '<link rel="canonical" href="https://yify.expo.app/title/movie/1-x"/><meta property="og:url" content="https://yify.expo.app/title/movie/1-x"/></head>');
+  assert.deepEqual(templateFailures(page, canonical, headers), [
+    '/title/movie/1-x: carries canonical links ["https://yify.expo.app/title/movie/1-x"]; a template has no canonical',
+    '/title/movie/1-x: carries og:url https://yify.expo.app/title/movie/1-x; a template has none',
+  ]);
+  const noCard = html.replace('<meta property="og:image:width" content="1200"/>', '').replace('summary_large_image', 'summary');
+  assert.deepEqual(templateFailures(page, noCard, headers), [
+    '/title/movie/1-x: og:image:width is null, expected "1200"',
+    '/title/movie/1-x: twitter:card is "summary", expected "summary_large_image"',
+  ]);
+  assert.deepEqual(templateFailures(page, html, new Headers({'cache-control': 'public, s-maxage=3600'})), [
+    '/title/movie/1-x: X-Robots-Tag is absent, expected noindex',
+    '/title/movie/1-x: Cache-Control is public, s-maxage=3600, expected public, max-age=0, s-maxage=600, stale-while-revalidate=600',
+  ]);
+  const legacy = {path: '/movie/abc', title: 'Opening link | Yify', tab: false};
+  assert.deepEqual(templateFailures(legacy, html.replace('Movie | Yify', 'Opening link | Yify').replace(body, '<div id="root"></div>'), new Headers({'cache-control': HTML_CACHE})), []);
+  const seeded = html.replace('</body>', '<script type="application/ld+json">{"@type":"Movie"}</script><script>globalThis.__EXPO_ROUTER_LOADER_DATA__ = JSON.parse("{}");</script></body>');
+  assert.deepEqual(templateFailures(page, seeded, headers), ['/title/movie/1-x: carries JSON-LD', '/title/movie/1-x: embeds loader data']);
+});
+
+test('a page answers the same bytes and headers for every Accept and every host, apart from the date', async () => {
+  const {headerDifferences} = await checker;
+  const plain = new Headers({'content-type': 'text/html', 'cache-control': 'public', date: 'a'});
+  assert.deepEqual(headerDifferences(plain, new Headers({'content-type': 'text/html', 'cache-control': 'public', date: 'b'})), []);
+  assert.deepEqual(headerDifferences(plain, new Headers({'content-type': 'text/html', date: 'a', vary: 'Accept'})), ['cache-control: absent instead of public', 'vary: Accept instead of absent']);
+});
+
+test('the canonical URL is replaced in place: replaceState writes it, nothing is pushed, history keeps its length and the screen stays mounted', async () => {
+  const {canonicalVerdict} = await checker;
+  const row = {path: '/title/movie/1', url: '/title/movie/1-the-matrix'};
+  const frame = (path, screen, heading, length = 2) => ({path, screen, heading, length});
+  const good = {pushes: 0, replaces: ['/title/movie/1-the-matrix'], startLength: 2, frames: [frame('/title/movie/1', 1, 'Loading title'), frame('/title/movie/1', 2, 'The Matrix'), frame('/title/movie/1-the-matrix', 2, 'The Matrix')]};
+  assert.deepEqual(canonicalVerdict(row, good, 'The Matrix'), []);
+  const remounted = {...good, frames: [...good.frames.slice(0, 2), frame('/title/movie/1-the-matrix', 3, 'The Matrix')]};
+  assert.deepEqual(canonicalVerdict(row, remounted, 'The Matrix'), ['/title/movie/1: the title screen remounted when the URL changed (screen 2 was replaced)']);
+  const pushed = {...good, pushes: 1, replaces: [], frames: [...good.frames.slice(0, 2), frame('/title/movie/1-the-matrix', 2, 'The Matrix', 3)]};
+  assert.deepEqual(canonicalVerdict(row, pushed, 'The Matrix'), [
+    '/title/movie/1: 1 history entries were pushed; the canonical URL replaces the entry',
+    '/title/movie/1: history.replaceState never wrote /title/movie/1-the-matrix',
+    '/title/movie/1: history.length went from 2 to 3',
+  ]);
+  const kept = {...good, replaces: [], frames: good.frames.slice(0, 2)};
+  assert.deepEqual(canonicalVerdict(row, kept, 'The Matrix'), [
+    '/title/movie/1: the address bar ended at /title/movie/1, expected /title/movie/1-the-matrix',
+    '/title/movie/1: history.replaceState never wrote /title/movie/1-the-matrix',
+  ]);
+  assert.deepEqual(canonicalVerdict(row, null, 'The Matrix'), ['/title/movie/1: the canonical probe did not run']);
+});
+
+test('the browser console summary counts hydration errors and page exceptions over every tab', async () => {
+  const {consoleSummary} = await checker;
+  assert.deepEqual(consoleSummary([]), {tabs: 0, exceptions: 0, hydration: 0, other: 0});
+  const logs = [
+    {exceptions: [], console: ['warning: Each child in a list should have a unique "key" prop.']},
+    {exceptions: ['TypeError: x is undefined\n    at y'], console: ['error: Hydration failed because the server rendered HTML didn\'t match the client.', 'error: Minified React error #418']},
+  ];
+  assert.deepEqual(consoleSummary(logs), {tabs: 2, exceptions: 1, hydration: 2, other: 1});
+});
+
+test('the preview export is the production export with noindex,nofollow on every page file and route, and nothing else changed', async (t) => {
+  const {previewExportFailures, robotsMetas} = await checker;
+  const {derivePreviewExport} = await import('../../scripts/finalize-web-export.mjs');
+  const directory = scratch(t);
+  const dist = join(directory, 'dist');
+  const preview = join(directory, 'dist-preview');
+  const page = (title, robots = '') => `<!DOCTYPE html><html><head><title>${title}</title>${robots}</head><body><div id="root"></div></body></html>`;
+  write(join(dist, 'server/(tabs)/(home)/index.html'), page('Home'));
+  write(join(dist, 'server/(tabs)/(home)/shows.html'), page('Shows | Yify', '<meta name="robots" content="noindex, follow"/>'));
+  write(join(dist, 'server/+not-found.html'), page('Yify'));
+  write(join(dist, 'server/_expo/functions/api/v2/health+api.js'), 'module.exports = 1;');
+  write(join(dist, 'server/_expo/functions/api/v2/health+api.js.map'), '{}');
+  write(join(dist, 'client/guide.html'), page('How Yify works'));
+  write(join(dist, 'client/guide/index.html'), page('How Yify works'));
+  write(join(dist, 'client/_expo/static/js/web/entry.js'), 'console.log(1)');
+  const manifest = {
+    apiRoutes: [{file: '_expo/functions/api/v2/health+api.js', page: '/api/v2/health', namedRegex: '^/api/v2/health(?:/)?$', routeKeys: {}}],
+    htmlRoutes: [
+      {file: './(tabs)/(home)/index.tsx', page: '/(tabs)/(home)/index', namedRegex: '^(?:/\\(tabs\\))?(?:/\\(home\\))?(?:/)?$', routeKeys: {}},
+      {file: './(tabs)/(home,search)/shows.tsx', page: '/(tabs)/(home)/shows', namedRegex: '^(?:/\\(tabs\\))?(?:/\\(home\\))?/shows(?:/)?$', routeKeys: {}},
+    ],
+    notFoundRoutes: [{file: './+not-found.tsx', page: '/+not-found', namedRegex: '^(?:/(?<notfound>.+?))?(?:/)?$', routeKeys: {notfound: 'not-found'}}],
+    redirects: [],
+    rewrites: [],
+    middleware: {file: '_expo/functions/+middleware.js'},
+    headers: {'X-Content-Type-Options': 'nosniff'},
+    pageHeaders: [
+      {headers: {'Cache-Control': 'public, max-age=0'}, namedRegex: '^(?:/(?<path>.+?))?(?:/)?$'},
+      {headers: {'X-Robots-Tag': 'noindex'}, namedRegex: '^/shows(?:/)?$'},
+    ],
+  };
+  write(join(dist, 'server/_expo/routes.json'), JSON.stringify(manifest));
+  const derived = derivePreviewExport(dist, preview);
+  assert.deepEqual(derived.failures, []);
+  assert.deepEqual(derived.rewritten, ['client/guide.html', 'client/guide/index.html', 'server/(tabs)/(home)/index.html', 'server/(tabs)/(home)/shows.html', 'server/+not-found.html', 'server/_expo/routes.json']);
+  assert.deepEqual(previewExportFailures(preview, dist), []);
+  for (const file of ['server/(tabs)/(home)/index.html', 'server/(tabs)/(home)/shows.html', 'client/guide/index.html']) {
+    assert.deepEqual(robotsMetas(readFileSync(join(preview, file), 'utf8')), ['noindex, nofollow'], file);
+  }
+  const previewRoutes = JSON.parse(readFileSync(join(preview, 'server/_expo/routes.json'), 'utf8'));
+  assert.deepEqual(previewRoutes.headers, manifest.headers);
+  assert.deepEqual(previewRoutes.pageHeaders.map((rule) => rule.headers), [{'Cache-Control': 'public, max-age=0'}, {'X-Robots-Tag': 'noindex, nofollow'}, {'X-Robots-Tag': 'noindex, nofollow'}]);
+  assert.equal(readFileSync(join(preview, 'server/_expo/functions/api/v2/health+api.js.map'), 'utf8'), '{}');
+  write(join(preview, 'client/_expo/static/js/web/entry.js'), 'console.log(2)');
+  write(join(preview, 'client/terms.html'), page('Terms'));
+  write(join(preview, 'client/guide.html'), page('How Yify works', '<meta name="robots" content="noindex, follow">'));
+  write(join(preview, 'server/_expo/routes.json'), JSON.stringify({...previewRoutes, headers: {...manifest.headers, 'X-Robots-Tag': 'noindex, nofollow'}}));
+  const failures = previewExportFailures(preview, dist);
+  assert.ok(failures.some((failure) => /client\/terms\.html is not in /.test(failure)), failures.join('\n'));
+  assert.ok(failures.some((failure) => /client\/_expo\/static\/js\/web\/entry\.js differs from .*; only the HTML files and routes\.json may change/.test(failure)), failures.join('\n'));
+  assert.ok(failures.some((failure) => /client\/guide\.html is not .*'s page with the preview robots meta/.test(failure)), failures.join('\n'));
+  assert.ok(failures.some((failure) => /client\/guide\.html: robots meta \["noindex, follow"\], expected exactly \["noindex, nofollow"\]/.test(failure)), failures.join('\n'));
+  assert.ok(failures.some((failure) => /the global headers differ from .*, so API responses would change/.test(failure)), failures.join('\n'));
+  assert.ok(failures.some((failure) => /the global headers carry X-Robots-Tag, which would reach API responses/.test(failure)), failures.join('\n'));
+  assert.deepEqual(derivePreviewExport(dist, dist).failures, [`the preview export ${dist} must be a directory of its own, outside ${dist}`]);
+  write(join(directory, 'notes/readme.txt'), 'keep');
+  assert.match(derivePreviewExport(dist, join(directory, 'notes')).failures[0], /exists and is not a web export/);
+  assert.equal(readFileSync(join(directory, 'notes/readme.txt'), 'utf8'), 'keep');
 });
 
 test('redirect locations must stay relative or on the production origin', async () => {
@@ -338,16 +573,20 @@ test('the export replays every v1 golden that needs no token, environment, upstr
   ]);
 });
 
-test('the command line takes the production export, an optional fixture export and optional browser settings', async () => {
+test('the command line takes the production export, an optional fixture export and optional browser settings, or a preview export to compare', async () => {
   const {fixtureExportDirectory, parseArguments} = await checker;
-  assert.deepEqual(parseArguments(['dist']), {distDirectory: 'dist', fixtures: null, browser: null, profile: null, shots: null});
+  assert.deepEqual(parseArguments(['dist']), {distDirectory: 'dist', fixtures: null, browser: null, profile: null, shots: null, previewOf: null});
   assert.deepEqual(parseArguments(['dist', '--fixtures', 'dist-f', '--browser', '/bin/chrome', '--shots', '/tmp/shots', '--profile', '/tmp/p']), {
     distDirectory: 'dist',
     fixtures: 'dist-f',
     browser: '/bin/chrome',
     profile: '/tmp/p',
     shots: '/tmp/shots',
+    previewOf: null,
   });
+  assert.deepEqual(parseArguments(['dist-preview', '--preview-of', 'dist']), {distDirectory: 'dist-preview', fixtures: null, browser: null, profile: null, shots: null, previewOf: 'dist'});
+  assert.equal(parseArguments(['dist-preview', '--preview-of', 'dist', '--browser', '/bin/chrome']), null);
+  assert.equal(parseArguments(['dist-preview', '--preview-of']), null);
   assert.equal(parseArguments(['dist', '--strict']), null);
   assert.equal(parseArguments([]), null);
   assert.equal(parseArguments(['dist', 'extra']), null);
@@ -401,9 +640,9 @@ test('the production checks measure the production export, refuse fixture data a
   const code = '__d(function(g,r,i,a,m,e,d){m.exports={appName:"Yify"}},1,[]);';
   const titleModule = '__d(function(g,r,i,a,m,e,d){m.exports={v:2,title:{id:1}}},2,[]);';
   const homeModule = '__d(function(g,r,i,a,m,e,d){m.exports={v:2,hero:[1]}},3,[]);';
-  write(join(production, 'server/_expo/server/render.js'), code);
+  write(join(production, 'server/_expo/functions/api/v2/home+api.js'), code);
   write(join(production, 'server/_expo/routes.json'), '{}');
-  write(join(fixtures, 'server/_expo/server/render.js'), [code, titleModule, homeModule].join('\n'));
+  write(join(fixtures, 'server/_expo/functions/api/v2/home+api.js'), [code, titleModule, homeModule].join('\n'));
   write(join(fixtures, 'server/_expo/routes.json'), '{}');
   for (const root of [production, fixtures]) {
     write(join(root, 'client/_expo/static/js/web/entry-0123.js'), 'console.log(1)');
@@ -413,8 +652,8 @@ test('the production checks measure the production export, refuse fixture data a
   assert.deepEqual(passed.failures, []);
   assert.deepEqual(passed.rows.map((row) => `${row.check}:${row.status}`), ['server bundle:pass', 'production fixtures:none', 'fixture export:complete', 'client identity:identical']);
   assert.match(passed.notes[0], new RegExp(`/server: ${Buffer.byteLength(code) + 2} bytes without source maps, ${SERVER_BUDGET_BYTES - Buffer.byteLength(code) - 2} under the 5000000 byte budget`));
-  write(join(production, 'server/_expo/server/render.js'), [code, homeModule].join('\n'));
-  write(join(fixtures, 'server/_expo/server/render.js'), [code, titleModule].join('\n'));
+  write(join(production, 'server/_expo/functions/api/v2/home+api.js'), [code, homeModule].join('\n'));
+  write(join(fixtures, 'server/_expo/functions/api/v2/home+api.js'), [code, titleModule].join('\n'));
   write(join(fixtures, 'client/_expo/static/js/web/entry-0123.js'), 'console.log(2)');
   write(join(fixtures, 'client/extra.js'), '');
   const failed = checkProductionExport(production, fixtures, fingerprints);
@@ -423,10 +662,10 @@ test('the production checks measure the production export, refuse fixture data a
   assert.match(failed.failures[1], /\/dist-fixtures\/server: lacks 1 of the 2 fixtures .*fixtures\/home\.json$/);
   assert.match(failed.failures[2], /\/dist-fixtures\/client differs from .*\/dist\/client in 2 files \(_expo\/static\/js\/web\/entry-0123\.js differs; extra\.js is only in the fixture export\)/);
   assert.deepEqual(clientDifferences(fixtures, production), ['_expo/static/js/web/entry-0123.js differs', 'extra.js is only in the production export']);
-  write(join(production, 'server/_expo/server/render.js'), code);
-  write(join(production, 'server/_expo/server/padding.js'), 'x'.repeat(SERVER_BUDGET_BYTES - Buffer.byteLength(code) - 2));
+  write(join(production, 'server/_expo/functions/api/v2/home+api.js'), code);
+  write(join(production, 'server/_expo/functions/padding.js'), 'x'.repeat(SERVER_BUDGET_BYTES - Buffer.byteLength(code) - 2));
   assert.equal(checkProductionExport(production, production, fingerprints).rows[0].status, 'pass');
-  write(join(production, 'server/_expo/server/padding.js'), 'x'.repeat(SERVER_BUDGET_BYTES - Buffer.byteLength(code) - 1));
+  write(join(production, 'server/_expo/functions/padding.js'), 'x'.repeat(SERVER_BUDGET_BYTES - Buffer.byteLength(code) - 1));
   const over = checkProductionExport(production, production, fingerprints);
   assert.equal(over.rows[0].status, 'fail');
   assert.match(over.failures[0], /\/dist\/server: 5000001 bytes without source maps, 1 bytes over the 5000000 byte budget of C3.3 S1-4\. Largest contributors, in bytes summed over every server bundle: \(unmapped\) 4999999$/);

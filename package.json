@@ -21,6 +21,7 @@
     "check:expo": "node scripts/check-expo-doctor.mjs",
     "export:web": "NODE_OPTIONS=--max-old-space-size=8192 expo export --platform web --clear --source-maps --output-dir dist && node scripts/finalize-web-export.mjs dist && yarn export:web:fixtures",
     "export:web:fixtures": "YIFY_EXPORT_FIXTURES=1 NODE_OPTIONS=--max-old-space-size=8192 expo export --platform web --source-maps --output-dir dist-fixtures && node scripts/finalize-web-export.mjs dist-fixtures",
+    "export:web:preview": "node scripts/finalize-web-export.mjs dist --preview dist-preview && node scripts/check-web-export.mjs dist-preview --preview-of dist",
     "check:web": "node scripts/check-web-export.mjs dist && node scripts/check-web-budget.mjs dist",
     "serve:web": "expo serve dist --port 8790",
     "export:desktop": "yarn export:web && node scripts/export-desktop.mjs dist dist-desktop",
@@ -35,7 +36,7 @@
     "build:android:preview": "bash scripts/eas.sh build --platform android --profile preview",
     "build:android:production": "bash scripts/eas.sh build --platform android --profile production",
     "update:android": "bash scripts/eas.sh update --channel Production --environment production --platform android",
-    "deploy:web:preview": "yarn export:web && yarn check:web && node scripts/web-deploy.mjs strip-maps dist && bash scripts/eas.sh deploy --export-dir dist --environment production --alias v2",
+    "deploy:web:preview": "yarn export:web && yarn check:web && yarn export:web:preview && node scripts/web-deploy.mjs strip-maps dist-preview && bash scripts/eas.sh deploy --export-dir dist-preview --environment production --no-source-maps --alias v2",
     "postinstall": "node scripts/expo-native-compat.mjs && node scripts/apply-tooling-compatibility.mjs"
   },
   "dependencies": {
