@@ -2,7 +2,7 @@ import {existsSync, readFileSync} from 'node:fs';
 import {join, normalize, relative, sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {brotliCompressSync, constants} from 'node:zlib';
-import {MOVIE_PATH, request, serveExport} from './check-web-export.mjs';
+import {describeError, MOVIE_PATH, request, serveExport} from './check-web-export.mjs';
 
 export const BUDGET_ROUTES = ['/', '/search', MOVIE_PATH];
 export const ROUTE_BUDGET_BYTES = 750_000;
@@ -57,8 +57,12 @@ export function brotliSize(buffer) {
 export async function fetchPages(origin, routes) {
   const pages = [];
   for (const route of routes) {
-    const response = await request(origin, route);
-    pages.push({route, status: response.status, html: await response.text()});
+    try {
+      const response = await request(origin, route);
+      pages.push({route, status: response.status, html: await response.text()});
+    } catch (error) {
+      throw new Error(`${route} could not be fetched`, {cause: error});
+    }
   }
   return pages;
 }
@@ -136,7 +140,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       console.log(`Web budget check passed: every route is within ${ROUTE_BUDGET_BYTES} bytes of brotli JavaScript and ${FONT_BUDGET_BYTES} bytes of fonts.`);
     }
   } catch (error) {
-    console.error(`FAIL ${error.message}`);
+    console.error(`FAIL ${describeError(error)}`);
     process.exitCode = 1;
   }
 }

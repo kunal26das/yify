@@ -279,7 +279,8 @@ export async function serveExport(distDirectory) {
   while (Date.now() < deadline) {
     if (exited !== null) throw new Error(`expo serve exited (${exited.code ?? exited.signal}) before it answered:\n${output.join('')}`);
     try {
-      await fetch(`${origin}/api/v2/health`, {signal: AbortSignal.timeout(2000)});
+      const response = await fetch(`${origin}/api/v2/health`, {headers: {connection: 'close'}, signal: AbortSignal.timeout(2000)});
+      await response.arrayBuffer();
       return {origin, dist, stop, output};
     } catch {
       await delay(250);
@@ -290,7 +291,19 @@ export async function serveExport(distDirectory) {
 }
 
 export async function request(origin, path, init = {}) {
-  return fetch(new URL(path, origin), {redirect: 'manual', ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)});
+  const headers = new Headers(init.headers);
+  headers.set('connection', 'close');
+  return fetch(new URL(path, origin), {redirect: 'manual', ...init, headers, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)});
+}
+
+export function describeError(error) {
+  const parts = [];
+  for (let current = error; current !== undefined && current !== null && parts.length < 8; current = current.cause) {
+    const message = current instanceof Error ? current.message : String(current);
+    const code = typeof current === 'object' && typeof current.code === 'string' && !message.includes(current.code) ? ` (${current.code})` : '';
+    parts.push(`${message}${code}`);
+  }
+  return parts.join(' <- ');
 }
 
 export function filesUnder(directory) {
@@ -2411,7 +2424,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       console.log(`Web export check passed (C3.8${parsed.browser === null ? '' : ' with browser checks'}${suffix}).`);
     }
   } catch (error) {
-    console.error(`FAIL ${error.message}`);
+    console.error(`FAIL ${describeError(error)}`);
     process.exitCode = 1;
   }
 }

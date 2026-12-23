@@ -395,6 +395,14 @@ test('the D10 note gives the overage without fixture data and the largest contri
   assert.match(serverOverageNote({bytes: 6_000_000, fixtureBytes: 0}, many), /package-7 93$/);
 });
 
+test('error chains are printed down to the socket error that caused them', async () => {
+  const {describeError} = await checker;
+  const socket = Object.assign(new Error('read ECONNRESET'), {code: 'ECONNRESET'});
+  assert.equal(describeError(new Error('/ could not be fetched', {cause: new TypeError('fetch failed', {cause: socket})})), '/ could not be fetched <- fetch failed <- read ECONNRESET');
+  assert.equal(describeError(Object.assign(new Error('other side closed'), {code: 'UND_ERR_SOCKET'})), 'other side closed (UND_ERR_SOCKET)');
+  assert.equal(describeError('plain'), 'plain');
+});
+
 const VLQ_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
 function vlq(value) {
