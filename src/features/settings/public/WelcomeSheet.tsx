@@ -48,7 +48,7 @@ function WelcomeDialog() {
     >
       <View style={{gap: theme.space.sm}}>
         <Text variant="bodyLarge">{WELCOME_COPY.body}</Text>
-        <View style={{marginLeft: -theme.space.lg, marginRight: -theme.space.xl}}>
+        <View style={{marginHorizontal: -theme.space.xl}}>
           <ListItem headline={WELCOME_COPY.adult} trailing={{kind: 'switch', value: adult, onValueChange: setAdult}}/>
           <ListItem
             headline={WELCOME_COPY.analytics}
