@@ -146,6 +146,7 @@ export function discoverPageQueryOptions(filters: CatalogFilters, page: number) 
     queryKey: queryKeys.discoverPage(filters, page),
     queryFn: ({signal}) => fetchCatalogList(filters, page, signal),
     ...QUERY_TIMES.discover,
+    refetchOnWindowFocus: false,
   });
 }
 

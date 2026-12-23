@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const {afterEach, test} = require('node:test');
-const {QueryClient} = require('@tanstack/react-query');
+const {QueryClient, QueryObserver, focusManager} = require('@tanstack/react-query');
 const {loadTs} = require('../../../tests/helpers/loadTs.cjs');
 
 const originalFetch = globalThis.fetch;
@@ -213,4 +213,37 @@ test('a show query asks with fresh=1 only when it asks again after a partial ans
     '/api/v2/title/tv/910001',
   ]);
   client.clear();
+});
+
+test('Home genre-rail pages never refetch when the window regains focus, as v1 never did, while other queries still may', async () => {
+  const {options} = load();
+  const calls = serve((url) => ({v: 2, page: Number(url.searchParams.get('page')), totalPages: 1, totalResults: 0, hasMore: false, results: []}));
+  const client = new QueryClient();
+  client.mount();
+  const page = options.discoverPageQueryOptions({...DEFAULT_FILTERS, genre: 'horror'}, 1);
+  assert.equal(page.refetchOnWindowFocus, false);
+  const observers = [
+    new QueryObserver(client, {...page, staleTime: 0}),
+    new QueryObserver(client, {...options.movieQueryOptions('movie:38698'), queryFn: async () => {
+      calls.push(new URL('https://yify.expo.app/api/v2/title/movie/38698'));
+      return {key: 'movie:38698'};
+    }, staleTime: 0}),
+  ];
+  const stops = observers.map((observer) => observer.subscribe(() => undefined));
+  try {
+    const settled = () => observers.every((observer) => observer.getCurrentResult().fetchStatus === 'idle');
+    for (let round = 0; round < 50 && !settled(); round += 1) await new Promise((resolve) => setTimeout(resolve, 0));
+    const paths = () => calls.map((url) => url.pathname);
+    assert.deepEqual(paths().sort(), ['/api/v2/discover', '/api/v2/title/movie/38698']);
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    for (let round = 0; round < 50 && (calls.length < 3 || !settled()); round += 1) await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.deepEqual(paths().filter((path) => path === '/api/v2/discover'), ['/api/v2/discover']);
+    assert.deepEqual(paths().filter((path) => path === '/api/v2/title/movie/38698'), ['/api/v2/title/movie/38698', '/api/v2/title/movie/38698']);
+  } finally {
+    for (const stop of stops) stop();
+    focusManager.setFocused(undefined);
+    client.unmount();
+    client.clear();
+  }
 });
