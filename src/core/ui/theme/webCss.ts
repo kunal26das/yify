@@ -20,6 +20,7 @@ const FROSTED_DESKTOPS = [MAC_DESKTOP, ':root[data-desktop="win32"]'];
 const MAC_CONTROLS_INSET = 88;
 const MAC_TITLE_BAR_HEIGHT = 48;
 const FULLSCREEN_SHEET_HEADER = '[data-sheet-header="fullscreen"]';
+const MEDIA_SCOPE = '[data-media-scope]';
 const TOP_BARS = `:is([data-nav="header"],[data-top-app-bar],${FULLSCREEN_SHEET_HEADER})`;
 const INTERACTIVE = ':is([data-focusable],[data-text-input],a,button,input,textarea,select,[role="button"],[role="link"],[role="searchbox"])';
 const OPEN_DIALOG = '[aria-modal=true]';
@@ -80,12 +81,19 @@ function accentRules(accent: AccentName): string {
   ].join('');
 }
 
+function mediaAccentRule(accent: AccentName): string {
+  if (accent === 'default') return '';
+  return rule(`[data-accent="${accent}"] ${MEDIA_SCOPE}`, declarations(tokens.accents[accent].dark));
+}
+
 export function webThemeCss(): string {
   return [
     rule(':root', schemeBody('dark')),
     rule('[data-theme="light"]', schemeBody('light')),
     media(LIGHT, rule('[data-theme="system"]', schemeBody('light'))),
     ...ACCENT_NAMES.map(accentRules),
+    rule(MEDIA_SCOPE, schemeBody('dark')),
+    ...ACCENT_NAMES.map(mediaAccentRule),
     rule('html,body', 'background-color:var(--c-surface);color:var(--c-onSurface)'),
   ].join('');
 }

@@ -8,6 +8,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {IS_WEB} from '../environment';
 import {useWindowClass} from '../layout/useWindowClass';
 import {elevation} from '../theme/elevation';
+import {MediaScope} from '../theme/MediaScope';
 import {timing} from '../theme/motion';
 import {tokens} from '../theme/tokens';
 import {useTheme} from '../theme/useTheme';
@@ -108,12 +109,13 @@ export function Sheet({open, onClose, title, presentation = 'auto', dismissible 
   const fullscreen = mode === 'fullscreen';
   const media = tokens.colors.dark.surfaceContainerLowest;
 
+  const HeaderView = fullscreen ? MediaScope : View;
   const header = (
-    <View dataSet={{sheetHeader: mode}} style={[styles.header, {gap: theme.space.sm, paddingLeft: fullscreen ? theme.space.xs : theme.space.xl, paddingRight: fullscreen ? theme.space.xl : theme.space.sm, minHeight: theme.layout.topAppBarHeight}]}>
+    <HeaderView dataSet={{sheetHeader: mode}} style={[styles.header, {gap: theme.space.sm, paddingLeft: fullscreen ? theme.space.xs : theme.space.xl, paddingRight: fullscreen ? theme.space.xl : theme.space.sm, minHeight: theme.layout.topAppBarHeight}]}>
       {fullscreen && close ? <IconButton icon="close" label="Close" variant="media" onPress={close}/> : null}
       <Heading level={2} variant="titleLarge" nativeID={titleId} color={fullscreen ? 'onMedia' : 'onSurface'} numberOfLines={2} style={styles.title}>{title}</Heading>
       {!fullscreen && close ? <IconButton icon="close" label="Close" onPress={close}/> : null}
-    </View>
+    </HeaderView>
   );
 
   const panel = (
