@@ -317,6 +317,25 @@ test('every web contents gets the navigation allowlist', async () => {
     assert.equal(contents.openHandler({url: `${APP}/library`}).action, 'allow');
 });
 
+test('on macOS every page the app opens gets the static page title bar chrome', async () => {
+    const desktop = launchDesktop({platform: 'darwin'});
+    desktop.app.dock = {hide: () => undefined, show: async () => undefined, setIcon: () => undefined};
+    desktop.finishReady();
+    await flush();
+    const contents = new EventEmitter();
+    contents.setWindowOpenHandler = () => undefined;
+    contents.getURL = () => `${APP}/privacy`;
+    const injected = [];
+    contents.insertCSS = async (css) => injected.push(['css', css]);
+    contents.executeJavaScript = async (code) => injected.push(['js', code]);
+    desktop.app.emit('web-contents-created', {}, contents);
+    contents.emit('dom-ready');
+    await flush();
+    await flush();
+    assert.deepEqual(injected.map(([kind]) => kind), ['css', 'js']);
+    assert.match(injected[0][1], /-webkit-app-region:drag/);
+});
+
 test('notification settings are accepted only from the app origin', async () => {
     const desktop = launchDesktop();
     desktop.finishReady();

@@ -1,9 +1,18 @@
+function abort(label, error) {
+    console.error(label, error instanceof Error ? error.stack || error.message : String(error));
+    process.exit(1);
+}
+
+process.on('uncaughtException', (error) => abort('SCREENSHOT_UNCAUGHT', error));
+process.on('unhandledRejection', (reason) => abort('SCREENSHOT_UNHANDLED_REJECTION', reason));
+
 const {app, BrowserWindow, nativeTheme} = require('electron');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const {startStaticServer} = require('./static-server');
 const {windowOptions, WINDOW_SIZE} = require('./app');
+const {applyStaticChrome} = require('./static-chrome');
 const {CANONICAL_API_ORIGIN, apiOriginFrom, hardenWebContents} = require('./security');
 
 const SHOT = process.env.SHOT_PATH || path.join(os.tmpdir(), 'yify-desktop.png');
@@ -47,6 +56,7 @@ app.whenReady().then(async () => {
         openExternal: (url) => console.log('EXTERNAL', url),
         childWindowOptions: () => ({show: false}),
     });
+    applyStaticChrome(win.webContents, {appOrigin: () => appOrigin, platform: process.platform});
 
     win.webContents.on('console-message', (event) => {
         if (event.level === 'error' || event.level === 'warning') console.log('CONSOLE', event.level, event.message);

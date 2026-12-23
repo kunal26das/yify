@@ -2,6 +2,7 @@ const path = require('path');
 const brand = require('../config/brand.json');
 const staticServer = require('./static-server');
 const {createNewMoviesNotifier} = require('./new-movies-notifier');
+const {applyStaticChrome} = require('./static-chrome');
 const {
     CANONICAL_API_ORIGIN, SETTINGS_CHANNEL, apiOriginFrom, hardenSession, hardenWebContents, isTrustedSender, secureWebPreferences,
 } = require('./security');
@@ -210,6 +211,7 @@ function startDesktop({
             openExternal: (url) => shell.openExternal(url),
             childWindowOptions: () => optionsFor(true),
         });
+        applyStaticChrome(contents, {appOrigin, platform: processInfo.platform});
     });
 
     ipcMain.on(SETTINGS_CHANNEL, (event, value) => {
