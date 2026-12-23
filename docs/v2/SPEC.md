@@ -2090,6 +2090,7 @@ All keys and codecs are declared in `src/core/storage/keys.ts`; no other file bu
 |---|---|---|---|---|
 | `v2.prefs` | 1 | `{values: Preferences; stamps: PreferenceStamps}` | settings | `preferences` |
 | `v2.consent` | 1 | `Consent` | settings | never |
+| `v2.welcome` | 1 | `{confirmedAt: string}` (ISO time of the 18+ confirmation, stage S8) | settings | never |
 | `v2.region.detected` | 1 | `{code: RegionCode; source: 'locale' \| 'geo'; at: number}` | settings | never |
 | `v2.search.recent` | 1 | `{terms: string[]}` (max 10, newest first, case-insensitive dedupe) | search | never |
 | `v2.library.watchlist` | 1 | `{rev: number; state: WatchlistState}` | library | `watchlist` |
