@@ -1,4 +1,4 @@
-import {createElement, forwardRef, useState} from 'react';
+import {createElement, forwardRef, Fragment, useState} from 'react';
 import {ScrollView, StyleSheet, View} from 'react-native';
 import {ReduceMotion} from 'react-native-reanimated/lib/module/commonTypes.js';
 import {flattenArray} from 'react-native-reanimated/lib/module/createAnimatedComponent/utils.js';
@@ -105,7 +105,7 @@ const AnimatedScrollViewComponent = createAnimatedComponent(ScrollView);
 const AnimatedScrollView = forwardRef(function AnimatedScrollView({scrollViewOffset, ...rest}, ref) {
   if (scrollViewOffset) unsupported('The scrollViewOffset prop');
   if (!('scrollEventThrottle' in rest)) rest.scrollEventThrottle = 1;
-  return createElement(AnimatedScrollViewComponent, {ref, ...rest});
+  return createElement(Fragment, null, createElement(AnimatedScrollViewComponent, {ref, ...rest}), null);
 });
 
 const Animated = {View: AnimatedView, ScrollView: AnimatedScrollView, createAnimatedComponent};

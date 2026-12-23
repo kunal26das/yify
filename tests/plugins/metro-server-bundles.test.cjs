@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {test} = require('node:test');
 const React = require('react');
-const {renderToStaticMarkup} = require('react-dom/server');
+const {renderToStaticMarkup, renderToString} = require('react-dom/server');
 const ReactNativeWeb = require('react-native-web');
 const {loadTs} = require('../helpers/loadTs.cjs');
 const {
@@ -217,6 +217,26 @@ test('Animated.ScrollView keeps a given scroll throttle and defaults it to 1, as
     const Animated = standIns({...ReactNativeWeb, ScrollView: Recorder})['react-native-reanimated'].default;
     renderToStaticMarkup(h(React.Fragment, null, h(Animated.ScrollView), h(Animated.ScrollView, {scrollEventThrottle: 16})));
     assert.deepEqual(seen, [1, 16]);
+});
+
+test('Animated.ScrollView keeps the element tree of the installed Reanimated ScrollView, so every useId below it matches the client', () => {
+    const reanimated = standIns()['react-native-reanimated'];
+    const installed = loadTs(require.resolve('react-native-reanimated/lib/module/component/ScrollView.js'), {
+        react: React,
+        'react-native': ReactNativeWeb,
+        '../createAnimatedComponent/index.js': {createAnimatedComponent: reanimated.createAnimatedComponent},
+        '../hook/index.js': {useAnimatedRef: () => () => undefined, useScrollOffset: () => undefined},
+        '../reactUtils.js': {mergeRefs: () => () => undefined},
+    });
+    const {ScrollView, Text} = ReactNativeWeb;
+    function Labelled() {
+        const id = React.useId();
+        return h(Text, {nativeID: id}, id);
+    }
+    const page = (Scroller, props = {}) => renderToString(h(React.Fragment, null, h(Labelled), h(Scroller, props, h(Labelled), h('section', null, h(Labelled)))));
+    const expected = page(installed.AnimatedScrollView);
+    assert.equal(page(reanimated.default.ScrollView), expected);
+    assert.notEqual(page(ScrollView, {scrollEventThrottle: 1}), expected);
 });
 
 test('server renders that would need real animation fail loudly instead of rendering something else', () => {
