@@ -1,4 +1,5 @@
 import type {
+  AnimeAccessResponse,
   AvailabilityResponse,
   FindResponse,
   GeoResponse,
@@ -9,6 +10,9 @@ import type {
 } from '@/core/domain/api';
 import {isImageRef} from '@/core/domain/artwork';
 import type {
+  AnimeCategory,
+  AnimeRelease,
+  AnimeResponse,
   CatalogCastMember,
   CatalogHeroItem,
   CatalogHomeResponse,
@@ -49,6 +53,7 @@ const YOUTUBE_KEY = /^[A-Za-z0-9_-]{11}$/;
 const IMDB_ID = /^tt\d{7,10}$/;
 
 const MEDIA_TYPES: Members<MediaType> = {movie: true, tv: true};
+const ANIME_CATEGORIES: Members<AnimeCategory> = {'english': true, 'non-english': true, 'raw': true, 'music-video': true};
 const MOVIE_RAILS: Readonly<Record<MovieRailId, CatalogRail['kind']>> = {
   'just-added': 'landscape',
   'top-10': 'ranked',
@@ -473,6 +478,28 @@ export function decodeGeoResponse(body: unknown): GeoResponse {
   const data = expectObject(body, 'geo');
   if (data.country !== null && !isRegionCode(data.country)) throw new ApiDecodeError('geo');
   return {v: 2, country: data.country};
+}
+
+export function decodeAnimeRelease(value: unknown): AnimeRelease | null {
+  const data = record(value);
+  if (data === null) return null;
+  const {id, title, category, uploadedAt, size, seeds, peers, downloadCount} = data;
+  if (!isCount(id) || id < 1 || typeof title !== 'string' || title.length === 0 || !isMember(ANIME_CATEGORIES, category)) return null;
+  if (typeof uploadedAt !== 'string' || !Number.isFinite(Date.parse(uploadedAt)) || typeof size !== 'string' || size.length === 0) return null;
+  if (!isCount(seeds) || !isCount(peers) || !isCount(downloadCount)) return null;
+  return {id, title, category, uploadedAt, size, seeds, peers, downloadCount};
+}
+
+export function decodeAnimeResponse(body: unknown): AnimeResponse {
+  const data = expectObject(body, 'anime');
+  if (!Array.isArray(data.releases)) throw new ApiDecodeError('anime');
+  return {v: 2, releases: list(data.releases, decodeAnimeRelease)};
+}
+
+export function decodeAnimeAccessResponse(body: unknown): AnimeAccessResponse {
+  const data = expectObject(body, 'anime');
+  if (data.allowed !== true || Object.keys(data).length !== 2) throw new ApiDecodeError('anime');
+  return {v: 2, allowed: true};
 }
 
 export function decodeHealthResponse(body: unknown): HealthResponse {

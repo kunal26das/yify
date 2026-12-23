@@ -155,3 +155,13 @@ test('routes are derived from the path', () => {
   assert.equal(apiRoute(''), 'unknown');
   assert.equal(apiQueryString({b: 2, a: 'x y', c: undefined}), 'a=x%20y&b=2');
 });
+
+test('an ID token travels only as a bearer Authorization header', async () => {
+  respond(() => Response.json({v: 2, allowed: true}));
+  await apiGet('/anime/access', {}, identity, {idToken: 'header.payload.signature'});
+  await apiGet('/home', {}, identity);
+  assert.equal((calls[0].init.headers as Record<string, string>).Authorization, 'Bearer header.payload.signature');
+  assert.equal(calls[0].url, 'https://yify.expo.app/api/v2/anime/access');
+  assert.equal((calls[1].init.headers as Record<string, string>).Authorization, undefined);
+  assert.deepEqual(observed.map(({route}) => route), ['anime', 'home']);
+});

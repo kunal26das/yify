@@ -4,6 +4,8 @@ import type {CatalogFilters} from '@/core/domain/catalog';
 import {DEFAULT_CATALOG_FILTERS} from '@/core/domain/catalog';
 import {
   catalogApiQuery,
+  fetchAnime,
+  fetchAnimeAccess,
   fetchAvailability,
   fetchCatalogList,
   fetchFind,
@@ -120,4 +122,29 @@ test('availability loads batch per region and reject keys the server could not f
   assert.ok(results[1].status === 'rejected' && results[1].reason instanceof ApiError && results[1].reason.status === 503);
   assert.deepEqual(results[2], {status: 'fulfilled', value: null});
   assert.equal(results[3].status === 'fulfilled' ? results[3].value?.region : null, 'US');
+});
+
+test('the anime endpoints send the ID token, drop empty filters and keep only valid releases', async () => {
+  const seen: {url: string; headers: Record<string, string>}[] = [];
+  const release = {id: 1912345, title: 'Moonlight Party - 01 (1080p)', category: 'english', uploadedAt: '2026-12-20T08:00:00.000Z', size: '1.4 GiB', seeds: 40, peers: 3, downloadCount: 900};
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input);
+    seen.push({url, headers: init?.headers as Record<string, string>});
+    if (url.includes('/anime/access')) return Response.json({v: 2, allowed: true});
+    return Response.json({v: 2, releases: [release, {...release, id: 0}, {...release, category: 'all'}, {...release, title: ''}]});
+  }) as typeof fetch;
+  assert.deepEqual(await fetchAnimeAccess('header.payload.signature'), {v: 2, allowed: true});
+  const all = await fetchAnime({category: null, query: '   '}, 'header.payload.signature');
+  assert.deepEqual(all.releases, [release]);
+  await fetchAnime({category: 'raw', query: ' moonlight '}, 'header.payload.signature');
+  assert.deepEqual(seen.map(({url}) => url), [
+    'https://yify.expo.app/api/v2/anime/access',
+    'https://yify.expo.app/api/v2/anime',
+    'https://yify.expo.app/api/v2/anime?category=raw&query=moonlight',
+  ]);
+  assert.ok(seen.every(({headers}) => headers.Authorization === 'Bearer header.payload.signature' && headers['X-Yify-Client'] !== undefined));
+  globalThis.fetch = (async () => Response.json({v: 2, allowed: false})) as typeof fetch;
+  await assert.rejects(fetchAnimeAccess('header.payload.signature'), (error: unknown) => error instanceof Error && error.name === 'ApiDecodeError');
+  globalThis.fetch = (async () => Response.json({error: {code: 'subscription_required', message: 'x'}}, {status: 403})) as typeof fetch;
+  await assert.rejects(fetchAnimeAccess('header.payload.signature'), (error: unknown) => error instanceof ApiError && error.status === 403 && error.code === 'subscription_required');
 });

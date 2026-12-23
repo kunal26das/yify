@@ -6,6 +6,7 @@ import {apiHealth, healthOutcome} from './health';
 export interface RequestOptions {
   signal?: AbortSignal;
   timeoutMs?: number;
+  idToken?: string;
 }
 
 export type ApiObservationStatus = number | 'network' | 'timeout' | 'decode';
@@ -126,6 +127,7 @@ interface Attempt {
   body?: string;
   signal?: AbortSignal;
   timeoutMs: number;
+  idToken?: string;
 }
 
 function abortReason(signal: AbortSignal): unknown {
@@ -169,6 +171,7 @@ async function send<T>(attempt: Attempt, decode: (body: unknown) => T): Promise<
     try {
       const headers: Record<string, string> = {'Accept': 'application/json', 'X-Yify-Client': CLIENT_HEADER};
       if (attempt.body !== undefined) headers['Content-Type'] = 'application/json';
+      if (attempt.idToken !== undefined) headers.Authorization = `Bearer ${attempt.idToken}`;
       response = await fetch(apiUrl(attempt.path), {
         method: attempt.method,
         headers,
@@ -217,6 +220,7 @@ export function apiGet<T>(path: string, query: ApiQuery, decode: (body: unknown)
     path: search ? `${path}?${search}` : path,
     signal: options?.signal,
     timeoutMs: options?.timeoutMs ?? GET_TIMEOUT_MS,
+    idToken: options?.idToken,
   }, decode);
 }
 
