@@ -301,7 +301,7 @@ This section records the owner's decisions of 2026-12-22 and the lead's amendmen
 | C | H | v1's Home layout (decision 2, R5) |
 | C | N | New-movie alerts (decision 2, R7, R10) |
 | C | D | The Electron desktop app (decision 2) |
-| C | K3 | Kit: the three notification packages at Expo 58.1.4's recommendations, main's December security floors, and S10's App Links and prebuild |
+| C | K3 | Kit: Expo's SDK 58.1.5 patch set, which includes the three notification packages, main's December security floors, and S10's App Links and prebuild. The other wave C stages land after it. |
 | C | S10 | Joined K3 |
 | D | C | Docs rewritten for the original sources |
 | D | S9 | Run by the lead: cutover readiness, including the steps decision 4 approves |
@@ -321,15 +321,45 @@ This section records the owner's decisions of 2026-12-22 and the lead's amendmen
 - **D4:** superseded for v1's already-public key by R1.
 - **D10:** the size rule above applies to the rebuild's server code.
 
-## Rebuild K3 (2026-12-23): notification packages, security floors and App Links
+## Rebuild K3 (2026-12-23): notification packages, security floors, App Links and Expo 58.1.5
 
-Lead decision: K3 is wave C's kit. It changes `package.json` and `yarn.lock` and takes over S10.
+Lead decisions: K3 is wave C's kit. It changes `package.json` and `yarn.lock` and takes over S10. Expo published new SDK 58 patch releases on 22 December, after the `redesign/v2` base, so K3 also moves to Expo's current SDK 58 recommendations, and the other wave C stages land after K3.
 
 ### K3: notification packages
 
-- **Pins:** expo-notifications 58.1.12, expo-task-manager 58.0.16 and expo-background-task 58.0.15, the versions in Expo 58.1.4's `bundledNativeModules.json`. The expo-task-manager resolution follows.
-- **`expo.install.exclude` is back to its eight entries.** Against Expo 58.1.4's recommendations `yarn check:expo` passed, and with the list emptied it flagged exactly those eight. Dependabot's `expo-sdk` group already lists the three packages.
+- **Pins:** expo-notifications 58.1.12, expo-task-manager 58.0.17 and expo-background-task 58.0.16, the versions in Expo 58.1.5's `bundledNativeModules.json`. K3 first moved them to Expo 58.1.4's recommendations (58.1.12, 58.0.16 and 58.0.15), and Expo 58.1.5 raised the two task packages again. The expo-task-manager resolution follows.
+- **`expo.install.exclude` is back to its eight entries.** Against Expo 58.1.5's recommendations `yarn check:expo` passes online, and with the list emptied it flags exactly those eight. Dependabot's `expo-sdk` group already lists the three packages.
 - **Android:** the three packages change version strings and compiled sources only. No manifest, plugin or resource output changes, so they leave `android/` untouched.
+
+### K3: Expo SDK 58.1.5
+
+- **Why:** Expo published expo 58.1.5 and seven package patches on 2026-12-22 (from 20:03 UTC), after the `redesign/v2` base `d280613`. `yarn check:expo`, which is also a step of CI's required "Typecheck and tests" job, failed on every branch.
+- **Pins:** expo 58.1.5, expo-background-task 58.0.16, expo-linking 58.0.18, expo-router 58.1.2, expo-splash-screen 58.0.16, expo-sqlite 58.0.20, expo-task-manager 58.0.17 and expo-updates 58.0.25, the packages `expo install --check` named. expo-notifications stays at 58.1.12, which 58.1.5 still lists. expo 58.1.5 is the `latest` tag; SDK 59 is on `next` (59.0.7) and stays out.
+- **Resolutions:** expo-modules-core 58.2.4, `@expo/cli` 58.1.27, `@expo/metro-config` 58.0.29, babel-preset-expo 58.0.32, expo-modules-autolinking 58.1.1, `@expo/config` 58.0.14, `@expo/config-plugins` 58.0.15, `@expo/local-build-cache-provider` 58.0.14, `@expo/inline-modules` 0.2.12, `@expo/prebuild-config` 58.0.22 and expo-task-manager 58.0.17.
+  - expo 58.1.5 raises its floors to `@expo/cli` ^58.1.27, `@expo/config` ~58.0.14, `@expo/config-plugins` ~58.0.15, `@expo/local-build-cache-provider` ^58.0.14, `@expo/metro-config` ~58.0.29, babel-preset-expo ~58.0.32, expo-modules-autolinking ~58.1.1 and expo-modules-core ~58.2.4.
+  - `@expo/cli` 58.1.27 pins `@expo/metro-config` 58.0.29 exactly and needs `@expo/inline-modules` ^0.2.12 and `@expo/prebuild-config` ^58.0.22. expo-background-task 58.0.16 needs expo-task-manager ~58.0.17.
+  - As in Kit 3.2, a walk over the lockfile, the installed peer ranges and the registry metadata puts every Expo and React Native resolution at the highest published version that satisfies all of its declared ranges.
+- **Lockfile side effects:**
+  - `@expo/plist` 0.10.3, whose only change is a typed-array slice in its builder.
+  - `@expo/prebuild-config` 58.0.22 asks for `@react-native/normalize-colors` 0.88.2, so the existing resolution now forces only expo-system-ui 58.0.7 and react-native-web.
+  - `@expo/metro-config` no longer depends on `@jridgewell/gen-mapping` directly.
+  - Every changed entry carries the registry's integrity and tarball. With the integrity file removed, a frozen install re-resolves to the same lockfile.
+- **`expo.install.exclude` keeps its eight entries.** Online, `yarn check:expo` passes, and with the list emptied it flags exactly those eight.
+- **P8-a on expo-router 58.1.2,** reviewed against the published 58.1.1 and 58.1.2 tarballs after checking their registry integrity:
+  - `build/loaders/resolveLoaderPath.js` is byte-identical to 58.1.1 (`607db5e4…`), and the patch gives its recorded `after` digest (`9e2ef2dc…`). The manifest entry moves to 58.1.2 and keeps both digests.
+  - `build/hooks/useLoaderData.js`, `build/loaders/utils.js`, `build/matchers.js` and `build/Route.js` are unchanged. `build/getRoutesCore.js` and `build/getLinkingConfig.js` only move the `+native-intent` file pattern into a shared constant, and `stripBaseUrl` now matches the base URL at a path boundary.
+  - expo-server 58.1.2 and `@expo/router-server` 58.0.28 do not move, so the server still keys loader data by the concrete group and the patch is still needed.
+  - With its browser checks, `check:web` hydrates the movie, show and season pages at 1280 and 390 px without a loader request.
+  - The Reanimated 4.8.0 guard and the tooling patches (react-native-worklets and ts-api-utils) are untouched, and React Native stays 0.88.2.
+- **Upstream changes worth knowing** (package diffs and changelogs):
+  - expo-background-task 58.0.16 adds consumer ProGuard rules that keep WorkManager's Room database and input merger constructors. That fixes a launch crash and failed background tasks in R8 release builds.
+  - expo-task-manager 58.0.17 stops `TaskBroadcastReceiver` from crashing on a binder failure while it schedules jobs, and merges a task's data into its newest job once 20 of its jobs are pending.
+  - expo-modules-core 58.2.4 fixes an `installOnUIRuntime` deadlock on the main thread, and an error when a function returns a shared object whose JavaScript object was collected.
+  - expo-router 58.1.2 applies Screen and composition options through a hook that also runs inside a hidden Activity.
+  - babel-preset-expo 58.0.32 handles loader export specifiers and keeps the declarations a loader uses in loader bundles. `@expo/metro-config` 58.0.29 hands Babel's source map straight to the minifier.
+  - expo-linking 58.0.18 stops encoding query values twice in `createURL()` on the web; the app does not call it. expo-modules-autolinking 58.1.1 and expo-sqlite 58.0.20 change iOS only, and expo-splash-screen and expo-updates only move dependencies.
+- **Native:** no config plugin, template file or Android manifest source changes, and every Android `build.gradle` change is a version string. `yarn prebuild` under JDK 17 leaves `android/` untouched. The version stays 2.0.0 with version code 116: v2 is unreleased and no repository check asks for a bump.
+- **Size:** `dist/server` without fixture data is 8,073,678 bytes, 839 more than S6's 8,072,839.
 
 ### K3: security floors
 
@@ -381,12 +411,18 @@ Main's 16 December floors now cover the copies K2 listed. Each was inside a curr
 - **Paths:** the verified filter keeps `/title`, `/search`, `/plus`, `/movie` and `/show`, and drops `/person`. v1 declared only `/movie` and `/show`, whose prefixes also match `/movies` and `/shows`.
 - **Asset links:** `public/.well-known/assetlinks.json` is unchanged from v1. A test pins it to the application id and v1's two SHA-256 fingerprints.
 - **Prebuild:** `yarn prebuild` under JDK 17 removes exactly one `data` element from `android/app/src/main/AndroidManifest.xml`. The version stays 2.0.0 with version code 116.
-- **Release APK:** `./gradlew assembleRelease` ran with JDK 17 and no `keystore.properties`, so the debug key signed it.
-  - Certificate SHA-1 `5e8f16062ea3cd2c4a0d547876baa6f38cabf625`.
-  - 118,623,739 bytes, all four ABIs, 2.0.0 (116).
-  - `aapt2 dump xmltree` shows the five prefixes above in MainActivity's verified filter, and no `/person`.
-- **Offline emulator (`Yify_V2_INT_API37`):**
-  - The app cold-starts in 519 ms. MainActivity holds the focused, visible window, logcat has no `FATAL EXCEPTION`, and Home shows its offline state.
-  - Package queries resolve the five prefixes, `/movies` and `/shows` to the app, and `/person` and `/library` to nothing. An explicit `/search` link opens Search.
-  - `pm get-app-links` declares `yify.expo.app` with state 1024, because verification needs the network.
 - **Tester builds and App Links:** `assetlinks.json` lists only v1's two fingerprints, and the debug certificate is neither of them. A debug-signed build therefore never verifies its App Links, even online. Android treats them as unverified links, which a user can turn on in the app's settings.
+
+### K3: release build and offline emulator
+
+These ran on K3's final tree: Expo 58.1.5, the security floors and the App Links.
+
+- **Release APK:** after a fresh `yarn prebuild`, `./gradlew assembleRelease` ran with JDK 17, no `keystore.properties` and `SENTRY_DISABLE_AUTO_UPLOAD=true`, so the debug key signed it and nothing was uploaded. Without that variable the build stops at the source-map upload task for want of a Sentry auth token.
+  - Certificate SHA-1 `5e8f16062ea3cd2c4a0d547876baa6f38cabf625` (SHA-256 `fac61745…033b9c`), APK Signature Scheme v2.
+  - 118,625,451 bytes, all four ABIs, 2.0.0 (116), target SDK 36.
+  - `aapt2 dump xmltree` of the packaged manifest shows `/title`, `/search`, `/plus`, `/movie` and `/show` in MainActivity's verified filter, and no `/person` anywhere.
+- **Offline emulator (`Yify_V2_INT_API37`, API 37),** booted with `-read-only -no-window -no-audio -no-boot-anim -feature -WiFiPacketStream -feature -Wifi -network-user-mode-options restrict=on -dns-server 127.0.0.1`, so every name lookup in the guest fails:
+  - With its data cleared, the app cold-starts in 549 ms. MainActivity holds the focused window, logcat has no `FATAL EXCEPTION`, the crash buffer is empty, and Home shows its offline state.
+  - Package queries resolve the five prefixes, `/movies` and `/shows` to the app, and `/person`, `/library` and `/guide` to nothing. An explicit `/search` link opens Search.
+  - `pm get-app-links` declares `yify.expo.app` with state 1024, because verification needs the network.
+  - At cold start Firebase Messaging asks for a registration token and fails offline. Stage N turns its auto-init off.
