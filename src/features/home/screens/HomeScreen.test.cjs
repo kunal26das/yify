@@ -601,7 +601,7 @@ test('a failed genre rail shows an inline error, and Try again reads it again', 
   assert.equal(calls.filter((path) => path === 'discover action 1').length, 2);
 });
 
-test('the watchlist rail uses landscape cards with the backdrop and a poster card while an entry has none', async () => {
+test('the watchlist rail uses v1 landscape cards for every entry, with the backdrop or else the poster in the wide frame', async () => {
   const backdropped = entry(603, 'The Matrix');
   backdropped.snapshot = {...backdropped.snapshot, posterPath: '/matrixposter1.jpg', backdropPath: '/matrixbackdrop.jpg', rating: 8.7, genres: ['Action', 'Sci-Fi']};
   const posterOnly = {...entry(604, 'The Matrix Reloaded'), snapshot: {...entry(604, 'The Matrix Reloaded').snapshot, posterPath: '/reloadedposter.jpg'}};
@@ -615,11 +615,11 @@ test('the watchlist rail uses landscape cards with the backdrop and a poster car
   const [rail] = view.root.findAll((node) => typeof node.type === 'function' && node.type.name === 'Rail' && node.props.title === 'Watchlist');
   assert.ok(rail, 'no watchlist rail');
   assert.equal(rail.props.variant, 'landscape');
-  assert.equal(rail.props.posterFallback, true);
+  assert.equal('posterFallback' in rail.props, false);
   const region = findByProp(view.root, 'role', 'region').find((node) => headings({root: node})[0] === 'Watchlist');
   const frames = (ratio) => region.findAll((node) => node.type === 'View' && [node.props.style].flat(Infinity).some((style) => style?.aspectRatio === ratio)).length;
-  assert.equal(frames(16 / 9), 1);
-  assert.equal(frames(2 / 3), 1);
+  assert.equal(frames(16 / 9), 2);
+  assert.equal(frames(2 / 3), 0);
   const uris = hosts(region, 'ExpoImage').map((node) => node.props.source.uri);
   assert.ok(uris.some((uri) => uri.includes('matrixbackdrop')));
   assert.ok(uris.some((uri) => uri.includes('reloadedposter')));
