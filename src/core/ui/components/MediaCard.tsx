@@ -61,6 +61,7 @@ export const LANDSCAPE_SCALE = 1.9;
 const ROW_POSTER = {width: 56, height: 84};
 const WATCHED_BADGE = 28;
 const PROVIDER_RING = 1;
+const MORE_GLYPH = 24;
 
 export function mediaCardFacts(item: MediaCardItem): MediaCardFacts {
   if (item.kind === 'title') {
@@ -89,12 +90,12 @@ export function mediaCardName(facts: MediaCardFacts, extras: {watched?: boolean;
   return parts.join(', ');
 }
 
-function MetaLine({facts, showType, variant}: {facts: MediaCardFacts; showType: boolean; variant: 'bodySmall' | 'bodyMedium'}) {
+function MetaLine({facts, showType, variant, inset}: {facts: MediaCardFacts; showType: boolean; variant: 'bodySmall' | 'bodyMedium'; inset: boolean}) {
   const theme = useTheme();
   const year = facts.year === null ? null : String(facts.year);
   const type = showType ? TYPE_LABEL[facts.type].short : null;
   return (
-    <View style={[styles.meta, {columnGap: theme.space.xs}]}>
+    <View style={[styles.meta, {columnGap: theme.space.xs}, inset ? styles.metaInset : null]}>
       {year ? <Text variant={variant} color="onSurfaceVariant">{year}</Text> : null}
       {facts.rating !== null ? (
         <>
@@ -183,14 +184,14 @@ export function MediaCard({
     <Text variant={row ? 'titleMedium' : 'titleSmall'} numberOfLines={landscape ? 1 : 2}>{facts.title}</Text>
   );
   const caption = (
-    <View style={[styles.caption, {gap: theme.space.sm, paddingRight: webMore && !row ? theme.layout.minTouchTarget - theme.space.sm : 0}]}>
+    <View style={[styles.caption, {gap: theme.space.sm}]}>
       {variant === 'ranked' && rank !== undefined ? (
         <Text variant="titleLarge" color="onSurfaceVariant" aria-hidden>{String(rank)}</Text>
       ) : null}
       <View style={styles.grow}>
         {titleText}
         {subtitle ? <Text variant={row ? 'bodyMedium' : 'bodySmall'} color="onSurfaceVariant" numberOfLines={1}>{subtitle}</Text> : null}
-        <MetaLine facts={facts} showType={showType} variant={row ? 'bodyMedium' : 'bodySmall'}/>
+        <MetaLine facts={facts} showType={showType} variant={row ? 'bodyMedium' : 'bodySmall'} inset={webMore && !row}/>
       </View>
     </View>
   );
@@ -225,12 +226,13 @@ const styles = StyleSheet.create({
   root: {position: 'relative'},
   column: {flexDirection: 'column'},
   row: {flexDirection: 'row', alignItems: 'center'},
-  caption: {flexDirection: 'row', alignItems: 'flex-start'},
+  caption: {flexDirection: 'row', alignItems: 'flex-start', flexShrink: 1, minWidth: 0},
   grow: {flex: 1, minWidth: 0},
   meta: {flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap'},
+  metaInset: {minHeight: MORE_GLYPH, paddingRight: MORE_GLYPH},
   watched: {position: 'absolute', alignItems: 'center', justifyContent: 'center'},
   provider: {position: 'absolute'},
   newBadge: {position: 'absolute'},
-  moreCard: {position: 'absolute', right: -8, bottom: -4},
+  moreCard: {position: 'absolute', right: -8, bottom: -8},
   moreRow: {position: 'absolute', right: 0, top: 0, bottom: 0, justifyContent: 'center'},
 });

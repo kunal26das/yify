@@ -122,3 +122,55 @@ test('saved entries show the rating and backdrop their snapshots carry, and olde
   const older = entry('movie:604', 'The Matrix Reloaded', 2003, '/abcdefghijk.jpg');
   assert.deepEqual([mediaCardFacts(older).rating, mediaCardFacts(older).backdropPath], [null, null]);
 });
+
+function flat(style) {
+  return Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
+}
+
+function hostView(node) {
+  let current = node.parent;
+  while (current !== null && current.type !== 'View') current = current.parent;
+  return current;
+}
+
+function titleBlock(view, name) {
+  const text = hosts(view.root, 'Text').filter((node) => node.props.children === name).at(-1);
+  const column = hostView(text);
+  return {text, column, caption: hostView(column)};
+}
+
+function lastHostChild(node) {
+  return hosts(node, 'View').filter((child) => hostView(child) === node).at(-1);
+}
+
+test('a row caption can shrink, so a long title wraps inside the card instead of running off its edge', () => {
+  for (const web of [false, true]) {
+    const kit = createKit({web});
+    const {MediaCard} = kit.load('src/core/ui/components/MediaCard.tsx');
+    const name = 'The Lord of the Rings: The Fellowship of the Ring';
+    const view = render(React.createElement(MediaCard, {item: title(120, name, 2001), variant: 'row', width: '100%', surface: 'library', onOpen: spy()}));
+    const {caption} = titleBlock(view, name);
+    assert.equal(flat(caption.props.style).flexShrink, 1);
+    assert.equal(flat(caption.props.style).minWidth, 0);
+  }
+});
+
+test('on web the More actions button sits beside the meta line, so the title keeps the whole card width', () => {
+  const kit = createKit({web: true});
+  const {MediaCard} = kit.load('src/core/ui/components/MediaCard.tsx');
+  const name = 'Ghostbusters: Afterlife';
+  const view = render(React.createElement(MediaCard, {item: entry('movie:38982', name, 2021), width: 101, surface: 'library', onOpen: spy(), onQuickActions: spy()}));
+  const {caption, column} = titleBlock(view, name);
+  assert.equal(flat(caption.props.style).paddingRight, undefined);
+  const meta = lastHostChild(column);
+  assert.equal(flat(meta.props.style).paddingRight, 24);
+  assert.equal(flat(meta.props.style).minHeight, 24);
+  const more = findByProp(view.root, 'aria-label', `More actions for ${name}`)[0];
+  let holder = more;
+  while (holder !== null && flat(holder.props.style).position !== 'absolute') holder = holder.parent;
+  assert.deepEqual({right: flat(holder.props.style).right, bottom: flat(holder.props.style).bottom}, {right: -8, bottom: -8});
+  const plain = render(React.createElement(MediaCard, {item: entry('movie:38982', name, 2021), width: 101, surface: 'library', onOpen: spy()}));
+  const bare = lastHostChild(titleBlock(plain, name).column);
+  assert.equal(flat(bare.props.style).paddingRight, undefined);
+  assert.equal(flat(bare.props.style).minHeight, undefined);
+});
