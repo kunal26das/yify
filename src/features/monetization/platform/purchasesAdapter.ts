@@ -54,7 +54,7 @@ export async function readSubscriber(uid: string, reader: SubscriberReader): Pro
 let current: string | null = null;
 
 function defaultReader(): SubscriberReader {
-  return {apiKey: API_KEY, fetch: (url, init) => fetch(url, init), now: Date.now, timeoutMs: SUBSCRIBER_TIMEOUT_MS};
+  return {apiKey: API_KEY, fetch: (url, init) => fetch(url, init), now: () => Date.now(), timeoutMs: SUBSCRIBER_TIMEOUT_MS};
 }
 
 function readCurrent(): Promise<CustomerSnapshot> {

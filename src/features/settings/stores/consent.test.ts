@@ -201,3 +201,12 @@ test('allowing and revoking analytics flips the shared telemetry gate used by GA
   assert.equal(analyticsConsented(), false);
   assert.equal(consentPermits(token), false);
 });
+
+test('a store built without a clock stamps a decision with Date.now when it is made, not when the store is created', (t) => {
+  const kv = memoryKv();
+  const store = createConsentStore({kv, applyTelemetryConsent: () => undefined});
+  t.mock.timers.enable({apis: ['Date'], now: NOW});
+  store.answer(true);
+  assert.equal(store.get().decidedAt, '2026-12-01T10:00:00.000Z');
+  assert.equal(JSON.parse(kv.data.get('v2.consent') ?? 'null').d.decidedAt, '2026-12-01T10:00:00.000Z');
+});

@@ -88,7 +88,7 @@ export function sameSectionState(a: PreferencesSectionState, b: PreferencesSecti
 }
 
 export function createPreferencesStore(options: PreferencesStoreOptions): PreferencesStore {
-  const now = options.now ?? Date.now;
+  const now = options.now ?? (() => Date.now());
   const store = createStore<PreferencesRecord>({
     load: () => readValue(options.kv, KEYS.prefs, PREFERENCES_RECORD_CODEC) ?? defaultPreferencesRecord(),
     save: (record) => {

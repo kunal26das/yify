@@ -9,7 +9,7 @@ export interface ApiHealth {
 export const BREAKER_WINDOW_MS = 60_000;
 export const BREAKER_THRESHOLD = 3;
 
-export function createApiHealth(now: () => number = Date.now): ApiHealth {
+export function createApiHealth(now: () => number = () => Date.now()): ApiHealth {
   let errors: number[] = [];
   let degradedUntil = 0;
   return {

@@ -59,7 +59,7 @@ export function observeConsentPath(pathname: string, visible: boolean): void {
 
 export function watchConsentPromptTime(): () => void {
   return watchVisibleTime(consent, {
-    now: Date.now,
+    now: () => Date.now(),
     setTimer: (callback, ms) => setTimeout(callback, ms),
     clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
     isForeground,

@@ -117,3 +117,19 @@ test('a fresh stored detection is used as is and an expired one is refreshed', a
 test('an invalid device region falls back to US', async () => {
   assert.deepEqual(await detectRegion({geo: null, device: () => 'zz-top'}, NOW), {detected: {code: 'US', source: 'locale', at: NOW}, persist: true});
 });
+
+test('a store built without a clock judges a stored detection by Date.now at each start, not when it is created', async (t) => {
+  const kv = memoryKv({'v2.region.detected': stored({code: 'IN', source: 'geo', at: NOW})});
+  let calls = 0;
+  const probe: RegionProbe = {geo: async () => {
+    calls += 1;
+    return 'GB';
+  }, device: () => 'US'};
+  const regions = createDetectedRegionStore({kv, probe, initial: () => null});
+  t.mock.timers.enable({apis: ['Date'], now: NOW + DAY});
+  await regions.start();
+  assert.deepEqual([regions.get(), calls], [{code: 'IN', source: 'geo', at: NOW}, 0]);
+  t.mock.timers.setTime(NOW + 8 * DAY);
+  await regions.start();
+  assert.deepEqual([regions.get(), calls], [{code: 'GB', source: 'geo', at: NOW + 8 * DAY}, 1]);
+});

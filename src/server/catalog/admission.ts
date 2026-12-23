@@ -39,7 +39,7 @@ function clientKey(request: Request): string {
 }
 
 export function createCatalogAdmission(options: CatalogAdmissionOptions = {}): CatalogAdmission {
-  const now = options.now ?? Date.now;
+  const now = options.now ?? (() => Date.now());
   const clientCapacity = options.clientCapacity ?? 60;
   const clientRate = (options.clientRefillPerMinute ?? 60) / 60_000;
   const workerCapacity = options.workerCapacity ?? 240;
