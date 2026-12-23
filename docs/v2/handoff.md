@@ -9,24 +9,24 @@ These notes amend `docs/v2/SPEC.md`. Where they disagree with the spec, these no
 - **CI job names are fixed:** branch protection on `main` requires exactly `Typecheck and tests` and `Web exports render and isolate catalog data`.
 - **Firebase:** v2.0.0 carries `@react-native-firebase/*` 27.2.0 with the `firebase` JS SDK at exactly 13.3.0, the version 27.2.0 pins. Newer `firebase` releases stay out until React Native Firebase moves.
 - **Android 7.x:** `plugins/withCoreLibraryDesugaring.js` stays while minSdk is 24 (YIFY-2Z), and the 2.0.0 DEX must contain the desugared `j$/nio/file/Path` classes.
-- **Release:** `package.json` version `2.0.0`, versionCode `116`, runtime exactly `2.0.0`; never an OTA onto 1.8.x. Order: (a) gates, (b) Firestore rules, (c) merge to `main` and the web/API deploy. Google Play publishing has ended, so steps (d) to (f) are gone. Decision 4 of "Rebuild on the original sources (2026-12-22)" below covers the Android tester build and which steps need a new owner go-ahead (O-25).
+- **Release:** `package.json` version `2.0.0`, runtime exactly `2.0.0`; never an OTA onto 1.8.x. The version code is 116 until stage K4 raises it to 118, above main's 117, before any Android build leaves the machine. Order: (a) gates, (b) Firestore rules, (c) merge to `main` and the web/API deploy. Google Play publishing has ended, so steps (d) to (f) are gone. Decision 4 of "Rebuild on the original sources (2026-12-22)" below covers the Android tester build and which steps need a new owner go-ahead (O-25).
 
 ## After F0-A (#1113)
 
 - **I-25:** `SearchUrlState`, `DEFAULT_SEARCH_URL_STATE` and `searchPath()` live in `src/core/domain/search.ts`, not `src/core/navigation/searchUrl.ts`: `legacyMoviesToSearch` returns that type from `core/domain`, and the server middleware may only use domain and config.
 - **Dates:** v1 `isJournalDate` became `isLocalDate` plus `isWatchDate`.
 - **`tests/setup/register.mjs`:** the JSON-as-module transform applies only to ESM imports without a `type: 'json'` attribute, so CommonJS `require('../../app.json')` keeps working.
-- **Docs** are Stream C's; the v1 legal pages need a Stream C rewrite.
+- **Docs** were Stream C's; the rebuild's stage C rewrote them and the legal pages for the original sources.
 - **Merges** into `redesign/v2` are squash merges.
 
 ## Identity (#1114, `952ea69`)
 
 - **Accents:** four slots, not five: `default` Lime, `accent1` Ice, `accent2` Orchid, `accent3` Mono. An invented fifth accent ("Iris") was removed; unknown stored accents decode to `default`.
 - `app.config.js` `primaryColor` is `colors.dark.surface` (`#0B0D13`). The splash uses `splash-icon.png` (light) and `splash-icon-dark.png` (dark) at `imageWidth` 96. No iOS icon variants. `BrandFont.weight` allows 800. `mediaScrim` is a flat `rgba(0, 0, 0, 0.6)`: the identity has no gradients.
-- **Feature graphic copy:** "Find it. Watch the trailer. See where it streams." (`store-artifacts/v2/feature-graphic.png`).
+- **Tagline:** "Find it. Watch the trailer. See where it streams.", on `public/og-card.png`. The store feature graphic that also carried it was removed in stage C, as Google Play publishing has ended.
 - `public/og-card.png` was redrawn in Lights Down; P8 owns it from here. P8's `+html.tsx` (`WebDocument`) must link `favicon.ico`, the apple-touch icon and the manifest.
-- **Approved icon files:** the 14 files merged in #1114 are the reference: `assets/images/{android-icon-foreground,android-icon-monochrome,favicon,icon,splash-icon,splash-icon-dark}.png`, `public/favicon.ico`, `public/icons/{apple-touch-icon,icon-192,icon-512-maskable,icon-512}.png`, `public/og-card.png`, `store-artifacts/v2/{feature-graphic,icon-512}.png`. The original session mirror was lost in a reboot; the integrator keeps a rebuilt mirror outside the repository for `yarn check:release --icons`, and `git diff --quiet 952ea69 -- <those paths>` proves the same thing.
-- **Release blockers for Stream C:** `public/legal.css` still uses the warm palette and Georgia. `ios/` still carries v1's `#D97757` (P9's CNG decision removes or regenerates it).
+- **Approved icon files:** the 14 files merged in #1114 are the reference: `assets/images/{android-icon-foreground,android-icon-monochrome,favicon,icon,splash-icon,splash-icon-dark}.png`, `public/favicon.ico`, `public/icons/{apple-touch-icon,icon-192,icon-512-maskable,icon-512}.png`, `public/og-card.png`, `store-artifacts/v2/{feature-graphic,icon-512}.png`. Stage C removed the two `store-artifacts/v2` files, the Play listing graphics, so 12 of them remain and the mirror drops the other two. The original session mirror was lost in a reboot; the integrator keeps a rebuilt mirror outside the repository for `yarn check:release --icons`, and `git diff --quiet 952ea69 -- <the 12 paths>` proves the same thing.
+- **Release blockers for Stream C (resolved):** stage C moved `public/legal.css` to Lights Down, with the Archivo faces and `brand.css` colours, and `ios/` no longer carries `#D97757`.
 
 ## Spike S1 (reference branch `origin/v2/s1-spike`, never merged)
 
@@ -47,12 +47,12 @@ These notes amend `docs/v2/SPEC.md`. Where they disagree with the spec, these no
 - **Pins:** expo 58.1.0, expo-dev-client 58.0.22, expo-image 58.0.19, expo-network 58.0.6, expo-router 58.0.33, expo-splash-screen 58.0.15, expo-updates 58.0.23, with the Expo-internal `resolutions` aligned to what they declare.
 - **`expo.install.exclude`** has eight entries (react-native-web removed because Expo recommends the installed 0.21.4); the spec's nine-entry C6.6 list is superseded.
 - expo-router 58.0.33 kept the S1 loader-key bug (`build/hooks/useLoaderData.js` byte-identical to 58.0.32, SHA-256 `c2461898c9724e6d1cc1c54d19451fc28629be7c1eb1a4a24c83de23f8465349`).
-- **Deferred check (P9, before release step d):** a cold launch on API 25 of a build that includes the newest Expo kit.
+- **Deferred check (now on the tester build):** a cold launch on API 25 of a build that includes the newest Expo kit. Release step (d) is gone, so the check runs on the Android tester build. K3's land step ran it on K3's release APK on an offline API 25 emulator: 543 ms cold start, no crash.
 
 ## After F0-D (#1119, `16b7e01`): foundation complete
 
 - **Route ids** accept 1..MAX_TITLE_ID with up to 10 digits (amends A7.2 and C3.2's `\d{1,9}`); P4 and P8 implement the same rule.
-- **Fixtures:** only titles 603, 299536, 1399, season 1399/1 and person 6384 have detail fixtures; other ids answer 404 in fixture mode by design.
+- **Fixtures:** fixture mode now covers every title that Home, the lists, Search and the Shows pages link to: 60 title fixtures since stage Q (R27). An id without a fixture still answers 404 in fixture mode by design. (At F0-D only titles 603, 299536, 1399, season 1399/1 and person 6384 had fixtures, and person pages are gone.)
 - **Placeholders:** each stream replaces its own; "is being rebuilt" appears only in stream-owned files. Keep every F0.5 signature and pass the page title from `seo.ts` on every screen.
 - **Library (P5):** the section tab list must stay a direct child of the headless tabs (a `LibraryShell tabs={...}` prop registers nothing); section tabs navigate with `router.navigate` because the kit `Touchable` drops the press event `TabTrigger` needs on web. Once, on the dev server only, the first render of `/library/watched` hit a server-rendering stack overflow (not reproduced, never on the production build): P5 must check it.
 - **P1:** adapters are in place; a catch-all `params.path` arrives as one string. Config redirects still send grouped `Location` headers (for example `/watchlist` -> `/(tabs)/(library)/library`, from S1): answer those from the middleware with relative, ungrouped `Location`s.
@@ -61,7 +61,7 @@ These notes amend `docs/v2/SPEC.md`. Where they disagree with the spec, these no
 - **P6:** keep `preferencesSyncAccess` typed exactly `SyncedStoreAccess<PreferencesSectionState>`.
 - **P7:** keep the types and the three tested Plus gates; both `openTitle` twins must keep the shared annotation `export const openTitle: OpenTitle = ...` (`contracts.ts` pins `OpenTitle`).
 - **P8:** add loaders through P8-a in the exact `const {fn} = await import('@/server/seo/...'); return fn(...);` shape that architecture test 6 accepts; replace the `src/server/seo/{titlePage,personPage}.ts` placeholders; finish `WebDocument`; extend `check-web-export` to C3.8 with its exported helpers. Integrator-approved frozen-file change for P8: fix the duplicate `id="main"` (every stacked page renders one, so the skip link targets the hidden anchor screen until hydration and with JavaScript off) in the kit scaffold and skip-link files under `src/core/ui/**`, keeping their exports. Integrator-approved for P8 as well: the P8-a patch file and its single entry in `patches/expo-native/manifest.json` (P9 owns `patches/**` and rebases onto that entry).
-- **C:** `LEGAL_PAGES` in `scripts/check-web-export.mjs` holds only `privacy.html` and `privacy/index.html` and fails once an exempted page is clean or missing: Stream C removes each entry as it rewrites the page (integrator-approved exception for that one constant); C6.8 item 8 is done when it is empty. `public/legal.css` must move to Lights Down before release.
+- **C:** `LEGAL_PAGES` in `scripts/check-web-export.mjs` holds only `privacy.html` and `privacy/index.html` and fails once an exempted page is clean or missing. On the original sources the privacy policy must name YTS, EZTV and Nyaa to describe its data flows, so stage C keeps exactly those two entries, and the terms, support, deletion, guide and licenses pages stay free of the banned strings (`tests/scripts/legal-pages.test.cjs`). `public/legal.css` moved to Lights Down in stage C.
 - **Architecture test 10:** API routes and `app/+middleware.ts` may import only `src/server`, `src/core/domain`, `src/core/config` and types from `expo-router/server`.
 - **Kit backlog (integrator):** the kit `TopAppBar` logs a Reanimated development warning on Android; the shell's `ReducedMotionConfig` line only logs a development warning.
 
@@ -75,7 +75,7 @@ These notes amend `docs/v2/SPEC.md`. Where they disagree with the spec, these no
 - **Pins:** expo 58.1.3, expo-dev-client 58.0.23, expo-router 58.1.0, expo-sqlite 58.0.19, expo-status-bar 58.0.6, `@expo/metro-runtime` 58.0.19, react-native 0.88.2, react-native-screens 4.31.0 and `@react-native/metro-config` 0.88.2.
 - **Resolutions:** expo-modules-core 58.2.2, expo-dev-launcher 58.1.1, expo-file-system 58.0.18, babel-preset-expo 58.0.30, `@expo/cli` 58.1.25, `@expo/metro-config` 58.0.27, `@expo/log-box` 58.0.16, `@expo/metro-file-map` 58.0.10 and `@expo/router-server` 58.0.27. The React Native alignment (`@react-native/{js-polyfills,asset-utils,dev-middleware,babel-plugin-codegen,codegen,normalize-colors}`) moves to 0.88.2, and `patches/expo-native/manifest.json` `reactNative` is `0.88.2`.
 - **`android/`:** a clean prebuild changed nothing.
-- **This is a native change.** The deferred API 25 cold-launch check (P9, before release step d) now covers Kit 3.
+- **This is a native change.** The deferred API 25 cold-launch check (now on the tester build) covers Kit 3.
 - **P8-a is still needed.** expo-router 58.1.0 rewrote `build/hooks/useLoaderData.js` (SHA-256 `fb9e87496b86a7250a828fa51b5cf5496d9dba2da3cddd0086fe0c2e041d2648`) and moved key derivation into `build/loaders/resolveLoaderPath.js` (`607db5e43c241061353f8f09de660e5123468be68f7b3010408ba9527bce19ba`).
   - The client still keys loader data by `getContextKey(node.contextKey)`, which keeps the array group `(home,search,library,you)`.
   - expo-server 58.1.1 keys it by `resolveLoaderContextKey(route.page, params)`, which uses the concrete group.
@@ -225,7 +225,7 @@ These notes amend `docs/v2/SPEC.md`. Where they disagree with the spec, these no
   - A clean `npx expo prebuild --platform android --clean --no-install` with JDK 17 changed nothing in `android/`.
   - On Android only version strings move, in the expo, expo-modules-core, expo-updates and expo-router `build.gradle` files. expo-modules-core 58.2.3 otherwise changes iOS sources and its prebuilt Android archives, which `buildFromSource` never uses.
   - `./gradlew :app:assembleDebug -PreactNativeArchitectures=arm64-v8a` with JDK 17 passed: 2.0.0 (116), and the DEX keeps the desugared `j$/nio/file/Path` classes.
-  - `version` 2.0.0 and versionCode 116 stay. The deferred API 25 cold-launch check (P9, before release step d) now covers Kit 3.2.
+  - `version` 2.0.0 and versionCode 116 stay. The deferred API 25 cold-launch check (now on the tester build) covers Kit 3.2.
 - **Upstream changes worth knowing** (package diffs and changelogs):
   - expo-updates 58.0.24: `useUpdates()` no longer misses a state change that arrives between the first render and its listener.
   - expo-server 58.1.2: the Node adapter builds the request URL from the Host header and the path only, so an absolute-form request target no longer sets the origin. `expo serve` in `@expo/cli` 58.1.26 answers 400 to a malformed request path instead of failing.
@@ -275,7 +275,22 @@ This section records the owner's decisions of 2026-12-22 and the lead's amendmen
 - **Decision 3: search engines.** As in v1, movie pages are server-rendered with link-preview metadata, carry `noindex` and stay out of sitemaps. The sitemap lists static pages only, including `/guide`.
 - **Decision 4: deployment.** Approved for later and done by the lead only: once the rebuilt v2 passes every check, the lead redeploys the unlisted preview and sends the Android tester build to the Firebase App Distribution group. Merging `redesign/v2` into `main`, the production alias switch and the GitHub Pages switch still need a new owner go-ahead. Agents never deploy.
 - **Decision 5: subscriber verification.** The subscriber check compares the entitlement's `project_id` with `proj8b6ff243`, the form RevenueCat's API v2 returns, and matches the entitlement lookup key `remove_ads`; `src/server/catalog/subscribers/revenuecat.test.ts` is the contract test on a payload in RevenueCat's documented format. v1 compared `project_id` with `8b6ff243`, so this deliberately changes what v1's private routes (`/api/subscriber-catalog/*`, `/api/native-subscriber-catalog/*` and `/api/availability-alerts/status`) answer a paying subscriber: v1-baseline refuses with 403, and v2 answers as v1 does when its check holds. The goldens' RevenueCat stub uses the documented form; the 50 goldens in which RevenueCat reports the subscription keep v1's answer to that payload in a `v1` field beside the answer v2 gives, and every other golden is unchanged byte for byte. The request path still names the project as `8b6ff243`.
+- **Decision 6: hero trailers play on tap (second round, 2026-12-22).** The restored hero rotates with v1's timings, stops under reduced motion and has a visible pause control. A trailer starts only when tapped, through v2's agreement panel; there is no ambient or hidden player (stage H).
+- **Decision 7: Plus through web checkout everywhere (second round, 2026-12-22).** The website sells Plus through RevenueCat Web Billing, with Stripe processing payments, as v1's website does, and checkout needs a signed-in account. In the Android app and the desktop app the Plus button opens the website's `/plus` in the browser, where people sign in with the same account; the app then reads the account's entitlement, so a web purchase unlocks Plus there. The app never calls Google Play billing again. The `play_link` mode, its Google Play copy and the `play_store_open` event are gone, prices, products and offerings are unchanged, and there are no console changes. Previews and test builds never take real payments: checkout stays off outside the production host unless a Web Billing sandbox key (`rcb_sb_…`) is configured (stage M, #1167). A development build without `EXPO_PUBLIC_API_ORIGIN` in `.env.local` opens the production `https://yify.expo.app/plus`; `docs/development.md` says so.
+- **Decision 8: desktop sign-in through the browser (third round, 2026-12-23).** The desktop app opens the system browser to sign in and then picks up the session, instead of hiding sign-in (stage D3). The lead's approach: Google's installed-app flow (RFC 8252) with PKCE and a 127.0.0.1 loopback redirect in the main process, and Firebase `signInWithCredential` in the renderer. Sign-in stays hidden on desktop until the owner's "Desktop app" OAuth client exists.
 - **Scope.** Anything that restores v1 behaviour is in scope without asking. Any other change to what users see is not: a stage lists it as a follow-up instead.
+
+### Deliberate deviations from v1
+
+Everything else restores v1 behaviour. These differ from v1 on purpose:
+
+- **Subscriber check (decision 5):** v1's private routes refused every paying subscriber because of the project id comparison; v2 grants access when RevenueCat's check holds. The 50 affected goldens keep v1's answer in a `v1` field.
+- **Plus purchases (decision 7):** v1's Android app sold Plus through Google Play billing; v2 sends people to the website's checkout and only reads the entitlement.
+- **Hero trailers (decision 6):** v1 played muted trailers in the hero automatically; v2 plays them on tap.
+- **First-run welcome (R12):** v1's 18+ copy, with v2's analytics choice in the same sheet.
+- **Movie pages (decision 3):** v1 served them with `robots: index,follow` and kept them out of the sitemap; v2 adds `noindex`.
+- **Platform headers on the v1 routes:** the handlers' own headers are byte-identical to v1's; the CSP and Permissions-Policy headers from `config/webHeaders.cjs` come on top.
+- **Desktop sign-in (decision 8):** v1's desktop app could not finish Google sign-in; v2 signs in through the system browser.
 
 ### Lead amendments
 
@@ -287,37 +302,84 @@ This section records the owner's decisions of 2026-12-22 and the lead's amendmen
 - **R6 Search.** Movies only, with v1's filters and IMDb-code lookup.
 - **R7 Web alerts.** v1's web app showed new-movie notifications while a tab was open (`data/services/NewMoviesNotifierImpl.web.ts`), so the browser-tab alerts of decision 2 restore v1 behaviour.
 - **R8 Stages and branches.** The stages land on `redesign/v2` one at a time, in the waves below. Branches are `v2/rb-<stage>-<slug>` with the stage id in lower case (`v2/rb-k1-server-packages` for K1a, `v2/rb-s0-record` for S0). Worktrees are sibling folders named `yify-v2-rb-<stage>`, and Yarn caches are `$HOME/.cache/yify-yarn/v2-rb-<stage>`.
-- **R9 Kits.** Only the rebuild kit stages, K1a and K2, change `package.json` and `yarn.lock`.
+- **R9 Kits.** Only the rebuild kit stages change `package.json` and `yarn.lock`: K1a and K2, then K3 in wave C and K4 in wave D. In wave D, K4 is also the only stage that changes `tools/eas-cli/` or `.github/dependabot.yml`.
 - **R10 Notes for stage N.** Native alerts defer through a DATE trigger. Web alerts are suppressed while the tab is visible. Desktop reads a JSON file over IPC and polls hourly. The native background task builds its preferences repository on every call, never at module load.
 - **R12 First-run welcome.** The 18+ welcome wraps the Android app as well as the web, as v1's privacy gate did, and it is the single first-run sheet: v1's 18+ copy, v2's analytics choice, the privacy policy and terms links and v1's "About Yify" link to the guide. Confirming it answers the consent prompt, so nobody sees two first-run prompts.
 
+### Later lead calls (waves A to D)
+
+- **R11 Browse defaults.** v1's `settings:browseDefaults` (default genre, quality, rating and sort) is back with v1's search filters, and the active filters stay visible on Search.
+- **R13 Search start state.** v1's default browse list, with the browse defaults applied, replaces the TMDB "Trending this week" list.
+- **R14 Notification keys.** Stage N keeps and migrates v1's notification keys (`settings:notifications`, `settings:notify`, `new-movies:*`, `notification-delivery:*`); migration phase A no longer deletes them.
+- **R15 Store links.** The web footer's "Get the Android app" and the "Rate on Google Play" row are gone (K2), as Google Play publishing has ended.
+- **R16 Platform headers.** On the v1 routes, the CSP and Permissions-Policy headers from `config/webHeaders.cjs` come on top of the handlers' byte-identical headers.
+- **R17 Recordings.** `eztvx.to` and `nyaa.si` do not resolve from the build machine, so S1's EZTV and Nyaa recordings are synthetic, in the exact upstream formats; the YTS recordings are real. S9 checks live parity from the preview.
+- **R19, R32 and R41 Offline emulators.** Boot with `-no-window -no-audio -no-boot-anim -feature -WiFiPacketStream -feature -Wifi -network-user-mode-options restrict=on -dns-server 127.0.0.1`. On API 37 images, after boot and before installing anything, also enable airplane mode and turn off Wi-Fi and mobile data, then confirm that `ping 8.8.8.8` fails in the guest.
+- **R21 Server image filter.** The server's v1 adapters apply v1's full image filter; the client copy leaves out the two tokens that contain a word from architecture test 8's list.
+- **R22 Play in-app updates.** P9's Google Play in-app update flow went with the publishing tooling in K2.
+- **R23 Rating format.** The hero and the show header show the bare score ("8.1"), as v1 did; the movie page keeps "8.1/10".
+- **R24 and R25 Home behaviour.** Every shelf skips titles already shown above it and fetches further pages when a rail runs thin. The hero reads the active slide's details for its trailer and uses its first screenshot as the backdrop. Just Added uses landscape cards with v1's New badge. The latest-episodes strip skips up to 12 empty EZTV pages and links to `/shows`.
+- **R26 Show pages.** When episode pages fail, the show keeps its header and shows v1's "Episode releases unavailable". A show number the sources positively do not know answers 404; an upstream failure stays retryable.
+- **R27 Fixture mode** supports a full click-through: Home's hero and rail items link to titles with fixtures, and a show's IMDb id has a find fixture.
+- **R29 Alerts.** They are local notifications: Firebase Messaging auto-init is off, no push token is requested, only `POST_NOTIFICATIONS` is unblocked, and the channels are created at runtime. On desktop the renderer skips arrival notifications that the main process already sends.
+- **R33 Tester APK signature.** The tester APK is signed with the debug key, so Android refuses to install it over v1 from Google Play. Testers uninstall v1 first, and local data they did not sync stays behind.
+- **R34 Store leftovers.** Stage C removes the Google Play listing graphics and the Google Play paragraphs of the legal pages, keeping factual guidance for people who bought in Yify 1.8 and earlier.
+- **R39 K3 decisions.** In-range vulnerable copies take main's fixed versions through the lockfile and only out-of-range copies get exact resolutions; the plist 3.x exception stands; debug-signed tester builds cannot verify their App Links.
+- **R40 Version code.** Main moved to 1.8.35 (117) in #1166. v2 keeps 2.0.0 and takes version code 118 in K4, before any Android build leaves the machine.
+- **R45 Notes for S9.** The preview's `/plus` shows "plans unavailable" unless its export has a Web Billing sandbox key. `check-live-web`'s show path may need a show the live feed lists. The API 25 cold-launch check runs on the tester build.
+- **R47 Expo patch drift.** v2 adopts main's reviewed Expo doctor rule in K4: a patch-only recommendation change is reported, while unreviewed minor or major drift and unknown packages still fail.
+- **R60 Readiness.** `check-legacy-contract`'s success cases use live catalog ids, so the readiness step replays the v1 goldens only; the hosted run against the preview is S9's.
+
+### Open owner actions (2026-12-23)
+
+- **Desktop OAuth client:** create an OAuth client of type "Desktop app" in the `yify-2da67` Google Cloud project. Its ID and secret reach the desktop build through `YIFY_DESKTOP_GOOGLE_CLIENT_ID` and `YIFY_DESKTOP_GOOGLE_CLIENT_SECRET` and are never committed. Until then desktop sign-in stays hidden (decision 8).
+- **O-3, sign-in on the preview:** Firebase Auth's authorized domains do not include `yify--v2.expo.app`, so testers cannot sign in on the preview's `/plus` until it is added.
+- **A subscribed test account,** to check Anime and the entitlement read end to end.
+- **Keys for S9:** `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` for the tester APK and, if testers should try checkout, the Web Billing sandbox key (`rcb_sb_…`) for the preview export.
+- **Go-aheads (decision 4):** merging `redesign/v2` into `main`, the production alias switch and the GitHub Pages switch.
+- **Noted, not acted on:** Android 13 and later show alerts as blocked until the switch is turned on, as v1 did; Sentry loads on the idle web page before the 18+ confirmation; a translucent desktop header for vibrancy; registering `app_platform` as a GA4 custom dimension.
+
 ### Stages
 
-| Wave | Stage | Scope |
-| --- | --- | --- |
-| A | K1a | Kit: `jose` 6.2.18 and `@xmldom/xmldom` 0.9.12 as exact dependencies, importable only from `src/server/catalog/subscribers/` and `src/server/sources/nyaa/` |
-| A | S0 | This record, with the matching amendments to `docs/v2/SPEC.md`, this file and `CLAUDE.md` |
-| A | S2 | Source-neutral client, still on today's data: catalog image URLs, nullable vote counts, where-to-watch from the availability batch, the "Rating" sort label |
-| A | G | The `/guide` page from v1 `public/guide.html`, listed in the static sitemap |
-| A | P9 merge | The Android stream (P9) merges |
-| A | S1 | v1's server contract on v1's adapters: `/api/catalog/*`, `/api/subscriber-catalog/*`, `/api/native-subscriber-catalog/*` and `/api/availability-alerts/status`, byte for byte against recorded goldens |
-| B | S3 | v2 loaders on v1's adapters, built and tested but not wired |
-| B | S4 | The catalog switch: `/api/v2` on the S3 loaders; the TMDB catalog code and person pages deleted; the remaining TMDB calls on R1's key (R2); keys `movie:<YTS id>` and `tv:<IMDb number>`; payload version 2 and the local catalog epoch (R3); poster dropping (R4); movie pages server-rendered with `noindex`, and sitemaps of static pages only (decision 3) |
-| B | S6 | The resolver, the legacy keys and `src/server/legacy/` removed |
-| C | K2 | Kit: `electron` 45.5.0 and `electron-builder` 26.18.0 as dev dependencies; `expo-notifications` 58.1.11, `expo-task-manager` 58.0.15 and `expo-background-task` 58.0.14, the versions v1 uses on `main`; the publishing tooling removed, as Google Play publishing has ended |
-| C | S7 | The movie page's "Available qualities" grid, v1's "Downloads aren't available" notice (also opened from season episode rows), the Shows page and v1's title-page copy |
-| C | S8 | Anime for entitled accounts and the 18+ welcome on the web and Android (R12) |
-| C | H | v1's Home layout (decision 2, R5) |
-| C | N | New-movie alerts (decision 2, R7, R10) |
-| C | D | The Electron desktop app (decision 2) |
-| C | K3 | Kit: Expo's SDK 58.1.5 patch set, which includes the three notification packages, main's December security floors, and S10's App Links and prebuild. The other wave C stages land after it. |
-| C | S10 | Joined K3 |
-| D | C | Docs rewritten for the original sources |
-| D | S9 | Run by the lead: cutover readiness, including the steps decision 4 approves |
+Each stage merged into `redesign/v2` through its own pull request, in this order within a wave. K2 and D were planned for wave C and landed in wave B; S10 joined K3, and D2 and Q were added in wave C.
+
+| Wave | Stage | Pull request | Scope |
+| --- | --- | --- | --- |
+| A | K1a | #1154 (`e70cee5`) | Kit: `jose` 6.2.18 and `@xmldom/xmldom` 0.9.12 as exact dependencies, importable only from `src/server/catalog/subscribers/` and `src/server/sources/nyaa/` |
+| A | P9 merge | #1138 (`65d1fa5`) | The Android stream (P9) merges |
+| A | S0 | #1155 (`b93103a`) | This record, with the matching amendments to `docs/v2/SPEC.md`, this file and `CLAUDE.md` |
+| A | G | #1156 (`76c0218`) | The `/guide` page from v1 `public/guide.html`, listed in the static sitemap |
+| A | S2 | #1157 (`a3e71b1`) | Source-neutral client, still on today's data: catalog image URLs, nullable vote counts, where-to-watch from the availability batch, the "Rating" sort label |
+| A | S1 | #1158 (`0d20d2b`) | v1's server contract on v1's adapters: `/api/catalog/*`, `/api/subscriber-catalog/*`, `/api/native-subscriber-catalog/*` and `/api/availability-alerts/status`, byte for byte against recorded goldens |
+| B | K2 | #1159 (`fbe56cf`) | Kit: `electron` 45.5.0 and `electron-builder` 26.18.0 as dev dependencies; `expo-notifications` 58.1.11, `expo-task-manager` 58.0.15 and `expo-background-task` 58.0.14, the versions v1 uses on `main`; the publishing tooling and the store links removed, as Google Play publishing has ended |
+| B | S3 | #1160 (`359300a`) | v2 loaders on v1's adapters, built and tested but not wired |
+| B | D | #1161 (`12aa2c6`) | The Electron desktop app (decision 2) |
+| B | S4 | #1162 (`98e5192`) | The catalog switch: `/api/v2` on the S3 loaders; the TMDB catalog code and person pages deleted; the remaining TMDB calls on R1's key (R2); keys `movie:<YTS id>` and `tv:<IMDb number>`; payload version 2 and the local catalog epoch (R3); poster dropping (R4); movie pages server-rendered with `noindex`, and sitemaps of static pages only (decision 3) |
+| B | S6 | #1163 (`d280613`) | The resolver, the legacy keys and `src/server/legacy/` removed |
+| C | K3 | #1169 (`e4dc21e`) | Kit: Expo's SDK 58.1.5 patch set, which includes the three notification packages, main's December security floors, and S10's App Links and prebuild. The other wave C stages landed after it. |
+| C | S8 | #1164 (`6a631d5`) | Anime for entitled accounts and the 18+ welcome on the web and Android (R12) |
+| C | D2 | #1165 (`fc47380`) | Desktop follow-ups: the main-process notifier reads the app's own API, v1's window chrome (a hidden inset title bar with vibrancy on macOS, acrylic on Windows) with drag regions on the top bars, desktop telemetry tags, and the local API server `scripts/dev/serve-api.mjs` |
+| C | M | #1167 (`a542a0a`) | Plus through web checkout everywhere (decision 7) |
+| C | S7 | #1168 (`8f6bf5a`) | The movie page's "Available qualities" grid, v1's "Downloads aren't available" notice (also opened from season episode rows), the Shows page and v1's title-page copy |
+| C | H | #1172 (`6d9d729`) | v1's Home layout (decision 2, R5) with the tap-to-play hero (decision 6) |
+| C | N | #1173 (`1ad3592`) | New-movie alerts (decision 2, R7, R10) |
+| C | Q | #1175 (`df8b026`) | Quality pass: browse and search load two pages of 50 per batch, one level-1 heading on the title error page, "Invalid title id", and fixture mode covering a full click-through (60 title fixtures) |
+| C | S10 | joined K3 | |
+| D | K4 | | Kit, the only wave D stage that changes packages: `react-native-purchases` removed with the Billing permission, version code 118, main's December versions of the shared non-Expo packages, main's locked EAS CLI, and main's reviewed Expo doctor rule, under which a patch-only Expo recommendation is reported rather than failed |
+| D | B | | Server bundle budget: no fixture data in production server bundles, client-only SDKs kept out of the server render, and the 5,000,000-byte release gate restored |
+| D | C | | Docs, the legal pages, the licenses page and the store leftovers, rewritten for the original sources (see "Rebuild C" below) |
+| D | D3 | | Desktop sign-in through the system browser (decision 8) |
+| D | U | | Kit and accessibility fixes, including the focus ring on media and one level-1 heading on error pages |
+| D | P | | v1 parity: the movie not-found copy, the Download pill, the show scan failure copy, hero details, alert analytics and the Settings bell glyph |
+| D | L | | Library snapshots keep v1's facts (backdrop, rating and genres), for the landscape watchlist rail and the daily picks |
+| D | Readiness | | Every gate, a fixture-mode click-through at 1280 and 390 px, the v1 goldens, the tester APK and offline API 37 and API 25 smoke runs, on the integrated branch |
+| D | S9 | | Run by the lead: the preview redeploy, hosted parity and the App Distribution upload (decision 4) |
 
 ### Rules for every rebuild stage
 
-- Only the kits K1a, K2 and K3 change `package.json` and `yarn.lock` (R9, extended to K3). Other stages ask for packages in their pull request.
+- Only the kits change `package.json` and `yarn.lock` (R9): K1a, K2, K3 and, in wave D, K4. Other stages stop and report a package need.
+- Every stage may edit `src/core/**` directly; the stream-era rule on requests for frozen files no longer applies.
+- No stage changes `firestore.rules` or `.github/workflows/` unless its scope says so. `redesign/v2`'s rules are live in production since 2026-12-23: a change stays additive over v1 (every v1 path byte-identical), extends `tests/firestore/rules.integration.cjs`, and the lead deploys it before a client depends on it.
 - Port v1 code by reading it with `git show v1-baseline:<path>`. v1's server code on `main` is identical to the tag.
 - Rebase onto the latest `origin/redesign/v2` before pushing.
 - A stage that adds server code reports the `dist/server` size change of the production export. `check:web` fails above the 5,000,000-byte S1-4 budget (D10, resolved by rebuild B).
@@ -546,3 +608,26 @@ Lead decisions: K4 is wave D's kit and the only wave D stage that changes `packa
 - **R9 and the rules for every rebuild stage:** K4 also changes `package.json`, `yarn.lock`, `tools/eas-cli/` and `.github/dependabot.yml`.
 - **I-43:** `yarn check:expo` runs the reviewed policy check, not `expo install --check` with `expo.install.exclude`.
 - **K3:** the version code is now 118.
+
+## Rebuild C (2026-12-23): docs, legal pages and static pages for the original sources
+
+Wave D's stage C. It replaces the pre-rebuild Stream C pull request #1130, porting only what is still true.
+
+- **Legal pages:** `public/privacy.html`, `terms.html`, `support.html` and `delete-account.html`, each with its byte-identical `/<name>/index.html` twin, describe v2's real data flows, derived from the code. The privacy policy names YTS, EZTV and Nyaa, reached only through Yify's own API, and keeps an accurate section for installed Yify 1.8 and earlier with factual guidance for people who bought there; the other Google Play paragraphs are gone. `tests/scripts/legal-pages.test.cjs` checks the twins, the structure, the links, the contact details and each page's facts against the code.
+- **Audience:** adults, 18 and over, matching the first-run welcome (R12). The pages no longer say the service is "not directed to children under 13".
+- **Desktop:** in scope on every page; its alert settings and caches are named in the privacy policy and the deletion page.
+- **`LEGAL_PAGES`** stays `privacy.html` and `privacy/index.html`: the privacy policy must name the sources to describe its data flows. The other public pages stay free of architecture test 8's list.
+- **Theme colour:** each static page carries two `theme-color` metas, light and dark, which `yarn brand:stamp` sets from the brand's surface colours.
+- **Brand link:** the header link's accessible name is the visible app name; its icon has empty alt text.
+- **Lights Down:** `public/legal.css` uses only `brand.css` variables and the Archivo faces; the guide shares it.
+- **Licenses:** `public/licenses.html` is generated by `node scripts/licenses/build-licenses.mjs` from the installed production dependency tree plus Electron, and About links to it (`LICENSES_URL`). `tests/scripts/licenses.test.mjs` fails while it is stale.
+- **Web export check:** `check:web` reads every public page with its own title and canonical, and its browser pass renders the guide, the legal pages and the licenses page at 1280 and 390 px.
+- **Store leftovers:** `store-artifacts/v2/feature-graphic.png` and `icon-512.png` are gone; the PWA icons live in `public/icons/`. There was no `store-listing/` folder on this branch.
+- **Web-first wording:** `tests/web/webFirst.test.cjs` keeps store and device claims out of the web metadata, the manifest and the structured data.
+- **Docs:** `docs/telemetry.md` (new), `docs/privacy-requests.md` and `scripts/privacy/*` describe the v2 schema; `docs/privacy-processing-register.md`, `docs/development.md`, `docs/releases.md`, `docs/streaming-services.md`, `docs/journal.md`, the README and `CLAUDE.md` describe v2 on the original sources.
+
+### Notes for later stages
+
+- **K4:** run `node scripts/licenses/build-licenses.mjs` after the dependency changes, or `yarn test` fails on the stale licenses page.
+- **Icon mirror:** `yarn check:release --icons` compares the 12 remaining approved icon files; the integrator's mirror drops the two store graphics.
+- **`check-live-web`:** `LIVE_LEGAL_FILES` does not list `licenses.html` until a deployment carries it.
