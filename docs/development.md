@@ -9,6 +9,7 @@
 - Node.js 24, Yarn Classic (`yarn install --frozen-lockfile`). In a parallel worktree add `--cache-folder "$HOME/.cache/yify-yarn/<branch>"` so concurrent installs never share Yarn's cache.
 - For Android: JDK 17 (`export JAVA_HOME=$(/usr/libexec/java_home -v 17)`; Android Studio's bundled JBR 25 fails with a misleading CMake error) and the Android SDK.
 - Copy `.env.example` to `.env` for the Firebase, Google sign-in and RevenueCat values. Without them the app still runs: sign-in and Plus stay unavailable.
+- For EAS commands: `yarn --cwd tools/eas-cli install --frozen-lockfile` installs the locked EAS CLI that `scripts/eas.sh` runs. It has its own `yarn.lock`, outside the workspaces.
 
 ## Local servers
 

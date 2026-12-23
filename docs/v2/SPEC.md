@@ -4,7 +4,7 @@ Status: integrated and final for implementation, 2026-11-26, then revised the sa
 
 Repository: `kunal26das/yify`. Work branch: `redesign/v2`, cut from the current `main` (`3c6d6c1` on 2026-11-26). `3c6d6c1` is `0f7a9ab` plus the YIFY-36 Browse hotfix (#1110, `d00ad7d`) and the monthly grouped Dependabot config (#1111), so every `path:line` citation of the v1 tree that says `0f7a9ab` still applies, except in `app/movies.tsx`, `.github/dependabot.yml`, `tests/dependabot-config.test.cjs`, `docs/dependency-automation.md` and `docs/releases.md`. All v1 sources are deleted from `redesign/v2` by F0 (Part W); read them with `git show v1-baseline:<path>`. The tag `v1-baseline` marks `3c6d6c1` (W0); `main` keeps moving during v2 work (monthly Dependabot), so every v1 citation refers to the tag, not to `main`.
 
-Toolchain that does not change (decision 12): Expo SDK 58 (`expo` 58.0.26), React Native 0.88.1, React 19.3.1, expo-router 58.0.32, Reanimated 4.8.0, react-native-worklets 0.14.0, TypeScript 7.0.2, Babel 8 for tests, ESLint 10. Library versions that v2 keeps exactly: react-native-purchases 11.0.4, @revenuecat/purchases-js 1.78.0, react-native-google-mobile-ads 17.4.0, @sentry/react-native 8.36.0, react-native-youtube-iframe 2.4.1, expo-sqlite 58.0.18. The one deliberate version change is the owner-requested Firebase alignment of decision 12: `@react-native-firebase/*` 27.2.0 with `firebase` 13.3.0 (Part 0, I-6).
+Toolchain that does not change (decision 12): Expo SDK 58 (`expo` 58.0.26), React Native 0.88.1, React 19.3.1, expo-router 58.0.32, Reanimated 4.8.0, react-native-worklets 0.14.0, TypeScript 7.0.2, Babel 8 for tests, ESLint 10. Library versions that v2 keeps exactly: react-native-purchases 11.0.4, @revenuecat/purchases-js 1.78.0, react-native-google-mobile-ads 17.4.0, @sentry/react-native 8.36.0, react-native-youtube-iframe 2.4.1, expo-sqlite 58.0.18. The one deliberate version change is the owner-requested Firebase alignment of decision 12: `@react-native-firebase/*` 27.2.0 with `firebase` 13.3.0 (Part 0, I-6). **Rebuild (2026-12-23).** The kits since moved these exact versions: `expo` 58.1.5, React Native 0.88.2 and expo-router 58.1.2 by kit K3, and Reanimated 4.8.1, TypeScript 7.1.2, `@revenuecat/purchases-js` 1.84.1, react-native-google-mobile-ads 17.6.1 and `@sentry/react-native` 8.40.1 by kit K4, which also removed `react-native-purchases` ([K4](handoff.md#rebuild-k4-2026-12-23-packages-version-code-118-the-locked-eas-cli-and-the-expo-patch-rule)). `package.json` is authoritative.
 
 ## How to read this document
 
@@ -131,7 +131,7 @@ The lead's calls in `scratchpad/decisions.md` are final. This table states each 
 | 10 | Feature-sliced `src/`, direct imports, TanStack Query, one purchase state machine, twins only inside platform adapters, boundaries lint in CI, server code in `src/server`. | A1, A4.2, C1.5 |
 | 11 | Migrate v1's local and synced data idempotently by direct conversion: v1 movie ids are the YTS ids the catalog uses (`movie:<id>`), and v1 show ids become `tv:<IMDb number>`. There is no resolution step ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), stages S4 and S6). | A5.4, A6.6 |
 | 12 | One CI workflow whose jobs are named `Typecheck and tests` and `Web exports render and isolate catalog data`; delete Dependabot automation, tripwires, release console, OpenSpec, evidence logs and dead workflows; keep crash-fixing patches and plugins; toolchain stays; Firebase 27.2.0 / `firebase` 13.3.0 exception; version-based runtime. The staged rollout and the flexible in-app updates went with Google Play publishing ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), K2). | C6, Part W (F0, C), I-5, I-6 |
-| 13 | Google Play publishing has ended. v2 ships web first as version 2.0.0 (runtime exactly `2.0.0`; `versionCode` 118 from stage K4, above main's 117); release order (a) gates, (b) Firestore rules, (c) merge and web/API deploy verified live. Once the rebuilt v2 passes every check, the lead redeploys the unlisted preview and sends the Android tester build to the Firebase App Distribution group; the merge, the production alias switch and the GitHub Pages switch need a new owner go-ahead ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 4). Every v1 route keeps serving 1.8.x. No price or RevenueCat product changes. The new flat icon from `scratchpad/icons-v2/final/`. | C4.8, Part W (I.5, I.6), Part Q, Part O |
+| 13 | Google Play publishing has ended. v2 ships web first as version 2.0.0 (runtime exactly `2.0.0`; `versionCode` 118 since stage K4, above main's 117); release order (a) gates, (b) Firestore rules, (c) merge and web/API deploy verified live. Once the rebuilt v2 passes every check, the lead redeploys the unlisted preview and sends the Android tester build to the Firebase App Distribution group; the merge, the production alias switch and the GitHub Pages switch need a new owner go-ahead ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 4). Every v1 route keeps serving 1.8.x. No price or RevenueCat product changes. The new flat icon from `scratchpad/icons-v2/final/`. | C4.8, Part W (I.5, I.6), Part Q, Part O |
 
 ## 0.2 What users will notice
 
@@ -198,7 +198,7 @@ Each row resolves a disagreement between the drafts, or between a draft and the 
 | I-40 | OTA safety under a version-based runtime | — | `scripts/eas.sh update …` refuses to publish when native inputs (`package.json` dependency sections, `yarn.lock`, `app.json`, `app.config.js`, `plugins/`, `patches/`, `android/` if tracked) differ from the git tag `android-v<version>` created at the production build (C4.8). |
 | I-41 | `ios/` | Tracked and stale after v2's dependency changes. | Stays tracked, and outside every check, until the CNG proof gate passes; then `android/` and `ios/` leave git in the same commit (C4.13). Decision 5 makes untracking conditional on that proof. |
 | I-42 | Person opens in GA4 | C: `select_content` from `openTitle`. | Withdrawn: person pages are dropped ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 1). |
-| I-43 | `expo-doctor` | C deleted the doctor wrapper but kept the devDependency. | Removed. CI runs `expo install --check` with `expo.install.exclude`. |
+| I-43 | `expo-doctor` | C deleted the doctor wrapper but kept the devDependency. | Removed. CI runs `expo install --check` with `expo.install.exclude`. Since kit K4, `yarn check:expo` runs `scripts/check-expo-doctor.mjs` instead: Expo's online recommendations against the reviewed deviations in `scripts/expo-dependency-policy.json`, which replaces `expo.install.exclude`; a patch-only change is reported, and minor or major drift and unknown packages fail ([K4](handoff.md#rebuild-k4-2026-12-23-packages-version-code-118-the-locked-eas-cli-and-the-expo-patch-rule)). |
 | I-44 | `@xmldom/xmldom` | C removes it; `tests/expo-v2-proguard.test.cjs` used it for an iOS plist. | Kit K1a adds it back at 0.9.12 for the server's Nyaa parser ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)); the test keeps only its Android assertions (P9). |
 | I-45 | Account deletion order and copy | A reauthenticates first; B wrote the dialog. | A's order with the merged dialog (B4.11). |
 | I-46 | `HealthResponse.tmdbKey` | A: `'env' \| 'fallback'`. | Withdrawn: `/health` stops reporting a TMDB key source (stage S4; [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), R2). |
@@ -656,7 +656,7 @@ Notes for the implementer:
    | Package pattern | Allowed importer prefixes |
    |---|---|
    | `react-native-google-mobile-ads` | `src/features/monetization/platform/` |
-   | `react-native-purchases`, `@revenuecat/purchases-js` | `src/features/monetization/platform/` |
+   | `@revenuecat/purchases-js` (and `react-native-purchases` until kit K4 removed it) | `src/features/monetization/platform/` |
    | `react-native-youtube-iframe`, `react-native-webview` | `src/features/player/platform/` |
    | `@sentry/react-native`, `@sentry/browser` | `src/core/platform/telemetry/` |
    | `@react-native-firebase/*`, `firebase`, `firebase/*` | `src/core/platform/auth/`, `src/core/platform/firebase/`, `src/core/platform/telemetry/` |
@@ -7175,7 +7175,7 @@ It replaces `scripts/check-update-channel.mjs`.
 }
 ```
 
-- `appVersionSource: "local"` keeps `versionCode` in `package.json` (118 for v2.0.0 from stage K4, above main's 117; it was 116 before the rebuild). There is no `autoIncrement`.
+- `appVersionSource: "local"` keeps `versionCode` in `package.json` (118 for v2.0.0 since stage K4, above main's 117; it was 116 before the rebuild). There is no `autoIncrement`.
 - There is no submit profile: Google Play publishing has ended, and kit K2 removed `play-production` ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). The preview profile builds the Android tester APK against the preview website (`EXPO_PUBLIC_API_ORIGIN=https://yify--v2.expo.app`, stage M), and the lead sends it to the Firebase App Distribution group (decision 4).
 - Before the rebuild, a `play-production` submit profile with `releaseStatus: "draft"` put the build on the production track without starting a rollout, and one store edit at release step (f) was to start a 20 % staged rollout together with the listing (Part 0, I-51).
 - The iOS profiles are dropped (decision 5); `ios` keys stay in `app.json`.
@@ -7192,7 +7192,7 @@ It replaces `scripts/check-update-channel.mjs`.
 | `ACCESS_WIFI_STATE` (expo-network) | kept while expo-network is kept (architecture decides) |
 | `VIBRATE` (expo-haptics) | kept |
 | `AD_ID`, `ACCESS_ADSERVICES_AD_ID`, `…_ATTRIBUTION`, `…_TOPICS` (GMA) | kept (ads) |
-| `com.android.vending.BILLING` | kept only while `react-native-purchases`, which declares it, is installed; the app makes no billing call since stage M, and kit K4 removes the package (decision 7) |
+| `com.android.vending.BILLING` | **removed**: only `react-native-purchases` declared it, and kit K4 removed that package; the app has made no billing call since stage M (decision 7) |
 | `BIND_GET_INSTALL_REFERRER_SERVICE`, `READ_GSERVICES` (Firebase Analytics) | kept |
 
 Acceptance: `aapt2 dump permissions` on the arm64 base APK, extracted with bundletool from the v2 production AAB, lists none of the removed permissions.
@@ -7245,20 +7245,20 @@ Keep `minSdkVersion: 24` and `plugins/withCoreLibraryDesugaring.js`. The land st
 
 - **Runtime.** `runtimeVersion` is the `package.json` `version`, set in `app.config.js` (C4.1). The first v2 binary has runtime exactly `2.0.0`, so no v1 binary (runtimes up to `1.8.33`) can ever receive a v2 update, and v2 never ships as an OTA to an older runtime. The fingerprint policy is not used: `app.config.js` reads environment variables, which would make fingerprints drift between machines.
 - **Marketing version.** `package.json` `version` becomes `2.0.0` in F0 and is bumped by hand. The rule from v1 stays: **bump `version` whenever native code changes** — any change to the dependency sections of `package.json`, a native package in `yarn.lock`, `app.json`, `app.config.js`, `plugins/`, `patches/` or tracked `android/`. JavaScript-only changes may ship as OTA updates to the same runtime.
-- **versionCode.** `package.json` `versionCode` becomes `118` for 2.0.0 in kit K4, above main's 117 (a code is never reused; before the rebuild it was 116), and increases by one for every Android build that leaves the machine. `app.config.js` copies it into `android.versionCode`; `eas.json` keeps `appVersionSource: "local"`.
+- **versionCode.** `package.json` `versionCode` is `118` for 2.0.0 since kit K4, above main's 117 (a code is never reused; before the rebuild it was 116), and increases by one for every Android build that leaves the machine. `app.config.js` copies it into `android.versionCode`; `eas.json` keeps `appVersionSource: "local"`.
 - **OTA guard** (Part 0, I-40). After the production build of a version is accepted, the lead tags the built commit `android-v<version>` (`git tag android-v2.0.0 <sha> && git push origin android-v2.0.0`, documented in `docs/releases.md`). `scripts/eas.sh` runs `node scripts/check-ota-compat.mjs` before any `update` command. The script:
   1. reads `version` from `package.json` and requires the tag `android-v<version>`;
   2. fails if `git diff --quiet android-v<version> HEAD -- yarn.lock app.json app.config.js plugins patches` reports changes, or `android/` is tracked and differs;
   3. parses `package.json` at the tag and at `HEAD` and fails if `dependencies`, `devDependencies`, `resolutions`, `workspaces` or `expo` differ;
   4. prints the differing paths and exits non-zero, so `eas update` never runs.
   Its test lives in `tests/scripts/check-ota-compat.test.mjs` (temporary git repositories, no network).
-- `scripts/eas.sh` (rewritten): `set -euo pipefail`; resolves the project root; reads `EXPO_TOKEN` from the environment, else from `~/.yify-release.json` when that file exists (the token v1's console saved), else relies on an `eas login` session; runs `node scripts/check-live-privacy.mjs` before `build … --profile production` and `submit` commands (as v1's `requiresLivePrivacyCheck`); runs `node scripts/check-ota-compat.mjs` before `update`; then `exec npx --yes eas-cli@27.11.0 "$@"`. It no longer uses `release/` or `eas-with-sentry.mjs`. Kit K4 switches it to the EAS CLI locked in `tools/eas-cli/`, as on main.
+- `scripts/eas.sh` (rewritten): `set -euo pipefail`; resolves the project root; reads `EXPO_TOKEN` from the environment, else from `~/.yify-release.json` when that file exists (the token v1's console saved), else relies on an `eas login` session; runs `node scripts/check-live-privacy.mjs` before `build … --profile production` and `submit` commands (as v1's `requiresLivePrivacyCheck`); runs `node scripts/check-ota-compat.mjs` before `update`; then `exec npx --yes eas-cli@27.11.0 "$@"`. It no longer uses `release/` or `eas-with-sentry.mjs`. Since kit K4 it runs the EAS CLI locked in `tools/eas-cli/` (`tools/eas-cli/node_modules/.bin/eas`), as on main, and falls back to an `eas` on `PATH` only without it; with neither, it stops before the token lookup.
 
 ### C4.9 Dependencies
 
 C6.6 is the complete dependency table; this section explains the native impact.
 
-**Rebuild (2026-12-22).** F0 completed this inventory. The rebuild then restored, as exact pins: `jose` and `@xmldom/xmldom` for the server's v1 adapters (kit K1a); `expo-notifications`, `expo-background-task` and `expo-task-manager` for new-movie alerts, and `electron` and `electron-builder` for the desktop app (kit K2). K2 removed `expo-in-app-updates` with the store updates (§4.5), and kit K4 removes `react-native-purchases`, which nothing imports since stage M ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decisions 2 and 7). The rows below are marked accordingly.
+**Rebuild (2026-12-22).** F0 completed this inventory. The rebuild then restored, as exact pins: `jose` and `@xmldom/xmldom` for the server's v1 adapters (kit K1a); `expo-notifications`, `expo-background-task` and `expo-task-manager` for new-movie alerts, and `electron` and `electron-builder` for the desktop app (kit K2). K2 removed `expo-in-app-updates` with the store updates (§4.5), and kit K4 removed `react-native-purchases`, which nothing imported after stage M, and made `expo-server` an exact dependency for `scripts/dev/serve-api.mjs` ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decisions 2 and 7). The rows below are marked accordingly.
 
 **Remove** (each one changes native code, so all go into the one v2 binary):
 
@@ -7281,7 +7281,7 @@ C6.6 is the complete dependency table; this section explains the native impact.
 | dev: `electron`, `electron-builder`, `error-stack-parser`, `@react-native/js-polyfills` | none | desktop removed; duplicates. `electron` and `electron-builder` are **restored** by K2 for the desktop app; `@react-native/js-polyfills` stays as a resolution pin |
 
 **Keep:**
-- `react-native-google-mobile-ads` 17.4.0, `@revenuecat/purchases-js` 1.78.0 (lazy, web and desktop only); `react-native-purchases` 11.0.4 only until K4 removes it
+- `react-native-google-mobile-ads` 17.4.0 (17.6.1 since K4), `@revenuecat/purchases-js` 1.78.0 (1.84.1 since K4; lazy, web and desktop only); `react-native-purchases` 11.0.4 until K4 removed it
 - `@react-native-firebase/app`, `auth` and `analytics` 27.2.0; `firebase` 13.3.0 (Part 0, I-6); `@react-native-google-signin/google-signin` 17.0.0
 - `@sentry/react-native` 8.36.0
 - `react-native-youtube-iframe` 2.4.1 and `react-native-webview` 14.0.1
@@ -7366,6 +7366,8 @@ Before the rebuild, step 3 repeated the native crash on the production candidate
 
 ### C4.12 Strip the RevenueCat web SDK from the Android bundle
 
+**Rebuild (2026-12-23).** Kit K4 removed `react-native-purchases` and, with it, the Metro mapping below ([K4](handoff.md#rebuild-k4-2026-12-23-packages-version-code-118-the-locked-eas-cli-and-the-expo-patch-rule)); the section is kept as the record.
+
 `react-native-purchases/dist/purchases.js` requires `./browser/nativeModule` at the top level. That module requires `@revenuecat/purchases-js-hybrid-mappings` (about 1 MB minified) and dereferences it only inside functions:
 - `browser/nativeModule.js:41`
 - `browser/utils.js:4,10`
@@ -7391,7 +7393,7 @@ module.exports = config;
 
 Acceptance:
 - `strings index.android.bundle | grep -c rcb-pricing-table` returns 0.
-- Since stage M nothing imports `react-native-purchases`; kit K4 removes the package together with this Metro mapping, its architecture-test allowance and its `tests/plugins/metro-config.test.cjs` entry (decision 7).
+- Since stage M nothing imported `react-native-purchases`, and kit K4 removed the package together with this Metro mapping, its architecture-test allowance and its `tests/plugins/metro-config.test.cjs` entry (decision 7).
 
 ### C4.13 Continuous Native Generation (untrack `android/` and `ios/`)
 
@@ -7446,7 +7448,7 @@ The Google Play pre-launch report item went with Google Play publishing ([rebuil
 | Sentry metrics and traces | yes | metrics only | off | analytics consent (port `OptionalTelemetryConsent`; consent = `choices.analytics`; telemetry starts only after the 18+ welcome is confirmed, stage S8) |
 | Sentry logs, Replay, sessions, profiling | off | off | — | — |
 | GA4 (Firebase Analytics) | yes | yes, lazy | off | analytics consent |
-| RevenueCat ↔ GA4 instance-id link | yes | — | off | analytics consent |
+| RevenueCat ↔ GA4 instance-id link | removed: it went with the Android purchase SDK in stage M, and kit K4 removed `getAppInstanceId` | — | — | — |
 | AdMob requests | yes | — | — | UMP `canRequestAds` |
 | `expo-insights` launch ping | removed | — | — | — |
 | `expo-updates` launch check | yes: with `checkAutomatically: 'ON_LOAD'` every cold start sends the persistent per-install `EAS-Client-ID` header (`node_modules/expo-updates/android/src/main/java/expo/modules/updates/loader/FileDownloader.kt:900`) | — | on | app functionality (delivering updates); disclosed in the privacy policy and Data safety (C6.8, O-10) |
@@ -7490,12 +7492,12 @@ Port from `instrumentation/sentry-config.ts`, `sentry-consent.ts`, `optional-tel
 ```ts
 export type OperationOutcome =
   | 'ok' | 'cancelled' | 'offline' | 'network' | 'timeout' | 'http_404' | 'http_429' | 'http_5xx'
-  | 'no_fill' | 'store' | 'billing_unavailable' | 'configuration' | 'blocked'
+  | 'no_fill' | 'store' | 'configuration' | 'blocked'
   | 'invalid_response' | 'http_4xx' | 'unknown';
 
 export const EXPECTED_OUTCOMES: ReadonlySet<OperationOutcome> = new Set([
   'ok', 'cancelled', 'offline', 'network', 'timeout', 'http_404', 'http_429', 'http_5xx',
-  'no_fill', 'store', 'billing_unavailable', 'configuration', 'blocked',
+  'no_fill', 'store', 'configuration', 'blocked',
 ]);
 
 export function reportOperation(
@@ -7504,6 +7506,8 @@ export function reportOperation(
   detail?: {error?: unknown; attributes?: Record<string, string | number | boolean>},
 ): void;
 ```
+
+Kit K4 removed the `billing_unavailable` outcome with `react-native-purchases`.
 
 How `reportOperation` handles each call:
 - **Always:** `Sentry.metrics.count('yify.operation', 1, {attributes: {operation, outcome, platform, ...attributes}})`. The API is `node_modules/@sentry/core/build/types/metrics/public-api.d.ts:50`, exported from `@sentry/react-native` (`dist/js/index.d.ts:7`). The metric is dropped without consent by `beforeSendMetric`.
@@ -7860,7 +7864,7 @@ jobs:
 
 ### C6.3 `.github/dependabot.yml` (monthly grouped + security)
 
-**Rebuild (2026-12-22).** Only kit K4 changes `.github/dependabot.yml` in the rebuild. The file in the tree is main's configuration as F0-A and K2 left it (K2 added the desktop packages to `tooling`); K4 adds main's `tools/eas-cli` entry and drops the `react-native-purchases` pattern. The `expo-in-app-updates` pattern in the block below went with K2 ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
+**Rebuild (2026-12-22).** Only kit K4 changed `.github/dependabot.yml` in the rebuild. The file in the tree is main's configuration as F0-A and K2 left it (K2 added the desktop packages to `tooling`), plus K4's changes: main's `tools/eas-cli` entry, `expo-server` in the `expo-sdk` group, and no `react-native-purchases` pattern. The `expo-in-app-updates` pattern in the block below went with K2 ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 `main` already runs the owner's monthly grouped configuration (#1111, 2026-11-26), which is what decision 12 asks for. Stream C ports it to v2 unchanged in shape: the same schedule, cooldown, versioning strategy, ordered groups (a package joins the first group it matches) and security groups, minus the `/release` ecosystem and the packages v2 removes, plus v2's new packages.
 
@@ -7966,7 +7970,7 @@ updates:
 
 F0-A deletes everything in this section in its reset commits (Part W, F0-A step 2), together with the v1 runtime code and tests of F0.3, so no stream ever trips over a v1 workflow, script or ignore entry, and `scripts/eas.sh` is rewritten in the same part (execution review, item 7). Each deleted name must leave `git grep` empty outside `docs/v2/`. Stream C only writes (C6.8).
 
-**Rebuild (2026-12-22).** F0-A completed this list. The rebuild restored some of it in v2's shape: `desktop/` and `electron-builder.yml` (stage D, with v2's own desktop tests), `public/guide.html` (stage G, from v1's copy, restyled by stage C), and new-movie notifications (stage N, with v2's own tests in `src/features/alerts/`); the availability-alerts workflow and scripts stay deleted ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 2). Items marked below.
+**Rebuild (2026-12-22).** F0-A completed this list. The rebuild restored some of it in v2's shape: `desktop/` and `electron-builder.yml` (stage D, with v2's own desktop tests), `public/guide.html` (stage G, from v1's copy, restyled by stage C), and new-movie notifications (stage N, with v2's own tests in `src/features/alerts/`); the availability-alerts workflow and scripts stay deleted ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 2). Kit K4 brought back main's reviewed doctor policy as `scripts/check-expo-doctor.mjs` and `scripts/expo-dependency-policy.json` (I-43), and main's locked EAS CLI in `tools/eas-cli/` ([K4](handoff.md#rebuild-k4-2026-12-23-packages-version-code-118-the-locked-eas-cli-and-the-expo-patch-rule)). Items marked below.
 
 **Workflows:**
 - `.github/workflows/dependabot-maintenance.yml`
@@ -7987,7 +7991,7 @@ F0-A deletes everything in this section in its reset commits (Part W, F0-A step 
 - AAB verifiers: `verify-production-aab.mjs`, `verify-production-aab.test.mjs`, `VerifySignedAab.java`, `verify-signed-aab.test.mjs`, `test-production-aab-emulator.sh`, `wait-production-aab-emulator-ready.sh`, `verify-hsdp.gradle`
 - `check-agent-team.mjs`
 - `play-upload.sh` (P9 ported its token, edit, validate and commit logic to `scripts/play-release.mjs`, which kit K2 removed with Google Play publishing), `setup-android-signing.sh`, `run-android-release.sh`, `setup-eas-credentials.sh`
-- doctor policy: `check-expo-doctor.mjs`, `expo-dependency-policy.json`
+- doctor policy: `check-expo-doctor.mjs`, `expo-dependency-policy.json` (restored by kit K4, I-43)
 - Firebase lock: `check-firebase-compat.mjs`, `firebase-compatibility.json`
 - `check-android-native-libs.mjs` (§4.6)
 - `check-update-channel.mjs` (§4.1)
@@ -8059,7 +8063,7 @@ F0-A deletes everything in this section in its reset commits (Part W, F0-A step 
 
 ### C6.6 `package.json` (v2, complete; written in F0)
 
-**Rebuild (2026-12-22).** The block below is F0's file with the rebuild's script changes applied; `package.json` in the tree is authoritative for versions, which the kits keep moving. Kit K2 removed `submit:android:production` and `release:play` (Google Play publishing has ended) and added the desktop scripts `export:desktop`, `desktop`, `desktop:dev`, `desktop:build` and `desktop:build:all`, with `desktop/**/*.test.cjs` in the test glob. Kits K1a and K2 restored `jose`, `@xmldom/xmldom`, `expo-notifications`, `expo-background-task`, `expo-task-manager`, `electron` and `electron-builder` (C4.9), and K2 removed `expo-in-app-updates`. `expo.install.exclude` has eight entries again: `react-native-web` left it because Expo recommends the installed version. Kit K4 sets `versionCode` to 118 and removes `react-native-purchases` ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
+**Rebuild (2026-12-22).** The block below is F0's file with the rebuild's script changes applied; `package.json` in the tree is authoritative for versions, which the kits keep moving. Kit K2 removed `submit:android:production` and `release:play` (Google Play publishing has ended) and added the desktop scripts `export:desktop`, `desktop`, `desktop:dev`, `desktop:build` and `desktop:build:all`, with `desktop/**/*.test.cjs` in the test glob. Kits K1a and K2 restored `jose`, `@xmldom/xmldom`, `expo-notifications`, `expo-background-task`, `expo-task-manager`, `electron` and `electron-builder` (C4.9), and K2 removed `expo-in-app-updates`. `expo.install.exclude` had eight entries again (`react-native-web` left it because Expo recommends the installed version) until kit K4 replaced it with `scripts/expo-dependency-policy.json` and pointed `check:expo` at `scripts/check-expo-doctor.mjs` (I-43). K4 also set `versionCode` to 118, removed `react-native-purchases` and added `expo-server` as an exact dependency ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
 
 ```json
 {
@@ -8230,11 +8234,11 @@ Dependency changes against v1 (every one lands in F0; Part W):
 | remove | `@expo/ui`, `expo-symbols`, `expo-device-corner-radius`, `expo-blur`, `react-native-web-webview`, `@gorhom/bottom-sheet` | — | unused or replaced (DEP-1, DEP-12, DEP-13, DEP-15, DEP-16; `Sheet` on React Native `Modal`, B3.7) |
 | remove | `@xmldom/xmldom`, `jose` | — | only the deleted Nyaa parser and subscriber JWT verifier used them (K1a restored both for the server's v1 adapters) |
 | remove (direct entry only) | `@expo/log-box`, `expo-glass-effect` | — | stay transitive and pinned by `resolutions` |
-| remove (dev) | `electron`, `electron-builder`, `error-stack-parser`, `@react-native/js-polyfills`, `expo-doctor` | — | desktop removed; duplicates; `expo install --check` replaces the doctor wrapper (Part 0, I-43). K2 restored `electron` and `electron-builder` for the desktop app |
+| remove (dev) | `electron`, `electron-builder`, `error-stack-parser`, `@react-native/js-polyfills`, `expo-doctor` | — | desktop removed; duplicates; `expo install --check` replaces the doctor wrapper (Part 0, I-43); since K4, `scripts/check-expo-doctor.mjs` runs it with the reviewed policy. K2 restored `electron` and `electron-builder` for the desktop app |
 
 Script notes: the Google Play scripts `submit:android:production` and `release:play` were removed by kit K2; `check:release` fails unless `config/brand.json` has `status: "final"`, the stamped files match it and no banned hex value remains; with `--icons <path to scratchpad/icons-v2/final/repo>` it also compares every icon file byte for byte, which the integrator runs locally where that folder exists (Part 0, §0.4).
 
-`expo.install.exclude` lists the eight deliberate deviations formerly recorded in `scripts/expo-dependency-policy.json` (`@sentry/react-native`, `react-native-gesture-handler`, `react-native-worklets`, `react-native-reanimated`, `@babel/core`, `typescript`, `react` and `react-dom`; `react-native-web` left the list once Expo recommended the installed version); `expo install --check` honours it (`node_modules/@expo/cli/build/src/install/checkPackages.js:86`). `buildFromSource` stays for v2.0; dropping it (DEP-9) changes the binary and is left for a later batch.
+Before kit K4, `expo.install.exclude` listed the eight deliberate deviations formerly recorded in `scripts/expo-dependency-policy.json` (`@sentry/react-native`, `react-native-gesture-handler`, `react-native-worklets`, `react-native-reanimated`, `@babel/core`, `typescript`, `react` and `react-dom`; `react-native-web` left the list once Expo recommended the installed version); `expo install --check` honoured it (`node_modules/@expo/cli/build/src/install/checkPackages.js:86`). Since K4, `scripts/expo-dependency-policy.json` records the eight deviations again, pinned to their installed versions, and `expo.install.exclude` is gone (I-43). `buildFromSource` stays for v2.0; dropping it (DEP-9) changes the binary and is left for a later batch.
 
 ### C6.7 No-comments rule in lint (no new dependency)
 
@@ -8548,7 +8552,7 @@ export const DIAGNOSTICS_ENABLED: boolean;
 export function triggerDiagnostic(kind: DiagnosticKind): void;
 ```
 
-`AnalyticsEvent` is the discriminated union of the 22 events of C5.5 (`{name: 'watchlist_add'; params: {content_type: 'movie' | 'tv'; content_id: string; surface: CardSurface}}` and so on, ids formatted `movie:603`). `DIAGNOSTICS_ENABLED` is `process.env.EXPO_PUBLIC_DIAGNOSTICS === '1'`; the test buttons it guards are compiled out of production builds because the condition is inlined at build time.
+Kit K4 removed `getAppInstanceId()` with `react-native-purchases`. `AnalyticsEvent` is the discriminated union of the 22 events of C5.5 (`{name: 'watchlist_add'; params: {content_type: 'movie' | 'tv'; content_id: string; surface: CardSurface}}` and so on, ids formatted `movie:603`). `DIAGNOSTICS_ENABLED` is `process.env.EXPO_PUBLIC_DIAGNOSTICS === '1'`; the test buttons it guards are compiled out of production builds because the condition is inlined at build time.
 
 Fonts (I-23): `scripts/fonts/build-fonts.mjs` reads the three faces of `config/brand.json` `fonts` (`file`: today the placeholders `node_modules/@expo-google-fonts/{lora/600SemiBold/Lora_600SemiBold.ttf,hanken-grotesk/400Regular/HankenGrotesk_400Regular.ttf,hanken-grotesk/600SemiBold/HankenGrotesk_600SemiBold.ttf}`) and writes each face's `web` file (today `public/fonts/Lora-600.woff2`, `public/fonts/HankenGrotesk-400.woff2` and `public/fonts/HankenGrotesk-600.woff2`) with `subset-font` (`targetFormat: 'woff2'`), keeping Basic Latin, Latin-1 Supplement, Latin Extended-A, General Punctuation, `★` (U+2605), `½` (U+00BD), `–` and `—`. Glyphs outside the subset fall back to the CSS stacks of B2.4. `src/core/ui/theme/webCss.ts` emits one `@font-face` per face (`font-display: swap`, family names from `brand.fonts.*.family`); `WebDocument` preloads the body and display faces. Web never calls `useFonts`. Android embeds the TTFs through the `expo-font` plugin (C4.1), so no `useFonts` gate exists on any platform.
 
@@ -9134,7 +9138,7 @@ Plus, before release: the `Firestore rules` job (or the same command locally wit
 | (a) | All gates of I.3 green on the final `redesign/v2` commit, plus the parts of Part Q that need no live rules, deployment or release build: Q1, Q2 (local fixtures), Q3 on a preview build, Q6 (static and bundle checks), Q7, Q8 (emulator suite), Q9 (local) and Q10. `yarn check:release` passes (Identity applied, icon files identical to `scratchpad/icons-v2/final/repo/`). | integrator | CI run links; Q report |
 | (b) | Deploy the `firestore.rules` change (A6.3) and verify that the live rules match the file. The rules are additive (A6.3 test 5), so the owner may deploy them earlier, once P5's rules pass the emulator suite, to unblock Q4; (b) then re-verifies the live ruleset against the final file. Then run Q4 on preview builds against `https://yify--v2.expo.app` (authorized by O-3b) and the Q8 live checks. | owner (O-1), integrator | Firebase console or REST `GET` of the ruleset; Q4 report |
 | (c) | Record the production deployment id serving v1 (rollback: `yarn eas deploy:alias --prod --id=<it>`, A3.7). Merge `redesign/v2` into `main` (owner approval); the integrator removes `docs/v2/` in the same release PR. The lead exports the web app, runs `yarn check:web`, deploys the web app and `/api/v2` to production through `scripts/eas.sh` (C6.2; `deploy-web.yml` was never built), and runs `check-live-web.mjs`, `check-live-privacy.mjs` and `check-legacy-contract.mjs`. The integrator then repeats Q2, Q6 (live API) and Q9 on `https://yify.expo.app` and checks that an installed 1.8.33 build still browses (A10 item 9). | owner (go-ahead) + lead | deployment id; live check output; screenshots |
-| Tester build | Once the rebuilt v2 passes every check (decision 4, approved ahead for the lead only): a release APK of version 2.0.0 with a version code above main's 117 (118 from K4), checked with the C4.11 preview crash tests, the C4.14 checklist and the API 25 cold launch, then sent by the lead to the Firebase App Distribution group. Its signature differs from v1's Google Play builds, so testers uninstall v1 first (Q5). Tag the commit `android-v2.0.0` and confirm `eas update:list` shows no Production-channel update for runtime 2.0.0. | lead | build id; App Distribution release |
+| Tester build | Once the rebuilt v2 passes every check (decision 4, approved ahead for the lead only): a release APK of version 2.0.0 with a version code above main's 117 (118 since K4), checked with the C4.11 preview crash tests, the C4.14 checklist and the API 25 cold launch, then sent by the lead to the Firebase App Distribution group. Its signature differs from v1's Google Play builds, so testers uninstall v1 first (Q5). Tag the commit `android-v2.0.0` and confirm `eas update:list` shows no Production-channel update for runtime 2.0.0. | lead | build id; App Distribution release |
 
 Steps (d) to (f) are withdrawn: Google Play publishing has ended ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). Before the rebuild, (d) built the production AAB and verified it without a store upload (Q5, the C4.14 checklist, the production Sentry crash and the store screenshots), (e) submitted it once to the production track as a draft, and (f) published one store edit with the listing and a 20 % staged rollout, watched for 48 hours against farm-filtered halt criteria before expanding.
 

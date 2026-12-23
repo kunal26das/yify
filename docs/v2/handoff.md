@@ -9,7 +9,7 @@ These notes amend `docs/v2/SPEC.md`. Where they disagree with the spec, these no
 - **CI job names are fixed:** branch protection on `main` requires exactly `Typecheck and tests` and `Web exports render and isolate catalog data`.
 - **Firebase:** v2.0.0 carries `@react-native-firebase/*` 27.2.0 with the `firebase` JS SDK at exactly 13.3.0, the version 27.2.0 pins. Newer `firebase` releases stay out until React Native Firebase moves.
 - **Android 7.x:** `plugins/withCoreLibraryDesugaring.js` stays while minSdk is 24 (YIFY-2Z), and the 2.0.0 DEX must contain the desugared `j$/nio/file/Path` classes.
-- **Release:** `package.json` version `2.0.0`, runtime exactly `2.0.0`; never an OTA onto 1.8.x. The version code is 116 until stage K4 raises it to 118, above main's 117, before any Android build leaves the machine. Order: (a) gates, (b) Firestore rules, (c) merge to `main` and the web/API deploy. Google Play publishing has ended, so steps (d) to (f) are gone. Decision 4 of "Rebuild on the original sources (2026-12-22)" below covers the Android tester build and which steps need a new owner go-ahead (O-25).
+- **Release:** `package.json` version `2.0.0`, runtime exactly `2.0.0`; never an OTA onto 1.8.x. The version code is 118 since stage K4, above main's 117. Order: (a) gates, (b) Firestore rules, (c) merge to `main` and the web/API deploy. Google Play publishing has ended, so steps (d) to (f) are gone. Decision 4 of "Rebuild on the original sources (2026-12-22)" below covers the Android tester build and which steps need a new owner go-ahead (O-25).
 
 ## After F0-A (#1113)
 
@@ -45,7 +45,7 @@ These notes amend `docs/v2/SPEC.md`. Where they disagree with the spec, these no
 ## Kit 1 (#1118, `2e45435`): Expo SDK 58.1.0
 
 - **Pins:** expo 58.1.0, expo-dev-client 58.0.22, expo-image 58.0.19, expo-network 58.0.6, expo-router 58.0.33, expo-splash-screen 58.0.15, expo-updates 58.0.23, with the Expo-internal `resolutions` aligned to what they declare.
-- **`expo.install.exclude`** has eight entries (react-native-web removed because Expo recommends the installed 0.21.4); stage C brought the spec's C6.6 list, which had nine, in line.
+- **`expo.install.exclude`** had eight entries (react-native-web removed because Expo recommends the installed 0.21.4) until kit K4 replaced it with `scripts/expo-dependency-policy.json`, which records the same eight deviations; stage C brought the spec's C6.6 list, which had nine, in line.
 - expo-router 58.0.33 kept the S1 loader-key bug (`build/hooks/useLoaderData.js` byte-identical to 58.0.32, SHA-256 `c2461898c9724e6d1cc1c54d19451fc28629be7c1eb1a4a24c83de23f8465349`).
 - **Deferred check (now on the tester build):** a cold launch on API 25 of a build that includes the newest Expo kit. Release step (d) is gone, so the check runs on the Android tester build. K3's land step ran it on K3's release APK on an offline API 25 emulator: 543 ms cold start, no crash.
 
@@ -366,7 +366,7 @@ Each stage merged into `redesign/v2` through its own pull request, in this order
 | C | N | #1173 (`1ad3592`) | New-movie alerts (decision 2, R7, R10) |
 | C | Q | #1175 (`df8b026`) | Quality pass: browse and search load two pages of 50 per batch, one level-1 heading on the title error page, "Invalid title id", and fixture mode covering a full click-through (60 fixture files) |
 | C | S10 | joined K3 | |
-| D | K4 | | Kit, the only wave D stage that changes packages: `react-native-purchases` removed with the Billing permission, version code 118, main's December versions of the shared non-Expo packages, main's locked EAS CLI, and main's reviewed Expo doctor rule, under which a patch-only Expo recommendation is reported rather than failed |
+| D | K4 | #1177 (`836c8bc`) | Kit, the only wave D stage that changes packages: `react-native-purchases` removed with the Billing permission, version code 118, main's December versions of the shared non-Expo packages, main's locked EAS CLI, and main's reviewed Expo doctor rule, under which a patch-only Expo recommendation is reported rather than failed |
 | D | B | | Server bundle budget: no fixture data in production server bundles, client-only SDKs kept out of the server render, and the 5,000,000-byte release gate restored |
 | D | C | | Docs, the legal pages, the licenses page and the store leftovers, rewritten for the original sources (see "Rebuild C" below) |
 | D | D3 | #1176 (`302caee`) | Desktop sign-in through the system browser (decision 8) |
@@ -626,10 +626,10 @@ Wave D's stage C. It replaces the pre-rebuild Stream C pull request #1130, porti
 - **Store leftovers:** `store-artifacts/v2/feature-graphic.png` and `icon-512.png` are gone; the PWA icons live in `public/icons/`. There was no `store-listing/` folder on this branch.
 - **Web-first wording:** `tests/web/webFirst.test.cjs` keeps store and device claims out of the web metadata, the manifest and the structured data.
 - **Docs:** `docs/telemetry.md` and `docs/monetization.md` (new), `docs/privacy-requests.md` and `scripts/privacy/*` describe the v2 schema and flows; `docs/privacy-processing-register.md`, `docs/development.md`, `docs/releases.md`, `docs/streaming-services.md`, `docs/journal.md`, the README and `CLAUDE.md` describe v2 on the original sources.
-- **Spec:** `docs/v2/SPEC.md` follows the rebuild and decision 7 throughout: Plus through web checkout in C1 and B4.11 and B4.12, the 22-event catalog, the current `app.config.js`, `eas.json`, headers, redirects, query keys and Plus machine, the C3.8 checklist, Part O and Part R, release steps (d) to (f) replaced by the tester build, Part Q, and rebuild notes on the F0 inventories, the P streams and Appendices D and T. Withdrawn behaviour is rewritten to current behaviour, with the earlier text kept as a short history line.
+- **Spec:** `docs/v2/SPEC.md` follows the rebuild and decision 7 throughout: Plus through web checkout in C1 and B4.11 and B4.12, the 22-event catalog, the current `app.config.js`, `eas.json`, headers, redirects, query keys and Plus machine, the C3.8 checklist, Part O and Part R, release steps (d) to (f) replaced by the tester build, Part Q, desktop sign-in through the browser (A6.1, D3), the package changes of kit K4 (the doctor policy, the removed `react-native-purchases`, `billing_unavailable` and `getAppInstanceId`, version code 118), and rebuild notes on the F0 inventories, the P streams and Appendices D and T. Withdrawn behaviour is rewritten to current behaviour, with the earlier text kept as a short history line.
 
 ### Notes for later stages
 
-- **K4:** run `node scripts/licenses/build-licenses.mjs` after the dependency changes, or `yarn test` fails on the stale licenses page.
+- **Licenses:** stage C generated `public/licenses.html` from K4's dependency tree. Run `node scripts/licenses/build-licenses.mjs` after any later dependency change, or `yarn test` fails on the stale page.
 - **Icon mirror:** `yarn check:release --icons` compares the 12 remaining approved icon files; the integrator's mirror drops the two store graphics.
 - **`check-live-web`:** `LIVE_LEGAL_FILES` does not list `licenses.html` until a deployment carries it.
