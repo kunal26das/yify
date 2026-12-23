@@ -574,6 +574,47 @@ test('tapping a quality opens the downloads notice with that release and v1 copy
   assert.equal(JSON.stringify(shown).match(/torrent|magnet/i), null);
 });
 
+function styleOf(node) {
+  return Object.assign({}, ...[].concat(node.props.style).flat(Infinity).filter(Boolean));
+}
+
+function labelText(root, value) {
+  const [node] = hosts(root, 'Text').filter((candidate) => texts(candidate).join('') === value);
+  assert.ok(node, `no text ${value}`);
+  return node;
+}
+
+test('the release type and codec are capitalised in the grid and the notice, as v1 showed them, while names stay as v1 read them', () => {
+  const {element} = setup({releases: RELEASES, view: viewOf(MOVIE)});
+  const view = render(element());
+  const [region] = findByProp(view.root, 'role', 'region').filter((node) => headings(node).includes('Available qualities'));
+  assert.equal(styleOf(labelText(region, 'bluray · x264')).textTransform, 'capitalize');
+  press(byLabel(view.root, '720p bluray · x264, 1.33 GB'));
+  assert.equal(styleOf(labelText(noticeOf(view.root), 'bluray · x264')).textTransform, 'capitalize');
+});
+
+test('v1\'s Download pill opens the downloads notice for the first release at every width, and is absent without releases', () => {
+  for (const size of [{width: 390, height: 844}, {width: 1280, height: 800}]) {
+    const label = `${size.width}px`;
+    const {element} = setup({web: true, size, releases: RELEASES, view: viewOf(MOVIE)});
+    const view = render(element());
+    const pills = findByProp(view.root, 'aria-label', 'Download').filter((node) => node.props.role === 'button');
+    assert.equal(pills.length, 1, label);
+    assert.ok(texts(pills[0]).includes('Download'), label);
+    assert.equal(noticeOf(view.root).props.visible, false, label);
+    press(pills[0]);
+    const sheet = noticeOf(view.root);
+    assert.equal(sheet.props.visible, true, label);
+    const shown = texts(sheet);
+    for (const copy of ['720p', 'bluray · x264', '1.33 GB · 31 seeds · 6 peers']) assert.ok(shown.includes(copy), `${label}: ${copy}`);
+    assert.equal(JSON.stringify(texts(view.root)).match(/torrent|magnet/i), null, label);
+    const bare = setup({web: true, size, view: viewOf(MOVIE)});
+    assert.equal(findByProp(render(bare.element()).root, 'aria-label', 'Download').length, 0, label);
+    const show = setup({web: true, size, releases: RELEASES, view: viewOf(SHOW)});
+    assert.equal(findByProp(render(show.element()).root, 'aria-label', 'Download').length, 0, label);
+  }
+});
+
 test('a movie without releases has no Available qualities section, and a show never asks for releases', () => {
   const movie = setup({view: viewOf(MOVIE)});
   assert.equal(headings(render(movie.element()).root).includes('Available qualities'), false);

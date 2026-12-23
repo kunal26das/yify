@@ -56,6 +56,7 @@ import {
   castItems,
   movieDetailRows,
   movieMeta,
+  movieNotice,
   OVERVIEW_LINES,
   overviewLimit,
   shareMessage,
@@ -223,6 +224,9 @@ function TitlePage({model}: {model: TitlePageModel}) {
     showSnackbar({message: TITLE_COPY.linkCopied, duration: 'short'});
   };
 
+  const firstRelease = type === 'movie' ? releases.at(0) ?? null : null;
+  const onDownload = firstRelease === null ? null : () => setNotice(movieNotice(firstRelease));
+
   const overflow: ActionSheetAction[] = CAN_COPY_LINK ? [{icon: 'link', label: TITLE_COPY.copyLink, onPress: () => void onCopyLink()}] : [];
   const showMore = BAR_HIDDEN_WHEN_EXPANDED && expanded && overflow.length > 0;
 
@@ -240,6 +244,7 @@ function TitlePage({model}: {model: TitlePageModel}) {
       onWatchedDetails={onWatchedDetails}
       onAddToList={() => setListOpen(true)}
       onShare={() => void onShare()}
+      onDownload={onDownload}
       onMore={() => setMenuOpen(true)}
     />
   );

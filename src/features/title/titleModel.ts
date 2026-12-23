@@ -55,6 +55,7 @@ export const TITLE_COPY = {
   watchedOn: 'Watched',
   list: 'Add to list',
   share: 'Share',
+  download: 'Download',
   moreOptions: 'More options',
   where: 'Where to watch',
   yourServices: 'Your services',

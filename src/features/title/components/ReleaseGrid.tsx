@@ -40,7 +40,7 @@ function ReleaseCard({release, width, onOpen}: {release: NoticeRelease; width: n
     >
       <View style={[styles.row, {gap: theme.space.sm}]} aria-hidden>
         <Tag label={release.quality}/>
-        <Text variant="labelLarge" numberOfLines={1} style={styles.grow}>{release.label}</Text>
+        <Text variant="labelLarge" numberOfLines={1} style={[styles.grow, styles.capitalized]}>{release.label}</Text>
       </View>
       <Text variant="bodySmall" color="onSurfaceVariant" numberOfLines={1} aria-hidden>
         {[release.size, swarmLine(release.seeds, release.peers)].filter((part) => part !== '').join(' · ')}
@@ -80,5 +80,6 @@ const styles = StyleSheet.create({
   grid: {flexDirection: 'row', flexWrap: 'wrap'},
   row: {flexDirection: 'row', alignItems: 'center'},
   grow: {flex: 1, minWidth: 0},
+  capitalized: {textTransform: 'capitalize'},
   flexible: {flexBasis: RELEASE_CARD_MIN_WIDTH, flexGrow: 1},
 });
