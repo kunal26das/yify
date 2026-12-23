@@ -19,7 +19,8 @@ const MAC_DESKTOP = ':root[data-desktop="darwin"]';
 const FROSTED_DESKTOPS = [MAC_DESKTOP, ':root[data-desktop="win32"]'];
 const MAC_CONTROLS_INSET = 88;
 const MAC_TITLE_BAR_HEIGHT = 48;
-const TOP_BARS = ':is([data-nav="header"],[data-top-app-bar])';
+const FULLSCREEN_SHEET_HEADER = '[data-sheet-header="fullscreen"]';
+const TOP_BARS = `:is([data-nav="header"],[data-top-app-bar],${FULLSCREEN_SHEET_HEADER})`;
 const INTERACTIVE = ':is([data-focusable],[data-text-input],a,button,input,textarea,select,[role="button"],[role="link"],[role="searchbox"])';
 const OPEN_DIALOG = '[aria-modal=true]';
 
@@ -134,7 +135,7 @@ export function webDesktopCss(): string {
     rule(`${MAC_DESKTOP} ${TOP_BARS}`, appRegion('drag')),
     rule(`${MAC_DESKTOP} ${TOP_BARS} ${INTERACTIVE}`, appRegion('no-drag')),
     rule(`${MAC_DESKTOP} ${OPEN_DIALOG}`, appRegion('no-drag')),
-    rule(`${MAC_DESKTOP} [data-nav="header"]`, `padding-left:${MAC_CONTROLS_INSET}px!important`),
+    rule(`${MAC_DESKTOP} :is([data-nav="header"],${FULLSCREEN_SHEET_HEADER})`, `padding-left:${MAC_CONTROLS_INSET}px!important`),
     media(`(min-width:600px) and (max-width:${MEDIUM_MAX}px)`, rule(`${MAC_DESKTOP} [data-nav="rail"]`, `padding-top:${MAC_TITLE_BAR_HEIGHT + space.xl}px!important`)),
     media(`(max-width:${COMPACT_MAX}px)`, rule(`${MAC_DESKTOP} [data-top-app-bar]`, `padding-left:${MAC_CONTROLS_INSET}px`)),
   ].join('');

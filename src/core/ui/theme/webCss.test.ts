@@ -102,11 +102,11 @@ function topLevelSelectors(css: string): string[] {
 test('desktop rules make frosted windows transparent and give the macOS top bar a padded drag region', () => {
   const css = webDesktopCss();
   const mac = ':root[data-desktop="darwin"]';
-  const bars = ':is([data-nav="header"],[data-top-app-bar])';
+  const bars = ':is([data-nav="header"],[data-top-app-bar],[data-sheet-header="fullscreen"])';
   assert.ok(css.includes(`${mac},${mac} body,${mac} #root,:root[data-desktop="win32"],:root[data-desktop="win32"] body,:root[data-desktop="win32"] #root{background-color:transparent}`));
   assert.ok(css.includes(`${mac} ${bars}{-webkit-app-region:drag;app-region:drag}`));
   assert.ok(css.includes(`${mac} ${bars} :is([data-focusable],[data-text-input],a,button,input,textarea,select,[role="button"],[role="link"],[role="searchbox"]){-webkit-app-region:no-drag;app-region:no-drag}`));
-  assert.ok(css.includes(`${mac} [data-nav="header"]{padding-left:88px!important}`));
+  assert.ok(css.includes(`${mac} :is([data-nav="header"],[data-sheet-header="fullscreen"]){padding-left:88px!important}`));
   assert.ok(css.includes(`@media (min-width:600px) and (max-width:839.98px){${mac} [data-nav="rail"]{padding-top:72px!important}}`));
   assert.ok(css.includes(`@media (max-width:599.98px){${mac} [data-top-app-bar]{padding-left:88px}}`));
   const selectors = topLevelSelectors(css);
@@ -128,6 +128,21 @@ test('an open dialog is never a macOS drag region, so the top bar under its scri
   assert.match(content, /"aria-modal": true/);
   assert.match(content, /position: 'fixed',\s*top: 0,\s*right: 0,\s*bottom: 0,\s*left: 0/);
   assert.match(readFileSync(join(modules, 'ModalPortal.js'), 'utf8'), /document\.body\.appendChild\(element\)/);
+});
+
+test('a fullscreen sheet header starts clear of the macOS window controls and drags the window like a top bar', () => {
+  const css = webDesktopCss();
+  const mac = ':root[data-desktop="darwin"]';
+  const sheetHeader = '[data-sheet-header="fullscreen"]';
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selector]) => selector.includes(sheetHeader)).map(([, selector, body]) => [selector, body]);
+  assert.deepEqual(rules.map(([, body]) => body), [
+    '-webkit-app-region:drag;app-region:drag',
+    '-webkit-app-region:no-drag;app-region:no-drag',
+    'padding-left:88px!important',
+  ]);
+  assert.ok(rules.every(([selector]) => selector.startsWith(`${mac} `)));
+  assert.equal(css.includes('[data-sheet-header="dialog"]'), false);
+  assert.equal(css.includes('[data-sheet-header="sheet"]'), false);
 });
 
 test('theme-color follows the surface of each scheme and the module carries no colour literal of its own', () => {

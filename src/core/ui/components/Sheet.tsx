@@ -108,7 +108,7 @@ export function Sheet({open, onClose, title, presentation = 'auto', dismissible 
   const media = tokens.colors.dark.surfaceContainerLowest;
 
   const header = (
-    <View style={[styles.header, {gap: theme.space.sm, paddingLeft: fullscreen ? theme.space.xs : theme.space.xl, paddingRight: fullscreen ? theme.space.xl : theme.space.sm, minHeight: theme.layout.topAppBarHeight}]}>
+    <View dataSet={{sheetHeader: mode}} style={[styles.header, {gap: theme.space.sm, paddingLeft: fullscreen ? theme.space.xs : theme.space.xl, paddingRight: fullscreen ? theme.space.xl : theme.space.sm, minHeight: theme.layout.topAppBarHeight}]}>
       {fullscreen && close ? <IconButton icon="close" label="Close" variant="media" onPress={close}/> : null}
       <Heading level={2} variant="titleLarge" nativeID={titleId} color={fullscreen ? 'onMedia' : 'onSurface'} numberOfLines={2} style={styles.title}>{title}</Heading>
       {!fullscreen && close ? <IconButton icon="close" label="Close" onPress={close}/> : null}
