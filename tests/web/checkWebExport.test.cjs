@@ -42,6 +42,7 @@ test('the route manifest check names every missing HTML and API route and every 
       {page: '/(tabs)/(you)/plus'},
       {page: '/(tabs)/(you)/settings/browse'},
       {page: '/(tabs)/(home,search,library,you)/anime'},
+      {page: '/(tabs)/(home)/shows'},
       {page: '/(tabs)/(home)/title/movie/[id]'},
       {page: '/(tabs)/(library)/title/tv/[id]/index'},
       {page: '/(tabs)/(search)/title/tv/[id]/season/[season]'},
@@ -50,8 +51,9 @@ test('the route manifest check names every missing HTML and API route and every 
   };
   assert.deepEqual(missingRoutes(complete), {html: [], api: []});
   assert.deepEqual(removedRoutes(complete), []);
-  assert.equal(MANIFEST_HTML_ROUTES.length, 10);
+  assert.equal(MANIFEST_HTML_ROUTES.length, 11);
   assert.ok(MANIFEST_HTML_ROUTES.includes('/anime'));
+  assert.ok(MANIFEST_HTML_ROUTES.includes('/shows'));
   assert.deepEqual(MANIFEST_API_ROUTES.filter((route) => route.startsWith('/api/v2/')), [
     '/api/v2/home', '/api/v2/discover', '/api/v2/search', '/api/v2/shows', '/api/v2/providers', '/api/v2/regions', '/api/v2/geo', '/api/v2/health',
     '/api/v2/title/[type]/[id]', '/api/v2/title/[type]/[id]/releases', '/api/v2/title/[type]/[id]/season/[season]',
@@ -73,16 +75,65 @@ test('the page expectations come from the committed fixtures: a noindex movie pa
   ]]);
   assert.equal(SSR_PAGES[0].title, 'The Matrix Resurrections (2021) — trailer, cast & where to watch | Yify');
   assert.equal(SSR_PAGES[0].synopsis, movie.overview);
-  assert.deepEqual(NOINDEX_PAGES.map((page) => page.path), ['/title/tv/910001', '/title/tv/910001-lantern-street', '/title/tv/910001/season/2', '/title/tv/910001/season/0']);
+  assert.deepEqual(NOINDEX_PAGES.map((page) => page.path), ['/title/tv/910001', '/title/tv/910001-lantern-street', '/title/tv/910001/season/2', '/title/tv/910001/season/0', '/title/tv/9100002', '/shows']);
+  assert.deepEqual(NOINDEX_PAGES.slice(-2).map((page) => page.title), ['The Quiet Orchard (TV series) — where to watch | Yify', 'Shows | Yify']);
   assert.deepEqual(CANONICAL_REDIRECTS, [
     {path: '/title/movie/38698', location: '/title/movie/38698-the-matrix-resurrections'},
     {path: '/title/movie/38698-matrix?ref=share', location: '/title/movie/38698-the-matrix-resurrections?ref=share'},
   ]);
   assert.equal(NOT_FOUND_PATHS[0].text, 'This movie is no longer available in the catalog.');
+  assert.deepEqual(NOT_FOUND_PATHS.find((row) => row.path === '/title/tv/9999999'), {
+    path: '/title/tv/9999999', noindex: true, text: 'This series is not listed in the catalog. Browse other shows or try again.', title: 'Series — Yify',
+  });
   assert.deepEqual(STATIC_SITEMAP_URLS, ['/', '/guide.html', '/privacy.html', '/terms.html', '/support.html'].map((path) => `https://yify.expo.app${path}`));
   assert.deepEqual(BROWSER_WIDTHS, [1280, 390]);
-  assert.deepEqual(BROWSER_PAGES.map((page) => page.path), ['/', '/search', '/title/movie/38698-the-matrix-resurrections', '/title/tv/910001', '/title/tv/910001/season/2', '/library', '/you']);
+  assert.deepEqual(BROWSER_PAGES.map((page) => page.path), [
+    '/', '/search', '/title/movie/38698-the-matrix-resurrections', '/title/tv/910001', '/title/tv/910001/season/2', '/title/tv/9100002', '/shows', '/library', '/you',
+  ]);
+  assert.deepEqual(BROWSER_PAGES.filter((page) => page.texts).map((page) => [page.path, page.texts]), [
+    ['/title/movie/38698-the-matrix-resurrections', ['Available qualities']],
+    ['/title/tv/9100002', ['Episode releases unavailable', 'Episode releases couldn’t load']],
+    ['/shows', ['Latest S01E05']],
+  ]);
   assert.deepEqual(UNTITLED_ROUTE_PATHS, ['/title/tv/910001/season/2', '/movie/abc', '/show/abc', '/no-such-page']);
+});
+
+test('the notice targets tap a movie quality and a season episode, and expect v1 copy with v1 fields', async () => {
+  const {NOTICE_COPY, NOTICE_TARGETS, NOTICE_TITLE, episodeCode, latestLabel, releaseCardLabel, releaseLabel} = await checker;
+  assert.equal(NOTICE_TITLE, "Downloads aren't available");
+  assert.equal(NOTICE_COPY.at(-1), 'Got it');
+  assert.equal(JSON.stringify(NOTICE_COPY).match(/torrent|magnet/i), null);
+  assert.deepEqual(NOTICE_TARGETS, [
+    {path: '/title/movie/38698-the-matrix-resurrections', selector: '[role="button"][aria-label="720p bluray · x264, 1.33 GB"]', texts: ['720p', 'bluray · x264']},
+    {path: '/title/tv/910001/season/2', selector: '[role="button"][aria-label^="S02E02. "]', texts: ['S02E02', 'episode']},
+  ]);
+  assert.equal(releaseLabel({type: ' ', codec: ''}), 'Release');
+  assert.equal(releaseCardLabel({quality: '2160p', type: 'web', codec: 'x265', size: '6.6 GB'}), '2160p web · x265, 6.6 GB');
+  assert.equal(episodeCode({season: 0, episode: 0}), 'Release');
+  assert.equal(latestLabel({latestEpisode: {season: 3, episode: 12}}), 'Latest S03E12');
+  assert.equal(latestLabel({latestEpisode: {season: 0, episode: 0}}), 'New releases');
+});
+
+test('every show on screen must be looked up; lookups for shows never on screen are reported apart, since Home looks up its own rail', async () => {
+  const {decorationVerdict, findRequestKeys, offScreenLookups} = await checker;
+  const origin = 'http://127.0.0.1:9';
+  assert.deepEqual(findRequestKeys([`${origin}/api/v2/find/tt9100001`, `${origin}/api/v2/find/tt9100001`, `${origin}/api/v2/shows?page=1`, `${origin}/api/v2/find/tt0944947`]), ['tv:9100001', 'tv:944947']);
+  const cards = [{key: 'tv:1', state: 'visible'}, {key: 'tv:2', state: 'edge'}, {key: 'tv:3', state: 'hidden'}];
+  assert.deepEqual(decorationVerdict(cards, ['tv:1'], 'x'), []);
+  assert.deepEqual(decorationVerdict(cards, ['tv:1', 'tv:2', 'tv:3'], 'x'), []);
+  assert.deepEqual(decorationVerdict(cards, [], 'x'), ['x: tv:1 was on screen but never looked up']);
+  const scrolled = [{key: 'tv:1', state: 'hidden'}, {key: 'tv:2', state: 'visible'}, {key: 'tv:3', state: 'visible'}];
+  assert.deepEqual(offScreenLookups([cards, scrolled], ['tv:1', 'tv:2', 'tv:3']), []);
+  assert.deepEqual(offScreenLookups([cards], ['tv:1', 'tv:3', 'tv:9']), ['tv:3', 'tv:9']);
+});
+
+test('Shows paging is read from the page numbers the grid requested, and covers every fixture page and show', async () => {
+  const {FIXTURE_SHOW_KEYS, FIXTURE_SHOW_PAGE_NUMBERS, showsPagesRequested} = await checker;
+  const origin = 'http://127.0.0.1:9';
+  assert.deepEqual(showsPagesRequested([`${origin}/api/v2/shows?page=2`, `${origin}/api/v2/shows?page=1`, `${origin}/api/v2/shows?page=2`, `${origin}/api/v2/find/tt9100001`, `${origin}/shows`]), [1, 2]);
+  assert.deepEqual(showsPagesRequested([`${origin}/api/v2/shows`]), [1]);
+  assert.deepEqual(FIXTURE_SHOW_PAGE_NUMBERS, [1, 2]);
+  assert.deepEqual(FIXTURE_SHOW_KEYS, ['tv:9100001', 'tv:9100002', 'tv:9100003', 'tv:9100004', 'tv:9100005', 'tv:9100006', 'tv:910001']);
 });
 
 test('the legacy rows answer the v1 paths with one 301 each, and malformed ids reach the client resolver', async () => {
@@ -90,12 +141,12 @@ test('the legacy rows answer the v1 paths with one 301 each, and malformed ids r
   assert.deepEqual(LEGACY_REDIRECT_ROWS.map((row) => [row.path, row.location, row.status]), [
     ['/movie/38698', '/title/movie/38698-the-matrix-resurrections', 200],
     ['/movie/999999', '/title/movie/999999', 404],
-    ['/show/0069658', '/title/tv/69658', 200],
+    ['/show/0069658', '/title/tv/69658', 404],
     ['/show/0910001', '/title/tv/910001', 200],
     ['/movies?genre=action&quality=2160p&minimum_rating=7&sort_by=like_count&order_by=asc', '/search?genre=action&quality=2160p&rating=7&sort=like_count&order=asc', 200],
     ['/movies?query=the%20matrix&genre=sci-fi&minimum_rating=7.4&sort_by=rating&quality=1080p&focus=search', '/search?q=the%20matrix&genre=sci-fi&quality=1080p&rating=7&sort=rating', 200],
-    ['/shows', '/', 200],
   ]);
+  assert.equal(LEGACY_REDIRECT_ROWS.some((row) => row.path.startsWith('/shows')), false);
   assert.deepEqual(CLIENT_LEGACY_ROWS.map((row) => row.path), ['/movie/abc', '/show/abc']);
 });
 
