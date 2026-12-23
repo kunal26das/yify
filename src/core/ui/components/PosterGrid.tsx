@@ -108,6 +108,8 @@ export function PosterGrid({items, surface, status, hasMore, loadingMore, onLoad
       viewabilityConfig={onItemsSeen ? VIEWABILITY : undefined}
       contentContainerStyle={{paddingHorizontal: gutter, paddingBottom: theme.space.xl, rowGap: gap, alignSelf: 'center', width: contentWidth + gutter * 2}}
       role="list"
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
       renderItem={({item}) => (
         <View role="listitem" style={{width}}>
           <MediaCard

@@ -30,6 +30,13 @@ test('phones get at least three columns sized from the content width', () => {
   assert.equal(findByProp(view.root, 'role', 'listitem').length, 4);
 });
 
+test('a tap on a header chip reaches it while the keyboard is open, and a drag dismisses the keyboard', () => {
+  const kit = createKit();
+  const list = hosts(render(grid(kit, {header: React.createElement('Text', null, 'Chips')})).root, 'FlatList')[0];
+  assert.equal(list.props.keyboardShouldPersistTaps, 'handled');
+  assert.equal(list.props.keyboardDismissMode, 'on-drag');
+});
+
 test('reaching the end loads more only when more exists and nothing is loading', () => {
   const kit = createKit();
   const onLoadMore = spy();
