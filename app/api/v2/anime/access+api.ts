@@ -1,4 +1,4 @@
-import {animeAccessRoute} from '@/server/endpoints/anime';
+import {animeAccessRoute} from '@/server/endpoints/animeAccess';
 import {methodNotAllowed, preflight} from '@/server/http/respond';
 
 export function GET(request: Request, params: Record<string, string>) {
