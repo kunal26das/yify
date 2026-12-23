@@ -511,7 +511,8 @@ Lead decisions: K4 is wave D's kit and the only wave D stage that changes `packa
 
 ### K4: the subscriber authorizer's clock
 
-- The anime test that runs both default routes signs a token valid until 2026-12-23 12:00 UTC, a day after its fixed time. The default authorizer captured `Date.now` when its module loaded, before the test replaced it. From that moment the v2 route answered 401, and `yarn test` failed on every branch.
+- The default authorizer captured `Date.now` when its module loaded, before a test could replace it, so the anime and subscriber routes kept checking tokens and subscription periods against the real clock. The anime test that runs both default routes signed a token valid until 2026-12-23 12:00 UTC, a day after its fixed time. From that moment the v2 route answered 401, and `yarn test` failed on every branch based on Q.
+- D3 (#1176) re-signed that token so that it is valid by both clocks. The test's subscription still ends on 2027-01-20 12:00 UTC by the real clock, so without this fix `yarn test` fails again from then on: with the clock moved to 12:01 UTC that day, the test fails on redesign/v2 as D3 left it and passes with this fix.
 - The default authorizer now reads `Date.now` at each request, which changes nothing in production. A new authorizer test fails without the change.
 
 ### K4: release build, offline emulators and desktop
@@ -526,6 +527,12 @@ Lead decisions: K4 is wave D's kit and the only wave D stage that changes `packa
   - `Yify_V2_INT_API25`: API 25 has no `cmd connectivity airplane-mode`, so the setting was written directly. The app cold-starts in 769 ms with the same results. After the welcome is confirmed and the tabs are switched, Home shows its offline state and nothing crashes.
 - **Desktop:** `electron-builder --mac --dir --arm64` with `CSC_IDENTITY_AUTO_DISCOVERY=false` ran offline from the cached Electron 45.8.2 archive, whose SHA-256 matches electron's `checksums.json`. It builds an unsigned `Yify.app` (`io.github.kunal26das.yify.desktop` 2.0.0 on Electron Framework 45.8.2) with the web export in its resources. The app was not launched.
 - **Size:** `dist/server` without fixture data measured 8,756,084 and 8,756,163 bytes in two exports, 29,330 to 29,409 more than Q's 8,726,754. K4 adds no server code; the growth comes from the package moves, and `@revenuecat/purchases-js`'s ES build, which the server render bundle carries, alone grew by 19,099 bytes.
+- **Again after rebasing onto D3 (#1176):**
+  - `yarn prebuild` under JDK 17 leaves `android/` unchanged.
+  - The release APK, built the same way with `EXPO_PUBLIC_ADMOB_MODE=test`, is 118,092,224 bytes: 2.0.0 (118), the same certificate, and no BILLING permission in its merged manifest.
+  - On the same offline emulators it cold-starts with MainActivity focused, no `FATAL EXCEPTION` and an empty crash buffer, before and after the welcome is confirmed and the tabs are switched: 433 ms on API 37, and 1,197 ms on API 25 while the host was heavily loaded.
+  - `electron-builder --mac --dir --arm64` builds the same unsigned app on Electron Framework 45.8.2.
+  - `dist/server` without fixture data is 8,762,369 bytes.
 
 ### Earlier notes this section changes
 
