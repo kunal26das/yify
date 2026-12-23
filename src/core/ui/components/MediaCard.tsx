@@ -1,4 +1,4 @@
-import {parseTitleKey} from '@/core/domain/keys';
+import {titleKeyType} from '@/core/domain/keys';
 import type {MediaType} from '@/core/domain/keys';
 import type {Provider} from '@/core/domain/providers';
 import type {MediaCardItem} from '@/core/navigation/hrefs';
@@ -44,7 +44,7 @@ export interface MediaCardProps {
 export interface MediaCardFacts {
   title: string;
   year: number | null;
-  type: MediaType | null;
+  type: MediaType;
   rating: number | null;
   posterPath: string | null;
   backdropPath: string | null;
@@ -70,7 +70,7 @@ export function mediaCardFacts(item: MediaCardItem): MediaCardFacts {
   return {
     title: item.snapshot.title,
     year: item.snapshot.year,
-    type: parseTitleKey(item.key)?.type ?? null,
+    type: titleKeyType(item.key),
     rating: item.snapshot.rating ?? null,
     posterPath: item.snapshot.posterPath,
     backdropPath: item.snapshot.backdropPath ?? null,
@@ -80,7 +80,7 @@ export function mediaCardFacts(item: MediaCardItem): MediaCardFacts {
 export function mediaCardName(facts: MediaCardFacts, extras: {watched?: boolean; provider?: Provider | null; subtitle?: string | null; isNew?: boolean} = {}): string {
   const parts = [facts.title];
   if (facts.year !== null) parts.push(String(facts.year));
-  if (facts.type !== null) parts.push(TYPE_LABEL[facts.type].long);
+  parts.push(TYPE_LABEL[facts.type].long);
   if (extras.subtitle) parts.push(extras.subtitle);
   if (facts.rating !== null) parts.push(`rated ${formatRating(facts.rating)} out of 10`);
   if (extras.isNew) parts.push(NEW_BADGE_LABEL.toLowerCase());
@@ -92,7 +92,7 @@ export function mediaCardName(facts: MediaCardFacts, extras: {watched?: boolean;
 function MetaLine({facts, showType, variant}: {facts: MediaCardFacts; showType: boolean; variant: 'bodySmall' | 'bodyMedium'}) {
   const theme = useTheme();
   const year = facts.year === null ? null : String(facts.year);
-  const type = showType && facts.type !== null ? TYPE_LABEL[facts.type].short : null;
+  const type = showType ? TYPE_LABEL[facts.type].short : null;
   return (
     <View style={[styles.meta, {columnGap: theme.space.xs}]}>
       {year ? <Text variant={variant} color="onSurfaceVariant">{year}</Text> : null}

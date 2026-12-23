@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {MAX_TITLE_ID, isEntryKey, parseTitleKey, titleKey, titleKeyType} from './keys';
+import {MAX_TITLE_ID, isEntryKey, parseTitleKey, titleKey, titleKeyId, titleKeyType} from './keys';
 
 test('title keys round-trip YTS movie ids and IMDb show numbers and reject ids out of range', () => {
   assert.equal(titleKey('movie', 38698), 'movie:38698');
@@ -25,4 +25,14 @@ test('a title key names its media type without a fallback, since every key is mo
   for (const key of ['movie:603', 'movie:38698', `movie:${MAX_TITLE_ID}`] as const) assert.equal(titleKeyType(key), 'movie', key);
   for (const key of ['tv:1399', 'tv:944947', `tv:${MAX_TITLE_ID}`] as const) assert.equal(titleKeyType(key), 'tv', key);
   for (const key of ['movie:603', 'tv:944947'] as const) assert.equal(titleKeyType(key), parseTitleKey(key)?.type, key);
+});
+
+test('a title key names its id without a fallback, so a page never reports id 0', () => {
+  assert.equal(titleKeyId('movie:38698'), 38698);
+  assert.equal(titleKeyId('tv:944947'), 944947);
+  assert.equal(titleKeyId(`movie:${MAX_TITLE_ID}`), MAX_TITLE_ID);
+  for (const key of ['movie:1', 'movie:603', 'tv:1399', `tv:${MAX_TITLE_ID}`] as const) {
+    assert.equal(titleKeyId(key), parseTitleKey(key)?.id, key);
+    assert.equal(titleKey(titleKeyType(key), titleKeyId(key)), key);
+  }
 });

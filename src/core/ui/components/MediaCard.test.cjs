@@ -30,6 +30,7 @@ test('TV shows read "TV show", low-vote ratings are hidden and saved entries kee
   assert.equal(mediaCardName(mediaCardFacts(saved)), 'The Matrix, 1999, Movie');
   assert.equal(mediaCardFacts(saved).posterPath, '/abcdefghijk.jpg');
   assert.equal(mediaCardName(mediaCardFacts(entry('tv:944947', 'Game of Thrones', 2011))), 'Game of Thrones, 2011, TV show');
+  assert.deepEqual([mediaCardFacts(saved).type, mediaCardFacts(entry('tv:944947', 'Game of Thrones', 2011)).type], ['movie', 'tv']);
 });
 
 test('a subtitle shows under the title and joins the card name after the type', () => {

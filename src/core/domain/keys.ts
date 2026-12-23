@@ -27,6 +27,10 @@ export function titleKeyType(key: TitleKey): MediaType {
   return key.startsWith('tv:') ? 'tv' : 'movie';
 }
 
+export function titleKeyId(key: TitleKey): number {
+  return Number(key.slice(key.indexOf(':') + 1));
+}
+
 export function isEntryKey(value: string): value is EntryKey {
   return parseTitleKey(value) !== null;
 }

@@ -7,8 +7,8 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {pageTitle, titleDocumentTitle} from '@/core/config/seo';
 import type {MovieGenre, MovieTitle, ShowSeasonSummary} from '@/core/domain/catalog';
 import {localToday} from '@/core/domain/dates';
-import type {MediaType, TitleKey} from '@/core/domain/keys';
-import {parseTitleKey} from '@/core/domain/keys';
+import type {TitleKey} from '@/core/domain/keys';
+import {titleKeyId, titleKeyType} from '@/core/domain/keys';
 import type {TitleSummary, Video} from '@/core/domain/title';
 import {shareUrl, titleHref} from '@/core/navigation/hrefs';
 import {shareLink} from '@/core/platform/share';
@@ -126,9 +126,8 @@ function useRefreshFailedSnackbar(failed: boolean): void {
 
 function TitlePage({model}: {model: TitlePageModel}) {
   const {key, header} = model;
-  const parsed = parseTitleKey(key);
-  const type: MediaType = parsed?.type ?? 'movie';
-  const id = parsed?.id ?? 0;
+  const type = titleKeyType(key);
+  const id = titleKeyId(key);
   const theme = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
