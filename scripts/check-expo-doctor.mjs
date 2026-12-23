@@ -139,7 +139,18 @@ export function readDependencyCheck(run) {
     return result.dependencies;
 }
 
-export async function main({root = projectRoot, spawn = spawnSync, log = console.log} = {}) {
+export const OFFLINE_FALLBACK_NOTICES = [/Unable to reach well-known versions endpoint/, /Dependency validation is unreliable in offline-mode/];
+
+export function usedOfflineRecommendations(run) {
+    const output = `${run.stderr ?? ''}\n${run.stdout ?? ''}`;
+    return OFFLINE_FALLBACK_NOTICES.some((notice) => notice.test(output));
+}
+
+export function offlineWarning(expoVersion) {
+    return `Warning: Expo's online dependency recommendations could not be reached, so this check fell back to the offline list bundled with expo@${expoVersion} (node_modules/expo/bundledNativeModules.json). Recommendations Expo has published since that release were not checked; rerun yarn check:expo with network access before relying on this result.`;
+}
+
+export async function main({root = projectRoot, spawn = spawnSync, log = console.log, warn = console.warn} = {}) {
     const require = createRequire(join(root, 'package.json'));
     const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
     if (pkg.expo?.install?.exclude?.length) throw new Error('Use the reviewed Expo dependency policy instead of expo.install.exclude.');
@@ -152,14 +163,18 @@ export async function main({root = projectRoot, spawn = spawnSync, log = console
     for (const name of ['EXPO_OFFLINE', 'EXPO_NO_DEPENDENCY_VALIDATION', 'EXPO_DOCTOR_SKIP_DEPENDENCY_VERSION_CHECK', 'EXPO_DOCTOR_WARN_ON_NETWORK_ERRORS']) delete env[name];
     const options = {cwd: root, encoding: 'utf8', env, timeout: 120_000, maxBuffer: 10 * 1024 * 1024};
     const cli = join(dirname(require.resolve('expo/package.json')), 'bin/cli');
-    const dependencies = readDependencyCheck(spawn(process.execPath, [cli, 'install', '--check', '--json'], options));
+    const run = spawn(process.execPath, [cli, 'install', '--check', '--json'], options);
+    const dependencies = readDependencyCheck(run);
+    const offline = usedOfflineRecommendations(run);
+    if (offline) warn(offlineWarning(expo.version));
     const reviewed = reviewDeviations(dependencies, policy, sdkVersion, {
         expoVersion: expo.version,
         installedVersions: {...pkg.dependencies, ...pkg.devDependencies},
         bundledNativeModules,
     });
     for (const message of reviewed) log(`Reviewed Expo deviation: ${message}`);
-    log(`Expo dependency check passed against Expo ${expo.version}'s recommendations with ${reviewed.length} reviewed deviations.`);
+    const source = offline ? `the offline recommendations bundled with Expo ${expo.version}, not Expo's online recommendations,` : `Expo ${expo.version}'s recommendations`;
+    log(`Expo dependency check passed against ${source} with ${reviewed.length} reviewed deviations.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

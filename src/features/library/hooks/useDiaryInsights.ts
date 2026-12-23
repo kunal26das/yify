@@ -10,6 +10,7 @@ import type {DiaryEntry} from '@/core/domain/library';
 import {useHydrated} from '@/core/ui/layout/useWindowClass';
 import {movieQueryOptions} from '@/features/title/public/titleQuery';
 import {useDiary} from '../public/diary';
+import {clock} from '../stores/clock';
 
 export const INSIGHT_FACT_LIMIT = 60;
 
@@ -55,7 +56,7 @@ export function factsOf(movie: MovieTitle): TitleFacts {
 export function useDiaryInsights(period: 'year' | 'month', options: DiaryInsightsOptions = {}): DiaryInsightsResult {
   const entries = useDiary(selectEntries);
   const years = useMemo(() => insightYears(entries), [entries]);
-  const today = useHydrated() ? new Date() : null;
+  const today = useHydrated() ? new Date(clock.now()) : null;
   const year = options.year ?? years[0] ?? today?.getFullYear() ?? null;
   const month = period === 'month' ? options.month ?? (today === null ? null : today.getMonth() + 1) : null;
   const window = useMemo<InsightsWindow | null>(() => (year === null ? null : {year, month}), [year, month]);

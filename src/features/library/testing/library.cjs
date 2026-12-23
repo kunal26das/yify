@@ -35,7 +35,9 @@ function memoryKv(options = {}) {
   return store;
 }
 
-function fixedClock(start = 1_800_000_000_000) {
+const FIXED_NOW = 1_800_000_000_000;
+
+function fixedClock(start = FIXED_NOW) {
   let counter = 0;
   const clock = {now: () => clock.time, random: () => 0.5, time: start};
   return {
@@ -68,4 +70,4 @@ function snapshot(title, year = 2020) {
   return {title, year, posterPath: null, slug: ''};
 }
 
-module.exports = {fixedClock, libraryMocks, memoryKv, snapshot, spy};
+module.exports = {FIXED_NOW, fixedClock, libraryMocks, memoryKv, snapshot, spy};

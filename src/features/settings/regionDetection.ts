@@ -69,7 +69,7 @@ export interface DetectedRegionStore {
 }
 
 export function createDetectedRegionStore(options: DetectedRegionStoreOptions): DetectedRegionStore {
-  const now = options.now ?? Date.now;
+  const now = options.now ?? (() => Date.now());
   let stored: DetectedRegion | null = null;
   let running: Promise<void> | null = null;
   const store = createStore<DetectedRegion | null>({

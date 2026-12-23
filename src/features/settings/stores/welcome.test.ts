@@ -55,3 +55,11 @@ test('a corrupt or newer record asks again, and a device that cannot store the a
   assert.equal(readOnly.data.size, 0);
   assert.equal(createWelcomeStore({kv: readOnly}).isConfirmed(), false);
 });
+
+test('a store built without a clock stamps the confirmation with Date.now when it happens, not when the store is created', (t) => {
+  const kv = memoryKv();
+  const welcome = createWelcomeStore({kv});
+  t.mock.timers.enable({apis: ['Date'], now: NOW});
+  welcome.confirm();
+  assert.deepEqual(JSON.parse(kv.data.get('v2.welcome') ?? 'null').d, {confirmedAt: '2026-12-23T09:30:00.000Z'});
+});

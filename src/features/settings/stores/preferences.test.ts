@@ -135,3 +135,12 @@ test('apply drops malformed fields through the shared codec instead of storing t
   assert.equal(store.get().accent, 'default');
   assert.equal(store.get().region, null);
 });
+
+test('a store built without a clock stamps each write with Date.now at that moment, not when the store is created', (t) => {
+  const store = createPreferencesStore({kv: memoryKv()});
+  t.mock.timers.enable({apis: ['Date'], now: 5_000});
+  assert.equal(store.set('theme', 'light'), true);
+  t.mock.timers.setTime(9_000);
+  assert.equal(store.set('accent', 'accent2'), true);
+  assert.deepEqual([store.access.read().state.stamps.theme, store.access.read().state.stamps.accent], [5_000, 9_000]);
+});

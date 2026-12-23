@@ -342,7 +342,7 @@ Everything else restores v1 behaviour. These differ from v1 on purpose:
 
 ### Stages
 
-Each stage merged into `redesign/v2` through its own pull request, in this order within a wave. K2 and D were planned for wave C and landed in wave B; S10 joined K3, and D2 and Q were added in wave C. In wave D, D3 landed before K4.
+Each stage merged into `redesign/v2` through its own pull request, in this order within a wave. K2 and D were planned for wave C and landed in wave B; S10 joined K3, and D2 and Q were added in wave C. In wave D, D3 landed before K4. The fix stage of 2026-12-24 followed S9 with two stages, W and T.
 
 | Wave | Stage | Pull request | Scope |
 | --- | --- | --- | --- |
@@ -371,10 +371,11 @@ Each stage merged into `redesign/v2` through its own pull request, in this order
 | D | L | #1178 (`04b7b4d`) | Library snapshots keep v1's facts (backdrop, rating and genres), for the landscape watchlist rail and the daily picks |
 | D | P | #1179 (`d3243ff`) | v1 parity: the movie not-found copy, the Download pill, the show scan failure copy, hero details, alert analytics and the Settings bell glyph |
 | D | B | #1180 (`ee6ccd5`) | Server bundle budget: no fixture data in production server bundles, client-only SDKs kept out of the server render, and `check:web` failing above 5,000,000 bytes on every branch (D10) |
-| D | C | #1181 | Docs, the legal pages, the licenses page and the store leftovers, rewritten for the original sources (see "Rebuild C" below) |
-| D | U | | Kit and accessibility fixes, including the focus ring on media and one level-1 heading on error pages |
+| D | C | #1181 (`bbd1a84`) | Docs, the legal pages, the licenses page and the store leftovers, rewritten for the original sources (see "Rebuild C" below) |
+| D | U | #1182 (`220291b`) | Kit and accessibility fixes, including the focus ring on media and one level-1 heading on error pages |
 | D | Readiness | | Every gate, a fixture-mode click-through at 1280 and 390 px, the v1 goldens, the tester APK and offline API 37 and API 25 smoke runs, on the integrated branch |
 | D | S9 | | Run by the lead: the preview redeploy, hosted parity and the App Distribution upload (decision 4) |
+| Fix | T | #1183 | Clock-independent tests and pre-merge hygiene: tests on injected clocks, the `yarn test:future` sweep, no clock captured at module load, the availability check on the server clock, `check:expo`'s offline warning and this table (see "Rebuild T" below) |
 
 ### Rules for every rebuild stage
 
@@ -633,3 +634,46 @@ Wave D's stage C. It replaces the pre-rebuild Stream C pull request #1130, porti
 - **Licenses:** stage C generated `public/licenses.html` from K4's dependency tree. Run `node scripts/licenses/build-licenses.mjs` after any later dependency change, or `yarn test` fails on the stale page.
 - **Icon mirror:** `yarn check:release --icons` compares the 12 remaining approved icon files; the integrator's mirror drops the two store graphics.
 - **`check-live-web`:** `LIVE_LEGAL_FILES` does not list `licenses.html` until a deployment carries it.
+
+## Rebuild T (2026-12-24): clock-independent tests and pre-merge hygiene
+
+The fix stage's stage T. Nothing users see changes.
+
+### T: the date-bound tests
+
+- The library tests fix their clock at 1,800,000,000,000 ms (2027-01-15 08:00 UTC). The diary store checked watch dates on that clock, but the public `logWatch`, the mark-watched action, the date picker, the diary sheet, the insights card and `useDiaryInsights` read the wall clock through `localToday()`, `isWatchDate()` and `new Date()`. From 2027-01-16 a test's "today" would have been a future date to the store. They now read `src/features/library/stores/clock.ts`, the clock the tests replace.
+- `usePlus` judged the Plus status with `Date.now()`, while the Plus controller runs on its injected `now`. The hydration test's cached entitlement expires on 2027-01-22 10:00 UTC, so from then on it would have read as expired. The controller now offers `statusOf(state)` on its own clock, and `usePlus` selects through it. In production both are the wall clock.
+- With the clock shifted 30 days, 400 days or 5 years ahead, `redesign/v2` at `220291b` failed five tests: three library tests and the two Plus hydration tests. All pass after the fixes, and a new `usePlus` test fails without them.
+
+### T: `yarn test:future`
+
+- `tests/setup/clockShift.mjs`, which the test preload imports first, replaces the global `Date` when `YIFY_TEST_CLOCK_SHIFT` is set to whole hours, days or calendar years (`12h`, `30d`, `5y`, `-30d`). Only the present moves: `Date.now()`, `new Date()` and `Date()`. Explicit dates, `Date.UTC` and `Date.parse` don't change. It adds itself to `NODE_OPTIONS`, so node processes that a test starts are shifted too. Code run with `vm.runInNewContext` has its own `Date` and keeps the real clock, and timers and `performance.now()` don't move.
+- `yarn test:future [offset …]` runs `yarn test`'s own command once per offset, by default 30 days, 400 days and 5 years ahead, prints each run's result and fails if any run fails. CI does not run it.
+- At this stage all 2,462 tests pass at each default offset, and also at 23 days, at 433 days (29 February 2028) and 30 days back.
+
+### T: clock reads captured at module load
+
+- K4 found the subscriber authorizer holding a `Date.now` captured when its module loaded. Every other `Date.now` passed as a value now reads the clock when it is called: the API health tracker, the consent, preferences, welcome and detected-region stores, the consent prompt's visible-time watcher, the ad session and ad runtime, the Plus runtime, the purchases adapter, the catalog admission limiter, the Nyaa transport and the availability check. Behaviour doesn't change. Each settings store has a test that builds it without a clock and moves the wall clock afterwards; those tests fail without the change.
+- Architecture test 11 fails on a `Date.now` that isn't called where it is written and on a top-level declaration that reads the clock.
+- Two clock reads stay as they are, and neither changes behaviour:
+  - the catalog admission limiter reads the clock once while the catalog route modules load, to stamp its token buckets; the buckets start full and refill by elapsed time, which never goes negative;
+  - the API client reads the wall clock, not an injected clock, to time each request for telemetry, and uses only the difference.
+
+### T: the availability check's clock
+
+- `createAvailabilityAccessHandler` passed `Date.now` to the Firebase token verifier and to the RevenueCat subscription check. Both now read `clock().now()`, the server clock, at each request. The 15-second abort timer stays as v1 has it. `src/server/catalog/availabilityAccess.test.ts` fails without the change.
+
+### T: `check:expo` offline
+
+- When Expo's online recommendations can't be reached, Expo CLI falls back to the list bundled with the installed `expo` package and says so only on its stderr, which the check didn't read. The check now prints a warning naming the bundled list and the Expo version before it reviews, and its summary line says it checked against the offline recommendations. The review rules are unchanged, so unreviewed minor or major drift still fails offline. A test pins the two notices it looks for to the installed Expo CLI's source, so an Expo update that rewords them fails `yarn test`.
+- With DNS lookups blocked, the check passes against Expo 58.1.5's bundled list with six reviewed deviations and the warning. Online it passes with eight.
+
+### Earlier notes this section changes
+
+- **K4, Expo's recommendations and the patch rule:** `yarn check:expo` also warns when Expo CLI falls back to its offline list.
+
+### Notes for later stages
+
+- Read the time through the clock the code already has: `clock()` on the server, `src/features/library/stores/clock.ts` in the library, the controller's `now` in Plus, or an injected `now` option. Pass `() => Date.now()`, never `Date.now`.
+- Run `yarn test:future` after changing dates, expiries or test clocks.
+- `usePaywall`'s `currentTime()` and the ad runtime's entitlement check read the wall clock instead of the Plus controller's clock. In production they are the same clock, and no test depends on the difference.

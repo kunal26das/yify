@@ -213,8 +213,7 @@ test('a bundled React Native prerelease permits only newer recommendations in it
     }
 });
 
-test('the check runs Expo online with every bypass removed, and reports patch drift while failing minor drift', async (t) => {
-    const {main} = await helpers;
+async function checkProject(t) {
     const root = await mkdtemp(join(tmpdir(), 'expo-dependency-check-'));
     t.after(() => rm(root, {recursive: true, force: true}));
     const {policy, installedSdk} = sdkReview({}, {'expo-constants': '~58.0.6'});
@@ -231,6 +230,12 @@ test('the check runs Expo online with every bypass removed, and reports patch dr
         save('node_modules/expo-constants/package.json', {version: '58.0.6'}),
         save('node_modules/@types/node/package.json', {version: '26.0.0'}),
     ]);
+    return {root, pkg, save};
+}
+
+test('the check runs Expo online with every bypass removed, and reports patch drift while failing minor drift', async (t) => {
+    const {main} = await helpers;
+    const {root, pkg, save} = await checkProject(t);
     const bypasses = ['EXPO_OFFLINE', 'EXPO_NO_DEPENDENCY_VALIDATION', 'EXPO_DOCTOR_SKIP_DEPENDENCY_VERSION_CHECK', 'EXPO_DOCTOR_WARN_ON_NETWORK_ERRORS'];
     const previousEnv = Object.fromEntries(bypasses.map((name) => [name, process.env[name]]));
     t.after(() => {
@@ -263,6 +268,52 @@ test('the check runs Expo online with every bypass removed, and reports patch dr
     await assert.rejects(run([{packageName: 'unknown-native', actualVersion: '1.0.0', expectedVersionOrRange: '1.0.1'}]), /Unreviewed Expo dependency: unknown-native/);
     await save('package.json', {...pkg, expo: {install: {exclude: ['expo-constants']}}});
     await assert.rejects(run([]), /instead of expo\.install\.exclude/);
+});
+
+const OFFLINE_NOTICES = [
+    'Unable to reach well-known versions endpoint. Using local dependency map expo/bundledNativeModules.json for version validation',
+    'Dependency validation is unreliable in offline-mode',
+];
+
+test('a check that fell back to Expo\'s bundled offline list says so clearly, and unreviewed minor or major drift still fails', async (t) => {
+    const {main, usedOfflineRecommendations} = await helpers;
+    const {root} = await checkProject(t);
+    const check = (findings, stderr) => {
+        const output = {logs: [], warnings: []};
+        output.done = main({root, log: (line) => output.logs.push(line), warn: (line) => output.warnings.push(line), spawn: () => ({
+            status: findings.length ? 1 : 0, stdout: JSON.stringify({upToDate: findings.length === 0, dependencies: findings}), stderr,
+        })});
+        return output;
+    };
+    const online = check([], '');
+    await online.done;
+    assert.deepEqual(online.warnings, []);
+    assert.match(online.logs.at(-1), /passed against Expo 58\.0\.0-preview\.6's recommendations with 0 reviewed deviations/);
+    const offline = check([], `${OFFLINE_NOTICES.join('\n')}\n`);
+    await offline.done;
+    assert.equal(offline.warnings.length, 1);
+    assert.match(offline.warnings[0], /^Warning: Expo's online dependency recommendations could not be reached, so this check fell back to the offline list bundled with expo@58\.0\.0-preview\.6 \(node_modules\/expo\/bundledNativeModules\.json\)\. .*rerun yarn check:expo with network access/);
+    assert.match(offline.logs.at(-1), /passed against the offline recommendations bundled with Expo 58\.0\.0-preview\.6, not Expo's online recommendations, with 0 reviewed deviations/);
+    const patch = check([{packageName: 'expo-constants', actualVersion: '58.0.6', expectedVersionOrRange: '~58.0.7'}], OFFLINE_NOTICES[0]);
+    await patch.done;
+    assert.equal(patch.warnings.length, 1);
+    assert.match(patch.logs.join('\n'), /Reviewed Expo deviation: expo-constants@58\.0\.6 satisfies bundled ~58\.0\.6.*now recommends ~58\.0\.7/);
+    for (const expected of ['~58.1.0', '~59.0.0']) {
+        const drift = check([{packageName: 'expo-constants', actualVersion: '58.0.6', expectedVersionOrRange: expected}], OFFLINE_NOTICES[1]);
+        await assert.rejects(drift.done, new RegExp(`Unreviewed Expo dependency: expo-constants@58\\.0\\.6; expected ${expected.replaceAll('.', '\\.')}`));
+        assert.equal(drift.warnings.length, 1, expected);
+    }
+    for (const notice of OFFLINE_NOTICES) assert.equal(usedOfflineRecommendations({stderr: `\u001b[33m${notice}\u001b[39m\n`, stdout: '{}'}), true, notice);
+    assert.equal(usedOfflineRecommendations({stderr: 'env: load .env\n', stdout: JSON.stringify({upToDate: true, dependencies: []})}), false);
+});
+
+test('the offline notices the check looks for are the ones the installed Expo CLI prints when it falls back', async () => {
+    const {OFFLINE_FALLBACK_NOTICES} = await helpers;
+    const source = join(dirname(require.resolve('@expo/cli/package.json')), 'build/src/start/doctor/dependencies');
+    const [bundled, versioned] = await Promise.all(['bundledNativeModules.js', 'getVersionedPackages.js'].map((file) => readFile(join(source, file), 'utf8')));
+    assert.match(bundled, OFFLINE_FALLBACK_NOTICES[0]);
+    assert.match(versioned, OFFLINE_FALLBACK_NOTICES[1]);
+    for (const [index, notice] of OFFLINE_NOTICES.entries()) assert.match(notice, OFFLINE_FALLBACK_NOTICES[index]);
 });
 
 test('dependency JSON must agree with process status and package findings', async () => {

@@ -58,7 +58,7 @@ function sameConsent(a: Consent, b: Consent): boolean {
 }
 
 export function createConsentStore(options: ConsentStoreOptions): ConsentStore {
-  const now = options.now ?? Date.now;
+  const now = options.now ?? (() => Date.now());
   const store = createStore<Consent>({
     load: () => readValue(options.kv, KEYS.consent, CODECS.consent) ?? DEFAULT_CONSENT,
     save: (consent) => {

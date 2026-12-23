@@ -242,7 +242,7 @@ export function createNyaaTransport(options: {
   const fetcher = options.fetch ?? ((input, init) => fetch(input, init));
   const spacingMs = options.spacingMs ?? 5000;
   const timeoutMs = options.timeoutMs ?? 12_000;
-  const now = options.now ?? Date.now;
+  const now = options.now ?? (() => Date.now());
   const pending = new Map<string, PendingFeed>();
   let nextStart = 0;
   let rateLimitedUntil = 0;

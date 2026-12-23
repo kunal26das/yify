@@ -7,6 +7,7 @@ import {useTheme} from '@/core/ui/theme/useTheme';
 import {usePlus} from '@/features/monetization/public/plus';
 import {useDiaryInsights} from '../hooks/useDiaryInsights';
 import {formatAverage, formatHours, INSIGHTS_LOCKED, loggedInYear, SEE_INSIGHTS, SEE_PLUS, yearSoFar} from '../insightsCopy';
+import {clock} from '../stores/clock';
 
 export interface InsightsCardProps {
   access: 'full' | 'teaser';
@@ -25,7 +26,7 @@ function Stat({value, label}: {value: string; label: string}) {
 export function InsightsCard({access, onOpenInsights}: InsightsCardProps) {
   const theme = useTheme();
   const plus = usePlus();
-  const year = new Date().getFullYear();
+  const year = new Date(clock.now()).getFullYear();
   const {insights} = useDiaryInsights('year', {year, facts: access === 'full'});
   if (insights === null) return null;
   return (

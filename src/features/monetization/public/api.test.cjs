@@ -2,6 +2,8 @@ const assert = require('node:assert/strict');
 const {describe, it} = require('node:test');
 const {React, act, createKit, render, spy} = require('../../../core/ui/testing/kit.cjs');
 
+const NOW = Date.parse('2026-05-01T00:00:00.000Z');
+
 function fakePlus(kit) {
   const {createStore} = kit.load('src/core/store/createStore.ts');
   const machine = kit.load('src/features/monetization/plus/plusMachine.ts');
@@ -13,6 +15,7 @@ function fakePlus(kit) {
     boot: spy(),
     start: spy(),
     status: () => 'free',
+    statusOf: (state) => machine.plusStatusAt(state, NOW),
     ensureKnown: spy(() => Promise.resolve('free')),
     machine,
   };
@@ -67,10 +70,29 @@ describe('public/plus', () => {
     }
     render(React.createElement(Probe));
     assert.deepEqual(seen.at(-1), ['unknown', false]);
-    act(() => controller.store.set((state) => controller.machine.reducePlus(state, {type: 'BOOT', now: Date.now(), cache: null, support: 'no_key'}).state));
+    act(() => controller.store.set((state) => controller.machine.reducePlus(state, {type: 'BOOT', now: NOW, cache: null, support: 'no_key'}).state));
     assert.deepEqual(seen.at(-1), ['free', false]);
     act(() => sheet.showPaywallSheet('you_card'));
     assert.deepEqual(seen.at(-1), ['free', true]);
+  });
+
+  it('usePlus reads a cached entitlement on the controller clock, whatever the wall clock says', (t) => {
+    const kit = createKit();
+    const controller = fakePlus(kit);
+    const plus = kit.load('src/features/monetization/public/plus.ts', {'../plus/plusRuntime': {plusController: () => controller}});
+    const cache = {...plus.FREE_ENTITLEMENT, active: true, status: 'plus', source: 'cache', appUserId: 'uid-member', checkedAt: NOW, expiresAt: '2026-05-02T00:00:00.000Z'};
+    controller.store.set((state) => controller.machine.reducePlus(state, {type: 'BOOT', now: NOW, cache, support: 'supported'}).state);
+    const seen = [];
+    function Probe() {
+      seen.push(plus.usePlus().status);
+      return null;
+    }
+    for (const wallClock of [Date.parse('2026-04-30T00:00:00.000Z'), Date.parse('2026-05-03T00:00:00.000Z'), Date.parse('2031-01-01T00:00:00.000Z')]) {
+      t.mock.timers.enable({apis: ['Date'], now: wallClock});
+      render(React.createElement(Probe));
+      t.mock.timers.reset();
+      assert.equal(seen.at(-1), 'plus');
+    }
   });
 });
 

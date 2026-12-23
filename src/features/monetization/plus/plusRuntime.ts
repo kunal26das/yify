@@ -30,7 +30,7 @@ function createController(): PlusController {
     mode: plusMode(PLATFORM, isDesktopApp()),
     adapter: purchasesAdapter,
     storage: kv,
-    now: Date.now,
+    now: () => Date.now(),
     setTimer: (callback, ms) => setTimeout(callback, ms),
     clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
     whenIdle,

@@ -22,7 +22,7 @@ function sameWelcome(a: WelcomeState | null, b: WelcomeState | null): boolean {
 }
 
 export function createWelcomeStore(options: WelcomeStoreOptions): WelcomeStore {
-  const now = options.now ?? Date.now;
+  const now = options.now ?? (() => Date.now());
   const store = createStore<WelcomeState | null>({
     load: () => readValue(options.kv, KEYS.welcome, CODECS.welcome),
     save: (state) => {

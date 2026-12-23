@@ -11,6 +11,7 @@ import {IS_WEB} from '@/core/ui/environment';
 import {useTheme} from '@/core/ui/theme/useTheme';
 import type {CalendarMonth} from '../calendar';
 import {clampIso, compareMonths, dateKeyStep, dayName, monthOf, monthTitle, monthWeeks, shiftMonth, weekdayInitials, weekdayNames} from '../calendar';
+import {clock} from '../stores/clock';
 
 export interface DatePickerSheetProps {
   open: boolean;
@@ -41,7 +42,7 @@ export function DatePickerSheet({open, value, onChange, onClose, max, min}: Date
   const [visible, setVisible] = useState<CalendarMonth>(() => monthOf(clampIso(value, min, max)));
   const [openedWith, setOpenedWith] = useState<{open: boolean; value: string}>({open, value});
   const days = useRef(new Map<string, HostInstance | null>());
-  const today = localToday();
+  const today = localToday(clock.now());
 
   if (openedWith.open !== open || openedWith.value !== value) {
     setOpenedWith({open, value});

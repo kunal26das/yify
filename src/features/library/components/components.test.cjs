@@ -26,8 +26,8 @@ function slider(root) {
   return root.findAll((node) => node.type === 'View' && node.props.role === 'slider')[0];
 }
 
-function localIso(offsetDays = 0) {
-  const date = new Date();
+function localIso(now, offsetDays = 0) {
+  const date = new Date(now);
   date.setDate(date.getDate() + offsetDays);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
@@ -78,7 +78,7 @@ test('DatePickerSheet disables future days and commits the chosen day on Done', 
   const env = libraryUi();
   const onChange = spy();
   const onClose = spy();
-  const today = localIso();
+  const today = localIso(env.clock.now());
   const view = env.mount(React.createElement(env.lib.DatePickerSheet, {open: true, value: today, onChange, onClose, max: today, min: '1900-01-01'}));
   const sheet = modalTitled(view.root, 'Date watched');
   assert.ok(sheet);
@@ -195,7 +195,7 @@ test('DiarySheet logs a watch with its date, rating, rewatch and note, then conf
   assert.ok(textsOf(sheet()).includes('11/1000'));
   pressNamed(sheet(), 'Save');
   const [entry] = Object.values(stored(env.kv, 'v2.library.diary').state.entries);
-  assert.deepEqual([entry.key, entry.watchedOn, entry.rating, entry.rewatch, entry.note], ['movie:603', localIso(-1), 7, true, 'Still great']);
+  assert.deepEqual([entry.key, entry.watchedOn, entry.rating, entry.rewatch, entry.note], ['movie:603', localIso(env.clock.now(), -1), 7, true, 'Still great']);
   assert.equal(onClose.calls.length, 1);
   assert.equal(currentSnackbar(env).message, 'Saved to your diary');
   assert.deepEqual(env.track.calls.map(([event]) => event), [{name: 'watched_add', params: {content_type: 'movie', has_rating: 1, has_note: 1, rewatch: 1}}]);

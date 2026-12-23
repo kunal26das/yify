@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const {afterEach, test} = require('node:test');
 const {React, act, cleanup, currentSnackbar, libraryUi, modalTitled, pressNamed, pressablesNamed, textsOf} = require('../testing/ui.cjs');
-const {memoryKv, snapshot} = require('../testing/library.cjs');
+const {FIXED_NOW, memoryKv, snapshot} = require('../testing/library.cjs');
 
 const KEYS = {
   watchlist: 'v2.library.watchlist',
@@ -200,7 +200,7 @@ test('watchlist quick actions remove with an undo, mark watched, and share', asy
 });
 
 test('the diary groups entries by month and the teaser card opens the insights paywall', () => {
-  const year = new Date().getFullYear();
+  const year = new Date(FIXED_NOW).getFullYear();
   const kv = memoryKv();
   seed(kv, KEYS.diary, diaryState([
     diaryEntry('d_1', 'movie:603', 'The Matrix', `${year}-03-12`, {rating: 7, rewatch: true, note: 'Whoa\nsecond line'}),
@@ -245,7 +245,7 @@ test('an empty diary shows its empty state and no insights card', () => {
 });
 
 test('Plus members see the full card and insights view with month bars and a hidden table', () => {
-  const year = new Date().getFullYear();
+  const year = new Date(FIXED_NOW).getFullYear();
   const kv = memoryKv();
   seed(kv, KEYS.diary, diaryState([
     diaryEntry('d_1', 'movie:603', 'The Matrix', `${year}-03-12`, {rating: 8}),
@@ -268,7 +268,7 @@ test('Plus members see the full card and insights view with month bars and a hid
 });
 
 test('a highest rated card never shows the catalog rating its saved snapshot carries', () => {
-  const year = new Date().getFullYear();
+  const year = new Date(FIXED_NOW).getFullYear();
   const kv = memoryKv();
   const saved = {...snapshot('The Matrix'), backdropPath: '/matrixbackdrop1.jpg', rating: 6.1, genres: ['Action', 'Sci-Fi']};
   seed(kv, KEYS.diary, diaryState([diaryEntry('d_1', 'movie:603', 'The Matrix', `${year}-03-12`, {rating: 10, snapshot: saved})]));
@@ -282,7 +282,7 @@ test('a highest rated card never shows the catalog rating its saved snapshot car
 });
 
 test('the insights teaser keeps the title count real and locks the rest, and an empty year says so', () => {
-  const year = new Date().getFullYear();
+  const year = new Date(FIXED_NOW).getFullYear();
   const kv = memoryKv();
   seed(kv, KEYS.diary, diaryState([diaryEntry('d_1', 'movie:603', 'The Matrix', `${year}-03-12`)]));
   const env = libraryUi({kv, pathname: '/library/watched', params: {tab: 'insights'}});
@@ -320,7 +320,7 @@ test('with more than three diary years the insights year chip stays at the start
 
 test('recent groups by day, removes with an undo, and shows the paused banner', () => {
   const kv = memoryKv();
-  const now = Date.now();
+  const now = FIXED_NOW;
   seed(kv, KEYS.recent, {entries: {'movie:603': {viewedAt: now, snapshot: snapshot('The Matrix', 1999)}, 'tv:1399': {viewedAt: now - 26 * 60 * 60 * 1000, snapshot: snapshot('Game of Thrones', 2011)}}, removed: {}, clearedAt: 0});
   const env = libraryUi({kv, pathname: '/library/recent', clock: {clock: {now: () => now, random: () => 0.5}, randomSuffix: () => 'abcdefghij', newRecordId: (prefix, stamp) => `${prefix}_${stamp}`}});
   const view = env.mount(React.createElement(env.lib.RecentScreen));

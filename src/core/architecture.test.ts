@@ -78,6 +78,8 @@ const V1_ENV_NAMES = ['YIFY_CATALOG_EZTV_BASE_URL'];
 const MAX_ROUTE_LINES = 30;
 const SERVER_ENTRY = /^app\/(?:.*\+api\.ts|\+middleware\.ts)$/;
 const SERVER_ENTRY_TARGETS = ['src/server/', 'src/core/domain/', 'src/core/config/'];
+const CLOCK_CAPTURE = /\bDate\.now\b(?!\s*\()/;
+const MODULE_CLOCK_READ = /^(?:export\s+)?(?:const|let|var)\s(?!.*=>).*(?:\bDate\.now\s*\(|(?<![.\w])Date\s*\(\s*\))/;
 
 const SDK_RULES: readonly {packages: RegExp; allowed: readonly string[]}[] = [
   {packages: /^react-native-google-mobile-ads$/, allowed: ['src/features/monetization/platform/']},
@@ -388,6 +390,17 @@ test('10. API routes and the middleware import only server, domain and config co
       if (ref.kind === 'type' && ref.specifier === 'expo-router/server') continue;
       violations.push(`${path}: ${ref.kind} import of ${ref.specifier}; API routes and the middleware may import only src/server, src/core/domain, src/core/config and types from expo-router/server`);
     }
+  }
+  assert.deepEqual(violations, []);
+});
+
+test('11. src/ and app/ read the wall clock when they use it, never through a Date.now captured earlier or at module load', () => {
+  const violations: string[] = [];
+  for (const path of runtimeFiles) {
+    read(path).split('\n').forEach((line, index) => {
+      if (CLOCK_CAPTURE.test(line)) violations.push(`${path}:${index + 1}: passes Date.now uncalled, so a clock a test installs later never reaches it; pass () => Date.now() or the module's clock`);
+      if (MODULE_CLOCK_READ.test(line)) violations.push(`${path}:${index + 1}: reads the clock when the module loads`);
+    });
   }
   assert.deepEqual(violations, []);
 });

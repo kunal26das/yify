@@ -7,6 +7,7 @@ import type {Revisioned} from '@/core/storage/keys';
 import {useStore} from '@/core/store/createStore';
 import {showSnackbar} from '@/core/ui/components/SnackbarHost';
 import {LIMIT_COPY} from '../copy';
+import {clock} from '../stores/clock';
 import type {WatchedSummary} from '../stores/diaryStore';
 import {diaryStore, liveDiary, logDiaryEntry, removeDiaryEntry, restoreDiaryEntry, updateDiaryEntry, watchedSummary} from '../stores/diaryStore';
 
@@ -36,10 +37,11 @@ export function useWatched(key: EntryKey): {watched: boolean; latest: DiaryEntry
 }
 
 export function logWatch(input: LogWatchInput): DiaryEntry | 'full' {
+  const now = clock.now();
   const result = logDiaryEntry({
     key: input.key,
     snapshot: input.snapshot,
-    watchedOn: input.watchedOn === null || isWatchDate(input.watchedOn) ? input.watchedOn : localToday(),
+    watchedOn: input.watchedOn === null || isWatchDate(input.watchedOn, now) ? input.watchedOn : localToday(now),
     rating: input.rating !== null && isHalfStars(input.rating) ? input.rating : null,
     note: typeof input.note === 'string' ? input.note : '',
     rewatch: input.rewatch === true,
