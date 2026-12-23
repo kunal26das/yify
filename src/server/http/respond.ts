@@ -1,5 +1,7 @@
 import {SITE_ORIGIN} from '@/core/config/app';
 import type {ApiErrorBody, ApiErrorCode} from '@/core/domain/api';
+import type {AccessStatus} from './access';
+import {AccessError} from './access';
 import type {AdmissionPool} from './admission';
 import {createAdmission} from './admission';
 import type {CachePolicyName} from './cachePolicy';
@@ -13,7 +15,9 @@ import type {FetchBudget} from './upstream';
 import {createFetchBudget, UpstreamError} from './upstream';
 
 export type RouteName = 'home' | 'list' | 'search' | 'title' | 'releases' | 'season' | 'shows' | 'regions'
-  | 'providers' | 'availability' | 'find' | 'geo' | 'health' | 'img';
+  | 'providers' | 'availability' | 'find' | 'geo' | 'health' | 'img' | 'anime' | 'anime-access';
+
+export type Visibility = 'public' | 'private';
 
 export type ResponseSource = 'upstream' | 'memory' | 'last-good' | 'fixture';
 
@@ -47,6 +51,7 @@ export interface ApiOptions {
   maxBytes: number;
   cost?: (context: ApiContext) => number;
   pool?: AdmissionPool;
+  visibility?: Visibility;
 }
 
 export type ApiHandler = (request: Request, params: Record<string, string>) => Promise<Response>;
@@ -61,6 +66,23 @@ const CORS_HEADERS: Readonly<Record<string, string>> = {
 };
 
 const CORS_REQUEST_HEADERS = 'Accept, Content-Type, X-Yify-Client';
+const PRIVATE_REQUEST_HEADERS = 'Accept, Authorization, Content-Type, X-Yify-Client';
+
+const PRIVATE_HEADERS: Readonly<Record<string, string>> = {
+  'Cache-Control': CACHE_POLICIES.private,
+  'CDN-Cache-Control': 'no-store',
+  'Vary': 'Authorization',
+};
+
+function visibilityHeaders(visibility: Visibility): Readonly<Record<string, string>> {
+  return visibility === 'private' ? PRIVATE_HEADERS : {};
+}
+
+const ACCESS_FAILURES: Readonly<Record<AccessStatus, ApiFailure>> = {
+  401: {status: 401, code: 'unauthorized', message: 'Sign in to continue.'},
+  403: {status: 403, code: 'subscription_required', message: 'An active subscription is required.'},
+  503: {status: 503, code: 'verification_unavailable', message: 'Subscription verification is temporarily unavailable.', retryAfterSeconds: 30},
+};
 
 export interface ApiFailure {
   status: number;
@@ -110,6 +132,7 @@ export function failureFor(error: unknown): ApiFailure {
     return {status: 504, code: 'upstream_timeout', message: 'The request took too long.', retryAfterSeconds: 10};
   }
   if (error instanceof RequestError) return {status: error.status, code: error.code, message: error.message};
+  if (error instanceof AccessError) return {...ACCESS_FAILURES[error.status]};
   if (error instanceof RateLimitedError) {
     return {status: 429, code: 'rate_limited', message: 'Too many requests.', retryAfterSeconds: clampRetry(error.retryAfterSeconds, 1)};
   }
@@ -128,13 +151,14 @@ export function failureFor(error: unknown): ApiFailure {
   return {status: 500, code: 'internal', message: 'Unexpected server error.', retryAfterSeconds: 30};
 }
 
-export function errorResponse(failure: ApiFailure): Response {
+export function errorResponse(failure: ApiFailure, visibility: Visibility = 'public'): Response {
   const body: ApiErrorBody = {error: {code: failure.code, message: failure.message}};
   const headers: Record<string, string> = {
     'Content-Type': JSON_TYPE,
     'X-Content-Type-Options': 'nosniff',
     'Cache-Control': errorCacheControl(failure.status),
     ...CORS_HEADERS,
+    ...visibilityHeaders(visibility),
   };
   if (failure.retryAfterSeconds !== undefined) {
     body.error.retryAfterSeconds = failure.retryAfterSeconds;
@@ -143,13 +167,14 @@ export function errorResponse(failure: ApiFailure): Response {
   return new Response(JSON.stringify(body), {status: failure.status, headers});
 }
 
-function successHeaders(contentType: string, policy: CachePolicyName, source: ResponseSource): Record<string, string> {
+function successHeaders(contentType: string, policy: CachePolicyName, source: ResponseSource, visibility: Visibility): Record<string, string> {
   return {
     'Content-Type': contentType,
     'X-Content-Type-Options': 'nosniff',
     'Cache-Control': CACHE_POLICIES[policy === 'private' || source !== 'last-good' ? policy : 'lastGood'],
     'X-Yify-Source': source,
     ...CORS_HEADERS,
+    ...visibilityHeaders(visibility),
   };
 }
 
@@ -163,12 +188,12 @@ function renderJson(result: ApiResult, options: ApiOptions): Rendered {
   const bytes = byteLength(text);
   if (bytes > options.maxBytes) throw new OversizeError(bytes);
   const source = result.source ?? 'upstream';
-  return {response: new Response(text, {status: result.status ?? 200, headers: successHeaders(JSON_TYPE, result.policy, source)}), source};
+  return {response: new Response(text, {status: result.status ?? 200, headers: successHeaders(JSON_TYPE, result.policy, source, options.visibility ?? 'public')}), source};
 }
 
 function renderBytes(result: BytesResult): Rendered {
   const source = result.source ?? 'upstream';
-  const headers = successHeaders(result.contentType, result.policy, source);
+  const headers = successHeaders(result.contentType, result.policy, source, 'public');
   if (result.length !== null) headers['Content-Length'] = String(result.length);
   return {response: new Response(result.body, {status: 200, headers}), source};
 }
@@ -241,7 +266,7 @@ function serve<T>(route: RouteName, options: ApiOptions, handler: (context: ApiC
       failure = failureFor(deadline.isExpired() ? new DeadlineError() : error);
       if (error instanceof OversizeError) logLine({t: 'api', route, alert: 'oversize', bytes: error.bytes});
       else if (failure.code === 'internal') logLine({t: 'api', route, alert: 'internal', error: error instanceof Error ? error.name : 'unknown'});
-      response = errorResponse(failure);
+      response = errorResponse(failure, options.visibility);
     } finally {
       deadline.dispose();
     }
@@ -268,7 +293,7 @@ function allowed(allow: 'GET' | 'POST'): string {
   return allow === 'GET' ? 'GET, HEAD, OPTIONS' : 'POST, OPTIONS';
 }
 
-export function preflight(allow: 'GET' | 'POST'): Response {
+export function preflight(allow: 'GET' | 'POST', visibility: Visibility = 'public'): Response {
   return new Response(null, {
     status: 204,
     headers: {
@@ -277,14 +302,15 @@ export function preflight(allow: 'GET' | 'POST'): Response {
       'X-Content-Type-Options': 'nosniff',
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': allowed(allow),
-      'Access-Control-Allow-Headers': CORS_REQUEST_HEADERS,
+      'Access-Control-Allow-Headers': visibility === 'private' ? PRIVATE_REQUEST_HEADERS : CORS_REQUEST_HEADERS,
       'Access-Control-Max-Age': '600',
+      ...visibilityHeaders(visibility),
     },
   });
 }
 
-export function methodNotAllowed(allow: 'GET' | 'POST'): Response {
-  const response = errorResponse({status: 405, code: 'method_not_allowed', message: 'The method is not allowed.'});
+export function methodNotAllowed(allow: 'GET' | 'POST', visibility: Visibility = 'public'): Response {
+  const response = errorResponse({status: 405, code: 'method_not_allowed', message: 'The method is not allowed.'}, visibility);
   response.headers.set('Allow', allowed(allow));
   return response;
 }

@@ -19,9 +19,11 @@ export interface FindResponse { v: 2; imdbId: string; artwork: TitleArtwork }
 
 export interface GeoResponse { v: 2; country: RegionCode | null }
 export interface HealthResponse { v: 2; ok: true; upstream: 'ok' }
+export interface AnimeAccessResponse { v: 2; allowed: true }
 
 export type ApiErrorCode =
   | 'invalid_request' | 'not_found' | 'method_not_allowed' | 'payload_too_large'
+  | 'unauthorized' | 'subscription_required' | 'verification_unavailable'
   | 'rate_limited' | 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'internal';
 
 export interface ApiErrorBody { error: {code: ApiErrorCode; message: string; retryAfterSeconds?: number} }

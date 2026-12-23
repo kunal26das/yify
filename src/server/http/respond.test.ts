@@ -3,6 +3,7 @@ import {afterEach, beforeEach, test} from 'node:test';
 import type {FetchStub} from '@/server/testing/fetchStub';
 import {resetServerState, stubFetch} from '@/server/testing/fetchStub';
 import {UpstreamError} from '@/server/tmdb/client';
+import {AccessError} from './access';
 import {invalidRequest, notFound} from './params';
 import {KB, methodNotAllowed, preflight, publicHost, withApi, withBytes} from './respond';
 import {recordUpstream} from './upstream';
@@ -192,4 +193,38 @@ test('preflight answers 204 with public CORS for the desktop app, and the public
   assert.equal(preflight('GET').headers.get('access-control-allow-methods'), 'GET, HEAD, OPTIONS');
   assert.equal(publicHost(request('/', {'x-forwarded-host': 'YIFY--V2.expo.app, edge'})), 'yify--v2.expo.app');
   assert.equal(publicHost(request()), 'yify.expo.app');
+});
+
+test('private routes keep every answer out of shared caches and accept the Authorization header', async () => {
+  const privateHeaders = (response: Response) => [
+    response.headers.get('cache-control'), response.headers.get('cdn-cache-control'), response.headers.get('vary'), response.headers.get('access-control-allow-origin'),
+  ];
+  const ok = withApi('anime-access', {deadlineMs: 1000, maxBytes: KB, visibility: 'private'}, async () => ({body: {v: 2, allowed: true}, policy: 'private'}));
+  const success = await ok(request('/api/v2/anime/access'), {});
+  assert.equal(success.status, 200);
+  assert.deepEqual(privateHeaders(success), ['private, no-store', 'no-store', 'Authorization', '*']);
+  const failures: [number, string, string | null][] = [];
+  for (const status of [401, 403, 503] as const) {
+    const refuse = withApi('anime-access', {deadlineMs: 1000, maxBytes: KB, visibility: 'private'}, async () => {
+      throw new AccessError(status);
+    });
+    const response = await refuse(request('/api/v2/anime/access'), {});
+    assert.deepEqual(privateHeaders(response), ['private, no-store', 'no-store', 'Authorization', '*'], String(status));
+    const body = await response.json() as {error: {code: string}};
+    failures.push([response.status, body.error.code, response.headers.get('retry-after')]);
+  }
+  assert.deepEqual(failures, [[401, 'unauthorized', null], [403, 'subscription_required', null], [503, 'verification_unavailable', '30']]);
+  const options = preflight('GET', 'private');
+  assert.equal(options.headers.get('access-control-allow-headers'), 'Accept, Authorization, Content-Type, X-Yify-Client');
+  assert.deepEqual(privateHeaders(options), ['private, no-store', 'no-store', 'Authorization', '*']);
+  const wrongMethod = methodNotAllowed('GET', 'private');
+  assert.equal(wrongMethod.status, 405);
+  assert.deepEqual(privateHeaders(wrongMethod), ['private, no-store', 'no-store', 'Authorization', '*']);
+  const publicFailure = await withApi('home', {deadlineMs: 1000, maxBytes: KB}, async () => {
+    throw new AccessError(401);
+  })(request(), {});
+  assert.equal(publicFailure.status, 401);
+  assert.equal(publicFailure.headers.get('vary'), null);
+  assert.equal(preflight('GET').headers.get('vary'), null);
+  assert.equal(preflight('GET').headers.get('access-control-allow-headers'), 'Accept, Content-Type, X-Yify-Client');
 });
