@@ -83,6 +83,22 @@ test('on web a link renders an anchor, lets modified clicks through and intercep
   assert.equal(Object.assign({}, ...layer.props.style.flat().filter(Boolean)).opacity, undefined);
 });
 
+test('on web focusable={false} takes a touchable out of the tab order, and an explicit tabIndex still wins', () => {
+  const kit = createKit({web: true});
+  const {Touchable} = kit.load('src/core/ui/components/Touchable.tsx');
+  const tabIndex = (props) => pressable(render(React.createElement(Touchable, props, 'x'))).props.tabIndex;
+  assert.equal(tabIndex({onPress: spy(), focusable: false}), -1);
+  assert.equal(tabIndex({href: '/library', focusable: false}), -1);
+  assert.equal(tabIndex({onPress: spy(), focusable: true}), undefined);
+  assert.equal(tabIndex({onPress: spy()}), undefined);
+  assert.equal(tabIndex({onPress: spy(), focusable: false, tabIndex: 0}), 0);
+  const android = createKit();
+  const {Touchable: NativeTouchable} = android.load('src/core/ui/components/Touchable.tsx');
+  const native = pressable(render(React.createElement(NativeTouchable, {onPress: spy(), focusable: false}, 'x')));
+  assert.equal(native.props.focusable, false);
+  assert.equal(native.props.tabIndex, undefined);
+});
+
 function spaceKey(node, type, extra = {}) {
   const element = {};
   const event = {nativeEvent: {key: ' '}, target: element, currentTarget: element, preventDefault: spy(), ...extra};

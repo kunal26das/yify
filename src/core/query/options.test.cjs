@@ -121,9 +121,14 @@ test('catalog list queries send the v1 filters as their API parameters', async (
   const client = new QueryClient();
   await client.fetchInfiniteQuery(options.discoverQueryOptions({genre: 'action', quality: '2160p', minimumRating: 7, sort: 'like_count', order: 'asc'}));
   await client.fetchInfiniteQuery(options.searchQueryOptions('tt10838180', DEFAULT_FILTERS));
+  const genrePage = options.discoverPageQueryOptions({...DEFAULT_FILTERS, genre: 'horror', sort: 'download_count'}, 3);
+  assert.deepEqual(genrePage.queryKey, ['v2', 'discover-page', {genre: 'horror', sort: 'download_count'}, 3]);
+  assert.equal(genrePage.staleTime, options.QUERY_TIMES.discover.staleTime);
+  await client.fetchQuery(genrePage);
   assert.deepEqual(calls.map((url) => `${url.pathname}${url.search}`), [
     '/api/v2/discover?genre=action&order=asc&page=1&quality=2160p&rating=7&sort=like_count',
     '/api/v2/search?order=desc&page=1&q=tt10838180&sort=date_added',
+    '/api/v2/discover?genre=horror&order=desc&page=3&sort=download_count',
   ]);
   client.clear();
 });

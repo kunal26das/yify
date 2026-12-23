@@ -81,3 +81,28 @@ test('on web the card is a link to its title page with a separate More actions b
   const saved = render(React.createElement(MediaCard, {item: entry('tv:944947', 'Game of Thrones'), width: 112, surface: 'library', onOpen: spy()}));
   assert.equal(hosts(saved.root, 'Pressable')[0].props.href, '/title/tv/944947');
 });
+
+test('landscape cards show the backdrop at 16:9, fall back to the poster, and carry the New badge in their name', () => {
+  const kit = createKit();
+  const {MediaCard, NEW_BADGE_LABEL} = kit.load('src/core/ui/components/MediaCard.tsx');
+  const item = title(603, 'The Matrix', 1999, {backdropPath: '/backdrop1234.jpg'});
+  const view = render(React.createElement(MediaCard, {item, variant: 'landscape', width: 213, surface: 'home', isNew: true, onOpen: spy()}));
+  assert.equal(hosts(view.root, 'Pressable')[0].props['aria-label'], 'The Matrix, 1999, Movie, rated 7.8 out of 10, new');
+  assert.equal(NEW_BADGE_LABEL, 'New');
+  assert.ok(texts(view.root).includes('New'));
+  const frames = hosts(view.root, 'View').filter((node) => [node.props.style].flat().some((style) => style?.aspectRatio === 16 / 9));
+  assert.equal(frames.length, 1);
+  assert.ok(hosts(view.root, 'ExpoImage')[0].props.source.uri.includes('backdrop1234'));
+  const poster = render(React.createElement(MediaCard, {item: title(604, 'The Matrix Reloaded', 2003), variant: 'landscape', width: 213, surface: 'home', onOpen: spy()}));
+  assert.ok(hosts(poster.root, 'ExpoImage')[0].props.source.uri.includes('abcdefghijk'));
+  assert.equal(texts(poster.root).includes('New'), false);
+});
+
+test('a landscape card shows its subtitle under the title and joins it to the card name', () => {
+  const kit = createKit();
+  const {MediaCard} = kit.load('src/core/ui/components/MediaCard.tsx');
+  const show = title(9100001, 'Harbor Lights', null, {type: 'tv', rating: null, voteCount: null});
+  const view = render(React.createElement(MediaCard, {item: show, variant: 'landscape', width: 213, surface: 'home', subtitle: 'Latest S01E05', onOpen: spy()}));
+  assert.equal(hosts(view.root, 'Pressable')[0].props['aria-label'], 'Harbor Lights, TV show, Latest S01E05');
+  assert.ok(texts(view.root).includes('Latest S01E05'));
+});

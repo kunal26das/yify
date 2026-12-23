@@ -25,6 +25,7 @@ export interface ButtonProps {
   disabled?: boolean;
   fullWidth?: boolean;
   accessibilityLabel?: string;
+  focusable?: boolean;
   testID?: string;
 }
 
@@ -62,6 +63,7 @@ export function Button({
   disabled = false,
   fullWidth = false,
   accessibilityLabel,
+  focusable,
   testID,
 }: ButtonProps) {
   const theme = useTheme();
@@ -79,6 +81,7 @@ export function Button({
       disabled={disabled || loading}
       aria-label={accessibilityLabel}
       aria-busy={loading || undefined}
+      focusable={focusable}
       testID={testID}
       contentColor={colors.content}
       shape="full"

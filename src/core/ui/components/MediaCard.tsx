@@ -9,6 +9,7 @@ import {IS_WEB} from '../environment';
 import {formatRating} from '../format';
 import {useTheme} from '../theme/useTheme';
 import {Artwork} from './Artwork';
+import {Badge} from './Badge';
 import {Icon} from './Icon';
 import {IconButton} from './IconButton';
 import {ProviderLogo} from './ProviderLogo';
@@ -20,9 +21,11 @@ export type {MediaCardItem};
 
 export type CardSurface = 'home' | 'search' | 'library' | 'similar' | 'other';
 
+export type MediaCardVariant = 'poster' | 'ranked' | 'row' | 'landscape';
+
 export interface MediaCardProps {
   item: MediaCardItem;
-  variant?: 'poster' | 'ranked' | 'row';
+  variant?: MediaCardVariant;
   rank?: number;
   width: number | string;
   surface: CardSurface;
@@ -32,6 +35,7 @@ export interface MediaCardProps {
   onOpen: (item: MediaCardItem) => void;
   onQuickActions?: () => void;
   showType?: boolean;
+  isNew?: boolean;
   inWatchlist?: boolean;
   onToggleWatchlist?: () => void;
   onMarkWatched?: () => void;
@@ -43,6 +47,7 @@ export interface MediaCardFacts {
   type: MediaType | null;
   rating: number | null;
   posterPath: string | null;
+  backdropPath: string | null;
 }
 
 const TYPE_LABEL: Readonly<Record<MediaType, {short: string; long: string}>> = {
@@ -50,14 +55,17 @@ const TYPE_LABEL: Readonly<Record<MediaType, {short: string; long: string}>> = {
   tv: {short: 'TV', long: 'TV show'},
 };
 
+export const NEW_BADGE_LABEL = 'New';
+export const LANDSCAPE_SCALE = 1.9;
+
 const ROW_POSTER = {width: 56, height: 84};
 const WATCHED_BADGE = 28;
 const PROVIDER_RING = 1;
 
 export function mediaCardFacts(item: MediaCardItem): MediaCardFacts {
   if (item.kind === 'title') {
-    const {title, year, type, rating, voteCount, posterPath} = item.title;
-    return {title, year, type, rating: rating !== null && (voteCount ?? MIN_RATING_VOTES) >= MIN_RATING_VOTES ? rating : null, posterPath};
+    const {title, year, type, rating, voteCount, posterPath, backdropPath} = item.title;
+    return {title, year, type, rating: rating !== null && (voteCount ?? MIN_RATING_VOTES) >= MIN_RATING_VOTES ? rating : null, posterPath, backdropPath};
   }
   return {
     title: item.snapshot.title,
@@ -65,15 +73,17 @@ export function mediaCardFacts(item: MediaCardItem): MediaCardFacts {
     type: parseTitleKey(item.key)?.type ?? null,
     rating: null,
     posterPath: item.snapshot.posterPath,
+    backdropPath: null,
   };
 }
 
-export function mediaCardName(facts: MediaCardFacts, extras: {watched?: boolean; provider?: Provider | null; subtitle?: string | null} = {}): string {
+export function mediaCardName(facts: MediaCardFacts, extras: {watched?: boolean; provider?: Provider | null; subtitle?: string | null; isNew?: boolean} = {}): string {
   const parts = [facts.title];
   if (facts.year !== null) parts.push(String(facts.year));
   if (facts.type !== null) parts.push(TYPE_LABEL[facts.type].long);
   if (extras.subtitle) parts.push(extras.subtitle);
   if (facts.rating !== null) parts.push(`rated ${formatRating(facts.rating)} out of 10`);
+  if (extras.isNew) parts.push(NEW_BADGE_LABEL.toLowerCase());
   if (extras.watched) parts.push('watched');
   if (extras.provider) parts.push(`on ${extras.provider.name}`);
   return parts.join(', ');
@@ -110,14 +120,16 @@ export function MediaCard({
   onOpen,
   onQuickActions,
   showType = false,
+  isNew = false,
   inWatchlist,
   onToggleWatchlist,
   onMarkWatched,
 }: MediaCardProps) {
   const theme = useTheme();
   const facts = mediaCardFacts(item);
-  const name = mediaCardName(facts, {watched, provider, subtitle});
+  const name = mediaCardName(facts, {watched, provider, subtitle, isNew});
   const row = variant === 'row';
+  const landscape = variant === 'landscape';
   const webMore = IS_WEB && onQuickActions !== undefined;
   const actions = [
     ...(onToggleWatchlist ? [{name: 'toggleWatchlist', label: inWatchlist ? 'Remove from watchlist' : 'Add to watchlist'}] : []),
@@ -150,6 +162,16 @@ export function MediaCard({
       <Artwork kind="poster" path={facts.posterPath} size="w154" width={ROW_POSTER.width} alt="" decorative/>
       {badges}
     </View>
+  ) : landscape ? (
+    <View>
+      <Artwork kind="backdrop" path={facts.backdropPath ?? facts.posterPath} size="w780" width="100%" alt="" decorative fallbackLabel={facts.title}/>
+      {isNew ? (
+        <View style={[styles.newBadge, {top: theme.space.sm, left: theme.space.sm}]}>
+          <Badge size="small" tone="primary" label={NEW_BADGE_LABEL}/>
+        </View>
+      ) : null}
+      {badges}
+    </View>
   ) : (
     <View>
       <Artwork kind="poster" path={facts.posterPath} size="w342" width="100%" alt="" decorative fallbackLabel={facts.title} priority={rank !== undefined && rank <= 3 ? 'high' : 'normal'}/>
@@ -158,7 +180,7 @@ export function MediaCard({
   );
 
   const titleText = (
-    <Text variant={row ? 'titleMedium' : 'titleSmall'} numberOfLines={2}>{facts.title}</Text>
+    <Text variant={row ? 'titleMedium' : 'titleSmall'} numberOfLines={landscape ? 1 : 2}>{facts.title}</Text>
   );
   const caption = (
     <View style={[styles.caption, {gap: theme.space.sm, paddingRight: webMore && !row ? theme.layout.minTouchTarget - theme.space.sm : 0}]}>
@@ -208,6 +230,7 @@ const styles = StyleSheet.create({
   meta: {flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap'},
   watched: {position: 'absolute', alignItems: 'center', justifyContent: 'center'},
   provider: {position: 'absolute'},
+  newBadge: {position: 'absolute'},
   moreCard: {position: 'absolute', right: -8, bottom: -4},
   moreRow: {position: 'absolute', right: 0, top: 0, bottom: 0, justifyContent: 'center'},
 });

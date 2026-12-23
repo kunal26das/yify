@@ -7,9 +7,11 @@ import {DEFAULT_CATALOG_QUERY, genreRailQuery} from '@/core/domain/catalog';
 import {createNyaaTransport} from '@/server/sources/nyaa/nyaa';
 import type {FakeClock} from '@/server/testing/fakeClock';
 import {installFakeClock} from '@/server/testing/fakeClock';
-import {resetServerState} from '@/server/testing/fetchStub';
+import type {FetchStub} from '@/server/testing/fetchStub';
+import {resetServerState, stubFetch} from '@/server/testing/fetchStub';
 import {createLoaderFetch} from '@/server/testing/loaderRecordings';
 import {metadataViolations} from '@/server/testing/metadataOnly';
+import {tmdbFixtures} from '@/server/testing/upstreams';
 import {loadAnime} from './anime';
 import type {CatalogContext} from './context';
 import {loadCatalogHome} from './home';
@@ -44,13 +46,19 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
 };
 
 let clock: FakeClock;
+let tmdb: FetchStub;
 
 beforeEach(() => {
   resetServerState();
   clock = installFakeClock(NOW);
+  tmdb = stubFetch((request) => {
+    if (new URL(request.url).hostname !== 'api.themoviedb.org') throw new TypeError(`a loader reached ${request.url} outside its catalog fetch`);
+    return tmdbFixtures(request);
+  });
 });
 
 afterEach(() => {
+  tmdb.restore();
   clock.restore();
   resetServerState();
 });

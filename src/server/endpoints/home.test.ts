@@ -46,7 +46,7 @@ function home(query = ''): Promise<Response> {
   return homeRoute(get(`/api/v2/home${query}`), {});
 }
 
-test('home assembles the hero and the YTS and EZTV shelves in the v1 order from the recorded responses, then serves memory', async () => {
+test('home assembles the hero and the YTS and EZTV shelves in the v1 order from the recorded responses, looks each show up on TMDB, then serves memory', async () => {
   const calls = upstream();
   const response = await home();
   assert.equal(response.status, 200);
@@ -57,7 +57,9 @@ test('home assembles the hero and the YTS and EZTV shelves in the v1 order from 
   assert.deepEqual(body.rails.map((rail) => rail.id), RAIL_ORDER);
   assert.deepEqual(body.rails.map((rail) => rail.kind), ['landscape', 'shows', 'ranked', 'posters', 'posters', 'posters']);
   assert.deepEqual({...body, generatedAt: FIXTURE.generatedAt}, FIXTURE);
-  assert.deepEqual([...new Set(calls.hosts())].sort(), ['eztvx.to', 'movies-api.accel.li']);
+  assert.deepEqual([...new Set(calls.hosts())].sort(), ['api.themoviedb.org', 'eztvx.to', 'movies-api.accel.li']);
+  assert.deepEqual(calls.paths('api.themoviedb.org').sort(), (body.rails.find((rail) => rail.id === 'latest-episodes')?.items as {imdbId: string}[])
+    .map((show) => `/find/${show.imdbId}?external_source=imdb_id&language=en-US`).sort());
   assert.ok(Buffer.byteLength(JSON.stringify(body)) < 150 * 1024);
   const count = calls.urls.length;
   const again = await home();

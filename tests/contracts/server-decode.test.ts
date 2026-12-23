@@ -41,7 +41,10 @@ const UNREACHABLE_BY_ROUTES = new Set([
   '/movie/299536/watch/providers?language=en-US',
   '/movie/603/watch/providers?language=en-US',
 ]);
-const UNRECORDED_BY_DESIGN = new Set(['/find/tt10838180?external_source=imdb_id&language=en-US']);
+const UNRECORDED_BY_DESIGN = new Set([
+  '/find/tt10838180?external_source=imdb_id&language=en-US',
+  ...['tt9100001', 'tt9100002', 'tt9100003', 'tt9100004', 'tt9100005', 'tt9100006', 'tt0910001'].map((imdbId) => `/find/${imdbId}?external_source=imdb_id&language=en-US`),
+]);
 
 const DECODERS: Readonly<Record<RouteResponse, (body: unknown) => unknown>> = {
   'home': decodeCatalogHomeResponse,
@@ -171,7 +174,7 @@ test('the routes reach every recorded TMDB response except the ones only the uni
   assert.ok(tmdb.every((url) => new URL(url).searchParams.get('api_key') === TMDB_PUBLIC_KEY));
   const used = new Set(tmdb.map((url) => fixtureKey(url, today)));
   assert.deepEqual([...entries.keys()].filter((key) => !used.has(key)).sort(), [...UNREACHABLE_BY_ROUTES].sort());
-  assert.deepEqual([...used].filter((key) => !entries.has(key)), [...UNRECORDED_BY_DESIGN]);
+  assert.deepEqual([...used].filter((key) => !entries.has(key)).sort(), [...UNRECORDED_BY_DESIGN].sort());
   assert.deepEqual([...new Set(tmdb.map((url) => new URL(url).pathname.replace(/^\/3\//, '/').replace(/\/(?:tt)?\d+/g, '/:id')))].sort(),
     ['/find/:id', '/tv/:id/watch/providers', '/watch/providers/movie', '/watch/providers/regions', '/watch/providers/tv']);
 });

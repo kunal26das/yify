@@ -1,12 +1,19 @@
 const assert = require('node:assert/strict');
-const {afterEach, test} = require('node:test');
+const {readFileSync} = require('node:fs');
+const {join} = require('node:path');
+const {afterEach, mock, test} = require('node:test');
 const {QueryClient, QueryClientProvider, onlineManager} = require('@tanstack/react-query');
 const {React, act, createKit, findByProp, hosts, press, render, spy, texts} = require('../../../core/ui/testing/kit.cjs');
 
 const HOUR = 60 * 60 * 1000;
+const ROOT = join(__dirname, '../../../..');
+const V1 = JSON.parse(readFileSync(join(ROOT, 'tests/contracts/v1-home/goldens.json'), 'utf8'));
 const TRAILER = {key: 'dQw4w9WgXcQ', type: 'Trailer', name: 'Official Trailer', official: true, language: 'en', publishedAt: null};
-const GENRE_SLUGS = ['action', 'adventure', 'animation', 'comedy', 'crime', 'documentary', 'drama', 'fantasy', 'horror', 'mystery', 'romance', 'sci-fi', 'thriller', 'war', 'western'];
-const SECTION_TITLES = ['Just Added', 'Just Added Episodes', 'Top 10 of All Time', '4K Ultra HD', 'Critically Acclaimed', 'Loved by Viewers'];
+const DETAILS_TRAILER = {key: 'aqz-KE-bpKQ', type: 'Trailer', name: 'Teaser', official: true, language: 'en', publishedAt: null};
+const SCREENSHOT = 'https://images.filmhost.net/assets/images/movies/blade-runner-2099/medium-screenshot1.jpg';
+const SHELF_TITLES = ['Just Added', 'Just Added Episodes', 'Top 10 of All Time', '4K Ultra HD', 'Critically Acclaimed', 'Loved by Viewers'];
+const GENRE_TITLES = V1.shelves.slice(5).map((shelf) => shelf.title);
+const GENRE_SLUGS = V1.shelves.slice(5).map((shelf) => shelf.query.genre);
 const originalFetch = globalThis.fetch;
 const cleanups = [];
 
@@ -26,7 +33,7 @@ function summary(id, name) {
     backdropPath: `https://images.filmhost.net/assets/images/movies/${slug}/background.jpg`,
     rating: 7.9,
     voteCount: null,
-    genres: [{name: 'Action', slug: 'action'}],
+    genres: [{name: 'Action', slug: 'action'}, {name: 'Drama', slug: 'drama'}],
     originalLanguage: 'en',
   };
 }
@@ -47,16 +54,18 @@ function show(n) {
   };
 }
 
-function rail(id, prefix) {
+const HERO = [{...summary(171802, 'Blade Runner 2099'), trailer: TRAILER}, {...summary(1458300, 'The Mosquito Bowl'), trailer: null}];
+
+function rail(id, prefix, extra = []) {
   const kind = id === 'top-10' ? 'ranked' : id === 'just-added' ? 'landscape' : 'posters';
-  return {id, kind, items: [1, 2, 3].map((n) => summary(n + prefix, `${id} ${n}`))};
+  return {id, kind, items: [...extra, ...[1, 2, 3, 4, 5].map((n) => summary(n + prefix, `${id} ${n}`))]};
 }
 
 function home() {
   return {
     v: 2,
     generatedAt: '2026-12-15T10:00:00.000Z',
-    hero: [{...summary(171802, 'Blade Runner 2099'), trailer: TRAILER}, {...summary(1458300, 'The Mosquito Bowl'), trailer: TRAILER}],
+    hero: HERO,
     rails: [
       rail('just-added', 100),
       {id: 'latest-episodes', kind: 'shows', items: [1, 2, 3].map(show)},
@@ -68,6 +77,29 @@ function home() {
   };
 }
 
+function listPage(page, items, hasMore) {
+  return {v: 2, page, totalPages: hasMore ? page + 1 : page, totalResults: items.length, hasMore, results: items};
+}
+
+function titleResponse(base, overrides = {}) {
+  return {
+    v: 2,
+    title: {
+      ...base,
+      posterLargePath: null,
+      runtimeMinutes: 148,
+      certification: 'R',
+      imdbId: null,
+      downloadCount: null,
+      trailer: null,
+      screenshots: [],
+      cast: [],
+      recommendations: [],
+      ...overrides,
+    },
+  };
+}
+
 function seedSnapshot(kit, savedAt, data = home()) {
   kit.kv.data.set('v2.cache.home', JSON.stringify({v: 1, d: {savedAt, data}}));
 }
@@ -76,7 +108,7 @@ function serve(respond) {
   const calls = [];
   globalThis.fetch = (input, init) => {
     const url = new URL(String(input));
-    calls.push(url.pathname);
+    calls.push(url.pathname === '/api/v2/discover' ? `discover ${url.searchParams.get('genre')} ${url.searchParams.get('page')}` : url.pathname);
     return respond(url, init);
   };
   return calls;
@@ -92,17 +124,39 @@ function pending(_url, init) {
   });
 }
 
+function notFound() {
+  return json({error: {code: 'not_found', message: 'Not found'}}, 404);
+}
+
+function catalog(discover = () => listPage(1, [], false), title = notFound) {
+  return (url) => {
+    if (url.pathname === '/api/v2/home') return json(home());
+    if (url.pathname === '/api/v2/discover') return json(discover(url.searchParams.get('genre'), Number(url.searchParams.get('page'))));
+    if (url.pathname.startsWith('/api/v2/title/movie/')) return title(Number(url.pathname.split('/').pop()));
+    return notFound();
+  };
+}
+
+function entry(id, name) {
+  const slug = name.toLowerCase().replace(/\W+/g, '-');
+  return {key: `movie:${id}`, addedAt: 1, snapshot: {title: name, year: 1999, posterPath: null, slug}};
+}
+
 function loadHome(options = {}) {
   const kit = createKit({web: options.web});
   const open = spy();
   const track = spy();
   const toggleWatchlist = spy(() => 'added');
+  const entries = options.watchlist ?? [];
   const router = kit.mocks['expo-router'];
+  const reanimated = kit.mocks['react-native-reanimated'];
   const mod = kit.load('src/features/home/screens/HomeScreen.tsx', {
     'expo-router': {...router, useScrollToTop: spy(), useIsFocused: () => true},
+    'react-native-reanimated': {...reanimated, useReducedMotion: () => options.reduceMotion === true},
     '@/core/platform/telemetry/events': {track, contentId: (type, id) => `${type}:${id}`},
     '@/features/library/public/diary': {useDiary: (select) => select([])},
     '@/features/library/public/watchlist': {
+      useWatchlist: (select) => select(entries),
       useInWatchlist: () => false,
       toggleWatchlist,
       removeFromWatchlist: spy(() => null),
@@ -123,26 +177,83 @@ function mount(HomeScreen) {
     await client.cancelQueries();
     client.clear();
   });
-  return view;
+  return Object.assign(view, {client});
 }
 
-async function settle() {
+async function settle(fakeTimers = false) {
   await act(async () => {
-    for (let round = 0; round < 5; round += 1) await new Promise((resolve) => setTimeout(resolve, 0));
+    for (let round = 0; round < 8; round += 1) {
+      if (fakeTimers) mock.timers.tick(0);
+      await new Promise((resolve) => setImmediate(resolve));
+    }
   });
+}
+
+async function until(predicate, fakeTimers = false) {
+  for (let round = 0; round < 60 && !predicate(); round += 1) await settle(fakeTimers);
+  assert.ok(predicate(), 'the expected state never arrived');
+  await settle(fakeTimers);
 }
 
 function headings(view) {
   return hosts(view.root, 'Text').filter((node) => node.props.role === 'heading').map((node) => node.props.children);
 }
 
+function railData(view, title) {
+  const region = findByProp(view.root, 'role', 'region').find((node) => headings({root: node})[0] === title);
+  if (!region) return null;
+  const [list] = hosts(region, 'FlatList');
+  return list ? list.props.data : [];
+}
+
+function railTitles(view, title) {
+  const data = railData(view, title);
+  return data === null ? null : data.map((item) => (item.media.kind === 'title' ? item.media.title.title : item.media.snapshot.title));
+}
+
+function sectionSlots(view) {
+  return view.root.findAll((node) => typeof node.type === 'function' && node.type.name === 'SectionSlot');
+}
+
+function layoutSections(view, height, viewport) {
+  const [scroll] = hosts(view.root, 'ScrollView');
+  act(() => {
+    for (const slot of sectionSlots(view)) {
+      const [host] = slot.findAll((node) => node.type === 'View' && typeof node.props.onLayout === 'function');
+      host.props.onLayout({nativeEvent: {layout: {x: 0, y: 0, width: 360, height}}});
+    }
+    scroll.props.onLayout({nativeEvent: {layout: {x: 0, y: 0, width: 360, height: viewport}}});
+  });
+  return scroll;
+}
+
+function heroRegion(view) {
+  return findByProp(view.root, 'aria-label', 'Featured titles').find((node) => node.props.role === 'region');
+}
+
+function layoutHero(view, width) {
+  const [frame] = heroRegion(view).findAll((node) => node.type === 'View' && 'aria-live' in node.props);
+  act(() => frame.props.onLayout({nativeEvent: {layout: {x: 0, y: 0, width, height: 400}}}));
+}
+
+function selectedSlides(view) {
+  return findByProp(view.root, 'role', 'group')
+    .filter((node) => /^\d+ of \d+$/.test(node.props['aria-label']) && node.props['aria-hidden'] === false)
+    .map((node) => `${node.props['aria-label']}: ${headings({root: node})[0]}`);
+}
+
+function button(view, label) {
+  return findByProp(view.root, 'role', 'button').find((node) => texts(node).includes(label) || node.props['aria-label'] === label);
+}
+
 afterEach(async () => {
+  mock.timers.reset();
   for (const cleanup of cleanups.splice(0)) await cleanup();
   globalThis.fetch = originalFetch;
   onlineManager.setOnline(true);
 });
 
-test('loading: the first load shows skeleton sections under the wordmark bar, with no error or offline state', async () => {
+test('loading: the first load shows the hero and every rail as skeletons under the wordmark bar, and asks only for /api/v2/home', async () => {
   const {appName, HomeScreen} = loadHome();
   const calls = serve(pending);
   const view = mount(HomeScreen);
@@ -150,9 +261,8 @@ test('loading: the first load shows skeleton sections under the wordmark bar, wi
   const shown = texts(view.root);
   assert.equal(findByProp(view.root, 'role', 'main').length, 1);
   assert.equal(headings(view)[0], appName);
-  assert.ok(shown.includes('Loading Featured today'));
-  for (const title of SECTION_TITLES) assert.ok(shown.includes(`Loading ${title}`), title);
-  assert.ok(findByProp(view.root, 'aria-busy', true).length >= 7);
+  assert.ok(shown.includes('Loading Featured titles'));
+  for (const title of [...SHELF_TITLES, ...GENRE_TITLES]) assert.ok(shown.includes(`Loading ${title}`), title);
   assert.equal(hosts(view.root, 'FlatList').length, 0);
   assert.equal(shown.includes("Couldn't load Home"), false);
   assert.equal(shown.includes("You're offline"), false);
@@ -163,7 +273,7 @@ test('snapshot offline: a cold start without a connection renders the saved Home
   const {kit, appName, HomeScreen} = loadHome();
   seedSnapshot(kit, Date.now() - 3 * HOUR);
   onlineManager.setOnline(false);
-  const calls = serve((url) => json(home()));
+  const calls = serve(catalog());
   const view = mount(HomeScreen);
   const first = texts(view.root);
   assert.ok(first.includes('Blade Runner 2099'));
@@ -173,25 +283,22 @@ test('snapshot offline: a cold start without a connection renders the saved Home
   await settle();
   assert.deepEqual(calls, []);
   assert.ok(texts(view.root).includes("You're offline. Showing picks from 3 hours ago."));
-  assert.deepEqual(headings(view), [appName, 'Blade Runner 2099', ...SECTION_TITLES, 'Browse by genre']);
+  assert.deepEqual(headings(view), [appName, 'Blade Runner 2099', ...SHELF_TITLES, ...GENRE_TITLES]);
 });
 
 test('error with no snapshot: a failed first load shows the page error, and Try again refetches', async () => {
   const {appName, HomeScreen} = loadHome();
   const calls = serve(() => json({error: {code: 'upstream', message: 'Upstream failed'}}, 503));
   const view = mount(HomeScreen);
-  await settle();
+  await until(() => texts(view.root).includes("Couldn't load Home"));
   const shown = texts(view.root);
   assert.ok(shown.includes("Couldn't load Home"));
   assert.ok(shown.includes('Check your connection and try again.'));
   assert.equal(findByProp(view.root, 'role', 'alert').length, 1);
-  assert.equal(shown.includes('Loading Featured today'), false);
+  assert.equal(shown.includes('Loading Featured titles'), false);
   assert.deepEqual(headings(view), [appName]);
-  const retry = hosts(view.root, 'Text').find((node) => node.props.children === 'Try again');
-  assert.ok(retry);
-  const button = findByProp(view.root, 'role', 'button').find((node) => texts(node).includes('Try again'));
-  press(button);
-  await settle();
+  press(button(view, 'Try again'));
+  await until(() => calls.length === 2);
   assert.deepEqual(calls, ['/api/v2/home', '/api/v2/home']);
 });
 
@@ -204,8 +311,7 @@ test('offline with no snapshot: Home points to the library instead of loading fo
   const shown = texts(view.root);
   assert.ok(shown.includes("You're offline"));
   assert.ok(shown.includes('Connect to the internet to browse. Your library is available offline.'));
-  const library = findByProp(view.root, 'role', 'button').find((node) => texts(node).includes('Open Library'));
-  press(library);
+  press(button(view, 'Open Library'));
   assert.deepEqual(kit.router.push.calls, [['/library']]);
   assert.deepEqual(calls, []);
 });
@@ -215,26 +321,63 @@ test('outage over a snapshot: the saved Home stays with the catalog copy and Try
   seedSnapshot(kit, Date.now() - 2 * 24 * HOUR);
   const calls = serve(() => json({error: {code: 'upstream', message: 'Upstream failed'}}, 503));
   const view = mount(HomeScreen);
-  await settle();
-  assert.ok(texts(view.root).includes(`${appName} can't reach its catalog right now. Showing picks from 2 days ago.`));
+  await until(() => texts(view.root).includes(`${appName} can't reach its catalog right now. Showing picks from 2 days ago.`));
   assert.ok(texts(view.root).includes('Blade Runner 2099'));
-  const retry = findByProp(view.root, 'role', 'button').find((node) => texts(node).includes('Try again'));
-  press(retry);
-  await settle();
+  press(button(view, 'Try again'));
+  await until(() => calls.filter((path) => path === '/api/v2/home').length === 2);
   assert.equal(calls.filter((path) => path === '/api/v2/home').length, 2);
 });
 
-test('the featured card opens the title, plays the trailer in TrailerFrame and toggles the watchlist', async () => {
+test('sections follow v1: hero, Just Added, the episodes strip, the four shelves, the 15 genre rails, then the watchlist', async () => {
+  const {kit, appName, HomeScreen} = loadHome({web: true, watchlist: [entry(603, 'The Matrix')]});
+  seedSnapshot(kit, Date.now());
+  serve(catalog());
+  const view = mount(HomeScreen);
+  await settle();
+  const shown = headings(view);
+  assert.equal(shown[0], appName);
+  assert.deepEqual(shown.slice(shown.indexOf('Blade Runner 2099')), ['Blade Runner 2099', ...SHELF_TITLES, ...GENRE_TITLES, 'Watchlist']);
+  const seeAll = (title) => findByProp(view.root, 'aria-label', `See all ${title}`).map((node) => node.props.href);
+  assert.deepEqual(seeAll('Just Added'), ['/search?sort=date_added']);
+  assert.deepEqual(seeAll('Just Added Episodes'), ['/shows']);
+  assert.deepEqual(seeAll('Top 10 of All Time'), ['/search?sort=download_count']);
+  assert.deepEqual(seeAll('4K Ultra HD'), ['/search?quality=2160p&sort=download_count']);
+  assert.deepEqual(seeAll('Critically Acclaimed'), ['/search?rating=7&sort=rating']);
+  assert.deepEqual(seeAll('Loved by Viewers'), ['/search?sort=like_count']);
+  assert.deepEqual(GENRE_TITLES.map((title) => seeAll(title)[0]), GENRE_SLUGS.map((slug) => `/search?genre=${slug}&sort=download_count`));
+  assert.deepEqual(seeAll('Watchlist'), ['/library']);
+  assert.equal(findByProp(view.root, 'aria-label', 'See all Featured titles').length, 0);
+  assert.ok(texts(view.root).includes('Fresh from the catalog'));
+  assert.ok(texts(view.root).includes('Pristine 2160p transfers'));
+});
+
+test('Just Added shows landscape cards with the New badge, and the episodes strip names the latest episode', async () => {
+  const {kit, HomeScreen} = loadHome();
+  seedSnapshot(kit, Date.now());
+  serve(catalog());
+  const view = mount(HomeScreen);
+  await settle();
+  const justAdded = railData(view, 'Just Added');
+  assert.equal(justAdded.length, 5);
+  const cards = findByProp(view.root, 'aria-label', 'just-added 1, 2026, Movie, rated 7.9 out of 10, new');
+  assert.equal(cards.length, 1);
+  assert.equal(texts(view.root).filter((text) => text === 'New').length, 5);
+  assert.deepEqual(railTitles(view, 'Just Added Episodes'), ['Harbor Lights 1', 'Harbor Lights 2', 'Harbor Lights 3']);
+  for (const n of [1, 2, 3]) assert.ok(texts(view.root).includes(`Latest S01E0${n}`));
+  assert.equal(findByProp(view.root, 'aria-label', 'Harbor Lights 2, TV show, Latest S01E02').length, 1);
+});
+
+test('the hero opens its title, plays the trailer only when tapped, and toggles the watchlist', async () => {
   const {kit, open, track, toggleWatchlist, HomeScreen} = loadHome();
   seedSnapshot(kit, Date.now());
-  serve((url) => (url.pathname === '/api/v2/home' ? json(home()) : json({error: {code: 'not_found', message: 'Not found'}}, 404)));
+  serve(catalog());
   const view = mount(HomeScreen);
   await settle();
   assert.equal(hosts(view.root, 'TrailerFrame').length, 0);
-  const [card] = findByProp(view.root, 'aria-label', 'Featured today: Blade Runner 2099, 2026, Movie, rated 7.9 out of 10');
-  press(card);
+  press(button(view, 'More info'));
   assert.equal(open.calls[0][0].title.key, 'movie:171802');
-  press(findByProp(view.root, 'role', 'button').find((node) => texts(node).includes('Play trailer')));
+  assert.equal(hosts(view.root, 'TrailerFrame').length, 0);
+  press(button(view, 'Play trailer'));
   const [frame] = hosts(view.root, 'TrailerFrame');
   assert.equal(frame.props.open, true);
   assert.equal(frame.props.surface, 'home');
@@ -242,47 +385,235 @@ test('the featured card opens the title, plays the trailer in TrailerFrame and t
   assert.equal(frame.props.video.key, TRAILER.key);
   act(() => frame.props.onClose());
   assert.equal(hosts(view.root, 'TrailerFrame')[0].props.open, false);
-  press(findByProp(view.root, 'accessibilityRole', 'togglebutton').find((node) => texts(node).includes('Watchlist')));
+  press(findByProp(view.root, 'aria-label', 'Add Blade Runner 2099 to Watchlist')[0]);
   assert.equal(toggleWatchlist.calls[0][0], 'movie:171802');
   assert.deepEqual(track.calls.at(-1)[0], {name: 'watchlist_add', params: {content_type: 'movie', content_id: 'movie:171802', surface: 'home'}});
 });
 
-test('See all links open Search with v1 filters and the genre chips use the v1 slugs', async () => {
-  const {kit, HomeScreen} = loadHome({web: true});
-  seedSnapshot(kit, Date.now());
-  serve((url) => (url.pathname === '/api/v2/home' ? json(home()) : json({error: {code: 'not_found', message: 'Not found'}}, 404)));
-  const view = mount(HomeScreen);
-  await settle();
-  const seeAll = (title) => findByProp(view.root, 'aria-label', `See all ${title}`).map((node) => node.props.href);
-  assert.deepEqual(seeAll('Just Added'), ['/search?sort=date_added']);
-  assert.deepEqual(seeAll('4K Ultra HD'), ['/search?quality=2160p&sort=download_count']);
-  assert.deepEqual(seeAll('Critically Acclaimed'), ['/search?rating=7&sort=rating']);
-  assert.deepEqual(seeAll('Loved by Viewers'), ['/search?sort=like_count']);
-  assert.deepEqual(seeAll('Top 10 of All Time'), []);
-  assert.deepEqual(seeAll('Just Added Episodes'), []);
-  assert.deepEqual(GENRE_SLUGS.map((slug) => findByProp(view.root, 'href', `/search?genre=${slug}`).length), GENRE_SLUGS.map(() => 1));
-  assert.equal(findByProp(view.root, 'href', '/settings/streaming').length, 0);
-  assert.equal(findByProp(view.root, 'role', 'radiogroup').length, 0);
-});
-
-test('rails mount their lists only near the viewport and stay mounted', async () => {
+test('the active slide reads its title details for the trailer and the first screenshot, and shows the bare score', async () => {
   const {kit, HomeScreen} = loadHome();
   seedSnapshot(kit, Date.now());
-  serve((url) => (url.pathname === '/api/v2/home' ? json(home()) : json({error: {code: 'not_found', message: 'Not found'}}, 404)));
+  const calls = serve(catalog(undefined, (id) => (id === 171802 ? json(titleResponse(HERO[0], {trailer: DETAILS_TRAILER, screenshots: [SCREENSHOT]})) : notFound())));
+  const view = mount(HomeScreen);
+  await until(() => texts(view.root).includes('2h 28m'));
+  assert.deepEqual(calls.filter((path) => path.startsWith('/api/v2/title/')), ['/api/v2/title/movie/171802']);
+  const shown = texts(view.root);
+  assert.ok(shown.includes('7.9'));
+  assert.equal(shown.includes('7.9/10'), false);
+  assert.ok(shown.includes('2h 28m'));
+  assert.equal(findByProp(view.root, 'aria-label', 'Rated 7.9 out of 10').length, 1);
+  const art = heroRegion(view).findAll((node) => node.type === 'ExpoImage').map((node) => node.props.source.uri);
+  assert.ok(art.some((uri) => uri.includes('medium-screenshot1.jpg')), art.join('\n'));
+  press(button(view, 'Play trailer'));
+  const [frame] = hosts(view.root, 'TrailerFrame');
+  assert.equal(frame.props.video.key, DETAILS_TRAILER.key);
+  assert.equal(frame.props.backdropPath, SCREENSHOT);
+});
+
+test('a details request in flight survives the slide strip mounting, so a cold Home asks once', async () => {
+  const {kit, HomeScreen} = loadHome();
+  seedSnapshot(kit, Date.now());
+  let answer = null;
+  const calls = serve(catalog(undefined, () => new Promise((resolve) => {
+    answer = resolve;
+  })));
+  const view = mount(HomeScreen);
+  await until(() => answer !== null);
+  layoutHero(view, 360);
+  await settle();
+  answer(new Response(JSON.stringify(titleResponse(HERO[0], {trailer: DETAILS_TRAILER, screenshots: [SCREENSHOT]})), {status: 200, headers: {'content-type': 'application/json'}}));
+  await until(() => texts(view.root).includes('2h 28m'));
+  assert.deepEqual(calls.filter((path) => path.startsWith('/api/v2/title/')), ['/api/v2/title/movie/171802']);
+});
+
+test('a slide whose details fail keeps the home trailer and asks once, even when the slide strip mounts', async () => {
+  const {kit, HomeScreen} = loadHome();
+  seedSnapshot(kit, Date.now());
+  const calls = serve(catalog());
+  const view = mount(HomeScreen);
+  await until(() => view.client.getQueryState(['v2', 'title', 'movie:171802'])?.status === 'error');
+  layoutHero(view, 360);
+  await settle();
+  await settle();
+  assert.deepEqual(calls.filter((path) => path.startsWith('/api/v2/title/')), ['/api/v2/title/movie/171802']);
+  assert.deepEqual(selectedSlides(view), ['1 of 2: Blade Runner 2099']);
+  press(button(view, 'Play trailer'));
+  assert.equal(hosts(view.root, 'TrailerFrame')[0].props.video.key, TRAILER.key);
+});
+
+test('the hero rotates every 6.5 s with v1 timing, holds while paused, focused or hovered, and never opens a player on its own', async () => {
+  mock.timers.enable({apis: ['setTimeout']});
+  const {kit, HomeScreen} = loadHome();
+  seedSnapshot(kit, Date.now());
+  serve(catalog());
+  const view = mount(HomeScreen);
+  await settle(true);
+  layoutHero(view, 360);
+  assert.deepEqual(selectedSlides(view), ['1 of 2: Blade Runner 2099']);
+  act(() => mock.timers.tick(6499));
+  assert.deepEqual(selectedSlides(view), ['1 of 2: Blade Runner 2099']);
+  act(() => mock.timers.tick(1));
+  assert.deepEqual(selectedSlides(view), ['2 of 2: The Mosquito Bowl']);
+  act(() => mock.timers.tick(520 + 6500));
+  assert.deepEqual(selectedSlides(view), ['1 of 2: Blade Runner 2099']);
+  press(button(view, 'Pause featured titles'));
+  act(() => mock.timers.tick(20_000));
+  assert.deepEqual(selectedSlides(view), ['1 of 2: Blade Runner 2099']);
+  press(button(view, 'Play featured titles'));
+  act(() => mock.timers.tick(6500));
+  assert.deepEqual(selectedSlides(view), ['2 of 2: The Mosquito Bowl']);
+  act(() => heroRegion(view).props.onFocus());
+  act(() => mock.timers.tick(20_000));
+  assert.deepEqual(selectedSlides(view), ['2 of 2: The Mosquito Bowl']);
+  act(() => heroRegion(view).props.onBlur());
+  act(() => heroRegion(view).props.onPointerEnter());
+  act(() => mock.timers.tick(20_000));
+  assert.deepEqual(selectedSlides(view), ['2 of 2: The Mosquito Bowl']);
+  act(() => heroRegion(view).props.onPointerLeave());
+  act(() => mock.timers.tick(520 + 6500));
+  assert.deepEqual(selectedSlides(view), ['1 of 2: Blade Runner 2099']);
+  press(button(view, 'Next featured movie'));
+  assert.deepEqual(selectedSlides(view), ['2 of 2: The Mosquito Bowl']);
+  press(findByProp(view.root, 'aria-label', 'Featured: Blade Runner 2099')[0]);
+  assert.deepEqual(selectedSlides(view), ['1 of 2: Blade Runner 2099']);
+  assert.equal(hosts(view.root, 'TrailerFrame').length, 0);
+});
+
+test('the hero stops rotating once scrolled out of view', async () => {
+  mock.timers.enable({apis: ['setTimeout']});
+  const {kit, HomeScreen} = loadHome();
+  seedSnapshot(kit, Date.now());
+  serve(catalog());
+  const view = mount(HomeScreen);
+  await settle(true);
+  layoutHero(view, 360);
+  const scroll = layoutSections(view, 400, 700);
+  act(() => scroll.props.onScroll({nativeEvent: {contentOffset: {x: 0, y: 401}}}));
+  act(() => mock.timers.tick(20_000));
+  assert.deepEqual(selectedSlides(view), ['1 of 2: Blade Runner 2099']);
+  act(() => scroll.props.onScroll({nativeEvent: {contentOffset: {x: 0, y: 0}}}));
+  act(() => mock.timers.tick(6500));
+  assert.deepEqual(selectedSlides(view), ['2 of 2: The Mosquito Bowl']);
+});
+
+test('under reduced motion the hero never rotates and offers no pause control, but previous and next still work', async () => {
+  mock.timers.enable({apis: ['setTimeout']});
+  const {kit, HomeScreen} = loadHome({reduceMotion: true});
+  seedSnapshot(kit, Date.now());
+  serve(catalog());
+  const view = mount(HomeScreen);
+  await settle(true);
+  layoutHero(view, 360);
+  act(() => mock.timers.tick(60_000));
+  assert.deepEqual(selectedSlides(view), ['1 of 2: Blade Runner 2099']);
+  assert.equal(button(view, 'Pause featured titles'), undefined);
+  press(button(view, 'Next featured movie'));
+  assert.deepEqual(selectedSlides(view), ['2 of 2: The Mosquito Bowl']);
+  assert.equal(hosts(view.root, 'TrailerFrame').length, 0);
+});
+
+test('on web only the shown slide keeps its controls in the tab order, and the tab stops follow the selection', async () => {
+  const {kit, HomeScreen} = loadHome({web: true});
+  seedSnapshot(kit, Date.now());
+  serve(catalog());
   const view = mount(HomeScreen);
   await settle();
-  const lists = () => hosts(view.root, 'FlatList').length;
-  assert.equal(lists(), 2);
-  const [scroll] = hosts(view.root, 'ScrollView');
-  const slots = scroll.findAll((node) => node.type === 'View' && typeof node.props.onLayout === 'function');
-  assert.equal(slots.length, 8);
-  act(() => {
-    slots.forEach((slot, index) => slot.props.onLayout({nativeEvent: {layout: {x: 0, y: index * 400, width: 360, height: 380}}}));
-    scroll.props.onLayout({nativeEvent: {layout: {x: 0, y: 0, width: 360, height: 700}}});
+  layoutHero(view, 360);
+  await settle();
+  const tabStops = () => findByProp(view.root, 'role', 'group')
+    .filter((node) => /^\d+ of \d+$/.test(node.props['aria-label']))
+    .map((slide) => {
+      const controls = hosts(slide, 'Pressable');
+      const reachable = controls.filter((node) => node.props.tabIndex !== -1).length;
+      return `${slide.props['aria-label']}${slide.props['aria-hidden'] ? ' hidden' : ''}: ${reachable} of ${controls.length}`;
+    });
+  assert.deepEqual(tabStops(), ['1 of 2: 4 of 4', '2 of 2 hidden: 0 of 3', '1 of 2 hidden: 0 of 4']);
+  press(button(view, 'Next featured movie'));
+  await settle();
+  assert.deepEqual(tabStops(), ['1 of 2 hidden: 0 of 4', '2 of 2: 3 of 3', '1 of 2 hidden: 0 of 4']);
+});
+
+test('genre rails make no request until they near the viewport, then load one at a time in v1 order', async () => {
+  const {kit, HomeScreen} = loadHome();
+  seedSnapshot(kit, Date.now());
+  const calls = serve(catalog((genre) => listPage(1, [1, 2, 3, 4, 5, 6].map((n) => summary(9000 + GENRE_SLUGS.indexOf(genre) * 100 + n, `${genre} ${n}`)), false)));
+  const view = mount(HomeScreen);
+  await settle();
+  const discover = () => calls.filter((path) => path.startsWith('discover'));
+  assert.deepEqual(discover(), []);
+  const scroll = layoutSections(view, 300, 700);
+  await settle();
+  assert.deepEqual(discover(), []);
+  act(() => scroll.props.onScroll({nativeEvent: {contentOffset: {x: 0, y: 1500}}}));
+  await until(() => railTitles(view, 'Animation')?.length === 6);
+  assert.deepEqual(discover(), ['discover action 1', 'discover adventure 1', 'discover animation 1']);
+  assert.deepEqual(railTitles(view, 'Action'), [1, 2, 3, 4, 5, 6].map((n) => `action ${n}`));
+  assert.equal(railData(view, 'Comedy').length, 0);
+  act(() => scroll.props.onScroll({nativeEvent: {contentOffset: {x: 0, y: 1800}}}));
+  await until(() => railTitles(view, 'Comedy')?.length === 6);
+  assert.deepEqual(discover().slice(3), ['discover comedy 1']);
+});
+
+test('every shelf skips titles shown above it, the hero included, and a thin genre rail reads more pages', async () => {
+  const {kit, HomeScreen} = loadHome();
+  const data = home();
+  data.rails[0] = rail('just-added', 100, [HERO[0]]);
+  data.rails[2] = rail('top-10', 300, [summary(101, 'just-added 1')]);
+  seedSnapshot(kit, Date.now(), data);
+  const echo = [HERO[1], summary(101, 'just-added 1'), summary(301, 'top-10 1'), summary(7001, 'Action new 1'), summary(7002, 'Action new 2')];
+  const pages = {
+    'action 1': listPage(1, echo, true),
+    'action 2': listPage(2, [summary(7001, 'Action new 1'), summary(7003, 'Action new 3'), summary(7004, 'Action new 4'), summary(7005, 'Action new 5')], false),
+    'adventure 1': listPage(1, [summary(7004, 'Action new 4'), ...[1, 2, 3, 4, 5].map((n) => summary(7100 + n, `Adventure ${n}`))], false),
+  };
+  const calls = serve(catalog((genre, page) => pages[`${genre} ${page}`] ?? listPage(page, [], false)));
+  const view = mount(HomeScreen);
+  await settle();
+  const scroll = layoutSections(view, 300, 700);
+  assert.equal(railTitles(view, 'Just Added').includes('Blade Runner 2099'), false);
+  assert.deepEqual(railTitles(view, 'Just Added'), [1, 2, 3, 4, 5].map((n) => `just-added ${n}`));
+  assert.deepEqual(railTitles(view, 'Top 10 of All Time'), [1, 2, 3, 4, 5].map((n) => `top-10 ${n}`));
+  act(() => scroll.props.onScroll({nativeEvent: {contentOffset: {x: 0, y: 1500}}}));
+  await until(() => railTitles(view, 'Adventure')?.length === 5);
+  assert.deepEqual(calls.filter((path) => path.startsWith('discover')).slice(0, 3), ['discover action 1', 'discover action 2', 'discover adventure 1']);
+  assert.deepEqual(railTitles(view, 'Action'), ['Action new 1', 'Action new 2', 'Action new 3', 'Action new 4', 'Action new 5']);
+  assert.deepEqual(railTitles(view, 'Adventure'), [1, 2, 3, 4, 5].map((n) => `Adventure ${n}`));
+});
+
+test('a failed genre rail shows an inline error, and Try again reads it again', async () => {
+  const {kit, HomeScreen} = loadHome();
+  seedSnapshot(kit, Date.now());
+  let fail = true;
+  const calls = serve((url) => {
+    if (url.pathname === '/api/v2/discover' && url.searchParams.get('genre') === 'action' && fail) return json({error: {code: 'upstream', message: 'Upstream failed'}}, 503);
+    return catalog((genre) => listPage(1, [1, 2, 3, 4, 5].map((n) => summary(8000 + GENRE_SLUGS.indexOf(genre) * 100 + n, `${genre} ${n}`)), false))(url);
   });
-  assert.equal(lists(), 3);
-  act(() => scroll.props.onScroll({nativeEvent: {contentOffset: {x: 0, y: 1000}}}));
-  assert.equal(lists(), 6);
-  act(() => scroll.props.onScroll({nativeEvent: {contentOffset: {x: 0, y: 0}}}));
-  assert.equal(lists(), 6);
+  const view = mount(HomeScreen);
+  await settle();
+  const scroll = layoutSections(view, 300, 700);
+  act(() => scroll.props.onScroll({nativeEvent: {contentOffset: {x: 0, y: 1500}}}));
+  await until(() => texts(view.root).includes("Couldn't load Action."));
+  fail = false;
+  const region = findByProp(view.root, 'role', 'region').find((node) => headings({root: node})[0] === 'Action');
+  press(findByProp(region, 'role', 'button').find((node) => texts(node).includes('Try again')));
+  await until(() => railTitles(view, 'Action')?.length === 5);
+  assert.deepEqual(railTitles(view, 'Action'), [1, 2, 3, 4, 5].map((n) => `action ${n}`));
+  assert.equal(calls.filter((path) => path === 'discover action 1').length, 2);
+});
+
+test('the watchlist rail reads the local library, stays hidden while empty, and comes last', async () => {
+  const {kit, HomeScreen} = loadHome({watchlist: [entry(603, 'The Matrix'), entry(604, 'The Matrix Reloaded')]});
+  seedSnapshot(kit, Date.now());
+  serve(catalog());
+  const view = mount(HomeScreen);
+  await settle();
+  assert.equal(headings(view).at(-1), 'Watchlist');
+  layoutSections(view, 300, 20_000);
+  await settle();
+  assert.deepEqual(railTitles(view, 'Watchlist'), ['The Matrix', 'The Matrix Reloaded']);
+  const empty = loadHome();
+  seedSnapshot(empty.kit, Date.now());
+  const second = mount(empty.HomeScreen);
+  await settle();
+  assert.equal(headings(second).includes('Watchlist'), false);
 });

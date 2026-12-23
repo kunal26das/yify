@@ -1,22 +1,22 @@
 import type {CatalogHeroItem, CatalogHomeResponse, CatalogRail, MovieRailId, MovieSummary, ShowSummary} from '@/core/domain/catalog';
-import {CATALOG_PAGE_SIZE} from '@/core/domain/catalog';
+import {CATALOG_PAGE_SIZE, MAX_SHELF_PAGES, MIN_SHELF_MOVIES} from '@/core/domain/catalog';
 import {clock} from '@/server/http/clock';
 import type {Cached, CachedSource} from '@/server/http/lastGood';
 import {combineSources} from '@/server/http/lastGood';
 import {startCutoff} from '@/server/http/pool';
 import {UpstreamError} from '@/server/http/upstream';
 import type {ListMoviesParams, ListMoviesResult, Movie} from '@/server/sources/types/movie';
+import {findTitle} from '@/server/tmdb/find';
 import type {CatalogContext} from './context';
 import {LIST_TTL_MS} from './context';
 import {movieList} from './movies';
-import {heroItem, movieSummaries, movieSummary, showSummaries} from './project';
+import {heroItem, movieSummaries, movieSummary, showSummaries, showWithArtwork} from './project';
 import {showsPage} from './shows';
 
 export const HOME_ASSEMBLY_MS = 12_000;
 export const HERO_SIZE = 10;
-export const MIN_SHELF_MOVIES = 5;
-export const MAX_SHELF_PAGES = 5;
 export const LATEST_EPISODES_SIZE = 12;
+export const MAX_EMPTY_EPISODE_PAGES = 12;
 export const HOME_FAILURE_RAILS = 4;
 
 export interface ShelfPlan {
@@ -123,27 +123,64 @@ function heroOf(outcome: Outcome<ListMoviesResult>): CatalogHeroItem[] {
   return outcome.state === 'done' ? selectHero(outcome.value.value.movies) : [];
 }
 
+export async function latestShows(context: CatalogContext): Promise<Cached<ShowSummary[]>> {
+  const sources: CachedSource[] = [];
+  for (let page = 1; ; page += 1) {
+    const listed = await showsPage(page, context);
+    sources.push(listed.source);
+    const shows = showSummaries(listed.value.shows);
+    if (shows.length > 0 || !listed.value.hasMore || page > MAX_EMPTY_EPISODE_PAGES) {
+      return {value: shows.slice(0, LATEST_EPISODES_SIZE), source: combineSources(sources)};
+    }
+  }
+}
+
+export async function decorateShows(shows: readonly ShowSummary[], context: CatalogContext): Promise<{shows: ShowSummary[]; sources: CachedSource[]}> {
+  const found = await Promise.allSettled(shows.map((show) => findTitle(show.imdbId, context.signal, context.budget)));
+  const sources: CachedSource[] = [];
+  const decorated = shows.map((show, index) => {
+    const outcome = found[index];
+    if (outcome.status !== 'fulfilled' || outcome.value === null) return show;
+    sources.push(outcome.value.source);
+    return showWithArtwork(show, outcome.value.value.artwork);
+  });
+  return {shows: decorated, sources};
+}
+
 export async function loadCatalogHome(context: CatalogContext): Promise<CatalogHomeResult> {
   const sources: CachedSource[] = [];
   const states: ShelfState[] = SHELF_PLANS.map(() => ({status: 'pending', movies: [], pages: 0, hasMore: true}));
   const nextPage = (index: number) => ({index, page: settle(movieList(shelfParams(SHELF_PLANS[index], states[index].pages + 1), LIST_TTL_MS, context))});
   const hero = settle(movieList(HERO_PARAMS, LIST_TTL_MS, context));
-  const episodes = settle(showsPage(1, context));
+  const episodes = settle(latestShows(context));
   let round = SHELF_PLANS.map((_plan, index) => nextPage(index));
   let waits: Promise<void>[] = [hero.promise];
   let pending = false;
+  let late = false;
+  let decorated: ShowSummary[] | null = null;
   const cutoff = startCutoff(HOME_ASSEMBLY_MS);
   try {
     for (;;) {
       const reached = await Promise.race([Promise.all([...waits, ...round.map((entry) => entry.page.promise)]).then(() => null), cutoff.reached]);
       for (const entry of round) pending = applyPage(states[entry.index], entry.page.outcome(), sources) || pending;
-      if (reached !== null) break;
+      if (reached !== null) {
+        late = true;
+        break;
+      }
       const {thin} = selectShelves(heroOf(hero.outcome()).map((item) => item.id), SHELF_PLANS, states);
       if (thin.length === 0) break;
       round = thin.map(nextPage);
       waits = [];
     }
-    await Promise.race([episodes.promise, cutoff.reached]);
+    if (!late) late = (await Promise.race([episodes.promise.then(() => null), cutoff.reached])) !== null;
+    const listed = episodes.outcome();
+    if (!late && listed.state === 'done' && listed.value.value.length > 0) {
+      const decoration = await Promise.race([decorateShows(listed.value.value, context), cutoff.reached]);
+      if (decoration !== 'cutoff') {
+        decorated = decoration.shows;
+        sources.push(...decoration.sources);
+      }
+    }
   } finally {
     cutoff.cancel();
   }
@@ -155,7 +192,7 @@ export async function loadCatalogHome(context: CatalogContext): Promise<CatalogH
   const failedRails = states.filter((state) => state.status === 'failed').length + (episodesOutcome.state === 'failed' ? 1 : 0);
   if (heroOutcome.state === 'failed' && failedRails >= HOME_FAILURE_RAILS) throw new UpstreamError('unavailable', null, null);
   const heroItems = heroOf(heroOutcome);
-  const showItems: ShowSummary[] = episodesOutcome.state === 'done' ? showSummaries(episodesOutcome.value.value.shows).slice(0, LATEST_EPISODES_SIZE) : [];
+  const showItems: ShowSummary[] = decorated ?? (episodesOutcome.state === 'done' ? episodesOutcome.value.value : []);
   const {items} = selectShelves(heroItems.map((item) => item.id), SHELF_PLANS, states);
   const rails: CatalogRail[] = [];
   SHELF_PLANS.forEach((plan, index) => {

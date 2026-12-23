@@ -154,6 +154,8 @@ export const UNMAPPED_CONTRIBUTOR = '(unmapped)';
 export const RUNTIME_CONTRIBUTOR = '(runtime)';
 export const BUNDLED_FIXTURE_ALLOWANCE = 'bundled-fixtures';
 export const RENDER_P50_BUDGET_MS = 150;
+export const GENRE_RAIL_REACH_SCREENS = 2;
+export const FIRST_GENRE_RAIL = 'Action';
 export const NAV_WIDTHS = [{width: 360, nav: 'bar'}, {width: 700, nav: 'rail'}, {width: 1280, nav: 'header'}];
 export const TELEMETRY_HOSTS = ['*.ingest.us.sentry.io', '*.google-analytics.com', '*.analytics.google.com', 'www.googletagmanager.com'];
 export const SERVICE_HOSTS = [...TELEMETRY_HOSTS, '*.googleapis.com', '*.firebaseapp.com', '*.firebaseio.com', '*.revenuecat.com'];
@@ -705,6 +707,38 @@ export function clientNavigationVerdict(frames, name, detailAvailable) {
   else if (blank >= 0) failures.push(`client navigation: title frame ${lost + blank} has no header text`);
   else if (replaced.some((frame) => frame.header.includes(name))) failures.push(`client navigation: the header text came back after the not-found page replaced it at frame ${lost}`);
   else notes.push(`client navigation: the export has no detail for "${name}", so its not-found page ("${replaced[0].header}") replaced the header at frame ${lost}`);
+  return {first, failures, notes};
+}
+
+export function maxInFlight(entries) {
+  const edges = entries.flatMap((entry) => [[entry.start, 1], [entry.end ?? Number.POSITIVE_INFINITY, -1]]);
+  edges.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  let current = 0;
+  let peak = 0;
+  for (const [, change] of edges) {
+    current += change;
+    peak = Math.max(peak, current);
+  }
+  return peak;
+}
+
+export function genreRailVerdict(steps, viewport, inFlight = 1) {
+  const failures = [];
+  const notes = [];
+  if (inFlight > 1) failures.push(`${inFlight} genre rail requests were in flight at once; Home reads one page at a time`);
+  const idle = steps[0]?.requests ?? [];
+  if (idle.length > 0) failures.push(`the cold Home requested ${idle.length} genre rail page${idle.length === 1 ? '' : 's'} before any scroll (${idle.join(', ')})`);
+  const first = steps.findIndex((step) => step.requests.length > 0);
+  if (first < 0) {
+    failures.push('no genre rail was requested after scrolling to the end of Home');
+    return {first, failures, notes};
+  }
+  const params = new URLSearchParams(steps[first].requests[0].split('?')[1] ?? '');
+  if (params.get('genre') !== 'action' || params.get('page') !== '1') failures.push(`the first genre request was ${steps[first].requests[0]}, expected the first page of ${FIRST_GENRE_RAIL}`);
+  const {actionTop, offset} = steps[first];
+  if (actionTop === null) notes.push(`the ${FIRST_GENRE_RAIL} heading was not on the page when its rail was requested at scroll ${offset} px`);
+  else if (actionTop > viewport * GENRE_RAIL_REACH_SCREENS) failures.push(`${FIRST_GENRE_RAIL} was requested at scroll ${offset} px while its heading was ${actionTop - viewport} px below the fold, more than one screen away`);
+  else notes.push(`${FIRST_GENRE_RAIL} was requested at scroll ${offset} px, when its heading came within ${Math.max(0, actionTop - viewport)} px below the fold`);
   return {first, failures, notes};
 }
 
@@ -1276,7 +1310,7 @@ async function openTab(devTools, origin, {width = 1280, height = 800, scripts = 
   const {targetId} = await devTools.send('Target.createTarget', {url: 'about:blank'});
   const {sessionId} = await devTools.send('Target.attachToTarget', {targetId, flatten: true});
   const send = (method, params = {}) => devTools.send(method, params, sessionId);
-  const log = {requests: [], network: [], blocked: [], console: [], exceptions: []};
+  const log = {requests: [], network: [], blocked: [], console: [], exceptions: [], timeline: new Map()};
   const waiters = new Set();
   const local = new URL(origin).origin;
   const stop = devTools.listen((message) => {
@@ -1306,6 +1340,10 @@ async function openTab(devTools, origin, {width = 1280, height = 800, scripts = 
     } else if (method === 'Network.requestWillBeSent') {
       log.requests.push(params.request.url);
       log.network.push({url: params.request.url, type: params.type ?? 'Other'});
+      log.timeline.set(params.requestId, {url: params.request.url, start: params.timestamp, end: null});
+    } else if (method === 'Network.loadingFinished' || method === 'Network.loadingFailed') {
+      const entry = log.timeline.get(params.requestId);
+      if (entry) entry.end = params.timestamp;
     }
     else if (method === 'Runtime.consoleAPICalled' && ['error', 'warning', 'assert'].includes(params.type)) {
       log.console.push(`${params.type}: ${params.args.map((argument) => argument.value ?? argument.description ?? '').join(' ')}`);
@@ -1940,12 +1978,85 @@ async function browserGuide(context, devTools, shots) {
   }
 }
 
+const HOME_SCROLL = `((distance) => {
+  const main = document.getElementById('main');
+  const nodes = main ? [...main.querySelectorAll('*')] : [];
+  const scroller = nodes.find((node) => /(auto|scroll)/.test(getComputedStyle(node).overflowY) && node.scrollHeight > node.clientHeight + 10);
+  if (!scroller) return null;
+  scroller.scrollTop = Math.min(scroller.scrollTop + distance, scroller.scrollHeight - scroller.clientHeight);
+  const heading = [...main.querySelectorAll('[role="heading"], h1, h2, h3')].find((node) => node.textContent.trim() === ${JSON.stringify(FIRST_GENRE_RAIL)});
+  return {
+    offset: Math.round(scroller.scrollTop),
+    end: scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2,
+    actionTop: heading ? Math.round(heading.getBoundingClientRect().top) : null,
+  };
+})`;
+const HOME_HERO_READY = `(() => { const hero = document.querySelector('[role="region"][aria-label="Featured titles"]'); return !!hero && !hero.querySelector('[aria-busy="true"]'); })()`;
+
+function isGenreRequest(url) {
+  return new URL(url).pathname === '/api/v2/discover';
+}
+
+function genreRequests(tab) {
+  return tab.log.requests.filter(isGenreRequest).map((url) => new URL(url).search);
+}
+
+async function browserHomeGenreRails(context, devTools, shots) {
+  for (const width of BROWSER_WIDTHS) {
+    const height = width < 600 ? 844 : 800;
+    const label = `/ genre rails at ${width} px`;
+    const tab = await openTab(devTools, context.origin, {width, height});
+    try {
+      await tab.navigate('/');
+      await tab.waitUntil(HYDRATED, 20_000, `${label} hydration`);
+      await tab.waitUntil(HOME_HERO_READY, 20_000, `${label} hero`);
+      await delay(2000);
+      const steps = [{offset: 0, actionTop: null, requests: genreRequests(tab)}];
+      await tab.screenshot(shotPath(shots, `home-${width}`));
+      for (let step = 0; step < 80; step += 1) {
+        const position = await tab.evaluate(`${HOME_SCROLL}(${Math.round(height / 2)})`);
+        if (position === null) {
+          context.failures.push(`${label}: Home has no scrolling container`);
+          break;
+        }
+        await delay(400);
+        steps.push({offset: position.offset, actionTop: position.actionTop, requests: genreRequests(tab)});
+        if (position.end) break;
+      }
+      await delay(1500);
+      const frames = await tab.evaluate(`document.querySelectorAll('iframe').length`);
+      const players = tab.log.requests.filter((url) => /(^|\.)(youtube|youtube-nocookie|ytimg)\.com$/.test(new URL(url).hostname));
+      if (frames > 0 || players.length > 0) context.failures.push(`${label}: Home opened ${frames} iframe${frames === 1 ? '' : 's'} and requested ${players.length} player URL${players.length === 1 ? '' : 's'} without a tap`);
+      const requests = genreRequests(tab);
+      const timeline = [...tab.log.timeline.values()].filter((entry) => isGenreRequest(entry.url));
+      const inFlight = maxInFlight(timeline);
+      const verdict = genreRailVerdict(steps, height, inFlight);
+      context.failures.push(...verdict.failures.map((failure) => `${label}: ${failure}`));
+      context.notes.push(...verdict.notes.map((note) => `${label}: ${note}`));
+      const opened = timeline[0]?.start ?? 0;
+      const log = timeline.map((entry) => {
+        const params = new URL(entry.url).searchParams;
+        const at = steps.find((step) => step.requests.includes(new URL(entry.url).search));
+        const took = entry.end === null ? 'open' : `${Math.round((entry.end - entry.start) * 1000)}ms`;
+        return `${params.get('genre')}:${params.get('page')}@${at?.offset ?? 'end'}px+${Math.round((entry.start - opened) * 1000)}ms(${took})`;
+      });
+      context.notes.push(`${label}: network log (genre:page@scroll+start(duration)), at most ${inFlight} in flight: ${log.join(' ') || 'none'}`);
+      reportConsole(context, label, tab);
+      await tab.screenshot(shotPath(shots, `home-${width}-end`));
+      context.rows.push({check: 'home genre rails', path: `/ @ ${width}px`, status: `${steps[0].requests.length} before scroll`, detail: `${requests.length} discover requests after scrolling ${steps.at(-1).offset} px, first at scroll ${verdict.first < 0 ? 'never' : steps[verdict.first].offset} px, at most ${inFlight} in flight, ${frames} iframes and ${players.length} player requests`});
+    } finally {
+      await tab.close();
+    }
+  }
+}
+
 async function browserChecks(context, {browser, profile, shots}) {
   if (shots !== null) mkdirSync(shots, {recursive: true});
   const chrome = await launchBrowser(browser, profile);
   try {
     await browserWelcome(context, chrome.devTools, shots);
     await browserColdLoads(context, chrome.devTools, shots);
+    await browserHomeGenreRails(context, chrome.devTools, shots);
     await browserNotices(context, chrome.devTools, shots);
     await browserShowsDecoration(context, chrome.devTools, shots);
     await browserClientNavigation(context, chrome.devTools, shots);
