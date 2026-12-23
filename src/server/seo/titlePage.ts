@@ -3,7 +3,7 @@ import type {MovieTitle, ShowDetails} from '@/core/domain/catalog';
 import {fixturesEnabled} from '@/server/env';
 import {fixtureMovie, fixtureShow} from '@/server/fixtures/catalog';
 import {timer} from '@/server/http/clock';
-import {createFetchBudget} from '@/server/http/upstream';
+import {createFetchBudget, isUpstreamError} from '@/server/http/upstream';
 import {loadMovieTitle} from '@/server/v2catalog/movies';
 import {loadShow} from '@/server/v2catalog/shows';
 import {movieJsonLd} from './jsonLd';
@@ -53,13 +53,15 @@ export async function movieMetadata(request: PageRequest, params: PageParams): P
   return moviePageMetadata(await movieDocument(request, params));
 }
 
-async function showWithin(id: number, signal: AbortSignal): Promise<ShowDetails | null> {
-  if (fixturesEnabled()) return fixtureShow(id)?.show ?? null;
+type ShowLookup = ShowDetails | 'missing' | null;
+
+async function showWithin(id: number, signal: AbortSignal): Promise<ShowLookup> {
+  if (fixturesEnabled()) return fixtureShow(id)?.show ?? 'missing';
   const deadline = timer(SHOW_METADATA_MS);
   try {
     return (await loadShow(id, {signal: AbortSignal.any([signal, deadline.signal]), budget: createFetchBudget()})).body.show;
-  } catch {
-    return null;
+  } catch (error) {
+    return isUpstreamError(error, 'not_found') ? 'missing' : null;
   } finally {
     deadline.cancel();
   }
@@ -67,6 +69,8 @@ async function showWithin(id: number, signal: AbortSignal): Promise<ShowDetails 
 
 export async function showMetadata(request: PageRequest, params: PageParams): Promise<Metadata> {
   const parsed = parseIdParam(params);
-  if (parsed === null) throw notFoundResponse('show');
-  return showPageMetadata(parsed.id, await showWithin(parsed.id, signalOf(request)));
+  if (parsed === null) throw notFoundResponse('show', request);
+  const show = await showWithin(parsed.id, signalOf(request));
+  if (show === 'missing') throw notFoundResponse('show', request);
+  return showPageMetadata(parsed.id, show);
 }

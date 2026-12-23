@@ -7,7 +7,6 @@ const SCREENS = {
   movie: 'src/features/legacy/screens/LegacyMovieRedirect.tsx',
   show: 'src/features/legacy/screens/LegacyShowRedirect.tsx',
   movies: 'src/features/legacy/screens/LegacyMoviesRedirect.tsx',
-  shows: 'src/features/legacy/screens/LegacyShowsRedirect.tsx',
 };
 
 function setup(screen, params) {
@@ -69,7 +68,7 @@ test('a malformed old id shows the old-link screen with Search and Home', () => 
   }
 });
 
-test('/movies maps the v1 parameters one to one onto Search and drops the rest, and /shows opens Home', () => {
+test('/movies maps the v1 parameters one to one onto Search and drops the rest', () => {
   const movies = setup('movies', {query: 'the matrix', genre: 'Sci-Fi', sort_by: 'rating', minimum_rating: '7.3', quality: '1080p', order_by: 'asc', focus: 'search'});
   assert.deepEqual(redirects(movies.view), ['/search?q=the%20matrix&genre=sci-fi&quality=1080p&rating=7&sort=rating&order=asc']);
   const acceptance = setup('movies', {genre: 'action', quality: '2160p', minimum_rating: '7', sort_by: 'like_count', order_by: 'asc'});
@@ -77,5 +76,4 @@ test('/movies maps the v1 parameters one to one onto Search and drops the rest, 
   const invalid = setup('movies', {genre: 'anime', quality: '4k', minimum_rating: '10', sort_by: 'popularity', order_by: 'up'});
   assert.deepEqual(redirects(invalid.view), ['/search']);
   assert.deepEqual(redirects(setup('movies', {}).view), ['/search']);
-  assert.deepEqual(redirects(setup('shows', {}).view), ['/']);
 });

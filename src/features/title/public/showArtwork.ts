@@ -1,21 +1,27 @@
 import {useQueries} from '@tanstack/react-query';
-import type {TitleArtwork} from '@/core/domain/api';
+import {useCallback, useMemo} from 'react';
+import type {FindResponse, TitleArtwork} from '@/core/domain/api';
 import type {ShowDetails, ShowSummary} from '@/core/domain/catalog';
 import type {TitleSummary} from '@/core/domain/title';
 import {findQueryOptions} from '@/core/query/options';
 
 export const UNTITLED_SHOW = 'Untitled show';
 
+const ID_SEPARATOR = ' ';
+
 export function useShowArtwork(imdbIds: readonly string[]): ReadonlyMap<string, TitleArtwork> {
+  const signature = imdbIds.join(ID_SEPARATOR);
+  const ids = useMemo(() => (signature === '' ? [] : signature.split(ID_SEPARATOR)), [signature]);
+  const combine = useCallback((results: readonly {data?: FindResponse}[]) => {
+    const artwork = new Map<string, TitleArtwork>();
+    results.forEach((result, index) => {
+      if (result.data !== undefined) artwork.set(ids[index], result.data.artwork);
+    });
+    return artwork;
+  }, [ids]);
   return useQueries({
-    queries: imdbIds.map((imdbId) => ({...findQueryOptions(imdbId), retry: false})),
-    combine: (results) => {
-      const artwork = new Map<string, TitleArtwork>();
-      results.forEach((result, index) => {
-        if (result.data !== undefined) artwork.set(imdbIds[index], result.data.artwork);
-      });
-      return artwork;
-    },
+    queries: ids.map((imdbId) => ({...findQueryOptions(imdbId), retry: false})),
+    combine,
   });
 }
 

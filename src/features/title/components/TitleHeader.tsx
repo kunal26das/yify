@@ -113,7 +113,7 @@ export function TitleHeader({header, meta, genres, windowClass, contentWidth, on
                 <Heading level={1} variant={expanded ? 'headlineLarge' : 'headlineMedium'}>{header.title}</Heading>
                 <View style={[styles.meta, {columnGap: theme.space.md}]}>
                   {meta === '' ? null : <Text variant="bodyMedium" color="onSurfaceVariant">{meta}</Text>}
-                  <RatingBadge value={header.rating} size="medium"/>
+                  <RatingBadge value={header.rating} size="medium" scale={header.type === 'movie'}/>
                 </View>
               </>
             )}

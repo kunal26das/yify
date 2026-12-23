@@ -21,7 +21,7 @@ export const APP_REDIRECTS: Readonly<Record<string, string>> = {
   '/browse': '/search',
 };
 
-const EXACT_PATHS: readonly string[] = ['/movies', '/shows', ...Object.keys(APP_REDIRECTS)];
+const EXACT_PATHS: readonly string[] = ['/movies', ...Object.keys(APP_REDIRECTS)];
 
 export const LEGACY_REDIRECT_PATTERNS: readonly string[] = [...EXACT_PATHS.flatMap((path) => [path, `${path}/`]), '/movie/[id]', '/show/[imdbId]'];
 
@@ -76,7 +76,6 @@ export async function legacyRedirect(request: Request): Promise<Response | undef
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, '') || '/';
     if (path === '/movies') return redirect(searchPath(legacyMoviesToSearch(legacyParams(url))));
-    if (path === '/shows') return redirect('/');
     if (Object.hasOwn(APP_REDIRECTS, path)) return redirect(`${APP_REDIRECTS[path]}${url.search}`);
     const movie = MOVIE.exec(path);
     const movieId = movie === null ? null : legacyMovieId(movie[1]);

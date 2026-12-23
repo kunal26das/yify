@@ -56,3 +56,24 @@ test('loading, empty, page error and load-more error states', () => {
   const moreFailed = render(hosts(render(grid(kit, {status: 'error'})).root, 'FlatList')[0].props.ListFooterComponent);
   assert.ok(texts(moreFailed.root).includes("Couldn't load more titles."));
 });
+
+test('subtitles reach each card, and viewable cards are reported by key only when a consumer asks', () => {
+  const kit = createKit();
+  const onItemsSeen = spy();
+  const view = render(grid(kit, {subtitleFor: (item) => `Sub ${item.title.id}`, onItemsSeen}));
+  const list = hosts(view.root, 'FlatList')[0];
+  assert.deepEqual(hosts(view.root, 'Pressable').map((node) => node.props['aria-label']), [
+    'One, 2001, Movie, Sub 1, rated 7.8 out of 10', 'Two, 2002, Movie, Sub 2, rated 7.8 out of 10',
+    'Three, 2003, Movie, Sub 3, rated 7.8 out of 10', 'Four, 2004, Movie, Sub 4, rated 7.8 out of 10',
+  ]);
+  assert.deepEqual(list.props.viewabilityConfig, {itemVisiblePercentThreshold: 10, minimumViewTime: 50});
+  const handler = list.props.onViewableItemsChanged;
+  act(() => handler({viewableItems: [{item: ITEMS[0], key: 'movie:1', index: 0, isViewable: true}, {item: ITEMS[1], key: 'movie:2', index: 1, isViewable: false}], changed: []}));
+  act(() => handler({viewableItems: [], changed: []}));
+  assert.deepEqual(onItemsSeen.calls, [[['movie:1']]]);
+  view.update(grid(kit, {onItemsSeen}));
+  assert.equal(hosts(view.root, 'FlatList')[0].props.onViewableItemsChanged, handler);
+  const plain = render(grid(kit, {}));
+  assert.equal(hosts(plain.root, 'FlatList')[0].props.onViewableItemsChanged, undefined);
+  assert.equal(hosts(plain.root, 'FlatList')[0].props.viewabilityConfig, undefined);
+});

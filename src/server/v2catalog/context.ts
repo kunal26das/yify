@@ -32,6 +32,8 @@ export interface CatalogSource {
   environment: CatalogEnvironment;
 }
 
+export type UpstreamSlots = 'load' | 'request';
+
 export function catalogFailure(error: unknown): unknown {
   if (error instanceof UpstreamError) return error;
   if (error instanceof Error && error.name === 'AbortError') return error;
@@ -71,18 +73,38 @@ function countedFetch(context: CatalogContext, host: UpstreamHost, spending: Spe
   };
 }
 
+const NULL_BODY_STATUSES: ReadonlySet<number> = new Set([204, 205, 304]);
+
+function slottedFetch(base: typeof fetch, signal: AbortSignal): typeof fetch {
+  return async (input, init) => {
+    const release = await acquireUpstream(init?.signal ?? signal);
+    try {
+      const response = await base(input, init);
+      const body = NULL_BODY_STATUSES.has(response.status) ? null : await response.arrayBuffer();
+      return new Response(body, {status: response.status, statusText: response.statusText, headers: response.headers});
+    } finally {
+      release();
+    }
+  };
+}
+
 function approximateBytes(value: unknown): number {
   return JSON.stringify(value)?.length ?? 0;
 }
 
 export function catalogCached<T>(key: string, ttlMs: number, host: UpstreamHost, context: CatalogContext,
-  load: (source: CatalogSource) => Promise<T>): Promise<Cached<T>> {
+  load: (source: CatalogSource) => Promise<T>, slots: UpstreamSlots = 'load'): Promise<Cached<T>> {
   return cached(key, ttlMs, async (loadSignal) => {
     if (!hasBudget(context.budget)) throw budgetSpent();
-    const release = await acquireUpstream(loadSignal);
+    const release = slots === 'load' ? await acquireUpstream(loadSignal) : () => undefined;
     const spending: Spending = {exhausted: false};
+    const counted = countedFetch(context, host, spending);
     try {
-      const value = await load({signal: loadSignal, fetch: countedFetch(context, host, spending), environment: context.environment ?? catalogEnvironment()});
+      const value = await load({
+        signal: loadSignal,
+        fetch: slots === 'load' ? counted : slottedFetch(counted, loadSignal),
+        environment: context.environment ?? catalogEnvironment(),
+      });
       return {value, bytes: approximateBytes(value)};
     } catch (error) {
       throw spending.exhausted ? budgetSpent() : catalogFailure(error);

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {APP_NAME} from '@/core/config/app';
-import type {EpisodeRelease, MovieTitle, ShowDetails} from '@/core/domain/catalog';
+import type {EpisodeRelease, MovieTitle, Release, ShowDetails} from '@/core/domain/catalog';
 import type {RegionAvailability} from '@/core/domain/providers';
 import {
   castItems,
@@ -10,11 +10,16 @@ import {
   episodeCode,
   episodeLabel,
   episodeMeta,
+  episodeNotice,
   formatSize,
   movieDetailRows,
   movieMeta,
+  movieNotice,
+  NOTICE_COPY,
   parseSeasonNumber,
   providerRows,
+  releaseCardLabel,
+  releaseLabel,
   routeTitleKey,
   seasonCards,
   seasonLabel,
@@ -23,6 +28,7 @@ import {
   showMeta,
   slugFromRouteId,
   stillItems,
+  swarmLine,
   TITLE_COPY,
   titleImages,
 } from './titleModel';
@@ -35,6 +41,7 @@ const movie = fixture<MovieTitle>('title.movie.38698', 'title');
 const show = fixture<ShowDetails>('title.tv.910001', 'show');
 const seasonTwo = fixture<EpisodeRelease[]>('season.tv.910001.2', 'episodes');
 const otherReleases = fixture<EpisodeRelease[]>('season.tv.910001.0', 'episodes');
+const releases = fixture<Release[]>('releases.movie.38698', 'releases');
 
 function provider(id: number, name: string) {
   return {id, name, logoPath: null, priority: id};
@@ -76,6 +83,7 @@ test('the show meta line counts real seasons and names the latest release', () =
   assert.equal(showMeta(show), '2 seasons · Latest: S02E02');
   assert.equal(showMeta({...show, seasons: [{season: 0, releaseCount: 3}], latestEpisode: null}), '');
   assert.equal(showMeta({...show, seasons: [{season: 1, releaseCount: 5}]}), '1 season · Latest: S02E02');
+  assert.equal(showMeta({...show, releaseStatus: 'unavailable', seasons: [], latestEpisode: null}), 'Episode releases unavailable');
 });
 
 test('movie details list year, runtime, language and rating', () => {
@@ -130,6 +138,27 @@ test('episode rows show the release code, name, size, seeds, peers and date', ()
   assert.equal(formatSize(524_288_000), '524 MB');
   assert.equal(formatSize(400), '1 MB');
   assert.equal(formatSize(Number.NaN), '');
+});
+
+test('a release card shows v1\'s fields: the quality, type · codec, size, seeds and peers, and never a link', () => {
+  const release = releases[4];
+  assert.equal(releaseLabel(release), 'web · x265');
+  assert.equal(releaseLabel({type: ' ', codec: ''}), 'Release');
+  assert.equal(releaseLabel({type: '', codec: 'x264'}), 'x264');
+  assert.equal(swarmLine(81, 9), '81 seeds · 9 peers');
+  assert.equal(swarmLine(1, 1), '1 seed · 1 peer');
+  const notice = movieNotice(release);
+  assert.deepEqual(notice, {quality: '2160p', label: 'web · x265', size: '6.6 GB', seeds: 81, peers: 9});
+  assert.equal(releaseCardLabel(notice), '2160p web · x265, 6.6 GB');
+});
+
+test('an episode opens the notice as v1 did: its code as the quality, the episode type and its size', () => {
+  const [latest] = seasonTwo;
+  assert.deepEqual(episodeNotice(latest), {quality: 'S02E02', label: 'episode', size: '1.88 GB', seeds: 210, peers: 34});
+  assert.equal(episodeNotice(otherReleases[0]).quality, 'Release');
+  assert.equal(NOTICE_COPY.title, "Downloads aren't available");
+  assert.equal(NOTICE_COPY.dismiss, 'Got it');
+  assert.equal(JSON.stringify(NOTICE_COPY).match(/torrent|magnet/i), null);
 });
 
 test('route ids accept the YTS id or the show number with an optional slug, and refuse anything else', () => {

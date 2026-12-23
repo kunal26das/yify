@@ -31,14 +31,17 @@ import {DiarySheet} from '@/features/library/public/DiarySheet';
 import {removeFromWatchlist, restoreWatchlistEntry, toggleWatchlist, useInWatchlist} from '@/features/library/public/watchlist';
 import {TrailerFrame} from '@/features/player/public/TrailerFrame';
 import {DetailsList} from '../components/DetailsList';
+import {DownloadsNoticeSheet} from '../components/DownloadsNoticeSheet';
 import {ImageViewer} from '../components/ImageViewer';
-import {ErrorPage, NotFoundPage, OfflinePage} from '../components/PageStates';
-import {SeasonRail} from '../components/SeasonRail';
+import {ErrorPage, NotFoundPage, OfflinePage, ShowNotFoundPage} from '../components/PageStates';
+import {ReleaseGrid} from '../components/ReleaseGrid';
+import {SeasonRail, SeasonsUnavailable} from '../components/SeasonRail';
 import {SimilarList} from '../components/SimilarList';
 import {TitleActions} from '../components/TitleActions';
 import {backdropHeight, TitleHeader} from '../components/TitleHeader';
 import {WhereToWatch} from '../components/WhereToWatch';
 import {useRecordView} from '../hooks/useRecordView';
+import {useReleases} from '../hooks/useReleases';
 import type {DetailsView} from '../hooks/useTitle';
 import {useMovie, useShow} from '../hooks/useTitle';
 import {BAR_HIDDEN_WHEN_EXPANDED, CAN_COPY_LINK, copyLink} from '../platform/titlePlatform';
@@ -47,7 +50,7 @@ import {showTitleSummary, useShowArtwork} from '../public/showArtwork';
 import {useAvailability} from '../public/useAvailability';
 import {useOpenMedia} from '../public/useOpenMedia';
 import {isSignInHintShown, markSignInHintShown} from '../stores/titleUi';
-import type {DetailRow, TitleImage} from '../titleModel';
+import type {DetailRow, NoticeRelease, TitleImage} from '../titleModel';
 import {
   castItems,
   movieDetailRows,
@@ -72,10 +75,12 @@ export interface TitlePageModel {
   overview: string;
   cast: RailPersonItem[] | null;
   seasons: readonly ShowSeasonSummary[] | null;
+  releasesFailed: boolean;
   images: TitleImage[];
   facts: DetailRow[] | null;
   similar: MovieTitle['recommendations'] | null;
   refreshFailed: boolean;
+  retry: () => void;
 }
 
 interface DiaryRequest {
@@ -142,6 +147,8 @@ function TitlePage({model}: {model: TitlePageModel}) {
   const [listOpen, setListOpen] = useState(false);
   const [viewer, setViewer] = useState<number | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [notice, setNotice] = useState<NoticeRelease | null>(null);
+  const releases = useReleases(key);
   const showUndo = useUndoSnackbar();
   useRecordView(key, header);
   useRefreshFailedSnackbar(model.refreshFailed);
@@ -239,7 +246,10 @@ function TitlePage({model}: {model: TitlePageModel}) {
   );
   const overview = <Overview text={model.overview} windowClass={windowClass}/>;
   const cast = type === 'movie' ? <Cast items={model.cast}/> : null;
-  const seasons = model.seasons === null ? null : <SeasonRail titleKey={key} seasons={model.seasons} windowClass={windowClass}/>;
+  const seasons = model.releasesFailed
+    ? <SeasonsUnavailable windowClass={windowClass} onRetry={model.retry}/>
+    : model.seasons === null ? null : <SeasonRail titleKey={key} seasons={model.seasons} windowClass={windowClass}/>;
+  const qualities = type === 'movie' ? <ReleaseGrid releases={releases} windowClass={windowClass} onOpen={setNotice}/> : null;
   const gallery = images.length > 0 ? (
     <Rail title={TITLE_COPY.images} variant="still" items={stillItems(images)} status="ready" surface="other" onOpenStill={setViewer}/>
   ) : null;
@@ -257,6 +267,7 @@ function TitlePage({model}: {model: TitlePageModel}) {
         {cast}
         {seasons}
         {gallery}
+        {qualities}
       </View>
       <View style={[styles.aside, {maxWidth: theme.layout.maxContentWidth.titleAside, gap: theme.space.xxl}]}>
         {facts}
@@ -274,6 +285,7 @@ function TitlePage({model}: {model: TitlePageModel}) {
       {seasons}
       {similar}
       {gallery}
+      {qualities}
       {facts}
     </View>
   );
@@ -292,6 +304,7 @@ function TitlePage({model}: {model: TitlePageModel}) {
         <TopAppBar variant="overlay" title={name} back overflow={overflow} scrollY={scrollY} revealAfter={Math.max(0, backdrop - theme.layout.topAppBarHeight)}/>
       </View>
       {showMore ? <ActionSheet open={menuOpen} onClose={() => setMenuOpen(false)} title={name} actions={overflow}/> : null}
+      {type === 'movie' ? <DownloadsNoticeSheet release={notice} onClose={() => setNotice(null)}/> : null}
       {trailer !== null && header !== null ? (
         <TrailerFrame open={trailerOpen} onClose={() => setTrailerOpen(false)} video={trailer} title={header.title} titleKey={key} surface="title" backdropPath={header.backdropPath}/>
       ) : null}
@@ -319,10 +332,12 @@ function movieModel(view: DetailsView<MovieTitle>): TitlePageModel {
     overview: movie?.overview ?? header?.overview ?? '',
     cast: movie === null ? null : castItems(movie),
     seasons: null,
+    releasesFailed: false,
     images: movie === null ? [] : titleImages(movie),
     facts: movie === null ? null : movieDetailRows(movie),
     similar: movie === null ? null : movie.recommendations,
     refreshFailed: view.refreshFailed,
+    retry: view.retry,
   };
 }
 
@@ -343,7 +358,7 @@ export function ShowScreen({titleKey}: {titleKey: TitleKey}): JSX.Element {
   const view = useShow(titleKey);
   const show = view.details;
   const artworks = useShowArtwork(show === null ? [] : [show.imdbId]);
-  if (view.status === 'not_found') return <NotFoundPage title={TITLE_COPY.showNotFoundTitle} body={TITLE_COPY.showNotFoundBody}/>;
+  if (view.status === 'not_found') return <ShowNotFoundPage onRetry={view.retry}/>;
   if (view.status === 'error') return <ErrorPage title={TITLE_COPY.pageError} onRetry={view.retry}/>;
   if (view.status === 'offline' && show === null && view.summary === null) return <OfflinePage/>;
   const artwork = show === null ? null : artworks.get(show.imdbId) ?? null;
@@ -360,10 +375,12 @@ export function ShowScreen({titleKey}: {titleKey: TitleKey}): JSX.Element {
         overview: header?.overview ?? '',
         cast: null,
         seasons: show === null ? null : show.seasons,
+        releasesFailed: show?.releaseStatus === 'unavailable',
         images: [],
         facts: null,
         similar: null,
         refreshFailed: view.refreshFailed,
+        retry: view.retry,
       }}
     />
   );

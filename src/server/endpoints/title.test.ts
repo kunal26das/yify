@@ -124,6 +124,23 @@ test('a show is one cached EZTV scan by IMDb number; its seasons, including Othe
   assert.deepEqual(calls.paths('api.themoviedb.org'), []);
 });
 
+test('a show whose later episode pages fail answers 200 with its header, releases unavailable and the short lastGood policy', async () => {
+  const calls = upstream();
+  const response = await show('9100002');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.lastGood);
+  assert.deepEqual(await readJson(response), fixture('title.tv.9100002.json'));
+  const partial = await season('9100002', '3');
+  assert.equal(partial.status, 502);
+  assert.equal(partial.headers.get('cache-control'), 'no-store');
+  assert.equal(partial.headers.get('retry-after'), '30');
+  assert.ok(calls.paths('eztvx.to').includes('/api/get-torrents?page=2&limit=50&imdb_id=9100002'));
+  process.env.YIFY_API_FIXTURES = '1';
+  const fixed = await show('9100002');
+  assert.equal(fixed.headers.get('cache-control'), CACHE_POLICIES.lastGood);
+  assert.deepEqual(await readJson(fixed), fixture('title.tv.9100002.json'));
+});
+
 test('unknown movies and shows answer 404 with the not_found envelope and its cache policy', async () => {
   upstream();
   for (const response of [await movie('999999'), await show('9999999')]) {

@@ -17,7 +17,7 @@ import {createLoaderFetch} from './loaderRecordings';
 export const FIXTURE_NOW = Date.UTC(2026, 11, 22, 12, 0, 0);
 export const FIXTURE_REGIONS = ['IN', 'US'] as const;
 export const FIXTURE_MOVIE_IDS = [38698] as const;
-export const FIXTURE_SHOW_IDS = [910001, 9100001] as const;
+export const FIXTURE_SHOW_IDS = [910001, 9100001, 9100002] as const;
 export const FIXTURE_SEASONS: readonly (readonly [number, number])[] = [[910001, 0], [910001, 1], [910001, 2]];
 export const FIXTURE_SHOW_PAGES = [1, 2] as const;
 export const FIXTURE_FIND_IDS = ['tt0133093', 'tt0944947', 'tt2224026', 'tt4154756'] as const;

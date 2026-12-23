@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import {afterEach, beforeEach, test} from 'node:test';
+import {recordingResponse} from '@/server/sources/fixtures/fixtureFetch';
 import {createFetchBudget, UpstreamError} from '@/server/http/upstream';
+import {acquireUpstream, LIMITER_MAX_ACTIVE} from '@/server/tmdb/limiter';
 import type {FakeClock} from '@/server/testing/fakeClock';
 import {installFakeClock} from '@/server/testing/fakeClock';
 import {resetServerState} from '@/server/testing/fetchStub';
-import {createLoaderFetch, SHOWS_BASE} from '@/server/testing/loaderRecordings';
+import {createLoaderFetch, loaderRecording, SHOWS_BASE} from '@/server/testing/loaderRecordings';
 import {metadataViolations} from '@/server/testing/metadataOnly';
-import {LIST_TTL_MS, SCAN_TTL_MS} from './context';
-import {loadShow, loadShows, loadShowSeason, showDigits} from './shows';
+import {catalogCached, LIST_TTL_MS, SCAN_TTL_MS} from './context';
+import {loadShow, loadShows, loadShowSeason, SCAN_DEADLINE_MS, showDigits} from './shows';
 
 let clock: FakeClock;
 
@@ -78,15 +80,108 @@ test('a show the feed does not list and that has no releases is not found, and s
   await assert.rejects(loadShowSeason(910001, 7, context(upstream)), notFound);
 });
 
-test('a scan that fails part way fails as a whole and later serves the last good scan', async () => {
+const PAGE_ONE = `${SHOWS_BASE}get-torrents?page=1&limit=50&imdb_id=0910001`;
+const PAGE_TWO = `${SHOWS_BASE}get-torrents?page=2&limit=50&imdb_id=0910001`;
+const unavailable = (error: unknown) => error instanceof UpstreamError && error.failure === 'unavailable';
+
+function recorded(url: string): Response {
+  const entry = loaderRecording(url);
+  assert.ok(entry, `no recording for ${url}`);
+  return recordingResponse(entry);
+}
+
+function hanging(init: RequestInit | undefined): Promise<Response> {
+  return new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal?.reason), {once: true}));
+}
+
+test('when a later episode page fails, the show keeps its header and says its releases are unavailable, as v1 did', async () => {
+  const upstream = createLoaderFetch();
+  const partial = await loadShow(9100002, context(upstream));
+  assert.equal(partial.source, 'upstream');
+  assert.equal(partial.body.show.title, 'The Quiet Orchard');
+  assert.equal(partial.body.show.releaseStatus, 'unavailable');
+  assert.equal(partial.body.show.releaseCount, 0);
+  assert.deepEqual(partial.body.show.seasons, []);
+  assert.deepEqual([partial.body.show.latestEpisode?.season, partial.body.show.latestEpisode?.episode], [3, 12]);
+  assert.deepEqual(metadataViolations(partial.body), []);
+  await assert.rejects(loadShowSeason(9100002, 3, context(upstream)), unavailable);
+  const page = (number: number) => `${SHOWS_BASE}get-torrents?page=${number}&limit=50&imdb_id=9100002`;
+  assert.deepEqual(upstream.urls, [page(1), page(2), page(2), page(1), page(2), page(2)]);
+  assert.equal((await loadShow(9100002, context(upstream))).body.show.releaseStatus, 'unavailable');
+  assert.equal(upstream.urls.length, 9, 'a partial scan is never cached, so Try again scans again');
+  const complete = await loadShow(910001, context(upstream));
+  assert.equal(complete.body.show.releaseStatus, 'available');
+});
+
+test('a last good scan still covers later episode pages that fail', async () => {
   let failing = false;
-  const upstream = createLoaderFetch((url) => (failing && url.includes('page=2') ? new Response('down', {status: 502}) : null));
+  const upstream = createLoaderFetch((url) => (failing && url === PAGE_TWO ? new Response('down', {status: 502}) : null));
   await loadShow(910001, context(upstream));
   failing = true;
   await clock.advance(SCAN_TTL_MS + 1);
   const stale = await loadShow(910001, context(upstream));
   assert.equal(stale.source, 'last-good');
+  assert.equal(stale.body.show.releaseStatus, 'available');
   assert.equal(stale.body.show.releaseCount, 5);
-  resetServerState();
-  await assert.rejects(loadShow(910001, context(upstream)), (error) => error instanceof UpstreamError && error.failure === 'unavailable');
+  assert.equal((await loadShowSeason(910001, 2, context(upstream))).body.episodes.length, 2);
+});
+
+test('a first page that fails is a retryable error, because the show is not known to be missing', async () => {
+  const upstream = createLoaderFetch((url) => (url === PAGE_ONE ? new Response('down', {status: 502}) : null));
+  await assert.rejects(loadShow(910001, context(upstream)), unavailable);
+  await assert.rejects(loadShowSeason(910001, 2, context(upstream)), unavailable);
+  assert.ok(upstream.urls.every((url) => url === PAGE_ONE));
+});
+
+test('each EZTV page of a scan takes its own limiter slot, so a waiting request runs between two pages', async () => {
+  const held = await Promise.all(Array.from({length: LIMITER_MAX_ACTIVE - 1}, () => acquireUpstream(new AbortController().signal)));
+  const events: string[] = [];
+  let answerPageOne: () => void = () => undefined;
+  const upstream = createLoaderFetch((url) => {
+    events.push(url === PAGE_ONE ? 'page 1' : url === PAGE_TWO ? 'page 2' : url);
+    if (url !== PAGE_ONE) return null;
+    return new Promise<Response>((resolve) => {
+      answerPageOne = () => resolve(recorded(url));
+    });
+  });
+  const scan = loadShow(910001, context(upstream));
+  await clock.advance(0);
+  assert.deepEqual(events, ['page 1']);
+  const waiter = catalogCached('test:waiter', LIST_TTL_MS, 'movies', {signal: new AbortController().signal}, async () => {
+    events.push('waiter');
+    return 1;
+  });
+  await clock.advance(0);
+  assert.deepEqual(events, ['page 1'], 'the limiter is full while page 1 is in flight');
+  answerPageOne();
+  assert.equal((await waiter).value, 1);
+  const show = await scan;
+  assert.deepEqual(events, ['page 1', 'waiter', 'page 2']);
+  assert.equal(show.body.show.releaseCount, 5);
+  for (const release of held) release();
+});
+
+test('a scan runs under one overall deadline: past it, a known show keeps its header and an unanswered first page times out', async () => {
+  const slowPages = createLoaderFetch();
+  const upstream = {
+    urls: slowPages.urls,
+    fetch: ((input, init) => {
+      const url = String(input);
+      if (url === PAGE_TWO) {
+        slowPages.urls.push(url);
+        return hanging(init);
+      }
+      return slowPages.fetch(input, init);
+    }) as typeof fetch,
+  };
+  const pending = loadShow(910001, context(upstream));
+  await clock.advance(SCAN_DEADLINE_MS);
+  const late = await pending;
+  assert.equal(late.body.show.title, 'Lantern Street');
+  assert.equal(late.body.show.releaseStatus, 'unavailable');
+  const silent = {urls: [] as string[], fetch: ((_input, init) => hanging(init)) as typeof fetch};
+  const unanswered = loadShow(9100001, context(silent));
+  const settled = assert.rejects(unanswered, (error) => error instanceof UpstreamError && error.failure === 'timeout');
+  await clock.advance(SCAN_DEADLINE_MS);
+  await settled;
 });

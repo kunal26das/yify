@@ -4,7 +4,9 @@ const {QueryClient, QueryClientProvider} = require('@tanstack/react-query');
 const {React, act, createKit, findByProp, hosts, press, render, spy, texts} = require('../../../core/ui/testing/kit.cjs');
 
 const MOVIE = require('../../../server/fixtures/v2/title.movie.38698.json').title;
+const RELEASES = require('../../../server/fixtures/v2/releases.movie.38698.json').releases;
 const SHOW = require('../../../server/fixtures/v2/title.tv.910001.json').show;
+const PARTIAL_SHOW = require('../../../server/fixtures/v2/title.tv.9100002.json').show;
 const {appName: APP_NAME} = require('../../../../config/brand.json');
 const SNAPSHOT = {title: 'The Matrix Resurrections', year: 2021, posterPath: MOVIE.posterPath, slug: 'the-matrix-resurrections'};
 const IN_AVAILABILITY = {
@@ -49,6 +51,7 @@ function setup(options = {}) {
     watched: options.watched ?? {watched: false, latest: null, count: 0},
     toggle: options.toggle ?? 'added',
     session: {account: options.account ?? null},
+    releases: options.releases ?? [],
   };
   const removed = {key: 'movie:38698', snapshot: SNAPSHOT, addedAt: 1, updatedAt: 1};
   const entry = {id: 'diary-1', key: 'movie:38698'};
@@ -65,6 +68,7 @@ function setup(options = {}) {
     openMedia: spy(),
     recordView: spy(),
     find: [],
+    releases: [],
   };
   const sheets = {diary: [], list: [], trailer: [], countries: [], services: []};
   const stub = (name, sink) => {
@@ -77,6 +81,10 @@ function setup(options = {}) {
   const reanimated = kit.mocks['react-native-reanimated'];
   const screenHooks = options.realQueries ? {} : {
     '../hooks/useTitle': {useMovie: () => state.view, useShow: () => state.view},
+    '../hooks/useReleases': {useReleases: (key) => {
+      calls.releases.push(key);
+      return state.releases;
+    }},
     '../public/useAvailability': {useAvailability: () => state.availability},
   };
   const artwork = kit.load('src/features/title/public/showArtwork.ts', {
@@ -328,7 +336,9 @@ test('a show takes its name, poster, overview and rating from the TMDB find look
   assert.deepEqual(headings(view.root, 1), ['Lantern Street (2024)']);
   assert.ok(headings(view.root, 2).includes('Overview'));
   assert.ok(texts(view.root).some((text) => text.includes('Neighbours keep the lamps lit.')));
-  assert.ok(texts(view.root).includes('7.4/10'));
+  assert.ok(texts(view.root).includes('7.4'));
+  assert.equal(texts(view.root).includes('7.4/10'), false);
+  assert.equal(findByProp(view.root, 'aria-label', 'Rated 7.4 out of 10').length, 1);
   assert.equal(findByProp(view.root, 'aria-label', 'Poster for Lantern Street (2024)').length, 1);
   assert.deepEqual(calls.recordView.calls.at(-1)[1].posterPath, '/lantern.jpg');
 });
@@ -348,9 +358,15 @@ test('loading keeps the bar and shows busy skeletons; not found, error and offli
   press(home);
   assert.deepEqual(missing.kit.router.push.calls, [['/']]);
   const show = setup({titleKey: 'tv:910001', view: viewOf(null, {key: 'tv:910001', status: 'not_found'})});
-  const goneShow = texts(render(show.element()).root);
-  assert.ok(goneShow.includes("We couldn't find this show"));
-  assert.ok(goneShow.includes('This show is no longer available in the catalog.'));
+  const goneShowView = render(show.element());
+  const goneShow = texts(goneShowView.root);
+  assert.ok(goneShow.includes('Series not found'));
+  assert.ok(goneShow.includes('This series is not listed in the catalog. Browse other shows or try again.'));
+  assert.deepEqual(hosts(goneShowView.root, 'title').map((node) => node.props.children), [`Series — ${APP_NAME}`]);
+  press(hosts(goneShowView.root, 'Pressable').find((node) => texts(node).includes('Browse shows')));
+  assert.deepEqual(show.kit.router.push.calls, [['/shows']]);
+  press(hosts(goneShowView.root, 'Pressable').find((node) => texts(node).includes('Try again')));
+  assert.equal(show.state.view.retry.calls.length, 1);
   const failed = setup({view: viewOf(null, {status: 'error'})});
   const error = render(failed.element());
   assert.ok(texts(error.root).includes("Couldn't load this title"));
@@ -426,12 +442,13 @@ async function settle() {
   });
 }
 
-test('the movie page asks for the YTS title and gets Where to watch from one batched availability request', async () => {
+test('the movie page asks for the YTS title, its releases on the client and Where to watch from one batched availability request', async () => {
   const requests = [];
   globalThis.fetch = (input, init) => {
     const url = new URL(String(input));
     requests.push({method: init?.method ?? 'GET', path: url.pathname, search: url.search, body: init?.body ?? null});
     if (url.pathname === '/api/v2/title/movie/38698') return json({v: 2, title: MOVIE});
+    if (url.pathname === '/api/v2/title/movie/38698/releases') return json({v: 2, key: 'movie:38698', releases: RELEASES});
     if (url.pathname === '/api/v2/availability') return json({v: 2, region: 'IN', items: {'movie:38698': IN_AVAILABILITY}, failed: []});
     return json({error: {code: 'not_found', message: 'Not found.'}}, 404);
   };
@@ -448,12 +465,79 @@ test('the movie page asks for the YTS title and gets Where to watch from one bat
   assert.deepEqual(sorted.map((request) => [request.method, request.path, request.search]), [
     ['POST', '/api/v2/availability', ''],
     ['GET', '/api/v2/title/movie/38698', ''],
+    ['GET', '/api/v2/title/movie/38698/releases', ''],
   ]);
   assert.equal(sorted[0].body, '{"keys":["movie:38698"],"region":"IN"}');
   assert.ok(texts(view.root).includes('2021 · 2h 28m · TV-PG'));
-  assert.equal(requests.some((request) => request.path.includes('/releases')), false);
+  assert.ok(headings(view.root).includes('Available qualities'));
+  assert.equal(findByProp(view.root, 'aria-label', '2160p web · x265, 6.6 GB').length, 1);
   const [region] = findByProp(view.root, 'role', 'region').filter((node) => texts(node).includes('Where to watch'));
   assert.deepEqual(headings(region), ['Where to watch', 'Stream', 'Rent', 'Buy']);
+});
+
+function noticeOf(root) {
+  const modals = hosts(root, 'Modal').filter((node) => texts(node).includes("Downloads aren't available"));
+  assert.equal(modals.length, 1, 'one downloads notice');
+  return modals[0];
+}
+
+test('Available qualities lists every release with v1\'s fields: quality, type, codec, size, seeds and peers', () => {
+  const {element, calls} = setup({web: true, releases: RELEASES, view: viewOf(MOVIE)});
+  const view = render(element());
+  assert.deepEqual(calls.releases.at(-1), 'movie:38698');
+  const [region] = findByProp(view.root, 'role', 'region').filter((node) => headings(node).includes('Available qualities'));
+  assert.ok(region, 'no Available qualities region');
+  const cards = findByProp(region, 'role', 'button');
+  assert.deepEqual(cards.map((card) => card.props['aria-label']), [
+    '720p bluray · x264, 1.33 GB',
+    '1080p bluray · x264, 2.73 GB',
+    '720p web · x264, 1.33 GB',
+    '1080p web · x264, 2.73 GB',
+    '2160p web · x265, 6.6 GB',
+  ]);
+  const shown = texts(region);
+  for (const value of ['2160p', 'web · x265', '6.6 GB · 81 seeds · 9 peers']) assert.ok(shown.includes(value), value);
+  const sections = headings(view.root);
+  assert.ok(sections.indexOf('Available qualities') > sections.indexOf('Images'));
+});
+
+test('tapping a quality opens the downloads notice with that release and v1 copy, never the word torrent', () => {
+  const {element} = setup({releases: RELEASES, view: viewOf(MOVIE)});
+  const view = render(element());
+  assert.equal(noticeOf(view.root).props.visible, false);
+  press(byLabel(view.root, '1080p web · x264, 2.73 GB'));
+  const sheet = noticeOf(view.root);
+  assert.equal(sheet.props.visible, true);
+  const shown = texts(sheet);
+  for (const copy of ['1080p', 'web · x264', '2.73 GB · 100 seeds · 19 peers', 'Got it']) assert.ok(shown.includes(copy), copy);
+  assert.ok(shown.includes("This app is a browsing companion for discovering movies — ratings, trailers, cast, and release details. The file listings you see here are shown for information only, and downloading them isn't supported in this app."));
+  assert.ok(shown.includes('Many titles are protected by copyright, and we want to keep things safe and legal for everyone. To watch this movie, please check your favorite streaming service, digital store, or local cinema.'));
+  assert.equal(JSON.stringify(shown).match(/torrent|magnet/i), null);
+});
+
+test('a movie without releases has no Available qualities section, and a show never asks for releases', () => {
+  const movie = setup({view: viewOf(MOVIE)});
+  assert.equal(headings(render(movie.element()).root).includes('Available qualities'), false);
+  const show = setup({releases: RELEASES, view: viewOf(SHOW)});
+  const view = render(show.element());
+  assert.equal(headings(view.root).includes('Available qualities'), false);
+  assert.equal(hosts(view.root, 'Modal').some((node) => texts(node).includes("Downloads aren't available")), false);
+});
+
+test('a show whose episode pages failed keeps its header and says Episode releases unavailable with Try again, as v1 did', () => {
+  const {element, state} = setup({web: true, view: viewOf(PARTIAL_SHOW)});
+  const view = render(element());
+  assert.deepEqual(headings(view.root, 1), ['The Quiet Orchard']);
+  const shown = texts(view.root);
+  assert.ok(shown.includes('Episode releases unavailable'));
+  assert.equal(shown.some((text) => text.startsWith('Latest:')), false);
+  const [region] = findByProp(view.root, 'role', 'region').filter((node) => headings(node).includes('Seasons'));
+  assert.ok(region, 'no Seasons region');
+  assert.ok(texts(region).includes('Episode releases couldn’t load'));
+  assert.ok(texts(region).includes('Try again to load the releases for this series.'));
+  assert.equal(findByProp(region, 'role', 'listitem').length, 0);
+  press(hosts(region, 'Pressable').find((node) => texts(node).includes('Try again')));
+  assert.equal(state.view.retry.calls.length, 1);
 });
 
 test('expanded windows place Details and More like this in a side column', () => {

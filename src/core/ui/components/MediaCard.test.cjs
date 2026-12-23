@@ -32,6 +32,21 @@ test('TV shows read "TV show", low-vote ratings are hidden and saved entries kee
   assert.equal(mediaCardName(mediaCardFacts(entry('tv:944947', 'Game of Thrones', 2011))), 'Game of Thrones, 2011, TV show');
 });
 
+test('a subtitle shows under the title and joins the card name after the type', () => {
+  const kit = createKit();
+  const {MediaCard, mediaCardFacts, mediaCardName} = kit.load('src/core/ui/components/MediaCard.tsx');
+  const show = title(9100001, 'Harbor Lights', null, {type: 'tv', rating: null, voteCount: null});
+  assert.equal(mediaCardName(mediaCardFacts(show), {subtitle: 'Latest S01E05'}), 'Harbor Lights, TV show, Latest S01E05');
+  assert.equal(mediaCardName(mediaCardFacts(show), {subtitle: null}), 'Harbor Lights, TV show');
+  const view = render(React.createElement(MediaCard, {item: show, width: 112, surface: 'other', subtitle: 'Latest S01E05', onOpen: spy()}));
+  const [card] = hosts(view.root, 'Pressable');
+  assert.equal(card.props['aria-label'], 'Harbor Lights, TV show, Latest S01E05');
+  const shown = texts(view.root);
+  assert.ok(shown.indexOf('Latest S01E05') > shown.indexOf('Harbor Lights'));
+  const plain = render(React.createElement(MediaCard, {item: show, width: 112, surface: 'other', onOpen: spy()}));
+  assert.equal(texts(plain.root).includes('Latest S01E05'), false);
+});
+
 test('Android quick actions use long-press and TalkBack custom actions', () => {
   const kit = createKit();
   const {MediaCard} = kit.load('src/core/ui/components/MediaCard.tsx');

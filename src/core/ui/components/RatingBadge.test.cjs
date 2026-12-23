@@ -32,3 +32,14 @@ test('a rating with no vote count, as catalog ratings come, shows without the vo
   assert.equal(isRatingShown(0, null), false);
   assert.equal(isRatingShown(null, null), false);
 });
+
+test('a badge without the scale shows the bare score, as v1 did for shows, and keeps the spoken scale', () => {
+  const kit = createKit();
+  const {RatingBadge, ratingText} = kit.load('src/core/ui/components/RatingBadge.tsx');
+  const view = render(React.createElement(RatingBadge, {value: 8.06, scale: false}));
+  assert.deepEqual(texts(view.root), ['8.1']);
+  const [badge] = hosts(view.root, 'View').filter((node) => node.props.role === 'img');
+  assert.equal(badge.props['aria-label'], 'Rated 8.1 out of 10');
+  assert.equal(ratingText(8.06), '8.1/10');
+  assert.equal(ratingText(8.06, false), '8.1');
+});

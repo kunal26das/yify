@@ -80,7 +80,7 @@ test('detail endpoints build the documented paths and unwrap the payload', async
     '/title/movie/38698': () => ({v: 2, title: details}),
     '/title/movie/38698/releases': () => ({v: 2, key: 'movie:38698', releases: []}),
     '/title/tv/910001': () => ({v: 2, show: {key: 'tv:910001', type: 'tv', id: 910001, imdbId: 'tt0910001', slug: '', title: null, thumbnailPath: null,
-      updatedAt: null, latestEpisode: null, releaseCount: 0, seasons: []}}),
+      updatedAt: null, latestEpisode: null, releaseStatus: 'available', releaseCount: 0, seasons: []}}),
     '/title/tv/910001/season/2': () => ({v: 2, key: 'tv:910001', season: 2, episodes: []}),
     '/find/tt0944947': () => ({v: 2, imdbId: 'tt0944947', artwork: {type: 'tv', title: 'T', overview: '', posterPath: null, backdropPath: null, rating: null}}),
   });

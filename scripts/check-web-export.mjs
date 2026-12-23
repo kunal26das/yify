@@ -15,15 +15,36 @@ export const SITE_ORIGIN = 'https://yify.expo.app';
 export const PREVIEW_HOST = 'yify--v2.expo.app';
 const FIXTURE_MOVIE = readJson('src/server/fixtures/v2/title.movie.38698.json').title;
 const FIXTURE_SHOW = readJson('src/server/fixtures/v2/title.tv.910001.json').show;
+const FIXTURE_PARTIAL_SHOW = readJson('src/server/fixtures/v2/title.tv.9100002.json').show;
+const FIXTURE_RELEASES = readJson('src/server/fixtures/v2/releases.movie.38698.json').releases;
+const FIXTURE_SEASON = readJson('src/server/fixtures/v2/season.tv.910001.2.json').episodes;
+const FIXTURE_SHOW_PAGES = readJson('src/server/fixtures/v2/shows.json');
+const FIXTURE_SHOWS = FIXTURE_SHOW_PAGES['1'].results;
+export const FIXTURE_SHOW_KEYS = [...new Set(Object.values(FIXTURE_SHOW_PAGES).flatMap((page) => page.results.map((show) => show.key)))];
+export const FIXTURE_SHOW_PAGE_NUMBERS = Object.keys(FIXTURE_SHOW_PAGES).map(Number).sort((a, b) => a - b);
 export const MOVIE_PATH = `/title/movie/${FIXTURE_MOVIE.id}-${FIXTURE_MOVIE.slug}`;
 export const SHOW_PATH = `/title/tv/${FIXTURE_SHOW.id}`;
 export const SEASON_PATH = `${SHOW_PATH}/season/2`;
-export const SHOW_TITLE = `${FIXTURE_SHOW.title} (TV series) — trailer & where to watch | ${APP_NAME}`;
-export const HTML_ROUTES = ['/', '/search', '/library', '/you', '/plus', '/settings/browse', '/anime', MOVIE_PATH, SHOW_PATH];
+export const PARTIAL_SHOW_PATH = `/title/tv/${FIXTURE_PARTIAL_SHOW.id}`;
+export const SHOWS_PATH = '/shows';
+export const SHOW_TITLE = `${FIXTURE_SHOW.title} (TV series) — where to watch | ${APP_NAME}`;
+export const PARTIAL_SHOW_TITLE = `${FIXTURE_PARTIAL_SHOW.title} (TV series) — where to watch | ${APP_NAME}`;
+export const SHOWS_TITLE = `Shows | ${APP_NAME}`;
+export const NOTICE_TITLE = "Downloads aren't available";
+export const NOTICE_COPY = [
+  "This app is a browsing companion for discovering movies — ratings, trailers, cast, and release details. The file listings you see here are shown for information only, and downloading them isn't supported in this app.",
+  'Many titles are protected by copyright, and we want to keep things safe and legal for everyone. To watch this movie, please check your favorite streaming service, digital store, or local cinema.',
+  'Got it',
+];
+export const NOTICE_TARGETS = [
+  {path: MOVIE_PATH, selector: `[role="button"][aria-label="${releaseCardLabel(FIXTURE_RELEASES[0])}"]`, texts: [FIXTURE_RELEASES[0].quality, releaseLabel(FIXTURE_RELEASES[0])]},
+  {path: SEASON_PATH, selector: `[role="button"][aria-label^="${episodeCode(FIXTURE_SEASON[0])}. "]`, texts: [episodeCode(FIXTURE_SEASON[0]), 'episode']},
+];
+export const HTML_ROUTES = ['/', '/search', '/library', '/you', '/plus', '/settings/browse', '/anime', MOVIE_PATH, SHOW_PATH, SHOWS_PATH];
 export const CLIENT_MARKERS = ['api.themoviedb.org', 'TMDB_API_KEY', 'YIFY_API_FIXTURES', 'RNGoogleMobileAds'];
 export const TMDB_KEY_FILE = 'src/server/tmdb/key.ts';
 export const LEGAL_PAGES = new Set(['privacy.html', 'privacy/index.html']);
-export const MANIFEST_HTML_ROUTES = ['/', '/search', '/library', '/you', '/plus', '/settings/browse', '/anime', '/title/movie/[id]', '/title/tv/[id]', '/title/tv/[id]/season/[season]'];
+export const MANIFEST_HTML_ROUTES = ['/', '/search', '/library', '/you', '/plus', '/settings/browse', '/anime', '/shows', '/title/movie/[id]', '/title/tv/[id]', '/title/tv/[id]/season/[season]'];
 export const MANIFEST_API_ROUTES = [
   '/sitemap.xml',
   '/sitemaps/[name]',
@@ -70,12 +91,15 @@ export const STATIC_PAGES = [
   {path: '/search', title: `Search | ${APP_NAME}`, indexable: false},
   {path: '/plus', title: `${APP_NAME} Plus | ${APP_NAME}`, indexable: false},
   {path: '/anime', title: `Anime | ${APP_NAME}`, indexable: false},
+  {path: SHOWS_PATH, title: SHOWS_TITLE, indexable: false},
 ];
 export const NOINDEX_PAGES = [
   {path: SHOW_PATH, title: SHOW_TITLE, canonical: `${SITE_ORIGIN}${SHOW_PATH}`},
   {path: `${SHOW_PATH}-${FIXTURE_SHOW.slug}`, title: SHOW_TITLE, canonical: `${SITE_ORIGIN}${SHOW_PATH}`},
   {path: SEASON_PATH, title: null, canonical: null},
   {path: `${SHOW_PATH}/season/0`, title: null, canonical: null},
+  {path: PARTIAL_SHOW_PATH, title: PARTIAL_SHOW_TITLE, canonical: `${SITE_ORIGIN}${PARTIAL_SHOW_PATH}`},
+  {path: SHOWS_PATH, title: SHOWS_TITLE, canonical: null},
 ];
 export const CANONICAL_REDIRECTS = [
   {path: `/title/movie/${FIXTURE_MOVIE.id}`, location: MOVIE_PATH},
@@ -84,6 +108,7 @@ export const CANONICAL_REDIRECTS = [
 export const NOT_FOUND_PATHS = [
   {path: '/title/movie/999999', noindex: true, text: 'This movie is no longer available in the catalog.'},
   {path: '/title/tv/abc', noindex: true},
+  {path: '/title/tv/9999999', noindex: true, text: 'This series is not listed in the catalog. Browse other shows or try again.', title: `Series — ${APP_NAME}`},
   {path: '/person/6384-keanu-reeves', noindex: false},
   {path: '/no-such-page', noindex: false},
 ];
@@ -96,11 +121,10 @@ export const RETIRED_SITEMAPS = ['/sitemaps/movie-1.xml', '/sitemaps/tv-1.xml', 
 export const LEGACY_REDIRECT_ROWS = [
   {path: `/movie/${FIXTURE_MOVIE.id}`, location: MOVIE_PATH, status: 200},
   {path: '/movie/999999', location: '/title/movie/999999', status: 404},
-  {path: '/show/0069658', location: '/title/tv/69658', status: 200},
+  {path: '/show/0069658', location: '/title/tv/69658', status: 404},
   {path: `/show/0${FIXTURE_SHOW.id}`, location: SHOW_PATH, status: 200},
   {path: '/movies?genre=action&quality=2160p&minimum_rating=7&sort_by=like_count&order_by=asc', location: '/search?genre=action&quality=2160p&rating=7&sort=like_count&order=asc', status: 200},
   {path: '/movies?query=the%20matrix&genre=sci-fi&minimum_rating=7.4&sort_by=rating&quality=1080p&focus=search', location: '/search?q=the%20matrix&genre=sci-fi&quality=1080p&rating=7&sort=rating', status: 200},
-  {path: '/shows', location: '/', status: 200},
 ];
 export const CLIENT_LEGACY_ROWS = [
   {path: '/movie/abc', destination: '/movie/abc', text: `This link is from an older version of ${APP_NAME}`},
@@ -113,9 +137,11 @@ export const UNTITLED_ROUTE_PATHS = [SEASON_PATH, '/movie/abc', '/show/abc', '/n
 export const BROWSER_PAGES = [
   {path: '/', title: STATIC_PAGES[0].title, jsonLd: 0},
   {path: '/search', title: STATIC_PAGES[1].title, jsonLd: 0},
-  {path: MOVIE_PATH, title: SSR_PAGES[0].title, jsonLd: 1, name: FIXTURE_MOVIE.title},
+  {path: MOVIE_PATH, title: SSR_PAGES[0].title, jsonLd: 1, name: FIXTURE_MOVIE.title, texts: ['Available qualities']},
   {path: SHOW_PATH, title: SHOW_TITLE, jsonLd: 0, name: FIXTURE_SHOW.title},
   {path: SEASON_PATH, title: `Season 2 — ${FIXTURE_SHOW.title} | ${APP_NAME}`, jsonLd: 0, name: 'Season 2'},
+  {path: PARTIAL_SHOW_PATH, title: PARTIAL_SHOW_TITLE, jsonLd: 0, name: FIXTURE_PARTIAL_SHOW.title, texts: ['Episode releases unavailable', 'Episode releases couldn’t load']},
+  {path: SHOWS_PATH, title: SHOWS_TITLE, jsonLd: 0, name: FIXTURE_SHOWS[0].title, texts: [latestLabel(FIXTURE_SHOWS[0])]},
   {path: '/library', title: `Watchlist | ${APP_NAME}`, jsonLd: 0},
   {path: '/you', title: `You | ${APP_NAME}`, jsonLd: 0},
 ];
@@ -147,6 +173,27 @@ const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const SITEMAP_NS = 'http://www.sitemaps.org/schemas/sitemap/0.9';
 const HYDRATION_ERROR = /hydrat|did not match|server rendered HTML|Minified React error #(?:418|423|425)/i;
 const ENTITIES = {amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' '};
+
+function pad2(value) {
+  return String(value).padStart(2, '0');
+}
+
+export function episodeCode(episode) {
+  return episode.season === 0 && episode.episode === 0 ? 'Release' : `S${pad2(episode.season)}E${pad2(episode.episode)}`;
+}
+
+export function releaseLabel(release) {
+  return [release.type, release.codec].map((part) => part.trim()).filter((part) => part !== '').join(' · ') || 'Release';
+}
+
+export function releaseCardLabel(release) {
+  return `${release.quality} ${releaseLabel(release)}, ${release.size}`;
+}
+
+export function latestLabel(show) {
+  const {season, episode} = show.latestEpisode;
+  return season === 0 && episode === 0 ? 'New releases' : `Latest ${episodeCode(show.latestEpisode)}`;
+}
 
 function readJson(path) {
   return JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
@@ -815,7 +862,7 @@ async function checkSsrAccept(context, page, canonical) {
 }
 
 async function checkDocumentErrors(context) {
-  for (const {path, noindex, text} of NOT_FOUND_PATHS) {
+  for (const {path, noindex, text, title} of NOT_FOUND_PATHS) {
     for (const accept of [null, API_CLIENT_ACCEPT, LOADER_DATA_ACCEPT]) {
       const label = accept === null ? path : `${path} with Accept: ${accept}`;
       const response = await context.fetchPage(path, accept === null ? {} : {headers: {accept}});
@@ -824,6 +871,7 @@ async function checkDocumentErrors(context) {
       if (!(response.headers.get('content-type') ?? '').includes('text/html') || !/<html/i.test(html)) context.failures.push(`${label}: the 404 has no HTML body`);
       if (noindex && !isNoindex(html, response.headers)) context.failures.push(`${label}: the 404 is not noindex`);
       if (text !== undefined && !visibleText(html).includes(text)) context.failures.push(`${label}: the 404 does not say "${text}"`);
+      if (title !== undefined && documentTitle(html) !== title) context.failures.push(`${label}: the 404 <title> is "${documentTitle(html)}", expected "${title}"`);
       checkHeaders(context, label, response);
       context.rows.push({check: 'not found', path: accept === null ? path : `${path} [${accept}]`, status: response.status, detail: documentTitle(html) ?? '(no title)'});
     }
@@ -1381,6 +1429,45 @@ const GUIDE_STATE = `(() => {
     overflow: document.documentElement.scrollWidth - window.innerWidth,
   };
 })()`;
+const SHOWS_VISIBILITY = `(() => {
+  const cards = [...document.querySelectorAll('#main [data-item-key]')];
+  const clipOf = (node) => {
+    let top = 0;
+    let left = 0;
+    let bottom = innerHeight;
+    let right = innerWidth;
+    for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+      const style = getComputedStyle(parent);
+      if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
+      const clip = parent.getBoundingClientRect();
+      top = Math.max(top, clip.top);
+      left = Math.max(left, clip.left);
+      bottom = Math.min(bottom, clip.bottom);
+      right = Math.min(right, clip.right);
+    }
+    return {top, left, bottom, right};
+  };
+  const state = (node) => {
+    const box = node.getBoundingClientRect();
+    const clip = clipOf(node);
+    if (box.width === 0 || box.height === 0) return 'hidden';
+    if (box.bottom > clip.top + 1 && box.top < clip.bottom - 1 && box.right > clip.left + 1 && box.left < clip.right - 1) return 'visible';
+    if (box.bottom >= clip.top - 1 && box.top <= clip.bottom + 1 && box.right >= clip.left - 1 && box.left <= clip.right + 1) return 'edge';
+    return 'hidden';
+  };
+  return cards.map((node) => ({key: node.dataset.itemKey, state: state(node)}));
+})()`;
+const SCROLL_SHOWS_TO_END = `(() => {
+  const list = document.querySelector('#main [data-item-key]')?.parentElement;
+  for (let parent = list?.parentElement; parent; parent = parent.parentElement) {
+    const style = getComputedStyle(parent);
+    if ((style.overflowY === 'auto' || style.overflowY === 'scroll') && parent.scrollHeight > parent.clientHeight) {
+      parent.scrollTop = parent.scrollHeight;
+      return true;
+    }
+  }
+  return false;
+})()`;
 const LIGHT_PREFERENCES = JSON.stringify({v: 1, d: {values: {theme: 'light'}, stamps: {theme: 1}}});
 const WELCOME_STATE = `(() => {
   const panel = document.querySelector('[data-testid="welcome"]');
@@ -1403,6 +1490,65 @@ function welcomeControl(role, label) {
     const box = node.getBoundingClientRect();
     return {x: box.left + box.width / 2, y: box.top + box.height / 2, checked: node.getAttribute('aria-checked'), disabled: node.getAttribute('aria-disabled') === 'true'};
   })()`;
+}
+
+function textsShown(values) {
+  return `(() => { const text = document.getElementById('main')?.innerText ?? ''; return ${JSON.stringify(values)}.every((value) => text.includes(value)); })()`;
+}
+
+function centreOf(selector) {
+  return `(() => {
+    const node = document.querySelector(${JSON.stringify(selector)});
+    if (!node) return null;
+    node.scrollIntoView({block: 'center'});
+    const box = node.getBoundingClientRect();
+    return box.width > 0 && box.height > 0 ? {x: box.left + box.width / 2, y: box.top + box.height / 2} : null;
+  })()`;
+}
+
+function noticeState(title) {
+  return `(() => {
+    const dialog = [...document.querySelectorAll('[aria-modal="true"]')].find((node) => (node.innerText ?? '').includes(${JSON.stringify(title)}));
+    if (!dialog) return null;
+    const button = [...dialog.querySelectorAll('[role="button"]')].find((node) => node.innerText.trim() === 'Got it');
+    const box = button?.getBoundingClientRect();
+    return {text: dialog.innerText, dismiss: box && box.width > 0 ? {x: box.left + box.width / 2, y: box.top + box.height / 2} : null};
+  })()`;
+}
+
+export function findRequestKeys(urls) {
+  return [...new Set(urls.flatMap((url) => {
+    const match = /^\/api\/v2\/find\/tt(\d{7,8})$/.exec(new URL(url).pathname);
+    return match === null ? [] : [`tv:${Number(match[1])}`];
+  }))];
+}
+
+export function decorationVerdict(cards, requested, label) {
+  const looked = new Set(requested);
+  return cards.filter((card) => card.state === 'visible' && !looked.has(card.key)).map((card) => `${label}: ${card.key} was on screen but never looked up`);
+}
+
+export function offScreenLookups(snapshots, requested) {
+  const shown = new Set(snapshots.flat().filter((card) => card.state !== 'hidden').map((card) => card.key));
+  return requested.filter((key) => !shown.has(key));
+}
+
+export function showsPagesRequested(urls) {
+  return [...new Set(urls.flatMap((url) => {
+    const parsed = new URL(url);
+    return parsed.pathname === '/api/v2/shows' ? [Number(parsed.searchParams.get('page') ?? '1')] : [];
+  }))].sort((a, b) => a - b);
+}
+
+async function settledNotice(tab) {
+  let previous = null;
+  for (const deadline = Date.now() + 5_000; Date.now() < deadline;) {
+    const current = await tab.evaluate(noticeState(NOTICE_TITLE)).catch(() => null);
+    if (current?.dismiss && previous?.dismiss && current.dismiss.x === previous.dismiss.x && current.dismiss.y === previous.dismiss.y) return current;
+    previous = current;
+    await delay(150);
+  }
+  return previous;
 }
 
 function shotPath(shots, name) {
@@ -1512,6 +1658,8 @@ async function browserColdLoads(context, devTools, shots) {
         await tab.navigate(page.path);
         await tab.waitUntil(HYDRATED, 20_000, `${label} hydration`);
         await delay(1500);
+        const expected = [page.name, ...(page.texts ?? [])].filter((value) => value !== undefined);
+        if (expected.length > 0) await tab.waitUntil(textsShown(expected), 10_000, `${label} content`).catch(() => null);
         const state = await tab.evaluate(PAGE_STATE);
         const loaders = loaderRequests(tab);
         if (loaders.length > 0) context.failures.push(`${label}: the cold load requested loader data (${loaders.join(', ')})`);
@@ -1519,6 +1667,7 @@ async function browserColdLoads(context, devTools, shots) {
         if (state.title !== page.title) context.failures.push(`${label}: document.title is "${state.title}" after hydration, expected "${page.title}"`);
         if (state.jsonLd !== page.jsonLd) context.failures.push(`${label}: ${state.jsonLd} JSON-LD scripts after hydration, expected ${page.jsonLd}`);
         if (page.name && !state.text.includes(page.name)) context.failures.push(`${label}: the hydrated screen does not show "${page.name}"`);
+        for (const value of page.texts ?? []) if (!state.text.includes(value)) context.failures.push(`${label}: the hydrated screen does not show "${value}"`);
         reportConsole(context, label, tab);
         await tab.screenshot(shotPath(shots, `cold-${width}${page.path === '/' ? '-home' : page.path.replaceAll('/', '-')}`));
         context.rows.push({check: 'browser cold load', path: `${page.path} @ ${width}px`, status: 'hydrated', detail: `${loaders.length} loader requests, ${tab.log.blocked.length} external requests blocked`});
@@ -1689,6 +1838,87 @@ async function browserLegacy(context, devTools, shots) {
   }
 }
 
+async function browserNotices(context, devTools, shots) {
+  for (const width of BROWSER_WIDTHS) {
+    for (const target of NOTICE_TARGETS) {
+      const label = `${target.path} notice at ${width} px`;
+      const tab = await openTab(devTools, context.origin, {width, height: width < 600 ? 844 : 800});
+      try {
+        await tab.navigate(target.path);
+        await tab.waitUntil(HYDRATED, 20_000, `${label} hydration`);
+        const found = await tab.waitUntil(centreOf(target.selector), 15_000, `${label} release`).catch(() => null);
+        let notice = null;
+        let closed = false;
+        if (found === null) context.failures.push(`${label}: no release matches ${target.selector}`);
+        else {
+          await delay(300);
+          await click(tab, await tab.evaluate(centreOf(target.selector)));
+          notice = await tab.waitUntil(noticeState(NOTICE_TITLE), 10_000, `${label} sheet`).catch(() => null);
+        }
+        if (found !== null && notice === null) context.failures.push(`${label}: tapping the release did not open "${NOTICE_TITLE}"`);
+        if (notice !== null) {
+          for (const value of [...NOTICE_COPY, ...target.texts]) if (!notice.text.includes(value)) context.failures.push(`${label}: the notice does not show "${value}"`);
+          if (/torrent|magnet/i.test(notice.text)) context.failures.push(`${label}: the notice names a torrent or magnet`);
+          const settled = await settledNotice(tab);
+          await tab.screenshot(shotPath(shots, `notice-${width}${target.path.replaceAll('/', '-')}`));
+          if (!settled?.dismiss) context.failures.push(`${label}: the notice has no "Got it" button`);
+          else {
+            await click(tab, settled.dismiss);
+            closed = await tab.waitUntil(`${noticeState(NOTICE_TITLE)} === null`, 5_000, `${label} dismissal`).then(() => true, () => false);
+            if (!closed) context.failures.push(`${label}: "Got it" did not close the notice`);
+          }
+        }
+        reportConsole(context, label, tab);
+        context.rows.push({check: 'browser notice', path: `${target.path} @ ${width}px`, status: notice === null ? 'missing' : closed ? 'opened and closed' : 'opened', detail: `${target.selector}, ${tab.log.blocked.length} external requests blocked`});
+      } finally {
+        await tab.close();
+      }
+    }
+  }
+}
+
+async function browserShowsDecoration(context, devTools, shots) {
+  for (const width of BROWSER_WIDTHS) {
+    const label = `${SHOWS_PATH} at ${width}x560`;
+    const tab = await openTab(devTools, context.origin, {width, height: 560});
+    try {
+      await tab.navigate(SHOWS_PATH);
+      await tab.waitUntil(HYDRATED, 20_000, `${label} hydration`);
+      await tab.waitUntil(textsShown([FIXTURE_SHOWS[0].title]), 10_000, `${label} grid`).catch(() => null);
+      await delay(1500);
+      const first = await tab.evaluate(SHOWS_VISIBILITY);
+      if (first.length === 0) context.failures.push(`${label}: the grid shows no cards`);
+      context.failures.push(...decorationVerdict(first, findRequestKeys(tab.log.requests), label));
+      await tab.screenshot(shotPath(shots, `shows-${width}`));
+      const scrolled = await tab.evaluate(SCROLL_SHOWS_TO_END);
+      await delay(1500);
+      const second = await tab.evaluate(SHOWS_VISIBILITY);
+      const looked = findRequestKeys(tab.log.requests);
+      if (scrolled) context.failures.push(...decorationVerdict(second, looked, `${label} after scrolling`));
+      const listed = new Set(second.map((card) => card.key));
+      const missing = FIXTURE_SHOW_KEYS.filter((key) => !listed.has(key));
+      if (missing.length > 0 || listed.size !== FIXTURE_SHOW_KEYS.length) {
+        context.failures.push(`${label}: after paging the grid lists ${listed.size} shows, expected ${FIXTURE_SHOW_KEYS.length}${missing.length > 0 ? ` (missing ${missing.join(', ')})` : ''}`);
+      }
+      const pages = showsPagesRequested(tab.log.requests);
+      if (pages.join() !== FIXTURE_SHOW_PAGE_NUMBERS.join()) context.failures.push(`${label}: requested show pages ${pages.join(', ') || 'none'}, expected ${FIXTURE_SHOW_PAGE_NUMBERS.join(', ')}`);
+      const unattributed = offScreenLookups([first, second], looked);
+      if (unattributed.length > 0) {
+        context.notes.push(`${label}: ${unattributed.join(', ')} looked up without appearing on screen; Home stays mounted under a directly loaded ${SHOWS_PATH} and looks up its own shows rail, so these requests are not the grid's, whose limit to cards it has seen rests on ShowsScreen.test.cjs and PosterGrid.web.test.cjs`);
+      }
+      reportConsole(context, label, tab);
+      context.rows.push({
+        check: 'browser shows',
+        path: `${SHOWS_PATH} @ ${width}x560`,
+        status: `${listed.size} cards`,
+        detail: `pages ${pages.join(', ')}; ${looked.length} looked up, ${unattributed.length} never on screen; ${scrolled ? 'scrolled to the end' : 'nothing to scroll'}`,
+      });
+    } finally {
+      await tab.close();
+    }
+  }
+}
+
 async function browserGuide(context, devTools, shots) {
   const [path] = GUIDE_PAGE.paths;
   for (const width of GUIDE_PAGE.widths) {
@@ -1716,6 +1946,8 @@ async function browserChecks(context, {browser, profile, shots}) {
   try {
     await browserWelcome(context, chrome.devTools, shots);
     await browserColdLoads(context, chrome.devTools, shots);
+    await browserNotices(context, chrome.devTools, shots);
+    await browserShowsDecoration(context, chrome.devTools, shots);
     await browserClientNavigation(context, chrome.devTools, shots);
     await browserNoScriptNavigation(context, chrome.devTools, shots);
     await browserLightTheme(context, chrome.devTools, shots);

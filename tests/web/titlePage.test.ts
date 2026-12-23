@@ -142,7 +142,34 @@ test('unknown ids and malformed params answer the static 404 page with the catal
   }
   const show = await thrown(showMetadata(documentRequest('/title/tv/abc'), {id: 'abc'}));
   assert.equal(show.status, 404);
-  assert.match(await show.text(), /We couldn&#39;t find this show/);
+  assert.match(await show.text(), /Series not found/);
+});
+
+test('a show the catalog does not know answers the 404 page with v1 copy and title, matching the app page, in both modes', async () => {
+  const fixture = await thrown(showMetadata(documentRequest('/title/tv/69658'), {id: '69658'}));
+  assert.equal(fixture.status, 404);
+  assert.equal(fixture.headers.get('x-robots-tag'), 'noindex');
+  const html = await fixture.text();
+  assert.match(html, new RegExp(`<title>Series — ${APP_NAME}</title>`));
+  assert.match(html, /<h1>Series not found<\/h1>/);
+  assert.match(html, /<p>This series is not listed in the catalog\. Browse other shows or try again\.<\/p>/);
+  assert.match(html, /<a href="\/shows">Browse shows<\/a><a href="\/title\/tv\/69658">Try again<\/a>/);
+  assert.doesNotMatch(html, /Not found ·|We couldn/);
+  assert.ok((await showMetadata(documentRequest('/title/tv/9100002'), {id: '9100002'})).title?.toString().startsWith('The Quiet Orchard (TV series)'));
+  delete process.env.YIFY_API_FIXTURES;
+  upstreams = stubUpstreams();
+  const live = await thrown(showMetadata(documentRequest('/title/tv/9999999'), {id: '9999999'}));
+  assert.equal(live.status, 404);
+  assert.match(await live.text(), /Series not found/);
+  assert.deepEqual(upstreams.paths('eztvx.to'), ['/api/get-torrents?page=1&limit=50&imdb_id=9999999']);
+});
+
+test('a show scan that fails is not a missing show: the document stays a 200 with the generic head', async () => {
+  delete process.env.YIFY_API_FIXTURES;
+  upstreams = stubUpstreams((_request, url) => (url.hostname === 'eztvx.to' ? new Response('down', {status: 502}) : null));
+  const show = await showMetadata(documentRequest('/title/tv/910001'), {id: '910001'});
+  assert.equal(show.title, `TV show | ${APP_NAME}`);
+  assert.deepEqual(show.robots, {index: false, follow: false});
 });
 
 test('the canonical document loads the movie and its JSON-LD for the twin, with no release values', async () => {
@@ -194,7 +221,7 @@ test('outside fixture mode the movie document comes from the YTS loader and the 
   const missing = await thrown(movieLoader(documentRequest('/title/movie/999999'), {id: '999999'}));
   assert.equal(missing.status, 404);
   const show = await showMetadata(documentRequest('/title/tv/910001'), {id: '910001'});
-  assert.equal(show.title, `Lantern Street (TV series) — trailer & where to watch | ${APP_NAME}`);
+  assert.equal(show.title, `Lantern Street (TV series) — where to watch | ${APP_NAME}`);
   assert.deepEqual(upstreams.paths('api.themoviedb.org'), []);
 });
 

@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const {test} = require('node:test');
-const {React, createKit, findByProp, hosts, press, render, spy, texts} = require('../testing/kit.cjs');
+const {React, act, createKit, findByProp, hosts, press, render, spy, texts} = require('../testing/kit.cjs');
 const {title} = require('../testing/fixtures.cjs');
 
 const loaded = new WeakMap();
@@ -42,4 +42,75 @@ test('initial loading is busy with skeletons, and errors without results show th
   assert.ok(texts(loading.root).includes('Loading titles'));
   const failed = render(grid(kit, {items: [], status: 'error'}));
   assert.equal(findByProp(failed.root, 'role', 'alert').length, 1);
+});
+
+function fakeObservers() {
+  const observers = [];
+  class FakeIntersectionObserver {
+    constructor(callback, options) {
+      this.callback = callback;
+      this.options = options;
+      this.targets = [];
+      this.disconnected = false;
+      observers.push(this);
+    }
+    observe(target) {
+      this.targets.push(target);
+    }
+    disconnect() {
+      this.disconnected = true;
+    }
+  }
+  return {observers, FakeIntersectionObserver};
+}
+
+function domList() {
+  const state = {view: null};
+  const createNodeMock = (element) => {
+    if (element.props.role !== 'list') return null;
+    const initial = React.Children.toArray(element.props.children).filter((child) => child?.props?.dataSet?.itemKey).map((child) => child.props.dataSet.itemKey);
+    return {
+      get children() {
+        const keys = state.view === null ? initial : findByProp(state.view.root, 'role', 'listitem').map((node) => node.props.dataSet.itemKey);
+        return keys.map((itemKey) => ({dataset: {itemKey}}));
+      },
+    };
+  };
+  return {state, createNodeMock};
+}
+
+test('subtitles reach each card, and only cards that intersect the viewport are reported as seen', () => {
+  const kit = createKit({web: true});
+  const {observers, FakeIntersectionObserver} = fakeObservers();
+  const original = globalThis.IntersectionObserver;
+  globalThis.IntersectionObserver = FakeIntersectionObserver;
+  try {
+    const onItemsSeen = spy();
+    const dom = domList();
+    const view = render(grid(kit, {hasMore: false, subtitleFor: (item) => `Sub ${item.title.id}`, onItemsSeen}), {createNodeMock: dom.createNodeMock});
+    dom.state.view = view;
+    assert.deepEqual(findByProp(view.root, 'role', 'listitem').map((node) => node.props.dataSet), [{itemKey: 'movie:1'}, {itemKey: 'movie:2'}]);
+    assert.deepEqual(hosts(view.root, 'Pressable').filter((node) => node.props.role === 'link').map((node) => node.props['aria-label']), [
+      'One, 2001, Movie, Sub 1, rated 7.8 out of 10', 'Two, 2002, Movie, Sub 2, rated 7.8 out of 10',
+    ]);
+    const live = observers.filter((observer) => !observer.disconnected);
+    assert.equal(live.length, 1);
+    const [observer] = live;
+    assert.equal(observer.options?.root ?? null, null, 'cards are seen against the viewport itself');
+    assert.equal(observer.options?.rootMargin, undefined, 'no margin counts an off-screen card as seen');
+    assert.deepEqual(observer.targets.map((target) => target.dataset.itemKey), ['movie:1', 'movie:2']);
+    act(() => observer.callback([{isIntersecting: true, target: observer.targets[1]}, {isIntersecting: false, target: observer.targets[0]}]));
+    act(() => observer.callback([{isIntersecting: false, target: observer.targets[1]}]));
+    assert.deepEqual(onItemsSeen.calls, [[['movie:2']]]);
+    view.update(grid(kit, {hasMore: false, items: [title(1, 'One', 2001), title(2, 'Two', 2002), title(3, 'Three', 2003)], onItemsSeen}));
+    assert.equal(observer.disconnected, true);
+    assert.deepEqual(observers.at(-1).targets.map((target) => target.dataset.itemKey), ['movie:1', 'movie:2', 'movie:3']);
+    view.unmount();
+    assert.equal(observers.every((item) => item.disconnected), true);
+    const plain = render(grid(kit, {hasMore: false}), {createNodeMock: domList().createNodeMock});
+    assert.equal(observers.filter((item) => !item.disconnected).length, 0);
+    plain.unmount();
+  } finally {
+    globalThis.IntersectionObserver = original;
+  }
 });

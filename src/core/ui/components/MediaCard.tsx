@@ -28,6 +28,7 @@ export interface MediaCardProps {
   surface: CardSurface;
   watched?: boolean;
   provider?: Provider | null;
+  subtitle?: string | null;
   onOpen: (item: MediaCardItem) => void;
   onQuickActions?: () => void;
   showType?: boolean;
@@ -67,10 +68,11 @@ export function mediaCardFacts(item: MediaCardItem): MediaCardFacts {
   };
 }
 
-export function mediaCardName(facts: MediaCardFacts, extras: {watched?: boolean; provider?: Provider | null} = {}): string {
+export function mediaCardName(facts: MediaCardFacts, extras: {watched?: boolean; provider?: Provider | null; subtitle?: string | null} = {}): string {
   const parts = [facts.title];
   if (facts.year !== null) parts.push(String(facts.year));
   if (facts.type !== null) parts.push(TYPE_LABEL[facts.type].long);
+  if (extras.subtitle) parts.push(extras.subtitle);
   if (facts.rating !== null) parts.push(`rated ${formatRating(facts.rating)} out of 10`);
   if (extras.watched) parts.push('watched');
   if (extras.provider) parts.push(`on ${extras.provider.name}`);
@@ -104,6 +106,7 @@ export function MediaCard({
   surface,
   watched = false,
   provider = null,
+  subtitle = null,
   onOpen,
   onQuickActions,
   showType = false,
@@ -113,7 +116,7 @@ export function MediaCard({
 }: MediaCardProps) {
   const theme = useTheme();
   const facts = mediaCardFacts(item);
-  const name = mediaCardName(facts, {watched, provider});
+  const name = mediaCardName(facts, {watched, provider, subtitle});
   const row = variant === 'row';
   const webMore = IS_WEB && onQuickActions !== undefined;
   const actions = [
@@ -164,6 +167,7 @@ export function MediaCard({
       ) : null}
       <View style={styles.grow}>
         {titleText}
+        {subtitle ? <Text variant={row ? 'bodyMedium' : 'bodySmall'} color="onSurfaceVariant" numberOfLines={1}>{subtitle}</Text> : null}
         <MetaLine facts={facts} showType={showType} variant={row ? 'bodyMedium' : 'bodySmall'}/>
       </View>
     </View>

@@ -36,6 +36,7 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
   'shows.2': (context) => loadShows(2, context),
   'show.tv.910001': (context) => loadShow(910001, context),
   'show.tv.9100001': (context) => loadShow(9100001, context),
+  'show.tv.9100002': (context) => loadShow(9100002, context),
   'season.tv.910001.2': (context) => loadShowSeason(910001, 2, context),
   'season.tv.910001.0': (context) => loadShowSeason(910001, 0, context),
   'anime.all': (context) => loadAnime({}, {signal: context.signal, fetch: context.fetch, transport: createNyaaTransport({fetch: context.fetch, spacingMs: 0})}),
