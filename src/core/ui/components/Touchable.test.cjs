@@ -202,7 +202,7 @@ test('on Android a rounded bounded ripple is clipped by a wrapper that takes the
   assert.equal(clip.props.onLayout, onLayout);
   assert.equal(node.props.onLayout, undefined);
   assert.deepEqual(flatStyle(clip.props.style), {borderRadius: 9999, overflow: 'hidden', pointerEvents: 'box-none', width: 40, height: 40, marginLeft: 8, alignSelf: 'flex-start'});
-  assert.deepEqual(flatStyle(node.props.style), {borderRadius: 9999, alignItems: 'center', backgroundColor: '#262C3A', paddingHorizontal: 4, flexGrow: 1});
+  assert.deepEqual(flatStyle(node.props.style), {borderRadius: 9999, alignItems: 'center', backgroundColor: '#262C3A', paddingHorizontal: 4, height: 40});
   assert.equal(node.props.hitSlop, 4);
   assert.deepEqual(node.props.android_ripple, {color: 'rgba(238, 241, 246, 0.1)', borderless: false, foreground: true});
   act(() => node.props.onFocus({}));
@@ -225,4 +225,52 @@ test('square, borderless and web touchables are not wrapped, and a style radius 
   const node = pressable(render(React.createElement(WebTouchable, {onPress: spy(), shape: 'full', style: {width: 40}}, 'x')));
   assert.equal(clipOf(node), null);
   assert.equal(flatStyle(node.props.style).width, 40);
+});
+
+test('on Android the clipped pressable hugs its content unless the clip has a definite height to fill', () => {
+  const kit = createKit();
+  const {splitClipStyle} = kit.load('src/core/ui/components/Touchable.tsx');
+  const chip = splitClipStyle([{minHeight: 32, alignSelf: 'flex-start'}, {paddingHorizontal: 16}], 8);
+  assert.deepEqual(chip.clip, {borderRadius: 8, overflow: 'hidden', pointerEvents: 'box-none', minHeight: 32, alignSelf: 'flex-start'});
+  assert.deepEqual(chip.content, {borderRadius: 8, paddingHorizontal: 16, minHeight: 32});
+  const fixed = splitClipStyle({width: 40, height: 40}, 20);
+  assert.equal(fixed.content.height, 40);
+  assert.equal(fixed.content.flexGrow, undefined);
+  for (const style of [{flex: 1}, {flexGrow: 1, flexBasis: 0}, {aspectRatio: 2 / 3}, {height: '100%'}]) {
+    const split = splitClipStyle(style, 12);
+    assert.equal(split.content.flexGrow, 1, JSON.stringify(style));
+    assert.equal(split.content.height, undefined, JSON.stringify(style));
+  }
+  for (const style of [{flex: 0}, {flexGrow: 0, minHeight: '50%'}, {}]) {
+    const split = splitClipStyle(style, 12);
+    assert.equal(split.content.flexGrow, undefined, JSON.stringify(style));
+    assert.equal(split.content.minHeight, undefined, JSON.stringify(style));
+  }
+});
+
+test('on Android the Button, EmptyState and ErrorState actions never give the pressable an unbounded flexGrow', () => {
+  const kit = createKit();
+  const {Button} = kit.load('src/core/ui/components/Button.tsx');
+  const {EmptyState} = kit.load('src/core/ui/components/EmptyState.tsx');
+  const {ErrorState} = kit.load('src/core/ui/components/ErrorState.tsx');
+  const {Chip} = kit.load('src/core/ui/components/Chip.tsx');
+  const trees = [
+    render(React.createElement(Button, {label: 'Try again', onPress: spy()})),
+    render(React.createElement(Button, {label: 'Wide', size: 'large', fullWidth: true, onPress: spy()})),
+    render(React.createElement(EmptyState, {icon: 'movie', title: 'Nothing here', primary: {label: 'Go home', href: '/'}, secondary: {label: 'Search', href: '/search'}})),
+    render(React.createElement(ErrorState, {size: 'page', title: 'Something went wrong', onRetry: spy()})),
+    render(React.createElement(Chip, {kind: 'filter', label: 'Drama', selected: false, onPress: spy()})),
+  ];
+  let clipped = 0;
+  for (const view of trees) {
+    for (const node of hosts(view.root, 'Pressable')) {
+      const clip = clipOf(node);
+      if (clip === null) continue;
+      clipped += 1;
+      const content = flatStyle(node.props.style);
+      assert.equal(content.flexGrow, undefined);
+      assert.equal(content.minHeight, flatStyle(clip.props.style).minHeight);
+    }
+  }
+  assert.equal(clipped, 6);
 });

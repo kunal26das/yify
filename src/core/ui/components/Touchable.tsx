@@ -60,10 +60,19 @@ export function isExternalHref(href: string): boolean {
   return EXTERNAL_HREF.test(href);
 }
 
+function positive(value: unknown): boolean {
+  return typeof value === 'number' && value > 0;
+}
+
+function fillsClip(flat: ViewStyle): boolean {
+  return positive(flat.flex) || positive(flat.flexGrow) || flat.aspectRatio !== undefined || typeof flat.height === 'string';
+}
+
 export function splitClipStyle(style: StyleProp<ViewStyle>, radius: number): {clip: ViewStyle; content: ViewStyle} {
+  const flat = StyleSheet.flatten(style) ?? {};
   const clip: Record<string, unknown> = {borderRadius: radius, overflow: 'hidden', pointerEvents: 'box-none'};
   const content: Record<string, unknown> = {borderRadius: radius};
-  for (const [key, value] of Object.entries(StyleSheet.flatten(style) ?? {})) {
+  for (const [key, value] of Object.entries(flat)) {
     if (RADIUS_KEY.test(key)) {
       clip[key] = value;
       content[key] = value;
@@ -73,7 +82,9 @@ export function splitClipStyle(style: StyleProp<ViewStyle>, radius: number): {cl
       content[key] = value;
     }
   }
-  content.flexGrow = 1;
+  if (typeof flat.minHeight === 'number') content.minHeight = flat.minHeight;
+  if (typeof flat.height === 'number') content.height = flat.height;
+  if (fillsClip(flat)) content.flexGrow = 1;
   return {clip: clip as ViewStyle, content: content as ViewStyle};
 }
 
