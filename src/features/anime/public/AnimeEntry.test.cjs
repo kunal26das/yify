@@ -25,11 +25,13 @@ function setup({session, entitlement = FREE, status = 200, token = 'header.paylo
     return Response.json({error: {code, message: 'x'}}, {status});
   });
   const state = {session, entitlement};
-  const {AnimeEntry, ANIME_HREF} = kit.load('src/features/anime/public/AnimeEntry.tsx', {
+  const mocks = {
     '@/features/account/public/session': {useSession: () => state.session},
     '@/features/monetization/public/plus': {usePlus: () => ({status: state.entitlement.status, entitlement: state.entitlement})},
     '../idToken': {readIdToken: async () => token},
-  });
+  };
+  const {AnimeEntry} = kit.load('src/features/anime/public/AnimeEntry.tsx', mocks);
+  const {ANIME_HREF} = kit.load('src/features/anime/public/animeLink.ts', mocks);
   const client = new QueryClient({defaultOptions: {queries: {retryDelay: 1}}});
   const element = () => React.createElement(QueryClientProvider, {client}, React.createElement(AnimeEntry));
   const mount = () => {

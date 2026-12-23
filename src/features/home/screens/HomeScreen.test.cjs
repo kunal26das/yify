@@ -164,6 +164,7 @@ function loadHome(options = {}) {
     },
     '@/features/title/public/useOpenMedia': {useOpenMedia: () => open},
     '@/features/player/public/TrailerFrame': {TrailerFrame: (props) => React.createElement('TrailerFrame', props)},
+    '@/features/anime/public/animeLink': {useAnimeLink: () => options.anime ?? null},
   });
   const {APP_NAME} = kit.load('src/core/config/app.ts');
   return {kit, open, track, toggleWatchlist, appName: APP_NAME, HomeScreen: mod.HomeScreen};
@@ -267,6 +268,26 @@ test('loading: the first load shows the hero and every rail as skeletons under t
   assert.equal(shown.includes("Couldn't load Home"), false);
   assert.equal(shown.includes("You're offline"), false);
   assert.deepEqual(calls, ['/api/v2/home']);
+});
+
+test('for an entitled account the wordmark bar also carries v1\'s Anime entry as a top app bar action, at every width', async () => {
+  for (const width of [390, 700]) {
+    const {kit, HomeScreen} = loadHome({anime: {label: 'Anime', href: '/anime', icon: 'tv'}});
+    kit.rn.setWindowDimensions({width});
+    serve(pending);
+    const view = mount(HomeScreen);
+    await settle();
+    const [action] = findByProp(view.root, 'aria-label', 'Anime').filter((node) => node.type === 'Pressable');
+    assert.ok(action, String(width));
+    assert.deepEqual(hosts(action, 'Glyph').map((node) => node.props.name), ['tv']);
+    press(action);
+    assert.deepEqual(kit.router.push.calls, [['/anime']]);
+  }
+  const {HomeScreen} = loadHome();
+  serve(pending);
+  const view = mount(HomeScreen);
+  await settle();
+  assert.equal(findByProp(view.root, 'aria-label', 'Anime').length, 0);
 });
 
 test('snapshot offline: a cold start without a connection renders the saved Home on the first frame with the offline copy', async () => {

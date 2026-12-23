@@ -3314,7 +3314,7 @@ Acceptance: the server HTML for `/`, `/search` and `/title/movie/<id>-<slug>`, l
 
 | Screen | Compact and medium (`TopAppBar`) | Expanded web |
 | --- | --- | --- |
-| Home | `small`: wordmark `{APP_NAME}` (`headlineSmall`). No actions. | WebHeader only |
+| Home | `small`: wordmark `{APP_NAME}` (`headlineSmall`). No actions, except the Anime link below. | WebHeader only |
 | Search | `search`: `SearchField` fills the bar. Trailing `sort` `IconButton` in browse mode (§4.3). | The WebHeader search field is the input. The page shows chips and results. |
 | Library | `small`: "Library". Trailing `search` ("Search your library") toggles an inline filter field. | Page H1 "Library", with the same filter field |
 | You | `small`: "You" | Page H1 "You" |
@@ -4557,6 +4557,8 @@ Behaviour:
   - `onChangeText` starts a 300 ms timer; when it fires and a Search screen has registered its `url.commit` with `registerSearchCommit()`, the header calls that commit (the screen's scoped `navigation.setParams`); otherwise it calls `router.navigate(searchHref({q}))`. Neither path runs inside an effect (YIFY-36);
   - Enter submits immediately and records a recent search.
 - Root element `role="banner"` containing `<nav aria-label="Main">`.
+
+Stage P: for an account the server allows into Anime, the header's Main navigation adds an "Anime" link to `/anime` after Library, as v1's top bar did. It is the current page on `/anime`, where the tab links drop theirs. `AppTabBar` and the not-found header pass it as `extraLinks` (`features/shell/headerLinks.ts`). On compact and medium widths the Home top app bar carries the same entry as a `tv` icon link labelled "Anime". The row on the You tab stays.
 
 Replaces: the desktop `TopBar` row, which had no Home item and no current-page state (UXL §3.2).
 

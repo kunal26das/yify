@@ -10,7 +10,7 @@ function HeaderSearch() {
   return React.createElement('HeaderSearch');
 }
 
-function loadTabBar({segments, pathname, session = SIGNED_OUT, plus = FREE}) {
+function loadTabBar({segments, pathname, session = SIGNED_OUT, plus = FREE, anime = null}) {
   const kit = createKit();
   const route = {segments, pathname};
   const trackScreen = spy();
@@ -21,6 +21,7 @@ function loadTabBar({segments, pathname, session = SIGNED_OUT, plus = FREE}) {
     '@/features/account/public/session': {useSession: () => session},
     '@/features/monetization/public/plus': {usePlus: () => plus},
     '@/features/search/public/HeaderSearch': {HeaderSearch},
+    '@/features/anime/public/animeLink': {useAnimeLink: () => anime},
   });
   return {route, trackScreen, AppTabBar: mod.AppTabBar};
 }
@@ -61,4 +62,17 @@ test('AppTabBar reports a screen view on every route focus with the B4.0.2 names
   const [chrome] = hosts(render(React.createElement(SignedOut, props)).root, 'Chrome');
   assert.equal(chrome.props.account, null);
   assert.equal(chrome.props.youBadge, 'none');
+});
+
+test('an entitled account also gets v1\'s Anime link in the header, current on /anime, and nobody else does', () => {
+  const {route, AppTabBar} = loadTabBar({segments: ['(tabs)', '(home)'], pathname: '/', anime: {label: 'Anime', href: '/anime', icon: 'tv'}});
+  const {props} = tabProps(0);
+  const view = render(React.createElement(AppTabBar, props));
+  assert.deepEqual(hosts(view.root, 'Chrome')[0].props.extraLinks, [{label: 'Anime', href: '/anime', current: false}]);
+  route.segments = ['(tabs)', '(home)', 'anime'];
+  route.pathname = '/anime';
+  view.update(React.createElement(AppTabBar, {...props}));
+  assert.deepEqual(hosts(view.root, 'Chrome')[0].props.extraLinks, [{label: 'Anime', href: '/anime', current: true}]);
+  const {AppTabBar: Free} = loadTabBar({segments: ['(tabs)', '(home)', 'anime'], pathname: '/anime'});
+  assert.deepEqual(hosts(render(React.createElement(Free, props)).root, 'Chrome')[0].props.extraLinks, []);
 });

@@ -8,6 +8,7 @@ import {useSession} from '@/features/account/public/session';
 import {usePlus} from '@/features/monetization/public/plus';
 import {HeaderSearch} from '@/features/search/public/HeaderSearch';
 import {headerAccount} from '../headerAccount';
+import {useHeaderLinks} from '../headerLinks';
 import {screenNameForSegments} from '../screenNames';
 
 export function AppTabBar(props: BottomTabBarProps): JSX.Element {
@@ -15,6 +16,7 @@ export function AppTabBar(props: BottomTabBarProps): JSX.Element {
   const {entitlement} = usePlus();
   const screen = screenNameForSegments(useSegments());
   const pathname = usePathname();
+  const extraLinks = useHeaderLinks(pathname);
   useEffect(() => {
     if (screen !== null) trackScreen(screen);
   }, [screen, pathname]);
@@ -24,6 +26,7 @@ export function AppTabBar(props: BottomTabBarProps): JSX.Element {
       headerSearch={<HeaderSearch/>}
       account={headerAccount(session)}
       youBadge={entitlement.billingIssue ? 'billing' : 'none'}
+      extraLinks={extraLinks}
     />
   );
 }

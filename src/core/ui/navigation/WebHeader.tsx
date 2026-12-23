@@ -18,9 +18,16 @@ export interface HeaderAccount {
   photoUrl: string | null;
 }
 
+export interface HeaderLinkItem {
+  label: string;
+  href: string;
+  current: boolean;
+}
+
 export interface WebHeaderProps extends NavigationChromeProps {
   headerSearch: ReactNode;
   account: HeaderAccount | null;
+  extraLinks?: readonly HeaderLinkItem[];
 }
 
 export const YOU_LINK_LABEL = 'You: account and settings';
@@ -59,22 +66,29 @@ function useDocumentScrolled(): boolean {
   return scrolled;
 }
 
-function HeaderLink({item}: {item: TabItem}) {
+interface HeaderLinkProps {
+  label: string;
+  href: string;
+  current: boolean;
+  onPress?: () => void;
+}
+
+function HeaderLink({label, href, current, onPress}: HeaderLinkProps) {
   const theme = useTheme();
   return (
     <Touchable
-      {...currentPageProps(item.focused)}
-      href={item.destination.href}
-      onPress={item.onPress}
+      {...currentPageProps(current)}
+      href={href}
+      onPress={onPress}
       shape="full"
-      style={[styles.link, {minHeight: LINK_HEIGHT, paddingHorizontal: theme.space.md, backgroundColor: item.focused ? theme.colors.secondaryContainer : undefined}]}
+      style={[styles.link, {minHeight: LINK_HEIGHT, paddingHorizontal: theme.space.md, backgroundColor: current ? theme.colors.secondaryContainer : undefined}]}
     >
-      <Text variant="labelLarge" color={item.focused ? 'onSecondaryContainer' : 'onSurfaceVariant'}>{item.destination.label}</Text>
+      <Text variant="labelLarge" color={current ? 'onSecondaryContainer' : 'onSurfaceVariant'}>{label}</Text>
     </Touchable>
   );
 }
 
-export function WebHeader({headerSearch, account, youBadge, ...tabs}: WebHeaderProps) {
+export function WebHeader({headerSearch, account, youBadge, extraLinks = [], ...tabs}: WebHeaderProps) {
   const theme = useTheme();
   const scrolled = useDocumentScrolled();
   const items = tabItems(tabs, youBadge);
@@ -83,6 +97,10 @@ export function WebHeader({headerSearch, account, youBadge, ...tabs}: WebHeaderP
   const library = find('(library)');
   const you = find('(you)');
   const youLabel = you?.billing ? `${YOU_LINK_LABEL}, ${BILLING_SUFFIX}` : YOU_LINK_LABEL;
+  const extraCurrent = extraLinks.some((link) => link.current);
+  const tabLink = (item: TabItem | undefined) => (item ? (
+    <HeaderLink label={item.destination.label} href={item.destination.href} current={item.focused && !extraCurrent} onPress={item.onPress}/>
+  ) : null);
 
   return (
     <View
@@ -103,14 +121,15 @@ export function WebHeader({headerSearch, account, youBadge, ...tabs}: WebHeaderP
         <Text variant="headlineSmall" aria-hidden>{APP_NAME}</Text>
       </Touchable>
       <View role="navigation" aria-label={MAIN_NAVIGATION_LABEL} style={[styles.row, {gap: theme.space.xs}]}>
-        {home ? <HeaderLink item={home}/> : null}
-        {library ? <HeaderLink item={library}/> : null}
+        {tabLink(home)}
+        {tabLink(library)}
+        {extraLinks.map((link) => <HeaderLink key={link.href} label={link.label} href={link.href} current={link.current}/>)}
       </View>
       <View style={styles.spacer}/>
       <View style={[styles.search, {maxWidth: SEARCH_MAX_WIDTH}]}>{headerSearch}</View>
       <View style={styles.spacer}/>
       <Touchable
-        {...currentPageProps(you?.focused ?? false)}
+        {...currentPageProps(you?.focused === true && !extraCurrent)}
         href="/you"
         onPress={you?.onPress}
         aria-label={youLabel}

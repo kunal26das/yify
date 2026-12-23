@@ -24,6 +24,26 @@ test('the header is a banner with the wordmark, Main navigation, search slot and
   assert.deepEqual(props.navigateToTab.calls, [['(home)-key']]);
 });
 
+test('extra links follow Library inside Main navigation, and a current one takes the current state from the tab links', () => {
+  const kit = createKit({web: true});
+  const {WebHeader, YOU_LINK_LABEL} = kit.load('src/core/ui/navigation/WebHeader.tsx');
+  const {props} = tabProps(3);
+  const element = (current) => React.createElement(WebHeader, {...props, headerSearch: null, account: null, extraLinks: [{label: 'Anime', href: '/anime', current}]});
+  const view = render(element(false));
+  const navLinks = () => hosts(findByProp(view.root, 'role', 'navigation')[0], 'Pressable');
+  const you = () => findByProp(view.root, 'aria-label', YOU_LINK_LABEL).find((node) => node.type === 'Pressable');
+  assert.deepEqual(navLinks().map((node) => texts(node).join('')), ['Home', 'Library', 'Anime']);
+  assert.deepEqual(navLinks().map((node) => node.props.href), ['/', '/library', '/anime']);
+  assert.deepEqual(navLinks().map((node) => node.props['aria-current']), [undefined, undefined, undefined]);
+  assert.equal(you().props['aria-current'], 'page');
+  view.update(element(true));
+  assert.deepEqual(navLinks().map((node) => node.props['aria-current']), [undefined, undefined, 'page']);
+  assert.equal(you().props['aria-current'], undefined);
+  press(navLinks()[2]);
+  assert.deepEqual(kit.router.push.calls, [['/anime']]);
+  assert.deepEqual(props.navigateToTab.calls, []);
+});
+
 test('signed out, the You link shows the person glyph', () => {
   const kit = createKit({web: true});
   const {WebHeader} = kit.load('src/core/ui/navigation/WebHeader.tsx');

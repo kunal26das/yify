@@ -18,7 +18,8 @@ import {Heading, Text} from './Text';
 export interface TopAppBarAction {
   icon: IconName;
   label: string;
-  onPress: () => void;
+  onPress?: () => void;
+  href?: string;
   selected?: boolean;
 }
 
@@ -108,7 +109,7 @@ export function TopAppBar({variant, title, wordmark = false, back = false, actio
         {back ? <IconButton icon="arrow_back" label={BACK_LABEL} variant={iconVariant} onPress={goBack}/> : <View style={{width: theme.space.md}}/>}
         {middle}
         {visibleActions.map((action) => (
-          <IconButton key={action.label} icon={action.icon} label={action.label} variant={iconVariant} selected={action.selected} onPress={action.onPress}/>
+          <IconButton key={action.label} icon={action.icon} label={action.label} variant={iconVariant} selected={action.selected} onPress={action.onPress} href={action.href}/>
         ))}
         {overflow.length > 0 ? <IconButton icon="more_vert" label={MORE_LABEL} variant={iconVariant} onPress={() => setMenuOpen(true)}/> : null}
       </View>

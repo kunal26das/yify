@@ -13,6 +13,7 @@ import {showSnackbar} from '@/core/ui/components/SnackbarHost';
 import {TopAppBar} from '@/core/ui/components/TopAppBar';
 import {useWindowClass} from '@/core/ui/layout/useWindowClass';
 import {useTheme} from '@/core/ui/theme/useTheme';
+import {useAnimeLink} from '@/features/anime/public/animeLink';
 import {useDiary} from '@/features/library/public/diary';
 import {useWatchlist} from '@/features/library/public/watchlist';
 import {TrailerFrame} from '@/features/player/public/TrailerFrame';
@@ -64,6 +65,7 @@ export function HomeScreen() {
   const watched = useDiary(watchedKeys, sameKeys);
   const watchlist = useWatchlist(libraryEntries, sameEntries);
   const open = useOpenMedia('home');
+  const anime = useAnimeLink();
   const {mounted, heroVisible, setOrder, onOffset, onViewport, onLeadHeight, onSectionHeight} = useLazySections();
   const {shelves, retry} = useShelves(home.data, mounted);
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -135,7 +137,7 @@ export function HomeScreen() {
   }
 
   return (
-    <ScreenScaffold title={HOME_COPY.screenTitle} documentTitle={HOME_TITLE} topBar={<TopAppBar variant="small" wordmark scrollY={scrollY}/>}>
+    <ScreenScaffold title={HOME_COPY.screenTitle} documentTitle={HOME_TITLE} topBar={<TopAppBar variant="small" wordmark scrollY={scrollY} actions={anime === null ? [] : [anime]}/>}>
       <ScrollView ref={scrollRef} onScroll={onScroll} onLayout={onLayout} scrollEventThrottle={SCROLL_THROTTLE_MS}>
         <View onLayout={onLeadLayout}>
           <HomeNotice notice={home.notice} onRetry={home.retry}/>

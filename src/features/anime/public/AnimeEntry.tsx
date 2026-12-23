@@ -3,22 +3,20 @@ import {View} from 'react-native';
 import {ListItem} from '@/core/ui/components/ListItem';
 import {useTheme} from '@/core/ui/theme/useTheme';
 import {ANIME_ENTRY_COPY} from '../animeModel';
-import {useAnimeAccess} from './access';
-
-export const ANIME_HREF = '/anime';
+import {useAnimeLink} from './animeLink';
 
 export function AnimeEntry(): JSX.Element | null {
   const theme = useTheme();
-  const {status} = useAnimeAccess();
-  if (status !== 'allowed') return null;
+  const link = useAnimeLink();
+  if (link === null) return null;
   return (
     <View style={{paddingTop: theme.space.sm}}>
       <ListItem
-        headline={ANIME_ENTRY_COPY.headline}
+        headline={link.label}
         supporting={ANIME_ENTRY_COPY.supporting}
-        leading={{kind: 'icon', icon: 'tv'}}
+        leading={{kind: 'icon', icon: link.icon}}
         trailing={{kind: 'chevron'}}
-        href={ANIME_HREF}
+        href={link.href}
       />
     </View>
   );
