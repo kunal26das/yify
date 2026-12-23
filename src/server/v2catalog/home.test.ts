@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
 import {afterEach, beforeEach, test} from 'node:test';
+import {fileURLToPath} from 'node:url';
 import type {ShowSummary} from '@/core/domain/catalog';
 import {MAX_SHELF_PAGES, MIN_SHELF_MOVIES} from '@/core/domain/catalog';
 import {createFetchBudget, FETCH_BUDGET, UpstreamError} from '@/server/http/upstream';
@@ -97,6 +100,16 @@ test('home follows the v1 shelves: hero query, then Just Added, Top 10, 4K, Crit
   ]);
   assert.equal(MIN_SHELF_MOVIES, 5);
   assert.equal(MAX_SHELF_PAGES, 5);
+});
+
+test('the hero query and the first five shelves are the ones recorded from v1 homeShelves.ts', () => {
+  const root = fileURLToPath(new URL('../../../', import.meta.url));
+  const v1 = JSON.parse(readFileSync(join(root, 'tests/contracts/v1-home/goldens.json'), 'utf8'));
+  assert.deepEqual(HERO_PARAMS, {page: 1, limit: v1.heroLimit, ...v1.heroQuery});
+  assert.deepEqual(
+    SHELF_PLANS.map((shelf) => ({key: shelf.id, limit: shelf.size, query: shelf.query, pageSize: shelfParams(shelf, 1).limit})),
+    v1.shelves.slice(0, SHELF_PLANS.length).map((shelf: {key: string; limit: number; query: object}) => ({key: shelf.key, limit: shelf.limit, query: shelf.query, pageSize: v1.apiMaxLimit})),
+  );
 });
 
 test('shelves skip the hero and every title an earlier shelf shows, up to their size', () => {
