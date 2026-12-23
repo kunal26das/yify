@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const {test} = require('node:test');
-const {React, act, createKit, render, spy, texts} = require('../../../core/ui/testing/kit.cjs');
+const {React, act, createKit, hosts, render, spy, texts} = require('../../../core/ui/testing/kit.cjs');
 const {loadTs} = require('../../../../tests/helpers/loadTs.cjs');
 
 const {APP_NAME} = loadTs('src/core/config/app.ts');
@@ -14,8 +14,8 @@ function pressable(root, label) {
 
 const DEFAULT_BROWSE = {genre: null, quality: null, minimumRating: 0, sort: 'date_added', order: 'desc'};
 
-function loadList({session = SIGNED_OUT, status = 'free', ads = true, services = [8, 119], versionCode = 116, browseDefaults = DEFAULT_BROWSE, alerts = 'Daily · 7 PM'} = {}) {
-  const kit = createKit();
+function loadList({session = SIGNED_OUT, status = 'free', ads = true, services = [8, 119], versionCode = 116, browseDefaults = DEFAULT_BROWSE, alerts = 'Daily · 7 PM', web = false} = {}) {
+  const kit = createKit({web});
   const openPaywall = spy();
   const {SettingsList} = kit.load('src/features/settings/public/SettingsList.tsx', {
     '@/features/account/public/session': {useSession: () => session},
@@ -83,6 +83,17 @@ test('the Browse defaults row summarises the saved defaults the way v1 did', () 
     const {SettingsList} = loadList({browseDefaults});
     const view = render(React.createElement(SettingsList));
     assert.ok(texts(view.root).includes(summary), summary);
+    view.unmount();
+  }
+});
+
+test('the Notifications row leads with the Material Symbols Rounded bell', () => {
+  for (const web of [false, true]) {
+    const {SettingsList} = loadList({web});
+    const view = render(React.createElement(SettingsList));
+    const glyphs = hosts(pressable(view.root, 'Notifications'), 'Glyph').map((node) => node.props.name);
+    assert.equal(glyphs[0], 'notifications', web ? 'web' : 'android');
+    assert.equal(glyphs.includes('movie'), false);
     view.unmount();
   }
 });

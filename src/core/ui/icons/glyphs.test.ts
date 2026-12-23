@@ -41,9 +41,10 @@ function cmapCodepoints(file: string): Set<number> {
   return codepoints;
 }
 
-test('the glyph list is the 54 Material Symbols names of B2.9 with seven filled variants', () => {
-  assert.equal(ICON_NAMES.length, 54);
-  assert.equal(new Set(ICON_NAMES).size, 54);
+test('the glyph list is the 55 Material Symbols names of B2.9 with seven filled variants', () => {
+  assert.equal(ICON_NAMES.length, 55);
+  assert.equal(new Set(ICON_NAMES).size, 55);
+  assert.ok(ICON_NAMES.includes('notifications'));
   assert.deepEqual([...FILLED_ICON_NAMES], ['home', 'search', 'video_library', 'account_circle', 'bookmark', 'check_circle', 'star']);
   assert.equal(hasFilledGlyph('star'), true);
   assert.equal(hasFilledGlyph('star_half'), false);
@@ -61,6 +62,8 @@ test('the generated glyph map, web paths and SVG lock cover exactly the glyph li
   assert.equal(lock.commit, '10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7');
   assert.equal(Object.keys(lock.files).length, ICON_NAMES.length + FILLED_ICON_NAMES.length);
   for (const sha of Object.values(lock.files)) assert.match(String(sha), /^[0-9a-f]{40}$/);
+  assert.equal(lock.files['symbols/web/notifications/materialsymbolsrounded/notifications_24px.svg'], '59dfa315d7647a73674a33b97e6f31321002360a');
+  assert.equal((glyphMap as Record<string, number>).notifications, 0xe7f5);
 });
 
 test('the Android icon fonts map every glyph, and the filled font maps the filled set', () => {

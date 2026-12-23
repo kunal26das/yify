@@ -3618,9 +3618,11 @@ Icons are **Material Symbols Rounded**: weight 400, grade 0, optical size 24, tw
 - Android uses a subset icon font.
 - Web uses inline SVG, so no icon font loads at all. This matches section C §8.5: at most 3 WOFF2 text faces and SVG icons on web.
 
-Glyph list (`src/core/ui/icons/glyphs.ts`, `export type IconName = ...`). All 54 names were verified in the pinned codepoints file:
+Glyph list (`src/core/ui/icons/glyphs.ts`, `export type IconName = ...`). All 55 names were verified in the pinned codepoints file:
 
-`home search video_library account_circle arrow_back close more_vert share play_arrow bookmark bookmark_add bookmark_added check_circle playlist_add playlist_add_check star star_half arrow_drop_down expand_more expand_less check tune sort history cloud_off error refresh open_in_new delete edit add chevron_right chevron_left public movie tv person lock workspace_premium palette logout info policy calendar_month replay image photo_library schedule trending_up link notes dark_mode light_mode brightness_auto`
+`home search video_library account_circle arrow_back close more_vert share play_arrow bookmark bookmark_add bookmark_added check_circle playlist_add playlist_add_check star star_half arrow_drop_down expand_more expand_less check tune sort history cloud_off error refresh open_in_new delete edit add chevron_right chevron_left public movie tv person lock workspace_premium palette logout info policy calendar_month replay image photo_library schedule trending_up link notes dark_mode light_mode brightness_auto notifications`
+
+Stage P added `notifications`, the bell that leads the Settings › Notifications row. `yarn build:icons --lock` recorded its SVG blob SHA-1 (`59dfa315d7647a73674a33b97e6f31321002360a`) in `scripts/icons/svg-sources.json`; every other entry is unchanged.
 
 Filled variants are used for: `home`, `search`, `video_library`, `account_circle` (selected destination), `bookmark` (on watchlist), `check_circle` (watched), `star` (rating).
 
@@ -6824,7 +6826,7 @@ How to get there:
 | Direct per-route imports, no barrels. SDK 58 async routes are on by default on web (`withRouter.d.ts:93-101`). | ≈ −60 KB of screens moved out of `__common` | architecture |
 | AdSense, the anime and subscriber code, the desktop branches and the dead availability code removed | small | this section |
 | Fonts: WOFF2, the three faces of `config/brand.json` (placeholders: two Hanken Grotesk weights plus one Lora weight), `font-display: swap`, served from `public/fonts/` with `@font-face` in the document CSS (Part W, F0.4). No TTF on web. | 502 KB → ≤ 120 KB | F0 |
-| Icons on web: inline SVG paths of Material Symbols Rounded from `src/core/ui/icons/glyphPaths.web.ts` (54 glyphs, Apache-2.0, B2.9). No icon font on web (Ionicons was 205 KB on the wire). Android uses the subset icon font. | −205 KB fonts | F0 |
+| Icons on web: inline SVG paths of Material Symbols Rounded from `src/core/ui/icons/glyphPaths.web.ts` (55 glyphs, Apache-2.0, B2.9). No icon font on web (Ionicons was 205 KB on the wire). Android uses the subset icon font. | −205 KB fonts | F0 |
 | Phase 2 (not gating v2.0): CSS transitions instead of Reanimated and Gesture Handler on web; spike `EXPO_UNSTABLE_TREE_SHAKING=1` with `EXPO_UNSTABLE_METRO_OPTIMIZE_GRAPH=1` | ≤ 450 KB target | later |
 
 Estimate after the phase‑1 levers: ≈ 590 KB brotli for `/`.

@@ -5,6 +5,7 @@ export const ICON_NAMES = [
   'error', 'refresh', 'open_in_new', 'delete', 'edit', 'add', 'chevron_right', 'chevron_left', 'public', 'movie',
   'tv', 'person', 'lock', 'workspace_premium', 'palette', 'logout', 'info', 'policy', 'calendar_month', 'replay',
   'image', 'photo_library', 'schedule', 'trending_up', 'link', 'notes', 'dark_mode', 'light_mode', 'brightness_auto',
+  'notifications',
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];

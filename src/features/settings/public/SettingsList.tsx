@@ -61,7 +61,7 @@ export function SettingsList() {
       <Group title={SETTINGS_LIST_COPY.settings}>
         <ListItem headline={SETTINGS_LIST_COPY.appearance} leading={{kind: 'icon', icon: 'palette'}} trailing={{kind: 'chevron'}} href="/settings/appearance"/>
         <ListItem headline={SETTINGS_LIST_COPY.browse} supporting={browse} leading={{kind: 'icon', icon: 'tune'}} trailing={{kind: 'chevron'}} href="/settings/browse"/>
-        <ListItem headline={SETTINGS_LIST_COPY.notifications} supporting={alerts} leading={{kind: 'icon', icon: 'movie'}} trailing={{kind: 'chevron'}} href="/settings/notifications"/>
+        <ListItem headline={SETTINGS_LIST_COPY.notifications} supporting={alerts} leading={{kind: 'icon', icon: 'notifications'}} trailing={{kind: 'chevron'}} href="/settings/notifications"/>
         <ListItem
           headline={SETTINGS_LIST_COPY.streaming}
           supporting={`${regionName(regions, region)} · ${servicesCount(services.length)}`}
