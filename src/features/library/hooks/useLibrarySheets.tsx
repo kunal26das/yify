@@ -5,6 +5,7 @@ import {showSnackbar} from '@/core/ui/components/SnackbarHost';
 import {AddToListSheet} from '../components/AddToListSheet';
 import {DiarySheet} from '../components/DiarySheet';
 import {logWatch} from '../public/diary';
+import {clock} from '../stores/clock';
 import type {LibraryTarget} from '../target';
 
 export const MARKED_WATCHED = 'Marked as watched';
@@ -31,7 +32,7 @@ export function useLibrarySheets(): LibrarySheets {
   }, []);
   const openLists = useCallback((target: LibraryTarget) => setLists({open: true, target}), []);
   const markWatched = useCallback((target: LibraryTarget) => {
-    const entry = logWatch({key: target.key, snapshot: target.snapshot, watchedOn: localToday(), rating: null, note: '', rewatch: false});
+    const entry = logWatch({key: target.key, snapshot: target.snapshot, watchedOn: localToday(clock.now()), rating: null, note: '', rewatch: false});
     if (entry === 'full') return;
     showSnackbar({message: MARKED_WATCHED, duration: 'long', action: {label: ADD_DETAILS, onPress: () => openDiary(target, entry.id)}});
   }, [openDiary]);

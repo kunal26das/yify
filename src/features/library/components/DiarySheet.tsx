@@ -20,6 +20,7 @@ import {useTheme} from '@/core/ui/theme/useTheme';
 import {addDays, shortDate} from '../calendar';
 import {SAVE_FAILED} from '../copy';
 import {logWatch, removeEntry, restoreEntry, updateEntry, useWatched} from '../public/diary';
+import {clock} from '../stores/clock';
 import {diaryStore} from '../stores/diaryStore';
 import type {LibraryTarget} from '../target';
 import {DatePickerSheet} from './DatePickerSheet';
@@ -74,7 +75,7 @@ export function DiarySheet({open, onClose, target, entryId, startNew}: DiaryShee
     return entry === undefined || entry.deletedAt !== 0 ? null : entry;
   }, [editId]);
   const entry = useStore(diaryStore.store, selectEntry);
-  const today = localToday();
+  const today = localToday(clock.now());
   const [initial, setInitial] = useState<DiaryForm>(() => formOf(entry, startNew === true, today));
   const [form, setForm] = useState<DiaryForm>(initial);
   const [picking, setPicking] = useState(false);
