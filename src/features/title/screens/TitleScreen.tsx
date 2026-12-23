@@ -30,6 +30,7 @@ import {logWatch, useWatched} from '@/features/library/public/diary';
 import {DiarySheet} from '@/features/library/public/DiarySheet';
 import {removeFromWatchlist, restoreWatchlistEntry, toggleWatchlist, useInWatchlist} from '@/features/library/public/watchlist';
 import {TrailerFrame} from '@/features/player/public/TrailerFrame';
+import {CanonicalMovieUrl} from '../components/CanonicalMovieUrl';
 import {DetailsList} from '../components/DetailsList';
 import {DownloadsNoticeSheet} from '../components/DownloadsNoticeSheet';
 import {ImageViewer} from '../components/ImageViewer';
@@ -45,7 +46,7 @@ import {useRecordView} from '../hooks/useRecordView';
 import {useReleases} from '../hooks/useReleases';
 import type {DetailsView} from '../hooks/useTitle';
 import {useMovie, useShow} from '../hooks/useTitle';
-import {BAR_HIDDEN_WHEN_EXPANDED, CAN_COPY_LINK, copyLink} from '../platform/titlePlatform';
+import {BAR_HIDDEN_WHEN_EXPANDED, CAN_COPY_LINK, copyLink, REPLACES_NON_CANONICAL_URL} from '../platform/titlePlatform';
 import {ExpandableText} from '../public/ExpandableText';
 import {showTitleSummary, useShowArtwork} from '../public/showArtwork';
 import {useAvailability} from '../public/useAvailability';
@@ -354,7 +355,12 @@ export function MovieScreen({titleKey}: {titleKey: TitleKey}): JSX.Element {
   if (view.status === 'not_found') return <MovieNotFoundPage onRetry={view.retry}/>;
   if (view.status === 'error') return <MovieErrorPage onRetry={view.retry}/>;
   if (view.status === 'offline' && view.details === null && view.summary === null) return <OfflinePage/>;
-  return <TitlePage model={movieModel(view)}/>;
+  return (
+    <>
+      {REPLACES_NON_CANONICAL_URL && view.details !== null ? <CanonicalMovieUrl titleKey={titleKey} slug={view.details.slug}/> : null}
+      <TitlePage model={movieModel(view)}/>
+    </>
+  );
 }
 
 export function ShowScreen({titleKey}: {titleKey: TitleKey}): JSX.Element {

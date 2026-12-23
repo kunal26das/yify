@@ -64,6 +64,18 @@ test('AppTabBar reports a screen view on every route focus with the B4.0.2 names
   assert.equal(chrome.props.youBadge, 'none');
 });
 
+test('replacing a movie URL with its canonical slug is the same screen, so it reports no second screen view', () => {
+  const {route, trackScreen, AppTabBar} = loadTabBar({segments: ['(tabs)', '(home)', 'title', 'movie', '[id]'], pathname: '/title/movie/38698'});
+  const {props} = tabProps(0);
+  const view = render(React.createElement(AppTabBar, props));
+  route.pathname = '/title/movie/38698-the-matrix-resurrections';
+  view.update(React.createElement(AppTabBar, {...props}));
+  assert.deepEqual(trackScreen.calls, [['title_movie']]);
+  route.pathname = '/title/movie/603-the-matrix';
+  view.update(React.createElement(AppTabBar, {...props}));
+  assert.deepEqual(trackScreen.calls, [['title_movie'], ['title_movie']]);
+});
+
 test('an entitled account also gets v1\'s Anime link in the header, current on /anime, and nobody else does', () => {
   const {route, AppTabBar} = loadTabBar({segments: ['(tabs)', '(home)'], pathname: '/', anime: {label: 'Anime', href: '/anime', icon: 'tv'}});
   const {props} = tabProps(0);

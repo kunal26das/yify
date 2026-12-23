@@ -9,7 +9,7 @@ import {usePlus} from '@/features/monetization/public/plus';
 import {HeaderSearch} from '@/features/search/public/HeaderSearch';
 import {headerAccount} from '../headerAccount';
 import {useHeaderLinks} from '../headerLinks';
-import {screenNameForSegments} from '../screenNames';
+import {screenNameForSegments, screenViewPath} from '../screenNames';
 
 export function AppTabBar(props: BottomTabBarProps): JSX.Element {
   const session = useSession();
@@ -17,9 +17,10 @@ export function AppTabBar(props: BottomTabBarProps): JSX.Element {
   const screen = screenNameForSegments(useSegments());
   const pathname = usePathname();
   const extraLinks = useHeaderLinks(pathname);
+  const viewPath = screenViewPath(pathname);
   useEffect(() => {
     if (screen !== null) trackScreen(screen);
-  }, [screen, pathname]);
+  }, [screen, viewPath]);
   return (
     <AdaptiveNavigation
       {...props}

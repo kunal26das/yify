@@ -7,6 +7,7 @@ export interface ExternalLinkProps {
 
 export const BAR_HIDDEN_WHEN_EXPANDED = false;
 export const CAN_COPY_LINK = false;
+export const REPLACES_NON_CANONICAL_URL = false;
 
 export function externalLinkProps(url: string, onOpen?: () => void): ExternalLinkProps {
   return {

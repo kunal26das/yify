@@ -74,7 +74,7 @@ function setup(options = {}) {
     find: [],
     releases: [],
   };
-  const sheets = {diary: [], list: [], trailer: [], countries: [], services: []};
+  const sheets = {diary: [], list: [], trailer: [], countries: [], services: [], canonical: []};
   const stub = (name, sink) => {
     function Stub(props) {
       sink.push(props);
@@ -124,6 +124,8 @@ function setup(options = {}) {
     '@/features/settings/public/streaming': {useMyServices: () => options.services ?? [], useRegions: () => ({regions: [{code: 'IN', name: 'India'}], status: 'ready', retry: () => undefined})},
     '@/features/settings/public/CountryPickerSheet': {CountryPickerSheet: stub('CountryPickerSheet', sheets.countries)},
     '@/features/settings/public/ServicesPickerSheet': {ServicesPickerSheet: stub('ServicesPickerSheet', sheets.services)},
+    '../components/CanonicalMovieUrl': {CanonicalMovieUrl: stub('CanonicalMovieUrl', sheets.canonical)},
+    ...(options.webPlatform ? {'../platform/titlePlatform': kit.load('src/features/title/platform/titlePlatform.web.ts')} : {}),
   });
   const titleKey = options.titleKey ?? state.view.key;
   const element = () => (titleKey.startsWith('tv:')
@@ -452,6 +454,24 @@ test('a missing movie reads exactly as v1 did, under the title v1 gave it, in th
   const shown = texts(view.root).filter((text) => text !== 'Navigate up');
   assert.deepEqual(shown.slice(-4), ["Couldn't load this movie", 'This movie is no longer available in the catalog.', 'Try again', 'Go to Home']);
   assert.deepEqual(shown.slice(-4), [MOVIE_NOT_FOUND.heading, MOVIE_NOT_FOUND.body, MOVIE_NOT_FOUND.retry, MOVIE_NOT_FOUND.home]);
+});
+
+test('on web a loaded movie keeps its URL canonical in place, and native, a missing movie or a show never does', () => {
+  const web = setup({web: true, webPlatform: true, view: viewOf(MOVIE)});
+  render(web.element());
+  assert.deepEqual(web.sheets.canonical.map(({titleKey, slug}) => [titleKey, slug]), [[MOVIE.key, MOVIE.slug]]);
+  const native = setup({view: viewOf(MOVIE)});
+  render(native.element());
+  assert.deepEqual(native.sheets.canonical, []);
+  const missing = setup({web: true, webPlatform: true, view: viewOf(null, {status: 'not_found'})});
+  render(missing.element());
+  assert.deepEqual(missing.sheets.canonical, []);
+  const loading = setup({web: true, webPlatform: true, view: viewOf(null, {status: 'loading'})});
+  render(loading.element());
+  assert.deepEqual(loading.sheets.canonical, []);
+  const show = setup({web: true, webPlatform: true, titleKey: SHOW.key, view: viewOf(SHOW)});
+  render(show.element());
+  assert.deepEqual(show.sheets.canonical, []);
 });
 
 test('the error page has one H1 at every width: the bar keeps only Navigate up and the title shows once', () => {

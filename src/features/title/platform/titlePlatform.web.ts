@@ -4,6 +4,7 @@ export type {ExternalLinkProps};
 
 export const BAR_HIDDEN_WHEN_EXPANDED = true;
 export const CAN_COPY_LINK = true;
+export const REPLACES_NON_CANONICAL_URL = true;
 
 export function externalLinkProps(url: string, onOpen?: () => void): ExternalLinkProps {
   return {href: url, onPress: onOpen};

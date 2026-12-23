@@ -17,3 +17,9 @@ export function screenNameForSegments(segments: readonly string[]): ScreenName |
   if (first === 'search' || first === 'you' || first === 'plus' || first === 'settings') return first;
   return null;
 }
+
+const SLUGGED_TITLE = /^(\/title\/(?:movie|tv)\/\d+)-[^/]*/;
+
+export function screenViewPath(pathname: string): string {
+  return pathname.replace(SLUGGED_TITLE, '$1');
+}
