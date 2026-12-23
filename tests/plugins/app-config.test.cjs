@@ -131,11 +131,11 @@ test('web headers carry the enforced CSP and a report-only policy that allows th
     assert.equal(headers['Referrer-Policy'], 'strict-origin-when-cross-origin');
     assert.equal(headers['Permissions-Policy'], 'camera=(), microphone=(), geolocation=()');
     assert.ok(directive(policy, 'frame-src').split(' ').includes("'self'"));
-    assert.equal(policy.includes('firebaseapp.com'), false);
     assert.ok(directive(policy, 'script-src').split(' ').includes('https://js.stripe.com'));
     assert.ok(directive(policy, 'connect-src').split(' ').includes('https://api.stripe.com'));
     assert.ok(directive(policy, 'connect-src').split(' ').includes('https://api.revenuecat.com'));
     assert.ok(directive(policy, 'frame-src').split(' ').includes('https://js.stripe.com'));
+    assert.ok(directive(policy, 'frame-src').split(' ').includes('https://yify-2da67.firebaseapp.com'));
     assert.equal(directive(policy, 'report-uri'), `report-uri ${reportUri}`);
 });
 

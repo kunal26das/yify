@@ -14,7 +14,7 @@ function reportOnlyPolicy({sentryDsn}) {
         "img-src 'self' data: blob: https:",
         "font-src 'self' data:",
         `connect-src 'self' https://*.ingest.us.sentry.io https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://firebase.googleapis.com https://firebaseinstallations.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.revenuecat.com https://api.stripe.com`,
-        `frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://accounts.google.com https://js.stripe.com`,
+        `frame-src 'self' https://yify-2da67.firebaseapp.com https://www.youtube-nocookie.com https://www.youtube.com https://accounts.google.com https://js.stripe.com`,
         "worker-src 'self' blob:",
         "frame-ancestors 'none'",
         "base-uri 'self'",
