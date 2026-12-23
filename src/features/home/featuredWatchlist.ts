@@ -1,13 +1,9 @@
-import type {TitleSnapshot} from '@/core/domain/library';
+import {titleSnapshot} from '@/core/domain/sync/snapshot';
 import type {TitleSummary} from '@/core/domain/title';
 import {contentId, track} from '@/core/platform/telemetry/events';
 import {showSnackbar, UNDO_LABEL} from '@/core/ui/components/SnackbarHost';
 import {removeFromWatchlist, restoreWatchlistEntry, toggleWatchlist} from '@/features/library/public/watchlist';
 import {HOME_COPY} from './copy';
-
-export function titleSnapshot(title: TitleSummary): TitleSnapshot {
-  return {title: title.title, year: title.year, posterPath: title.posterPath, slug: title.slug};
-}
 
 function trackRemoval(title: TitleSummary): void {
   track({name: 'watchlist_remove', params: {content_type: title.type, content_id: contentId(title.type, title.id)}});

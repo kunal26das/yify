@@ -8,7 +8,10 @@ const RELEASES = require('../../../server/fixtures/v2/releases.movie.38698.json'
 const SHOW = require('../../../server/fixtures/v2/title.tv.910001.json').show;
 const PARTIAL_SHOW = require('../../../server/fixtures/v2/title.tv.9100002.json').show;
 const {appName: APP_NAME} = require('../../../../config/brand.json');
-const SNAPSHOT = {title: 'The Matrix Resurrections', year: 2021, posterPath: MOVIE.posterPath, slug: 'the-matrix-resurrections'};
+const SNAPSHOT = {
+  title: 'The Matrix Resurrections', year: 2021, posterPath: MOVIE.posterPath, slug: 'the-matrix-resurrections',
+  backdropPath: MOVIE.backdropPath, rating: MOVIE.rating, genres: MOVIE.genres.map((genre) => genre.name),
+};
 const IN_AVAILABILITY = {
   region: 'IN',
   offers: {

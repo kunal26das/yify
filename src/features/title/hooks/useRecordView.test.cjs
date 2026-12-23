@@ -16,7 +16,11 @@ function summaryOf(details) {
 }
 
 function snapshot(title) {
-  return {title: title.title, year: title.year, posterPath: title.posterPath, slug: title.slug};
+  const facts = {};
+  if (title.backdropPath !== null) facts.backdropPath = title.backdropPath;
+  if (title.rating !== null) facts.rating = title.rating;
+  if (title.genres.length > 0) facts.genres = title.genres.map((genre) => genre.name);
+  return {title: title.title, year: title.year, posterPath: title.posterPath, slug: title.slug, ...facts};
 }
 
 function setup(options = {}) {
