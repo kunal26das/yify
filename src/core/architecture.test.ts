@@ -21,6 +21,7 @@ const WEB_TWINS = [
 const STATIC_METADATA: Readonly<Record<string, string>> = {
   'app/(tabs)/(home)/index.tsx': 'home',
   'app/(tabs)/(search)/search.tsx': 'search',
+  [`${SHARED}/shows.tsx`]: 'shows',
   'app/(tabs)/(library)/library/index.tsx': 'watchlist',
   'app/(tabs)/(library)/library/watched.tsx': 'watched',
   'app/(tabs)/(library)/library/lists.tsx': 'lists',
@@ -52,7 +53,6 @@ const APP_FILES = [
   `${SHARED}/title/tv/[id]/season/[season].tsx`,
   ...WEB_TWINS,
   'app/movies.tsx',
-  'app/shows.tsx',
   'app/movie/[id].tsx',
   'app/show/[imdbId].tsx',
   'app/sitemap.xml+api.ts',

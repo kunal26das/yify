@@ -44,7 +44,7 @@ async function location(path: string, method = 'GET', headers: Record<string, st
 
 const MATRIX_DETAILS = '/api/v2/movie_details.json?movie_id=38698&with_images=true&with_cast=true';
 
-test('/movies maps each v1 browse parameter to its v2 search parameter and /shows goes Home', async () => {
+test('/movies maps each v1 browse parameter to its v2 search parameter, and /shows is the Shows page again', async () => {
   const calls = upstream();
   assert.equal(await location('/movies?genre=action&quality=2160p&minimum_rating=7&sort_by=like_count&order_by=asc'),
     '/search?genre=action&quality=2160p&rating=7&sort=like_count&order=asc');
@@ -56,8 +56,10 @@ test('/movies maps each v1 browse parameter to its v2 search parameter and /show
   assert.equal(await location('/movies?genre=anime&quality=4k&minimum_rating=0&sort_by=popularity&order_by=up&focus=1'), '/search');
   assert.equal(await location('/movies'), '/search');
   assert.equal(await location('/movies', 'HEAD'), '/search');
-  assert.equal(await location('/shows'), '/');
-  assert.equal(await location('/shows?page=3'), '/');
+  assert.equal(await location('/shows'), undefined);
+  assert.equal(await location('/shows?page=3'), undefined);
+  assert.equal(await location('/shows/'), undefined);
+  assert.equal(LEGACY_REDIRECT_PATTERNS.some((pattern) => pattern.startsWith('/shows')), false);
   assert.equal(calls.urls.length, 0);
 });
 
@@ -146,7 +148,7 @@ test('app redirects answer with relative, ungrouped locations that keep the quer
   for (const redirect of CONFIG_REDIRECTS.filter((item) => !item.destination.startsWith('/'))) {
     assert.equal(await location(redirect.source), undefined, redirect.source);
   }
-  const exact = ['/movies', '/shows', ...Object.keys(APP_REDIRECTS)];
+  const exact = ['/movies', ...Object.keys(APP_REDIRECTS)];
   assert.deepEqual(LEGACY_REDIRECT_PATTERNS, [...exact.flatMap((path) => [path, `${path}/`]), '/movie/[id]', '/show/[imdbId]']);
 });
 
@@ -166,7 +168,6 @@ test('a trailing slash reaches the same redirect instead of the grouped config r
   }
   assert.equal(await location('/watchlist/?x=1'), '/library?x=1');
   assert.equal(await location('/movies/?genre=action&sort_by=rating'), '/search?genre=action&sort=rating');
-  assert.equal(await location('/shows/'), '/');
   assert.equal(await location('/show/944947/', 'HEAD'), '/title/tv/944947');
   assert.equal(calls.urls.length, 0);
   assert.equal(await location('/movie/38698/'), '/title/movie/38698-the-matrix-resurrections');
@@ -175,7 +176,7 @@ test('a trailing slash reaches the same redirect instead of the grouped config r
 
 test('every redirect location is relative and never echoes the deployment host', async () => {
   upstream();
-  const paths = ['/movies?query=x', '/shows', '/movie/38698', '/movie/999999', '/show/944947', '/movie/38698/', ...Object.keys(APP_REDIRECTS).flatMap((path) => [path, `${path}/`])];
+  const paths = ['/movies?query=x', '/movie/38698', '/movie/999999', '/show/944947', '/movie/38698/', ...Object.keys(APP_REDIRECTS).flatMap((path) => [path, `${path}/`])];
   for (const path of paths) {
     const value = await location(path);
     assert.ok(value?.startsWith('/') && !value.startsWith('//'), path);

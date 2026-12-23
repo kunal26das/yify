@@ -29,6 +29,8 @@ export interface PosterGridProps {
   providerFor?: (item: MediaCardItem) => Provider | null;
   onQuickActions?: (item: MediaCardItem) => void;
   scrollRef?: Ref<FlatList<MediaCardItem>>;
+  subtitleFor?: (item: MediaCardItem) => string | null;
+  onItemsSeen?: (keys: readonly string[]) => void;
 }
 
 export const LOAD_MORE_LABEL = 'Load more';
@@ -57,6 +59,24 @@ function useLoadMoreSentinel(enabled: boolean, onLoadMore: () => void) {
   return sentinel;
 }
 
+function useSeenItems(signature: string, onItemsSeen: ((keys: readonly string[]) => void) | undefined) {
+  const list = useRef<HostInstance>(null);
+  useEffect(() => {
+    const node = list.current as unknown as Element | null;
+    if (onItemsSeen === undefined || node === null || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver((entries) => {
+      const keys = entries.flatMap((entry) => {
+        const key = (entry.target as HTMLElement).dataset.itemKey;
+        return entry.isIntersecting && key !== undefined ? [key] : [];
+      });
+      if (keys.length > 0) onItemsSeen(keys);
+    });
+    for (const child of Array.from(node.children)) observer.observe(child);
+    return () => observer.disconnect();
+  }, [signature, onItemsSeen]);
+  return list;
+}
+
 function SkeletonCells({count}: {count: number}) {
   const theme = useTheme();
   return Array.from({length: count}, (_, index) => (
@@ -67,9 +87,10 @@ function SkeletonCells({count}: {count: number}) {
   ));
 }
 
-export function PosterGrid({items, surface, status, hasMore, loadingMore, onLoadMore, onRetry, onOpen, header, empty, watchedKeys, providerFor, onQuickActions, scrollRef}: PosterGridProps) {
+export function PosterGrid({items, surface, status, hasMore, loadingMore, onLoadMore, onRetry, onOpen, header, empty, watchedKeys, providerFor, onQuickActions, scrollRef, subtitleFor, onItemsSeen}: PosterGridProps) {
   const theme = useTheme();
   const visible = items.slice(0, GRID_MAX_ITEMS);
+  const seen = useSeenItems(visible.map(itemKey).join('\n'), onItemsSeen);
   const capped = items.length >= GRID_MAX_ITEMS && hasMore;
   const canLoad = hasMore && !capped && !loadingMore && status !== 'error';
   const sentinel = useLoadMoreSentinel(canLoad, onLoadMore);
@@ -88,15 +109,16 @@ export function PosterGrid({items, surface, status, hasMore, loadingMore, onLoad
   } else {
     body = (
       <>
-        <View role="list" style={GRID}>
+        <View ref={seen} role="list" style={GRID}>
           {visible.map((item) => (
-            <View role="listitem" key={itemKey(item)}>
+            <View role="listitem" key={itemKey(item)} dataSet={{itemKey: itemKey(item)}}>
               <MediaCard
                 item={item}
                 width="100%"
                 surface={surface}
                 watched={watchedKeys?.has(itemKey(item)) ?? false}
                 provider={providerFor?.(item) ?? null}
+                subtitle={subtitleFor?.(item) ?? null}
                 onOpen={onOpen}
                 onQuickActions={onQuickActions ? () => onQuickActions(item) : undefined}
               />

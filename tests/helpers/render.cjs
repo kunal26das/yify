@@ -9,10 +9,10 @@ function hostNodes(root, predicate) {
     return root.findAll((node) => typeof node.type === 'string' && predicate(node.props));
 }
 
-function render(element) {
+function render(element, options = {}) {
     let renderer;
     act(() => {
-        renderer = TestRenderer.create(element);
+        renderer = TestRenderer.create(element, options.createNodeMock ? {createNodeMock: options.createNodeMock} : undefined);
     });
     const root = renderer.root;
     return {

@@ -143,10 +143,11 @@ test('the middleware matcher covers GET and HEAD on every legacy pattern, with a
   const middleware = await load(join(ROOT, 'app/+middleware.ts'));
   assert.deepEqual(middleware.unstable_settings, {matcher: {methods: ['GET', 'HEAD'], patterns: [...LEGACY_REDIRECT_PATTERNS]}});
   assert.equal(typeof middleware.default, 'function');
-  for (const path of ['/movies', '/shows', ...Object.keys(APP_REDIRECTS)]) {
+  for (const path of ['/movies', ...Object.keys(APP_REDIRECTS)]) {
     assert.ok(LEGACY_REDIRECT_PATTERNS.includes(path), path);
     assert.ok(LEGACY_REDIRECT_PATTERNS.includes(`${path}/`), `${path}/`);
   }
+  assert.equal(LEGACY_REDIRECT_PATTERNS.some((pattern) => pattern.startsWith('/shows')), false);
   assert.ok(LEGACY_REDIRECT_PATTERNS.includes('/movie/[id]') && LEGACY_REDIRECT_PATTERNS.includes('/show/[imdbId]'));
 });
 

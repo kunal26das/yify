@@ -48,5 +48,6 @@ test('home metadata is canonical and shareable, and app pages are never indexed'
   assert.equal(home.twitter?.card, 'summary_large_image');
   assert.deepEqual(staticMetadata('home', 'yify--v2.expo.app').robots, {index: false, follow: false});
   assert.deepEqual(staticMetadata('search', null), {title: `Search | ${APP_NAME}`, robots: {index: false, follow: true}});
+  assert.deepEqual(staticMetadata('shows', null), {title: `Shows | ${APP_NAME}`, robots: {index: false, follow: true}});
   assert.deepEqual(staticMetadata('recent', 'yify--v2.expo.app'), {title: `Recently viewed | ${APP_NAME}`, robots: {index: false, follow: false}});
 });

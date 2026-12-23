@@ -2,7 +2,7 @@ import type {MediaType} from '@/core/domain/keys';
 import {APP_NAME, PLUS_NAME, SITE_ORIGIN} from './app';
 
 export type StaticPage =
-  | 'home' | 'search' | 'watchlist' | 'watched' | 'lists' | 'recent' | 'list' | 'you' | 'plus'
+  | 'home' | 'search' | 'shows' | 'watchlist' | 'watched' | 'lists' | 'recent' | 'list' | 'you' | 'plus'
   | 'settings' | 'appearance' | 'browse' | 'streaming' | 'privacy' | 'account' | 'about' | 'anime';
 
 export interface PageMetadata {
@@ -47,6 +47,7 @@ export const HOME_DESCRIPTION = 'Watch trailers, see where movies and TV shows a
 
 export const STATIC_PAGE_NAMES: Readonly<Record<Exclude<StaticPage, 'home'>, string>> = {
   search: 'Search',
+  shows: 'Shows',
   watchlist: 'Watchlist',
   watched: 'Watched',
   lists: 'Lists',
