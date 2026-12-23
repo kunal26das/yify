@@ -11,6 +11,7 @@ export const PRODUCT = 'prodgoldenmonthly';
 export const KEY_ID = 'golden-key';
 export const GOOGLE_KEYS = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 export const REVENUECAT_CUSTOMERS = 'https://api.revenuecat.com/v2/projects/8b6ff243/customers/';
+export const ENTITLEMENT_PROJECT_IDS = {documented: 'proj8b6ff243', legacy: '8b6ff243'};
 
 const DAY_MS = 86_400_000;
 
@@ -237,12 +238,12 @@ export function installClock(start = T0) {
   };
 }
 
-function subscription(uid) {
+function subscription(uid, projectId) {
   return {
     object: 'subscription', id: 'sub-golden', customer_id: uid, original_customer_id: uid, product_id: PRODUCT,
     environment: 'production', store: 'play_store', gives_access: true, starts_at: T0 - 30 * DAY_MS,
     current_period_starts_at: T0 - DAY_MS, ends_at: T0 + 365 * DAY_MS, status: 'active', auto_renewal_status: 'will_renew',
-    entitlements: {object: 'list', items: [{object: 'entitlement', state: 'active', id: 'entl2b0b9c6396', lookup_key: 'remove_ads', project_id: '8b6ff243'}]},
+    entitlements: {object: 'list', items: [{object: 'entitlement', state: 'active', id: 'entl2b0b9c6396', lookup_key: 'remove_ads', project_id: projectId}]},
   };
 }
 
@@ -251,11 +252,12 @@ function urlOf(input) {
   return input instanceof URL ? input.href : input.url;
 }
 
-export function createUpstream({recordings, identity}) {
+export function createUpstream({recordings, identity, entitlementProjectId = ENTITLEMENT_PROJECT_IDS.documented}) {
   const byUrl = new Map(recordings.responses.map((entry) => [entry.url, entry]));
   let scenario = {};
   const misses = [];
   const calls = [];
+  const subscribed = new Set();
   const fromRecording = (entry) => new Response(entry.text ?? JSON.stringify(entry.json), {status: entry.status, headers: {'Content-Type': entry.contentType}});
   const fetch = async (input, init) => {
     const url = urlOf(input);
@@ -273,7 +275,8 @@ export function createUpstream({recordings, identity}) {
       const mode = scenario.revenueCat ?? 'active';
       if (mode === 'missing') return Response.json({type: 'resource_missing'}, {status: 404});
       if (mode === 'outage') return Response.json({type: 'server_error'}, {status: 500});
-      return Response.json({object: 'list', items: mode === 'active' ? [subscription(uid)] : [], next_page: null});
+      if (mode === 'active') subscribed.add(scenario.name);
+      return Response.json({object: 'list', items: mode === 'active' ? [subscription(uid, entitlementProjectId)] : [], next_page: null});
     }
     const entry = byUrl.get(url);
     if (entry !== undefined) return fromRecording(entry);
@@ -284,6 +287,7 @@ export function createUpstream({recordings, identity}) {
     fetch,
     misses,
     calls,
+    subscribed,
     use(testCase) { scenario = testCase; },
   };
 }

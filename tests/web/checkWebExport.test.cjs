@@ -41,6 +41,7 @@ test('the route manifest check names every missing HTML and API route and every 
       {page: '/(tabs)/(you)/you'},
       {page: '/(tabs)/(you)/plus'},
       {page: '/(tabs)/(you)/settings/browse'},
+      {page: '/(tabs)/(home,search,library,you)/anime'},
       {page: '/(tabs)/(home)/title/movie/[id]'},
       {page: '/(tabs)/(library)/title/tv/[id]/index'},
       {page: '/(tabs)/(search)/title/tv/[id]/season/[season]'},
@@ -49,11 +50,12 @@ test('the route manifest check names every missing HTML and API route and every 
   };
   assert.deepEqual(missingRoutes(complete), {html: [], api: []});
   assert.deepEqual(removedRoutes(complete), []);
-  assert.equal(MANIFEST_HTML_ROUTES.length, 9);
+  assert.equal(MANIFEST_HTML_ROUTES.length, 10);
+  assert.ok(MANIFEST_HTML_ROUTES.includes('/anime'));
   assert.deepEqual(MANIFEST_API_ROUTES.filter((route) => route.startsWith('/api/v2/')), [
     '/api/v2/home', '/api/v2/discover', '/api/v2/search', '/api/v2/shows', '/api/v2/providers', '/api/v2/regions', '/api/v2/geo', '/api/v2/health',
     '/api/v2/title/[type]/[id]', '/api/v2/title/[type]/[id]/releases', '/api/v2/title/[type]/[id]/season/[season]',
-    '/api/v2/availability', '/api/v2/find/[imdbId]', '/api/v2/img/[size]/[file]',
+    '/api/v2/availability', '/api/v2/find/[imdbId]', '/api/v2/img/[size]/[file]', '/api/v2/anime', '/api/v2/anime/access',
   ]);
   assert.deepEqual(REMOVED_ROUTES, ['/person/[id]', '/api/v2/genres', '/api/v2/person/[id]']);
   const stale = {htmlRoutes: [...complete.htmlRoutes, {page: '/(tabs)/(home)/person/[id]'}], apiRoutes: [...complete.apiRoutes, {page: '/api/v2/genres'}]};
@@ -473,6 +475,38 @@ test('the light theme passes only when every sampled frame paints the light surf
     '1 of 3 frames were not light #F5F6F9; the first is frame 0 (t = 10 ms, while hydrating)',
     'no frame was sampled before hydration (3 frames)',
   ]);
+});
+
+test('before the welcome is confirmed, any scripted request, catalog or loader path and service host counts, and content files do not', async () => {
+  const {SERVICE_HOSTS, WELCOME_KEY, WELCOME_LINES, apiRequests, serviceRequests} = await checker;
+  const origin = 'http://127.0.0.1:4100';
+  const quiet = [
+    {url: `${origin}/title/movie/38698-the-matrix-resurrections`, type: 'Document'},
+    {url: `${origin}/_expo/static/js/web/entry-abc.js`, type: 'Script'},
+    {url: `${origin}/_expo/static/css/app.css`, type: 'Stylesheet'},
+    {url: `${origin}/assets/fonts/archivo.ttf`, type: 'Font'},
+    {url: `${origin}/api/v2/img/w780/poster.jpg`, type: 'Image'},
+    {url: 'https://image.tmdb.org/t/p/w780/poster.jpg', type: 'Image'},
+    {url: 'data:image/png;base64,AAAA', type: 'Image'},
+  ];
+  assert.deepEqual(serviceRequests(quiet, origin), []);
+  const loud = [
+    {url: `${origin}/api/v2/title/movie/38698/releases`, type: 'Fetch'},
+    {url: `${origin}/_expo/loaders/title/movie/38698`, type: 'Other'},
+    {url: `${origin}/__/firebase/init.json`, type: 'Other'},
+    {url: `${origin}/api/v2/geo`, type: 'Other'},
+    {url: 'https://firebaseremoteconfig.googleapis.com/v1/projects/p/namespaces/firebase:fetch', type: 'Other'},
+    {url: 'https://www.googletagmanager.com/gtag/js?id=G-1', type: 'Script'},
+    {url: 'https://region1.google-analytics.com/g/collect', type: 'Ping'},
+    {url: 'https://api.revenuecat.com/v1/subscribers/x', type: 'Other'},
+    {url: 'https://o1.ingest.us.sentry.io/api/1/envelope/', type: 'Other'},
+    {url: 'https://example.com/anything', type: 'XHR'},
+  ];
+  assert.deepEqual(serviceRequests(loud, origin), loud.map(({url}) => url));
+  assert.deepEqual(apiRequests([...quiet, ...loud], origin), [`${origin}/api/v2/title/movie/38698/releases`]);
+  assert.ok(SERVICE_HOSTS.includes('www.googletagmanager.com') && SERVICE_HOSTS.includes('*.googleapis.com') && SERVICE_HOSTS.includes('*.revenuecat.com'));
+  assert.equal(WELCOME_KEY, 'v2.welcome');
+  assert.deepEqual(WELCOME_LINES, ['Welcome to Yify', 'Yify is for adults aged 18 and over.', 'I am 18 or older', 'Usage analytics', 'Privacy policy', 'Terms and conditions', 'About Yify', 'Continue']);
 });
 
 test('client navigation needs the title in the first frame of the new screen and keeps it while the detail exists', async () => {

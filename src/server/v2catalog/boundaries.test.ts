@@ -64,6 +64,7 @@ test('only the API endpoints, the legacy redirects, the movie page SEO and the f
     .sort();
   assert.deepEqual(importers.filter((path) => !path.startsWith('src/server/')), []);
   assert.deepEqual(importers, [
+    'src/server/endpoints/anime.ts',
     'src/server/endpoints/availability.ts',
     'src/server/endpoints/catalogList.ts',
     'src/server/endpoints/find.ts',
@@ -94,4 +95,12 @@ test('only the anime loader reaches the Nyaa parser, and no loader reaches jose 
       assert.deepEqual([...packages], [], module);
     }
   }
+});
+
+test('the anime access route reaches the subscriber check but no loader, release parser or upstream fixture', () => {
+  const {files, packages} = reach('app/api/v2/anime/access+api.ts');
+  assert.deepEqual([...files].filter((file) => !existsSync(join(ROOT, file))), []);
+  assert.ok(files.has('src/server/catalog/subscribers/authorizer.ts'));
+  assert.deepEqual([...files].filter((file) => file.startsWith(`${HERE}/`) || file.startsWith('src/server/sources/') || file.startsWith('src/server/fixtures/') || file === 'src/server/catalog/routes/upstream.ts'), []);
+  assert.deepEqual([...packages].filter((name) => name.startsWith('@xmldom/')), []);
 });

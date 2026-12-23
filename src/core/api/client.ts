@@ -1,11 +1,13 @@
 import type {ApiErrorCode} from '@/core/domain/api';
 import {apiUrl, CLIENT_HEADER} from './baseUrl';
 import {ApiDecodeError, ApiError, isAbortError, isTransportFailure, NetworkError, TimeoutError} from './errors';
+import {requestGate} from './gate';
 import {apiHealth, healthOutcome} from './health';
 
 export interface RequestOptions {
   signal?: AbortSignal;
   timeoutMs?: number;
+  idToken?: string;
 }
 
 export type ApiObservationStatus = number | 'network' | 'timeout' | 'decode';
@@ -29,6 +31,9 @@ const ERROR_CODES: Readonly<Record<ApiErrorCode, true>> = {
   not_found: true,
   method_not_allowed: true,
   payload_too_large: true,
+  unauthorized: true,
+  subscription_required: true,
+  verification_unavailable: true,
   rate_limited: true,
   upstream_rate_limited: true,
   upstream_unavailable: true,
@@ -123,6 +128,7 @@ interface Attempt {
   body?: string;
   signal?: AbortSignal;
   timeoutMs: number;
+  idToken?: string;
 }
 
 function abortReason(signal: AbortSignal): unknown {
@@ -135,6 +141,10 @@ function abortReason(signal: AbortSignal): unknown {
 async function send<T>(attempt: Attempt, decode: (body: unknown) => T): Promise<T> {
   const {signal} = attempt;
   if (signal?.aborted) throw abortReason(signal);
+  if (requestGate.held()) {
+    await requestGate.wait(signal);
+    if (signal?.aborted) throw abortReason(signal);
+  }
   const route = apiRoute(attempt.path);
   const started = Date.now();
   const controller = new AbortController();
@@ -166,6 +176,7 @@ async function send<T>(attempt: Attempt, decode: (body: unknown) => T): Promise<
     try {
       const headers: Record<string, string> = {'Accept': 'application/json', 'X-Yify-Client': CLIENT_HEADER};
       if (attempt.body !== undefined) headers['Content-Type'] = 'application/json';
+      if (attempt.idToken !== undefined) headers.Authorization = `Bearer ${attempt.idToken}`;
       response = await fetch(apiUrl(attempt.path), {
         method: attempt.method,
         headers,
@@ -214,6 +225,7 @@ export function apiGet<T>(path: string, query: ApiQuery, decode: (body: unknown)
     path: search ? `${path}?${search}` : path,
     signal: options?.signal,
     timeoutMs: options?.timeoutMs ?? GET_TIMEOUT_MS,
+    idToken: options?.idToken,
   }, decode);
 }
 

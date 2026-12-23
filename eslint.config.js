@@ -2,7 +2,7 @@ const path = require('path');
 const {defineConfig} = require('eslint/config');
 const expoConfig = require('./tooling/eslint.cjs');
 
-const FEATURES = ['shell', 'home', 'search', 'title', 'person', 'player', 'library', 'sync', 'account', 'settings', 'you', 'monetization', 'legacy'];
+const FEATURES = ['shell', 'home', 'search', 'title', 'person', 'player', 'library', 'sync', 'account', 'settings', 'you', 'monetization', 'legacy', 'anime'];
 
 const EFFECT = 'CallExpression[callee.name=/^use(Layout|Insertion)?Effect$/]';
 const NAV_MESSAGE = 'Navigation and URL writes belong in event handlers, never in effects (YIFY-36). Render <Redirect> for render-time redirects.';

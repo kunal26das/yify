@@ -99,6 +99,10 @@ export interface TitleUiState {
   signInHintShown: boolean;
 }
 
+export interface WelcomeState {
+  confirmedAt: string;
+}
+
 export interface LibraryUiState {
   signInRowHidden: boolean;
 }
@@ -477,6 +481,11 @@ function decodeImageHost(value: unknown): ImageHostState | null {
   return isMember(IMAGE_HOST_MODES, mode) && isStamp(until) ? {mode, until} : null;
 }
 
+function decodeWelcome(value: unknown): WelcomeState | null {
+  const confirmedAt = asRecord(value)?.confirmedAt;
+  return isIsoTime(confirmedAt) ? {confirmedAt} : null;
+}
+
 function decodeTitleUi(value: unknown): TitleUiState | null {
   const signInHintShown = asRecord(value)?.signInHintShown;
   return typeof signInHintShown === 'boolean' ? {signInHintShown} : null;
@@ -517,6 +526,7 @@ export const CATALOG_EPOCH = 2;
 export const KEYS = {
   prefs: 'v2.prefs',
   consent: 'v2.consent',
+  welcome: 'v2.welcome',
   detectedRegion: 'v2.region.detected',
   recentSearches: 'v2.search.recent',
   watchlist: 'v2.library.watchlist',
@@ -540,6 +550,7 @@ export const KEYS = {
 export const CODECS = {
   prefs: codec(decodePreferencesState),
   consent: codec(decodeConsent),
+  welcome: codec(decodeWelcome),
   detectedRegion: codec(decodeDetectedRegion),
   recentSearches: codec(decodeRecentSearches),
   watchlist: revisioned(decodeWatchlistState),

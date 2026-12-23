@@ -1,7 +1,9 @@
 import {SubscriberAccessError} from './errors';
 import {fetchSubscriberJson} from './http';
 
-const PROJECT_ID = '8b6ff243';
+const PROJECT_PATH_ID = '8b6ff243';
+const PROJECT_ID = `proj${PROJECT_PATH_ID}`;
+const ENTITLEMENT_LOOKUP_KEY = 'remove_ads';
 const ENTITLEMENT_ID = 'entl2b0b9c6396';
 
 function object(value: unknown): Record<string, unknown> | undefined {
@@ -22,7 +24,7 @@ function grantsAccess(value: unknown, productIds: ReadonlySet<string>, now: numb
   return entitlements?.object === 'list' && Array.isArray(entitlements.items) && entitlements.items.some(value => {
     const entitlement = object(value);
     return entitlement?.object === 'entitlement' && entitlement.state === 'active'
-      && entitlement.id === ENTITLEMENT_ID && entitlement.lookup_key === 'remove_ads' && entitlement.project_id === PROJECT_ID;
+      && entitlement.id === ENTITLEMENT_ID && entitlement.lookup_key === ENTITLEMENT_LOOKUP_KEY && entitlement.project_id === PROJECT_ID;
   });
 }
 
@@ -31,7 +33,7 @@ export async function verifyRecurringSubscription(
   options: {apiKey: string; productIds: ReadonlySet<string>; fetch: typeof fetch; now: () => number; timeoutMs: number},
   signal: AbortSignal,
 ): Promise<void> {
-  const base = new URL(`https://api.revenuecat.com/v2/projects/${PROJECT_ID}/customers/${encodeURIComponent(uid)}/subscriptions`);
+  const base = new URL(`https://api.revenuecat.com/v2/projects/${PROJECT_PATH_ID}/customers/${encodeURIComponent(uid)}/subscriptions`);
   let cursor: string | undefined;
   const visited = new Set<string>();
   for (let page = 0; page < 3; page++) {

@@ -48,6 +48,7 @@ test('the key catalogue names every A5.2 key exactly', () => {
   assert.deepEqual({
     prefs: KEYS.prefs,
     consent: KEYS.consent,
+    welcome: KEYS.welcome,
     detectedRegion: KEYS.detectedRegion,
     recentSearches: KEYS.recentSearches,
     watchlist: KEYS.watchlist,
@@ -69,6 +70,7 @@ test('the key catalogue names every A5.2 key exactly', () => {
   }, {
     prefs: 'v2.prefs',
     consent: 'v2.consent',
+    welcome: 'v2.welcome',
     detectedRegion: 'v2.region.detected',
     recentSearches: 'v2.search.recent',
     watchlist: 'v2.library.watchlist',
@@ -120,6 +122,7 @@ test('valid values round-trip through every codec unchanged', () => {
   const cases: [string, Codec<never>, unknown][] = [
     ['prefs', CODECS.prefs as Codec<never>, prefs],
     ['consent', CODECS.consent as Codec<never>, {analytics: true, youtube: false, noticeVersion: 'v3', decidedAt: '2026-11-26T10:00:00.000Z'}],
+    ['welcome', CODECS.welcome as Codec<never>, {confirmedAt: '2026-12-23T09:30:00.000Z'}],
     ['detectedRegion', CODECS.detectedRegion as Codec<never>, {code: 'IN', source: 'geo', at: 1764150000000}],
     ['recentSearches', CODECS.recentSearches as Codec<never>, {terms: ['dune', 'The Matrix']}],
     ['watchlist', CODECS.watchlist as Codec<never>, {rev: 3, state: {entries: {'movie:603': {addedAt: 5, snapshot: matrix}, 'tv:944947': {addedAt: 4, snapshot: legacy}}, removed: {'tv:1399': 9}}}],
@@ -205,6 +208,9 @@ test('consent, detected region, owner, image host and UI flags reject invalid re
   assert.equal(decodeData(CODECS.catalogEpoch, '2'), null);
   assert.equal(decodeData(CODECS.titleUi, {signInHintShown: 1}), null);
   assert.equal(decodeData(CODECS.libraryUi, {}), null);
+  for (const invalid of [{}, {confirmedAt: '2026-12-23'}, {confirmedAt: 1766482200000}, {confirmedAt: null}, null, true]) {
+    assert.equal(decodeData(CODECS.welcome, invalid), null, JSON.stringify(invalid));
+  }
 });
 
 test('recent searches keep the newest ten distinct terms, ignoring case', () => {

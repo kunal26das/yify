@@ -14,7 +14,7 @@ const PROJECT = 'yify-2da67';
 const UID = 'firebase-user-test';
 const PRODUCTS = ['prod4a474db633', 'prod3b9edb236c'];
 const SECRET = 'sk_testprivatecredential0123456789';
-const ENTITLEMENT = {object: 'entitlement', state: 'active', id: 'entl2b0b9c6396', lookup_key: 'remove_ads', project_id: '8b6ff243'};
+const ENTITLEMENT = {object: 'entitlement', state: 'active', id: 'entl2b0b9c6396', lookup_key: 'remove_ads', project_id: 'proj8b6ff243'};
 
 async function token(claims = {}, header = {alg: 'RS256', kid: key.kid}, privateKey = primary.privateKey) {
   return new SignJWT({

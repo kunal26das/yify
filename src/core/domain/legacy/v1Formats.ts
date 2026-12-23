@@ -101,6 +101,7 @@ export interface V1Preferences {
 }
 
 export interface V1PrivacyChoices {
+  adultConfirmed: boolean;
   analytics: boolean;
   youtube: boolean;
   updatedAt: string;
@@ -397,7 +398,7 @@ export function parsePrivacyChoices(raw: string | undefined): V1PrivacyChoices |
   if (typeof adultConfirmed !== 'boolean' || typeof analytics !== 'boolean' || typeof youtube !== 'boolean') return null;
   if (typeof updatedAt !== 'string' || !Number.isFinite(Date.parse(updatedAt)) || new Date(updatedAt).toISOString() !== updatedAt) return null;
   if (!adultConfirmed && (analytics || youtube)) return null;
-  return {analytics, youtube, updatedAt, noticeVersion: V1_PRIVACY_NOTICE_VERSION};
+  return {adultConfirmed, analytics, youtube, updatedAt, noticeVersion: V1_PRIVACY_NOTICE_VERSION};
 }
 
 export function parseRecentSearches(raw: string | undefined): string[] | null {

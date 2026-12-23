@@ -10,7 +10,7 @@ const SHARED = 'app/(tabs)/(home,search,library,you)';
 
 const API_FILES = [
   'home', 'discover', 'search', 'title/[type]/[id]', 'title/[type]/[id]/releases', 'title/[type]/[id]/season/[season]', 'shows', 'regions',
-  'providers', 'availability', 'find/[imdbId]', 'geo', 'health', 'img/[size]/[file]',
+  'providers', 'availability', 'find/[imdbId]', 'geo', 'health', 'img/[size]/[file]', 'anime', 'anime/access',
 ].map((route) => `app/api/v2/${route}+api.ts`);
 
 const WEB_TWINS = [
@@ -35,6 +35,7 @@ const STATIC_METADATA: Readonly<Record<string, string>> = {
   'app/(tabs)/(you)/settings/privacy.tsx': 'privacy',
   'app/(tabs)/(you)/settings/account.tsx': 'account',
   'app/(tabs)/(you)/settings/about.tsx': 'about',
+  'app/(tabs)/(home,search,library,you)/anime.tsx': 'anime',
 };
 
 const APP_FILES = [

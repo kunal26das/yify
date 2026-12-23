@@ -1,5 +1,7 @@
-import type {AvailabilityResponse, FindResponse, GeoResponse, HealthResponse} from '@/core/domain/api';
+import type {AnimeAccessResponse, AvailabilityResponse, FindResponse, GeoResponse, HealthResponse} from '@/core/domain/api';
 import type {
+  AnimeCategory,
+  AnimeResponse,
   CatalogFilters,
   CatalogHomeResponse,
   CatalogListResponse,
@@ -17,6 +19,8 @@ import {createBatcher} from './batch';
 import type {ApiQuery} from './client';
 import {apiGet, apiPost} from './client';
 import {
+  decodeAnimeAccessResponse,
+  decodeAnimeResponse,
   decodeAvailabilityResponse,
   decodeCatalogHomeResponse,
   decodeCatalogListResponse,
@@ -121,6 +125,19 @@ export function fetchGeo(signal?: AbortSignal): Promise<GeoResponse> {
 
 export function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {
   return apiGet('/health', {}, decodeHealthResponse, {signal});
+}
+
+export interface AnimeQuery {
+  category: AnimeCategory | null;
+  query: string;
+}
+
+export function fetchAnime(request: AnimeQuery, idToken: string, signal?: AbortSignal): Promise<AnimeResponse> {
+  return apiGet('/anime', {category: request.category ?? undefined, query: request.query.trim() || undefined}, decodeAnimeResponse, {signal, idToken});
+}
+
+export function fetchAnimeAccess(idToken: string, signal?: AbortSignal): Promise<AnimeAccessResponse> {
+  return apiGet('/anime/access', {}, decodeAnimeAccessResponse, {signal, idToken});
 }
 
 const availabilityBatchers = new Map<RegionCode, (key: TitleKey) => Promise<RegionAvailability | null>>();

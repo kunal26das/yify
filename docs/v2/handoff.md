@@ -267,6 +267,7 @@ This section records the owner's decisions of 2026-12-22 and the lead's amendmen
   - **The `/guide` "How Yify works" page** (v1 `public/guide.html`).
 - **Decision 3: search engines.** As in v1, movie pages are server-rendered with link-preview metadata, carry `noindex` and stay out of sitemaps. The sitemap lists static pages only, including `/guide`.
 - **Decision 4: deployment.** Approved for later and done by the lead only: once the rebuilt v2 passes every check, the lead redeploys the unlisted preview and sends the Android tester build to the Firebase App Distribution group. Merging `redesign/v2` into `main`, the production alias switch and the GitHub Pages switch still need a new owner go-ahead. Agents never deploy.
+- **Decision 5: subscriber verification.** The subscriber check compares the entitlement's `project_id` with `proj8b6ff243`, the form RevenueCat's API v2 returns, and matches the entitlement lookup key `remove_ads`; `src/server/catalog/subscribers/revenuecat.test.ts` is the contract test on a payload in RevenueCat's documented format. v1 compared `project_id` with `8b6ff243`, so this deliberately changes what v1's private routes (`/api/subscriber-catalog/*`, `/api/native-subscriber-catalog/*` and `/api/availability-alerts/status`) answer a paying subscriber: v1-baseline refuses with 403, and v2 answers as v1 does when its check holds. The goldens' RevenueCat stub uses the documented form; the 50 goldens in which RevenueCat reports the subscription keep v1's answer to that payload in a `v1` field beside the answer v2 gives, and every other golden is unchanged byte for byte. The request path still names the project as `8b6ff243`.
 - **Scope.** Anything that restores v1 behaviour is in scope without asking. Any other change to what users see is not: a stage lists it as a follow-up instead.
 
 ### Lead amendments
@@ -281,6 +282,7 @@ This section records the owner's decisions of 2026-12-22 and the lead's amendmen
 - **R8 Stages and branches.** The stages land on `redesign/v2` one at a time, in the waves below. Branches are `v2/rb-<stage>-<slug>` with the stage id in lower case (`v2/rb-k1-server-packages` for K1a, `v2/rb-s0-record` for S0). Worktrees are sibling folders named `yify-v2-rb-<stage>`, and Yarn caches are `$HOME/.cache/yify-yarn/v2-rb-<stage>`.
 - **R9 Kits.** Only the rebuild kit stages, K1a and K2, change `package.json` and `yarn.lock`.
 - **R10 Notes for stage N.** Native alerts defer through a DATE trigger. Web alerts are suppressed while the tab is visible. Desktop reads a JSON file over IPC and polls hourly. The native background task builds its preferences repository on every call, never at module load.
+- **R12 First-run welcome.** The 18+ welcome wraps the Android app as well as the web, as v1's privacy gate did, and it is the single first-run sheet: v1's 18+ copy, v2's analytics choice, the privacy policy and terms links and v1's "About Yify" link to the guide. Confirming it answers the consent prompt, so nobody sees two first-run prompts.
 
 ### Stages
 
@@ -297,7 +299,7 @@ This section records the owner's decisions of 2026-12-22 and the lead's amendmen
 | B | S6 | The resolver, the legacy keys and `src/server/legacy/` removed |
 | C | K2 | Kit: `electron` 45.5.0 and `electron-builder` 26.18.0 as dev dependencies; `expo-notifications` 58.1.11, `expo-task-manager` 58.0.15 and `expo-background-task` 58.0.14, the versions v1 uses on `main`; the publishing tooling removed, as Google Play publishing has ended |
 | C | S7 | The movie page's "Available qualities" grid, v1's "Downloads aren't available" notice (also opened from season episode rows), the Shows page and v1's title-page copy |
-| C | S8 | Anime for entitled accounts and the web 18+ welcome |
+| C | S8 | Anime for entitled accounts and the 18+ welcome on the web and Android (R12) |
 | C | H | v1's Home layout (decision 2, R5) |
 | C | N | New-movie alerts (decision 2, R7, R10) |
 | C | D | The Electron desktop app (decision 2) |

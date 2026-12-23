@@ -10,6 +10,7 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const ORIGIN = 'https://yify.expo.app';
 const V2 = join(ROOT, 'app/api/v2');
 const POST_ROUTES = new Set(['availability+api.ts']);
+const PRIVATE_ROUTES = new Set(['anime+api.ts', 'anime/access+api.ts']);
 const OTHER_METHODS = ['PUT', 'PATCH', 'DELETE'];
 const ALL_METHODS = ['HEAD', 'OPTIONS', 'POST', 'PUT', 'PATCH', 'DELETE'];
 const V1_CATALOG_ROUTES = ['catalog', 'subscriber-catalog', 'native-subscriber-catalog'];
@@ -27,13 +28,15 @@ async function load(path: string): Promise<Record<string, unknown>> {
   return await import(pathToFileURL(path).href) as Record<string, unknown>;
 }
 
-test('every v2 route answers OPTIONS with public CORS, aliases HEAD to GET and returns the 405 envelope for other methods', async () => {
+test('every v2 route answers OPTIONS with its CORS rules, aliases HEAD to GET and returns the 405 envelope for other methods', async () => {
   const routes = files(V2).filter((path) => path.endsWith('+api.ts'));
-  assert.equal(routes.length, 14);
+  assert.equal(routes.length, 16);
+  assert.deepEqual(routes.map((path) => relative(V2, path)).filter((name) => PRIVATE_ROUTES.has(name)).sort(), [...PRIVATE_ROUTES].sort());
   for (const path of routes) {
     const name = relative(V2, path);
     const module = await load(path);
     const post = POST_ROUTES.has(name);
+    const visibility = PRIVATE_ROUTES.has(name) ? 'private' : 'public';
     const own = post ? 'POST' : 'GET';
     const wrong = post ? ['GET', 'HEAD', ...OTHER_METHODS] : ['POST', ...OTHER_METHODS];
     assert.equal(typeof module[own], 'function', name);
@@ -43,13 +46,16 @@ test('every v2 route answers OPTIONS with public CORS, aliases HEAD to GET and r
     assert.equal(options.headers.get('allow'), post ? 'POST, OPTIONS' : 'GET, HEAD, OPTIONS', name);
     assert.equal(options.headers.get('access-control-allow-origin'), '*', name);
     assert.equal(options.headers.get('access-control-allow-methods'), options.headers.get('allow'), name);
-    assert.equal(options.headers.get('access-control-allow-headers'), 'Accept, Content-Type, X-Yify-Client', name);
+    assert.equal(options.headers.get('access-control-allow-headers'), visibility === 'private' ? 'Accept, Authorization, Content-Type, X-Yify-Client' : 'Accept, Content-Type, X-Yify-Client', name);
     assert.equal(options.headers.get('access-control-max-age'), '600', name);
     assert.equal(options.headers.get('access-control-allow-credentials'), null, name);
+    assert.equal(options.headers.get('cache-control'), visibility === 'private' ? 'private, no-store' : 'no-store', name);
+    assert.equal(options.headers.get('vary'), visibility === 'private' ? 'Authorization' : null, name);
     for (const method of wrong) {
       const response = await (module[method] as Handler)();
       assert.equal(response.status, 405, `${name} ${method}`);
-      assert.equal(response.headers.get('cache-control'), 'no-store');
+      assert.equal(response.headers.get('cache-control'), visibility === 'private' ? 'private, no-store' : 'no-store', `${name} ${method}`);
+      assert.equal(response.headers.get('vary'), visibility === 'private' ? 'Authorization' : null, `${name} ${method}`);
       assert.equal(response.headers.get('allow'), options.headers.get('allow'));
       assert.equal(response.headers.get('access-control-allow-origin'), '*', `${name} ${method}`);
       assert.equal(response.headers.get('access-control-expose-headers'), 'Retry-After', `${name} ${method}`);

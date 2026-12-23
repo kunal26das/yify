@@ -35,11 +35,11 @@ function realPlusModule(kit) {
   return {plus, sheet};
 }
 
-function loadPrompt({consent = DEFAULT_CONSENT, deferred = false, playerOpen = false, plusSheetOpen = false, width = 390, plusModule} = {}) {
+function loadPrompt({consent = DEFAULT_CONSENT, welcomed = true, deferred = false, playerOpen = false, plusSheetOpen = false, width = 390, plusModule} = {}) {
   const kit = createKit();
   kit.rn.setWindowDimensions({width});
   const route = {pathname: '/'};
-  const state = {consent, deferred, playerOpen, plusSheetOpen};
+  const state = {consent, welcomed, deferred, playerOpen, plusSheetOpen};
   const stopWatching = spy();
   const answerConsentPrompt = spy();
   const observeConsentPath = spy();
@@ -49,6 +49,7 @@ function loadPrompt({consent = DEFAULT_CONSENT, deferred = false, playerOpen = f
   const {ConsentPrompt} = kit.load('src/features/settings/public/ConsentPrompt.tsx', {
     'expo-router': {...kit.mocks['expo-router'], usePathname: () => route.pathname},
     './consent': {useConsent: () => state.consent, useConsentPromptDeferred: () => state.deferred, answerConsentPrompt, observeConsentPath, watchConsentPromptTime},
+    './welcome': {useWelcomeConfirmed: () => state.welcomed},
     '@/core/ui/overlays': {usePlayerOpen: () => state.playerOpen},
     '@/features/monetization/public/plus': plusModule ? plusModule(kit) : {usePlusSheetOpen: () => state.plusSheetOpen},
     '@/core/ui/overlayInset': {setOverlayHeight},
@@ -83,6 +84,20 @@ test('the prompt stays away once decided, once deferred, while a trailer plays a
   }
   const migrated = loadPrompt({consent: {...DECIDED, noticeVersion: '2'}});
   const view = render(React.createElement(migrated.ConsentPrompt));
+  assert.equal(view.byRole('region').length, 1);
+  view.unmount();
+});
+
+test('the first-run welcome asks instead, so the card waits until the welcome is confirmed', () => {
+  const first = loadPrompt({welcomed: false});
+  const view = render(React.createElement(first.ConsentPrompt));
+  assert.equal(view.byRole('region').length, 0);
+  assert.equal(first.observeConsentPath.calls.length, 0);
+  assert.equal(first.watchConsentPromptTime.calls.length, 0);
+  act(() => {
+    first.state.welcomed = true;
+  });
+  view.update(React.createElement(first.ConsentPrompt));
   assert.equal(view.byRole('region').length, 1);
   view.unmount();
 });

@@ -19,6 +19,7 @@ import {useTheme} from '@/core/ui/theme/useTheme';
 import {usePlusSheetOpen} from '@/features/monetization/public/plus';
 import {externalLink} from '../platform/links';
 import {answerConsentPrompt, observeConsentPath, useConsent, useConsentPromptDeferred, watchConsentPromptTime} from './consent';
+import {useWelcomeConfirmed} from './welcome';
 
 export const CONSENT_COPY = {
   label: 'Privacy choice',
@@ -83,12 +84,13 @@ function ConsentCard() {
 
 export function ConsentPrompt(): JSX.Element | null {
   const consent = useConsent();
+  const welcomed = useWelcomeConfirmed();
   const deferred = useConsentPromptDeferred();
   const playerOpen = usePlayerOpen();
   const plusSheetOpen = usePlusSheetOpen();
   const hydrated = useHydrated();
   const pathname = usePathname();
-  const due = consentPromptDue(consent) && !deferred;
+  const due = welcomed && consentPromptDue(consent) && !deferred;
   const visible = hydrated && due && !playerOpen && !plusSheetOpen;
 
   useEffect(() => {

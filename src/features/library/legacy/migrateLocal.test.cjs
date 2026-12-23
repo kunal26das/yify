@@ -95,6 +95,7 @@ test('1. every v1 source is read and only the removed-feature and cache keys are
     assert.equal(env.kv.data.has(key), true, key);
   }
   assert.deepEqual(value(env.kv, 'v2.consent'), {analytics: true, youtube: false, noticeVersion: '2026-09-25-v2', decidedAt: '2026-10-01T10:00:00.000Z'});
+  assert.deepEqual(value(env.kv, 'v2.welcome'), {confirmedAt: '2026-10-01T10:00:00.000Z'});
   const prefs = value(env.kv, 'v2.prefs');
   assert.deepEqual([prefs.values.theme, prefs.values.region, prefs.values.services, prefs.values.recentPaused, prefs.values.trailerCaptions], ['light', 'IN', {IN: [8, 119]}, true, true]);
   assert.deepEqual(prefs.values.browseDefaults, {genre: 'sci-fi', quality: '2160p', minimumRating: 6, sort: 'seeds', order: 'asc'});
@@ -188,6 +189,7 @@ test('8. corrupt JSON in one v1 key does not stop the others', () => {
   assert.equal(value(env.kv, 'v2.migration').localV1, 'done');
   assert.deepEqual(value(env.kv, 'v2.library.watchlist').state, {entries: {}, removed: {'movie:999': NOW - 4 * DAY}});
   assert.equal(value(env.kv, 'v2.consent'), null);
+  assert.equal(value(env.kv, 'v2.welcome'), null);
   assert.deepEqual(liveDiary(env.kv).map((entry) => entry.id).sort(), ['j_a', 'j_b']);
   assert.ok(value(env.kv, 'v2.library.recent'));
   assert.equal(env.kv.data.get('watchlist:items'), '{not json');
