@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {beforeEach, test} from 'node:test';
+import {MAX_TITLE_ID} from '@/core/domain/keys';
 import {
   decodeAvailabilityResponse,
   decodeCatalogHomeResponse,
@@ -120,6 +121,8 @@ test('movie summaries keep slugged genres, reject inconsistent keys and land in 
   assert.equal(decodeMovieSummary({...movie(1), year: 99}), null);
   assert.equal(decodeMovieSummary({...movie(1), rating: 11}), null);
   assert.equal(decodeMovieSummary({...movie(1), id: 0, key: 'movie:0'}), null);
+  assert.equal(decodeMovieSummary(movie(MAX_TITLE_ID))?.key, `movie:${MAX_TITLE_ID}`);
+  assert.equal(decodeMovieSummary({...movie(1), id: MAX_TITLE_ID + 1, key: `movie:${MAX_TITLE_ID + 1}`}), null);
   assert.deepEqual(decodeMovieSummary({...movie(1), genres: [{name: 'Bad', slug: 'nope'}, {name: 'Drama', slug: 'drama'}]})?.genres, [{name: 'Drama', slug: 'drama'}]);
 });
 

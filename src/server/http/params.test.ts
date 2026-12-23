@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {MAX_TITLE_ID} from '@/core/domain/keys';
 import {
   availabilityRequest,
   catalogQueryParams,
@@ -52,6 +53,13 @@ test('path and query values follow the validation table', () => {
   rejects(() => imageSizeParam('original'), 400);
   assert.equal(imageFileParam('abcdef.jpg'), 'abcdef.jpg');
   rejects(() => imageFileParam('logo.svg'), 400);
+});
+
+test('ids outside 1 to MAX_TITLE_ID are refused as an invalid title id', () => {
+  assert.equal(idParam(String(MAX_TITLE_ID)), MAX_TITLE_ID);
+  for (const value of ['0', String(MAX_TITLE_ID + 1)]) {
+    assert.throws(() => idParam(value), (error: unknown) => error instanceof RequestError && error.code === 'invalid_request' && error.message === 'Invalid title id.');
+  }
 });
 
 test('catalog queries take the v1 filters and default to newest first', () => {
