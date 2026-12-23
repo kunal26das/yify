@@ -5,7 +5,7 @@ import {test} from 'node:test';
 import brand from '../../../../config/brand.json';
 import fontSubsets from './fontSubsets.json';
 import {tokens} from './tokens';
-import {WEB_FONT_PRELOADS, themeColorFor, webChromeCss, webDocumentCss, webFontFaceCss, webInteractionCss, webThemeCss} from './webCss';
+import {WEB_FONT_PRELOADS, themeColorFor, webChromeCss, webDesktopCss, webDocumentCss, webFontFaceCss, webInteractionCss, webThemeCss} from './webCss';
 
 const ROOT = join(import.meta.dirname, '..', '..', '..', '..');
 
@@ -78,6 +78,42 @@ test('focus rings, state layers, skeleton pulse and reduced motion come from tok
   assert.ok(css.includes(':root [data-hit-slop]::before{content:"";position:absolute;inset:-4px}'));
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)\{:root \[data-state-layer\]\{transition:none\}:root \[data-skeleton\]\{animation:none\}\}/);
   assert.ok(webDocumentCss().includes(css));
+});
+
+function topLevelSelectors(css: string): string[] {
+  return [...css.matchAll(/(?:^|[{}])([^{}@]+)\{/g)].flatMap((match) => {
+    const parts: string[] = [];
+    let depth = 0;
+    let current = '';
+    for (const char of match[1]) {
+      if (char === ',' && depth === 0) {
+        parts.push(current);
+        current = '';
+        continue;
+      }
+      if (char === '(') depth += 1;
+      if (char === ')') depth -= 1;
+      current += char;
+    }
+    return [...parts, current];
+  });
+}
+
+test('desktop rules make frosted windows transparent and give the macOS top bar a padded drag region', () => {
+  const css = webDesktopCss();
+  const mac = ':root[data-desktop="darwin"]';
+  const bars = ':is([data-nav="header"],[data-top-app-bar])';
+  assert.ok(css.includes(`${mac},${mac} body,${mac} #root,:root[data-desktop="win32"],:root[data-desktop="win32"] body,:root[data-desktop="win32"] #root{background-color:transparent}`));
+  assert.ok(css.includes(`${mac} ${bars}{-webkit-app-region:drag;app-region:drag}`));
+  assert.ok(css.includes(`${mac} ${bars} :is([data-focusable],[data-text-input],a,button,input,textarea,select,[role="button"],[role="link"],[role="searchbox"]){-webkit-app-region:no-drag;app-region:no-drag}`));
+  assert.ok(css.includes(`${mac} [data-nav="header"]{padding-left:88px!important}`));
+  assert.ok(css.includes(`@media (min-width:600px) and (max-width:839.98px){${mac} [data-nav="rail"]{padding-top:72px!important}}`));
+  assert.ok(css.includes(`@media (max-width:599.98px){${mac} [data-top-app-bar]{padding-left:88px}}`));
+  const selectors = topLevelSelectors(css);
+  assert.equal(selectors.length, 11);
+  assert.deepEqual(selectors.filter((selector) => !selector.startsWith(':root[data-desktop="')), []);
+  assert.equal(css.includes('linux'), false);
+  assert.ok(webDocumentCss().endsWith(css));
 });
 
 test('theme-color follows the surface of each scheme and the module carries no colour literal of its own', () => {

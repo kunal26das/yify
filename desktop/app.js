@@ -9,9 +9,25 @@ const {
 const WINDOW_SIZE = {width: 1280, height: 832, minWidth: 720, minHeight: 480};
 const ICON = path.join(__dirname, 'assets', 'icon.png');
 const PRELOAD = path.join(__dirname, 'preload.js');
+const TRAFFIC_LIGHTS = {x: 18, y: 22};
+const TRANSPARENT = '#00000000';
 
 function surfaceColor(dark) {
     return dark ? brand.colors.dark.surface : brand.colors.light.surface;
+}
+
+function windowChrome(platform, dark) {
+    if (platform === 'darwin') {
+        return {
+            titleBarStyle: 'hiddenInset',
+            trafficLightPosition: TRAFFIC_LIGHTS,
+            vibrancy: 'under-window',
+            visualEffectState: 'active',
+            backgroundColor: TRANSPARENT,
+        };
+    }
+    if (platform === 'win32') return {backgroundMaterial: 'acrylic', backgroundColor: TRANSPARENT};
+    return {backgroundColor: surfaceColor(dark)};
 }
 
 function windowOptions({platform, dark, apiOrigin, appOrigin, show = false, offscreen = false}) {
@@ -19,8 +35,8 @@ function windowOptions({platform, dark, apiOrigin, appOrigin, show = false, offs
         ...WINDOW_SIZE,
         show,
         title: brand.appName,
-        backgroundColor: surfaceColor(dark),
         ...(platform === 'darwin' ? {} : {icon: ICON}),
+        ...windowChrome(platform, dark),
         webPreferences: {...secureWebPreferences({preload: PRELOAD, apiOrigin, appOrigin}), ...(offscreen ? {offscreen: true} : {})},
     };
 }

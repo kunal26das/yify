@@ -1,6 +1,6 @@
 import fontSubsets from './fontSubsets.json';
 import type {AccentName, AccentRoles, ColorRoles, ColorScheme} from './tokens';
-import {ACCENT_NAMES, BRAND_FONTS, layout, motion, stateLayer, tokens} from './tokens';
+import {ACCENT_NAMES, BRAND_FONTS, layout, motion, space, stateLayer, tokens} from './tokens';
 
 export interface WebFontPreload {
   href: string;
@@ -15,6 +15,12 @@ const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 const COMPACT_MAX = 599.98;
 const MEDIUM_MAX = 839.98;
 const WEB_HIT_SLOP = 4;
+const MAC_DESKTOP = ':root[data-desktop="darwin"]';
+const FROSTED_DESKTOPS = [MAC_DESKTOP, ':root[data-desktop="win32"]'];
+const MAC_CONTROLS_INSET = 88;
+const MAC_TITLE_BAR_HEIGHT = 48;
+const TOP_BARS = ':is([data-nav="header"],[data-top-app-bar])';
+const INTERACTIVE = ':is([data-focusable],[data-text-input],a,button,input,textarea,select,[role="button"],[role="link"],[role="searchbox"])';
 
 function fontUrl(face: Face, subset: string): string {
   return `/fonts/${BRAND_FONTS[face].web.replace(/\.woff2$/, `.${subset}.woff2`)}`;
@@ -117,8 +123,23 @@ export function webInteractionCss(): string {
   ].join('');
 }
 
+function appRegion(value: 'drag' | 'no-drag'): string {
+  return `-webkit-app-region:${value};app-region:${value}`;
+}
+
+export function webDesktopCss(): string {
+  return [
+    rule(FROSTED_DESKTOPS.flatMap((root) => [root, `${root} body`, `${root} #root`]).join(','), 'background-color:transparent'),
+    rule(`${MAC_DESKTOP} ${TOP_BARS}`, appRegion('drag')),
+    rule(`${MAC_DESKTOP} ${TOP_BARS} ${INTERACTIVE}`, appRegion('no-drag')),
+    rule(`${MAC_DESKTOP} [data-nav="header"]`, `padding-left:${MAC_CONTROLS_INSET}px!important`),
+    media(`(min-width:600px) and (max-width:${MEDIUM_MAX}px)`, rule(`${MAC_DESKTOP} [data-nav="rail"]`, `padding-top:${MAC_TITLE_BAR_HEIGHT + space.xl}px!important`)),
+    media(`(max-width:${COMPACT_MAX}px)`, rule(`${MAC_DESKTOP} [data-top-app-bar]`, `padding-left:${MAC_CONTROLS_INSET}px`)),
+  ].join('');
+}
+
 export function webDocumentCss(): string {
-  return [webFontFaceCss(), webThemeCss(), webChromeCss(), webInteractionCss()].join('\n');
+  return [webFontFaceCss(), webThemeCss(), webChromeCss(), webInteractionCss(), webDesktopCss()].join('\n');
 }
 
 export function themeColorFor(scheme: ColorScheme): string {

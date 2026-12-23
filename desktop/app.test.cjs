@@ -344,11 +344,49 @@ test('the notifier reads the newest movies through the same API origin as the wi
     assert.equal(canonical.notifierOptions[0].apiOrigin, 'https://yify.expo.app');
 });
 
+test('macOS gets the hidden inset title bar with vibrancy, Windows gets acrylic and Linux keeps the brand surface', () => {
+    const options = (platform, dark = true) => windowOptions({platform, dark, apiOrigin: 'https://yify.expo.app', appOrigin: APP});
+    const mac = options('darwin');
+    assert.equal(mac.titleBarStyle, 'hiddenInset');
+    assert.deepEqual(mac.trafficLightPosition, {x: 18, y: 22});
+    assert.equal(mac.vibrancy, 'under-window');
+    assert.equal(mac.visualEffectState, 'active');
+    assert.equal(mac.backgroundColor, '#00000000');
+    assert.equal(mac.icon, undefined);
+    assert.equal(mac.backgroundMaterial, undefined);
+    const windows = options('win32', false);
+    assert.equal(windows.backgroundMaterial, 'acrylic');
+    assert.equal(windows.backgroundColor, '#00000000');
+    assert.equal(windows.icon, path.join(__dirname, 'assets', 'icon.png'));
+    assert.equal(windows.titleBarStyle, undefined);
+    assert.equal(windows.vibrancy, undefined);
+    const linux = options('linux', false);
+    assert.equal(linux.backgroundColor, '#F5F6F9');
+    assert.equal(options('linux').backgroundColor, '#0B0D13');
+    for (const key of ['titleBarStyle', 'trafficLightPosition', 'vibrancy', 'visualEffectState', 'backgroundMaterial']) assert.equal(linux[key], undefined, key);
+    for (const value of [mac, windows, linux]) {
+        assert.equal(value.width, 1280);
+        assert.equal(value.webPreferences.sandbox, true);
+        assert.equal(value.webPreferences.contextIsolation, true);
+    }
+});
+
+test('a macOS launch opens the window with the restored chrome', async () => {
+    const desktop = launchDesktop({platform: 'darwin'});
+    desktop.app.dock = {hide: () => undefined, show: async () => undefined, setIcon: () => undefined};
+    desktop.finishReady();
+    await flush();
+    const [window] = desktop.windows;
+    assert.equal(window.options.titleBarStyle, 'hiddenInset');
+    assert.equal(window.options.vibrancy, 'under-window');
+    assert.equal(window.options.backgroundColor, '#00000000');
+});
+
 test('packaged builds serve the export from resources and development serves dist-desktop', () => {
     const processInfo = {resourcesPath: '/Applications/Yify.app/Contents/Resources'};
     assert.equal(distDirectory({isPackaged: true}, processInfo, '/repo/desktop'), '/Applications/Yify.app/Contents/Resources/dist');
     assert.equal(distDirectory({isPackaged: false}, processInfo, '/repo/desktop'), '/repo/dist-desktop');
-    const light = windowOptions({platform: 'win32', dark: false, apiOrigin: 'https://yify.expo.app', appOrigin: APP, offscreen: true});
+    const light = windowOptions({platform: 'linux', dark: false, apiOrigin: 'https://yify.expo.app', appOrigin: APP, offscreen: true});
     assert.equal(light.backgroundColor, '#F5F6F9');
     assert.equal(light.icon, path.join(__dirname, 'assets', 'icon.png'));
     assert.equal(light.webPreferences.offscreen, true);
