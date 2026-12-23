@@ -301,13 +301,14 @@ This section records the owner's decisions of 2026-12-22 and the lead's amendmen
 | C | H | v1's Home layout (decision 2, R5) |
 | C | N | New-movie alerts (decision 2, R7, R10) |
 | C | D | The Electron desktop app (decision 2) |
-| C | S10 | Native: App Links and prebuild |
+| C | K3 | Kit: the three notification packages at Expo 58.1.4's recommendations, main's December security floors, and S10's App Links and prebuild |
+| C | S10 | Joined K3 |
 | D | C | Docs rewritten for the original sources |
 | D | S9 | Run by the lead: cutover readiness, including the steps decision 4 approves |
 
 ### Rules for every rebuild stage
 
-- Only K1a and K2 change `package.json` and `yarn.lock` (R9). Other stages ask for packages in their pull request.
+- Only the kits K1a, K2 and K3 change `package.json` and `yarn.lock` (R9, extended to K3). Other stages ask for packages in their pull request.
 - Port v1 code by reading it with `git show v1-baseline:<path>`. v1's server code on `main` is identical to the tag.
 - Rebase onto the latest `origin/redesign/v2` before pushing.
 - A stage that adds server code reports the `dist/server` size change. D10's 10,000,000-byte integration ceiling and 5,000,000-byte release gate stand.
@@ -319,3 +320,73 @@ This section records the owner's decisions of 2026-12-22 and the lead's amendmen
 - **Charter overrides:** the release bullet keeps the version and runtime rules, its steps (d) to (f) are gone, and the bullet after it is removed. Google Play publishing has ended.
 - **D4:** superseded for v1's already-public key by R1.
 - **D10:** the size rule above applies to the rebuild's server code.
+
+## Rebuild K3 (2026-12-23): notification packages, security floors and App Links
+
+Lead decision: K3 is wave C's kit. It changes `package.json` and `yarn.lock` and takes over S10.
+
+### K3: notification packages
+
+- **Pins:** expo-notifications 58.1.12, expo-task-manager 58.0.16 and expo-background-task 58.0.15, the versions in Expo 58.1.4's `bundledNativeModules.json`. The expo-task-manager resolution follows.
+- **`expo.install.exclude` is back to its eight entries.** Against Expo 58.1.4's recommendations `yarn check:expo` passed, and with the list emptied it flagged exactly those eight. Dependabot's `expo-sdk` group already lists the three packages.
+- **Android:** the three packages change version strings and compiled sources only. No manifest, plugin or resource output changes, so they leave `android/` untouched.
+
+### K3: security floors
+
+Main's 16 December floors now cover the copies K2 listed. Each was inside a current GitHub advisory:
+
+| Copy | Advisories | Now |
+| --- | --- | --- |
+| minimatch 11.0.9 (the `@expo/fingerprint` and typescript-estree overrides) | GHSA-3924-r96c-gp9w | 11.0.13 through both overrides |
+| semver 7.8.5 and 6.3.1 | GHSA-rfgr-cjwv-66j6 | 7.8.6, 6.3.2 and 5.7.3 |
+| ws 7.5.13 and 8.22.0 | GHSA-37g9-w4hg-h9qr | 7.5.15 and 8.23.2 |
+| cross-spawn 7.0.6 | GHSA-w3gc-668g-rf8f, GHSA-m6qr-m48x-3xhh, GHSA-ghv9-86vm-4v8m | 7.1.2 |
+| node-forge 1.4.3 | GHSA-w73w-hhm4-q25p | 1.4.5 |
+| terser 5.51.2 | GHSA-6jpm-p5cq-9q44 | 5.51.4 |
+| websocket-driver 0.7.5 | eight advisories, all fixed in 0.8.3 | 0.8.3, with websocket-extensions 0.3.0 |
+
+- **Inside the declared ranges, as on main:** every copy except minimatch moves inside its consumers' declared ranges, through main's own lock entries, byte for byte. Yarn 1 resolutions match package paths, not version lines. One resolution would push semver's 5 and 6 consumers, or ws's 7 consumers, onto a single major, so these copies carry no resolution.
+- **The record:** `scripts/security-overrides.json` lists the advisories with their GitHub vulnerable ranges. It also lists each security override with the advisories it answers and the consumers it forces outside their declared ranges, and the unaffected exceptions.
+- **`yarn check:pins`** fails when a recorded override differs from `package.json`, or when a resolution of an advised package is not recorded.
+- **`tests/scripts/security-overrides.test.mjs`** fails when:
+  - a locked version falls inside a recorded advisory range (against the pre-K3 lockfile it reports exactly the nine copies above);
+  - the installed tree forces a consumer the record does not list;
+  - a forced consumer has no runtime check.
+
+| Override | Forced consumer (declared range) | Runtime check |
+| --- | --- | --- |
+| `@grpc/grpc-js` 1.14.7 | `@firebase/firestore` 4.20.0 (`~1.9.0`) | Firestore's Node client opens a Listen stream against a loopback gRPC server. The app itself reaches Firestore over REST. |
+| `**/@expo/fingerprint/minimatch` 11.0.13 | `@expo/fingerprint` 0.22.0 (`^10.2.6`) | the default ignore paths, negation and directory pruning |
+| `**/@typescript-eslint/typescript-estree/minimatch` 11.0.13 | typescript-estree 8.72.1 (`^10.2.2`) | default-project matching in the tooling copy, which ESLint loads. The root copy cannot load under TypeScript 7. |
+| `**/app-builder-lib/minimatch` 11.0.13 | `app-builder-lib` 26.18.0 (`^10.2.5`) | the `files` patterns of `electron-builder.cjs` |
+| `**/app-builder-lib/@electron/asar` 4.3.4 | `app-builder-lib` (`3.4.1`) | packing an app with a symlink, then the entry-file check |
+| `**/app-builder-lib/@electron/universal` 3.0.6 | `app-builder-lib` (`2.0.3`) | unreachable: no universal macOS target |
+| `**/app-builder-lib/tar` 8.1.9 | `app-builder-lib` (`^7.5.7`) | toolset archive extraction |
+| `**/app-builder-lib/semver` 7.8.6 | `app-builder-lib` (`~7.7.3`) | version normalisation, dependency ranges and the installed Electron version |
+| `**/@electron/rebuild/node-gyp` 13.2.0 | `@electron/rebuild` 4.2.1 (`^12.2.0`) | the worker's node-gyp API. Unreachable from builds, because `beforeBuild` returns false. |
+| `**/@sentry/bundler-plugins/glob` 14.0.6 | `@sentry/bundler-plugins` 10.78.0 (`^13.0.6`) | source-map globbing with relative and absolute ignores. The Babel plugin entry, the only one the app loads, never loads glob. |
+
+- **To change an override or answer a new advisory:**
+  1. Add the advisory with its GitHub ranges to the record.
+  2. Update the override and its forced consumers.
+  3. Give each newly forced consumer a runtime check.
+- **Exceptions and notes:**
+  - GHSA-rwwr-mcmf-whxp lists plist below 5.0.1, but its flaw is in the binary parser. The plist 3.1.0 and 3.1.1 copies are XML-only, and a test checks that.
+  - GitHub narrowed GHSA-c6wh-w8c3-cv3g on 21 December, so glob 7 under `@electron/asar` 3.4.1 is no longer listed. The asar override stays, as on main.
+  - With asar 4, Electron Builder reports a missing entry file as "is corrupted" instead of "does not exist". The build still stops.
+- **Full-lockfile scan:** every locked version was checked against the GitHub advisory database. The only match left is plist.
+
+### K3: App Links
+
+- **Paths:** the verified filter keeps `/title`, `/search`, `/plus`, `/movie` and `/show`, and drops `/person`. v1 declared only `/movie` and `/show`, whose prefixes also match `/movies` and `/shows`.
+- **Asset links:** `public/.well-known/assetlinks.json` is unchanged from v1. A test pins it to the application id and v1's two SHA-256 fingerprints.
+- **Prebuild:** `yarn prebuild` under JDK 17 removes exactly one `data` element from `android/app/src/main/AndroidManifest.xml`. The version stays 2.0.0 with version code 116.
+- **Release APK:** `./gradlew assembleRelease` ran with JDK 17 and no `keystore.properties`, so the debug key signed it.
+  - Certificate SHA-1 `5e8f16062ea3cd2c4a0d547876baa6f38cabf625`.
+  - 118,623,739 bytes, all four ABIs, 2.0.0 (116).
+  - `aapt2 dump xmltree` shows the five prefixes above in MainActivity's verified filter, and no `/person`.
+- **Offline emulator (`Yify_V2_INT_API37`):**
+  - The app cold-starts in 519 ms. MainActivity holds the focused, visible window, logcat has no `FATAL EXCEPTION`, and Home shows its offline state.
+  - Package queries resolve the five prefixes, `/movies` and `/shows` to the app, and `/person` and `/library` to nothing. An explicit `/search` link opens Search.
+  - `pm get-app-links` declares `yify.expo.app` with state 1024, because verification needs the network.
+- **Tester builds and App Links:** `assetlinks.json` lists only v1's two fingerprints, and the debug certificate is neither of them. A debug-signed build therefore never verifies its App Links, even online. Android treats them as unverified links, which a user can turn on in the app's settings.
