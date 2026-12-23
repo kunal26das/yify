@@ -429,3 +429,106 @@ These ran on K3's final tree: Expo 58.1.5, the security floors and the App Links
   - Package queries resolve the five prefixes, `/movies` and `/shows` to the app, and `/person`, `/library` and `/guide` to nothing. An explicit `/search` link opens Search.
   - `pm get-app-links` declares `yify.expo.app` with state 1024, because verification needs the network.
   - At cold start Firebase Messaging asks for a registration token and fails offline. Stage N turns its auto-init off.
+
+## Rebuild K4 (2026-12-23): packages, version code 118, the locked EAS CLI and the Expo patch rule
+
+Lead decisions: K4 is wave D's kit and the only wave D stage that changes `package.json`, `yarn.lock`, `tools/eas-cli/` and `.github/dependabot.yml`. v2 ships as 2.0.0 with version code 118. `react-native-purchases` goes. The packages v2 shares with `main` take main's 22 December versions. `scripts/eas.sh` runs the EAS CLI locked in `tools/eas-cli`. `yarn check:expo` reports a patch-only change in Expo's recommendations and fails on any other drift.
+
+### K4: packages
+
+| Package | From | To | Review |
+| --- | --- | --- | --- |
+| react-native-reanimated | 4.8.0 | 4.8.1 | The lifecycle patch is rebased (below). Its compatibility table supports React Native 0.87 to 0.89 with Worklets 0.14. |
+| react-native-gesture-handler | 3.5.0 | 3.5.1 | Touches no guarded file. Its peers accept any React and React Native. |
+| react-native-google-mobile-ads | 17.4.0 | 17.6.1 | Android SDK 25.5.0 and UMP 4.0.0 stay. Only the unused next-generation SDK (1.5.0 to 1.7.0) and the iOS SDK (13.10.0 to 13.13.0) move. |
+| `@sentry/react-native` | 8.36.0 | 8.40.1 | JavaScript SDK 10.78.2 and Android Gradle plugin 6.29.0, whose auto-installation stays off. |
+| `@sentry/browser` | 10.78.0 | 10.78.2 | The JavaScript SDK that Sentry React Native 8.40.1 pins, so the web keeps a single `@sentry/core`. |
+| jose | 6.2.18 | 6.3.1 | No dependencies. The Firebase token verifier and its tests are unchanged. |
+| `@revenuecat/purchases-js` | 1.78.0 | 1.84.1 | Additive type changes. Web checkout's calls keep their types. |
+| electron | 45.5.0 | 45.8.2 | Same dependencies. An unsigned `electron-builder --mac --dir` build succeeds (below). |
+| typescript and the tooling `typescript7` alias | 7.0.2 | 7.1.2 | |
+| `@babel/core` | 8.1.3 | 8.1.9 | Its transforms and presets move with it: dynamic-import, modules-commonjs and preset-react to 8.1.5, preset-typescript to 8.1.8. |
+| eslint, eslint-import-resolver-typescript, `@types/react` | 10.15.0, 4.4.5, 19.3.0 | 10.17.0, 4.4.6, 19.3.4 | |
+| expo-server | through expo-router | 58.1.2 | Now an exact dependency, because `scripts/dev/serve-api.mjs` loads `expo-server/adapter/http`. A test checks that the root and expo-router resolve the same copy at the pinned version. Dependabot's `expo-sdk` group lists it. |
+| react-native-purchases | 11.0.4 | removed | Below. |
+
+- **Lockfile:** every changed entry is byte-identical to main's entry for the same version, and no package gains a second copy. The install applies and verifies the two Expo native patches and the three tooling patches.
+- **Not moved:**
+  - react-native-worklets stays 0.14.0. Main moved it to 0.14.2 in its earlier December integration, not the 22 December one. Reanimated 4.8.1 accepts any 0.14 release, and the tooling patch is hash-checked against 0.14.0.
+  - regexpu-core 6.5.4 and `@babel/helper-create-regexp-features-plugin` 7.29.14 keep main's pins. regexpu-core 6.6.0 needs regjsparser 1.x, a new major of the pinned 0.14.1.
+
+### K4: Reanimated 4.8.1 lifecycle patch
+
+- Reviewed against the published 4.8.0 and 4.8.1 tarballs after checking their registry integrity.
+- 4.8.1 applies an event's non-layout operations at once and defers its layout work to the next draw pass or frame. The new `DrawPassObserver` calls `performDeferredLayoutOperations`, and NativeProxy's new `flushDeferredOperations` applies the deferred updates. NodesManager still keeps its callbacks and events after native teardown, so the patch is still needed.
+- 4.8.1's `NodesManager.kt` is `de8e3dcb…` (4.8.0's was `dbb35ac7…`). Main's rebased patch applies to it and gives `9e6c32e0…`, and the manifest records both. Patched 4.8.0 and patched 4.8.1 differ exactly by the upstream change, and the new `deferLayoutOperations` and `performDeferredLayoutOperations` entry points take the same lifecycle gate.
+- The lifecycle fixture takes main's 4.8.1 templates. `node scripts/check-reanimated-lifecycle.mjs` passes its 23 installed cases and 10 upstream controls.
+
+### K4: react-native-purchases removed
+
+- Plus goes through web checkout on every platform, so nothing imported the native SDK.
+- Removed with it: the Metro mapping that kept `@revenuecat/purchases-js-hybrid-mappings` out of Android bundles and its tests, the architecture test's allowance, the Dependabot group entry, the `billing_unavailable` operation outcome, and `getAppInstanceId` with `analyticsInstanceId`.
+- `docs/v2/SPEC.md` still describes the native SDK, the billing outcome and `getAppInstanceId`. Stage C's rewrite covers them.
+
+### K4: Expo's recommendations and the patch rule
+
+- `yarn check:expo` runs `scripts/check-expo-doctor.mjs`, a port of main's reviewed check without expo-doctor, which v2 removed (I-43). It runs `expo install --check --json` online with the offline and skip variables removed.
+- `scripts/expo-dependency-policy.json` replaces `expo.install.exclude`. It pins expo and the eight deviations (`@sentry/react-native`, react, react-dom, react-native-gesture-handler, react-native-reanimated, react-native-worklets, `@babel/core` and typescript) to their installed versions, with Expo's recommendation when they were reviewed and the reason. The script refuses to run while `expo.install.exclude` is set.
+- **Reported, and the check passes:** a patch-only change in Expo's recommendation for a package at Expo's bundled version, for expo itself and for a reviewed deviation. Main fails on the last; v2 reports it, because the exclude list used to skip those packages entirely.
+- **Fails:** a minor or major move, a prerelease, an unknown package, an installed version that differs from `package.json` or from the policy, and a policy for another SDK.
+- Online against Expo 58.1.5 the check passes with the eight reviewed deviations. Expo 58.1.5 is still the `latest` tag, so there is no newer SDK 58 patch to align with.
+
+### K4: the locked EAS CLI
+
+- `scripts/eas.sh` runs `tools/eas-cli/node_modules/.bin/eas`, as main does, and falls back to an `eas` on `PATH` only without the locked CLI. With neither, it stops before the token lookup and the privacy and OTA checks. It used to run `npx --yes eas-cli@27.11.0`.
+- `tools/eas-cli` is main's: eas-cli 28.5.0 with its own `yarn.lock`, 19 exact security resolutions and the tests for the consumers they force. It sits outside the Yarn workspaces. Install it with `yarn --cwd tools/eas-cli install --frozen-lockfile` and run its 32 tests, which also validate v2's `eas.json`, with `yarn --cwd tools/eas-cli test`. Dependabot has main's monthly entry for the directory.
+- **The record:** the `easCli` section of `scripts/security-overrides.json` lists each resolution with the advisories it answers and every consumer it forces outside its declared range, each naming its `tools/eas-cli` test.
+  - `yarn check:pins` checks the manifest's exact pins and that its resolutions match the record.
+  - `tests/scripts/security-overrides.test.mjs` checks that each cited advisory leaves its override version, that each named test exists and that no version in `tools/eas-cli/yarn.lock` falls in a recorded advisory range.
+  - `tools/eas-cli/overrides.test.mjs` walks the installed tree and fails on a forced consumer the record does not list.
+- CI does not run the `tools/eas-cli` tests yet, because no rebuild stage changes `.github/workflows/`.
+
+| Resolution | Advisories it answers | Forced consumers |
+| --- | --- | --- |
+| protobufjs 8.8.1 | GHSA-85hq-9rm8-3w8q, GHSA-f38q-mgvj-vph7, GHSA-j3f2-48v5-ccww, GHSA-vr58-973w-rrxh, GHSA-wcpc-wj8m-hjx6 | centrifuge 5.7.1, whose JSON client never loads it |
+| uuid 14.0.3 | GHSA-w5hq-g745-h8pq | `@expo/bunyan` 4.0.1, `@expo/rudder-sdk-node` 1.1.1, `@expo/steps` 28.5.0, eas-cli 28.5.0, xcode 3.0.1 |
+| tar 8.1.9 | the 23 tar advisories the root record already lists | eas-cli 28.5.0 |
+| ws 8.23.2 | GHSA-37g9-w4hg-h9qr | eas-cli 28.5.0 |
+| node-forge 1.4.5 | GHSA-w73w-hhm4-q25p | eas-cli 28.5.0 |
+| diff 9.0.0 | GHSA-73rr-hh4g-fpgx | eas-cli 28.5.0, ts-node 10.9.2 |
+| ts-deepmerge 8.0.0 | GHSA-87mf-gv2c-c62c | eas-cli 28.5.0 |
+| `**/@expo/config-plugins/glob`, `**/@expo/config/glob` and `**/sucrase/glob` 14.0.6 | GHSA-3g3m-2fjr-6pw4, GHSA-5j98-mcp5-4vw2 | `@expo/config-plugins` 10.1.2, 55.0.7 and 55.0.12, `@expo/config` 11.0.13 and 55.0.10, sucrase 3.35.0 |
+| `**/@oclif/core/minimatch` 11.0.13 | GHSA-c859-jr93-m5j4, GHSA-g3hv-75wg-m249 | `@oclif/core` 4.14.0 |
+| `**/@expo/eas-json/semver` and `**/eas-cli/semver` 7.8.6 | GHSA-rfgr-cjwv-66j6 | `@expo/eas-json` 28.5.0, eas-cli 28.5.0 |
+| joi 18.3.2, nanoid 6.0.2 and `**/mv/rimraf/glob` 15.0.5 | none recorded | joi: `@expo/eas-build-job`, `@expo/eas-json`, `@expo/steps` and eas-cli 28.5.0; nanoid: eas-cli 28.5.0; glob: rimraf 2.4.5 |
+| yaml 2.9.1, ajv 8.20.0 and `eas-cli/minimatch` 5.1.9 | none recorded | none |
+
+### K4: advisory rescan
+
+- Both lockfiles were checked against the GitHub advisory database, counting unwithdrawn advisories only: 1,243 locked versions of 1,049 packages in `yarn.lock`, and 449 of 388 in `tools/eas-cli/yarn.lock`.
+- The only matches are plist 3.1.0 and 3.1.1 in GHSA-rwwr-mcmf-whxp, the recorded XML-only exception. `tools/eas-cli` locks 3.1.1.
+- New in the record: GHSA-c859-jr93-m5j4 (minimatch, published 1 December), which the root minimatch overrides' 11.0.13 already leaves, and the advisories the EAS CLI resolutions answer.
+
+### K4: the subscriber authorizer's clock
+
+- The anime test that runs both default routes signs a token valid until 2026-12-23 12:00 UTC, a day after its fixed time. The default authorizer captured `Date.now` when its module loaded, before the test replaced it. From that moment the v2 route answered 401, and `yarn test` failed on every branch.
+- The default authorizer now reads `Date.now` at each request, which changes nothing in production. A new authorizer test fails without the change.
+
+### K4: release build, offline emulators and desktop
+
+- **Prebuild:** `yarn prebuild` under JDK 17 changes two lines of `android/`: the version code and the Sentry Android Gradle plugin, now 6.29.0.
+- **Release APK:** `./gradlew assembleRelease` ran under JDK 17 with no `keystore.properties` and `SENTRY_DISABLE_AUTO_UPLOAD=true`, so the debug key signed it and nothing was uploaded.
+  - 118,085,088 bytes, all four ABIs, 2.0.0 (118), target SDK 36.
+  - Certificate SHA-1 `5e8f16062ea3cd2c4a0d547876baa6f38cabf625`, APK Signature Scheme v2.
+- **Merged manifest:** compared element by element with the base build's, it differs only in the version code and in what react-native-purchases brought: `com.android.vending.BILLING`, the two billing service queries, Google Play Billing's `ProxyBillingActivity`, `ProxyBillingActivityV2` and version metadata, and RevenueCat's Amazon receiver, `ProxyAmazonBillingActivity`, `SimulatedStoreErrorDialogActivity` and startup initializer. The App Links and N's alerts are unchanged.
+- **Offline emulators,** booted with `-read-only -no-window -no-audio -no-boot-anim -no-snapshot-save -feature -WiFiPacketStream -feature -Wifi -network-user-mode-options restrict=on -dns-server 127.0.0.1`, with Wi-Fi and mobile data off and airplane mode on. `ping 8.8.8.8` fails with "Network is unreachable" on both.
+  - `Yify_V2_INT_API37`: with its data cleared the app cold-starts in 629 ms. MainActivity holds the focused window, logcat has no `FATAL EXCEPTION`, the crash buffer is empty, and the 18+ welcome shows over Home.
+  - `Yify_V2_INT_API25`: API 25 has no `cmd connectivity airplane-mode`, so the setting was written directly. The app cold-starts in 769 ms with the same results. After the welcome is confirmed and the tabs are switched, Home shows its offline state and nothing crashes.
+- **Desktop:** `electron-builder --mac --dir --arm64` with `CSC_IDENTITY_AUTO_DISCOVERY=false` ran offline from the cached Electron 45.8.2 archive, whose SHA-256 matches electron's `checksums.json`. It builds an unsigned `Yify.app` (`io.github.kunal26das.yify.desktop` 2.0.0 on Electron Framework 45.8.2) with the web export in its resources. The app was not launched.
+- **Size:** `dist/server` without fixture data measured 8,756,084 and 8,756,163 bytes in two exports, 29,330 to 29,409 more than Q's 8,726,754. K4 adds no server code; the growth comes from the package moves, and `@revenuecat/purchases-js`'s ES build, which the server render bundle carries, alone grew by 19,099 bytes.
+
+### Earlier notes this section changes
+
+- **R9 and the rules for every rebuild stage:** K4 also changes `package.json`, `yarn.lock`, `tools/eas-cli/` and `.github/dependabot.yml`.
+- **I-43:** `yarn check:expo` runs the reviewed policy check, not `expo install --check` with `expo.install.exclude`.
+- **K3:** the version code is now 118.
