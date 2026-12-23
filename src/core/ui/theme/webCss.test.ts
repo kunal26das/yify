@@ -64,7 +64,8 @@ test('the chrome rules show exactly one navigation variant per window class', ()
   const css = webChromeCss();
   assert.match(css, /@media \(max-width:599\.98px\)\{:root \[data-nav="header"\],:root \[data-nav="rail"\]\{display:none\}/);
   assert.match(css, /@media \(min-width:600px\) and \(max-width:839\.98px\)\{:root \[data-nav="header"\],:root \[data-nav="bar"\]\{display:none\}:root \[data-screen\]\{padding-left:80px\}\}/);
-  assert.match(css, /@media \(min-width:840px\)\{:root \[data-nav="rail"\],:root \[data-nav="bar"\]\{display:none\}:root \[data-top-app-bar\]\{display:none\}:root \[data-page-title\]\{display:flex\}\}/);
+  assert.match(css, /@media \(min-width:840px\)\{:root \[data-nav="rail"\],:root \[data-nav="bar"\]\{display:none\}:root \[data-top-app-bar\],:root \[data-narrow-title\]\{display:none\}:root \[data-page-title\]\{display:flex\}\}/);
+  assert.equal(css.includes('[data-narrow-title]{display:flex}'), false);
   assert.ok(css.indexOf(':root [data-page-title]{display:none}') < css.indexOf(':root [data-page-title]{display:flex}'));
   assert.match(css, /calc\(64px \+ env\(safe-area-inset-bottom\) \+ var\(--overlay-height,0px\)\)/);
 });

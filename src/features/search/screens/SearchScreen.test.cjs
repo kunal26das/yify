@@ -354,6 +354,26 @@ test('a plain visit browses the catalog with v1 defaults under five filter chips
   assert.equal(s.writes().length, 0);
 });
 
+test('below the expanded breakpoint Search shows a level-1 Search heading above the chips, browsing or searching', (t) => {
+  for (const web of [false, true]) {
+    for (const params of [{}, {q: 'matrix'}]) {
+      const s = setup(t, {web, params, queries: [[discoverKey(), view(pages(LATEST))], [searchKey('matrix'), view(pages(MATRIX))]]});
+      const narrow = hosts(s.root, 'View').filter((node) => node.props.dataSet?.narrowTitle === '');
+      assert.equal(narrow.length, 1);
+      const [heading] = hosts(narrow[0], 'Text');
+      assert.equal(heading.props.role, 'heading');
+      assert.equal(heading.props.children, 'Search');
+      if (web) assert.equal(heading.props['aria-level'], 1);
+      const [list] = hosts(s.root, 'FlatList');
+      assert.ok(list.findAll((node) => node === narrow[0]).length === 1);
+      assert.equal(texts(list)[0], 'Search');
+      const wide = hosts(s.root, 'View').filter((node) => node.props.dataSet?.pageTitle === '');
+      assert.equal(wide.length, web ? 1 : 0);
+      s.screen.unmount();
+    }
+  }
+});
+
 test('/search?q=matrix searches movies with the same chips and tracks one movie search', (t) => {
   const s = setup(t, {params: {q: 'matrix'}, recent: ['heat'], queries: [[searchKey('matrix'), view(pages(MATRIX))]]});
   assert.deepEqual([...new Set(s.queries.listKeys())], [JSON.stringify(searchKey('matrix'))]);

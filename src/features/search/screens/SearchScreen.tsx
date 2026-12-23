@@ -10,6 +10,7 @@ import type {MediaCardItem} from '@/core/navigation/hrefs';
 import {searchUrlCodec} from '@/core/navigation/searchUrl';
 import {useUrlState} from '@/core/navigation/urlState';
 import {SEARCH_MIN_LENGTH} from '@/core/query/options';
+import {PageTitle} from '@/core/ui/components/PageTitle';
 import {ScreenScaffold} from '@/core/ui/components/ScreenScaffold';
 import {SearchField} from '@/core/ui/components/SearchField';
 import {useUndoSnackbar} from '@/core/ui/components/SnackbarHost';
@@ -83,7 +84,12 @@ export function SearchScreen() {
 
   const filters = effectiveFilters(state);
   const filtered = hasFilters(state);
-  const chips = <SearchChips state={state} bleed openSheet={sheet} onOpenSheet={setSheet} onClearFilters={clearFilters}/>;
+  const chips = (
+    <>
+      <PageTitle title={SEARCH_COPY.screen} narrow/>
+      <SearchChips state={state} bleed openSheet={sheet} onOpenSheet={setSheet} onClearFilters={clearFilters}/>
+    </>
+  );
   const field = (
     <View {...resultKeyHandlers()} style={styles.field}>
       <SearchField variant="appBar" value={live.text} onChangeText={live.onChangeText} onSubmit={submit} inputRef={inputRef}/>

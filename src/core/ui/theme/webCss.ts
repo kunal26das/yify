@@ -102,7 +102,7 @@ export function webChromeCss(): string {
     scopedRule('[data-nav="bar"]', `left:0;right:0;bottom:0;height:${barHeight}`),
     media(`(max-width:${COMPACT_MAX}px)`, `${scopedRule('[data-nav="header"],[data-nav="rail"]', 'display:none')}${scopedRule('[data-screen]', `padding-bottom:${barHeight}`)}`),
     media(`(min-width:600px) and (max-width:${MEDIUM_MAX}px)`, `${scopedRule('[data-nav="header"],[data-nav="bar"]', 'display:none')}${scopedRule('[data-screen]', `padding-left:${rail}px`)}`),
-    media('(min-width:840px)', `${scopedRule('[data-nav="rail"],[data-nav="bar"]', 'display:none')}${scopedRule('[data-top-app-bar]', 'display:none')}${scopedRule('[data-page-title]', 'display:flex')}`),
+    media('(min-width:840px)', `${scopedRule('[data-nav="rail"],[data-nav="bar"]', 'display:none')}${scopedRule('[data-top-app-bar],[data-narrow-title]', 'display:none')}${scopedRule('[data-page-title]', 'display:flex')}`),
     rule('html', 'scroll-padding-bottom:var(--overlay-height,0px)'),
     media(`(max-width:${COMPACT_MAX}px)`, rule('html', `scroll-padding-bottom:calc(${barInset} + var(--overlay-height,0px))`)),
   ].join('');
