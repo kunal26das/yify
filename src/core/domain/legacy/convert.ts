@@ -9,6 +9,7 @@ import {merge as mergeDiary, tombstone, WATCHED_MARK_PREFIX} from '../sync/diary
 import {merge as mergeLists, REMOVED_LIST_NAME} from '../sync/lists';
 import {zeroStamps} from '../sync/preferences';
 import {merge as mergeRecent} from '../sync/recent';
+import type {LegacyFacts} from '../sync/snapshot';
 import {legacySnapshot} from '../sync/snapshot';
 import {merge as mergeWatchlist} from '../sync/watchlist';
 import type {V1History, V1Journal, V1JournalEntry, V1Library, V1Movie, V1Preferences, V1PrivacyChoices, V1Watchlist} from './v1Formats';
@@ -18,6 +19,9 @@ export interface LegacyIndexEntry {
   title?: string;
   year?: number;
   posterUrl?: string;
+  backdropUrl?: string;
+  rating?: number;
+  genres?: readonly string[];
 }
 
 export type LegacyIndex = ReadonlyMap<number, LegacyIndexEntry>;
@@ -38,6 +42,9 @@ interface IndexData {
   title?: string | null;
   year?: number | null;
   posterUrl?: string | null;
+  backdropUrl?: string | null;
+  rating?: number | null;
+  genres?: readonly string[];
 }
 
 function addIndex(index: Map<number, LegacyIndexEntry>, id: number, data: IndexData): void {
@@ -49,6 +56,9 @@ function addIndex(index: Map<number, LegacyIndexEntry>, id: number, data: IndexD
     if (typeof data.year === 'number') next.year = data.year;
   }
   if (next.posterUrl === undefined && typeof data.posterUrl === 'string') next.posterUrl = data.posterUrl;
+  if (next.backdropUrl === undefined && typeof data.backdropUrl === 'string') next.backdropUrl = data.backdropUrl;
+  if (next.rating === undefined && typeof data.rating === 'number') next.rating = data.rating;
+  if (next.genres === undefined && data.genres !== undefined && data.genres.length > 0) next.genres = data.genres;
   index.set(id, next);
 }
 
@@ -57,14 +67,22 @@ export function buildLegacyIndex(sources: LegacySources): LegacyIndex {
   for (const item of sources.watchlist ?? []) addIndex(index, item.id, item);
   const journalEntries = (sources.journals ?? []).flatMap((journal) => Object.values(journal.entries))
     .sort((a, b) => compareText(a.id, b.id));
-  for (const entry of journalEntries) addIndex(index, entry.movieId, {title: entry.title, year: entry.year, posterUrl: entry.posterUrl});
+  for (const entry of journalEntries) addIndex(index, entry.movieId, {title: entry.title, year: entry.year, posterUrl: entry.posterUrl, genres: entry.genres});
   for (const history of sources.histories ?? []) {
     for (const entry of history.entries) {
       const match = MOVIE_HISTORY.exec(entry.key);
-      if (match !== null) addIndex(index, Number(match[1]), {title: entry.title, year: entry.year, posterUrl: entry.imageUrl});
+      if (match !== null) addIndex(index, Number(match[1]), {title: entry.title, year: entry.year, posterUrl: entry.imageUrl, rating: entry.rating});
     }
   }
   return index;
+}
+
+function legacyFacts(own: IndexData, indexed: LegacyIndexEntry | undefined): LegacyFacts {
+  return {
+    backdropUrl: own.backdropUrl ?? indexed?.backdropUrl ?? null,
+    rating: own.rating ?? indexed?.rating ?? null,
+    genres: own.genres !== undefined && own.genres.length > 0 ? own.genres : indexed?.genres ?? [],
+  };
 }
 
 function validV1Id(id: number): boolean {
@@ -92,7 +110,7 @@ export function historyKey(key: string): TitleKey | null {
 
 export function snapshotFor(v1Id: number, index: LegacyIndex): TitleSnapshot {
   const entry = index.get(v1Id);
-  return legacySnapshot(entry?.title, entry?.year, entry?.posterUrl ?? null);
+  return legacySnapshot(entry?.title, entry?.year, entry?.posterUrl ?? null, legacyFacts({}, entry));
 }
 
 export function convertWatchlist(source: V1Watchlist, index: LegacyIndex): WatchlistState {
@@ -103,7 +121,8 @@ export function convertWatchlist(source: V1Watchlist, index: LegacyIndex): Watch
     const addedAt = mark !== undefined && mark.at > 0 ? mark.at : WATCHLIST_ORDER_BASE + (source.items.length - position);
     const key = movieKeyFor(item.id);
     const indexed = index.get(item.id);
-    const entry: WatchlistEntry = {addedAt, snapshot: legacySnapshot(indexed?.title ?? item.title, indexed?.year ?? item.year, item.posterUrl ?? indexed?.posterUrl ?? null)};
+    const snapshot = legacySnapshot(indexed?.title ?? item.title, indexed?.year ?? item.year, item.posterUrl ?? indexed?.posterUrl ?? null, legacyFacts(item, indexed));
+    const entry: WatchlistEntry = {addedAt, snapshot};
     state = mergeWatchlist(state, {entries: {[key]: entry}, removed: {}});
   });
   for (const [id, mark] of Object.entries(source.marks)) {
@@ -116,7 +135,7 @@ export function convertWatchlist(source: V1Watchlist, index: LegacyIndex): Watch
 
 function journalSnapshot(entry: V1JournalEntry, index: LegacyIndex): TitleSnapshot {
   const indexed = index.get(entry.movieId);
-  return legacySnapshot(indexed?.title ?? entry.title, indexed?.year ?? entry.year, entry.posterUrl ?? indexed?.posterUrl ?? null);
+  return legacySnapshot(indexed?.title ?? entry.title, indexed?.year ?? entry.year, entry.posterUrl ?? indexed?.posterUrl ?? null, legacyFacts({genres: entry.genres}, indexed));
 }
 
 export function convertJournal(journal: V1Journal, index: LegacyIndex): DiaryState {
@@ -226,7 +245,7 @@ export function convertHistory(history: V1History, index: LegacyIndex): RecentSt
     const indexed = movie === null ? undefined : index.get(Number(movie[1]));
     const recent: RecentEntry = {
       viewedAt: entry.watchedAt,
-      snapshot: legacySnapshot(indexed?.title ?? entry.title, indexed?.year ?? entry.year, entry.imageUrl ?? indexed?.posterUrl ?? null),
+      snapshot: legacySnapshot(indexed?.title ?? entry.title, indexed?.year ?? entry.year, entry.imageUrl ?? indexed?.posterUrl ?? null, legacyFacts({rating: entry.rating}, indexed)),
     };
     state = mergeRecent(state, {entries: {[key]: recent}, removed: {}, clearedAt: 0});
   }

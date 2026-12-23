@@ -3,7 +3,7 @@ import {isStamp} from './stamps';
 
 export const META_SCHEMA = 1;
 export const META_BUDGET_BYTES = 4_000;
-export const V1_IMPORT_VERSION = 2;
+export const V1_IMPORT_VERSION = 3;
 
 export interface V1ImportRecord {
   at: number;
