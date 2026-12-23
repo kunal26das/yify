@@ -40,8 +40,9 @@ const prefs: PreferencesSectionState = {
   values: {
     theme: 'light', accent: 'accent2', region: 'IN', services: {IN: [8, 119], US: [9]}, recentPaused: true, trailerCaptions: true,
     browseDefaults: {genre: 'action', quality: '1080p', minimumRating: 6, sort: 'year', order: 'asc'},
+    alerts: {dailyPicks: false, dailyHour: 8, quality: null, minimumRating: 6.5, genre: 'drama', quietHours: true, quietStartHour: 23, quietEndHour: 6, perTitle: true},
   },
-  stamps: {theme: 10, accent: 11, region: 12, services: 13, recentPaused: 14, trailerCaptions: 15, browseDefaults: 16},
+  stamps: {theme: 10, accent: 11, region: 12, services: 13, recentPaused: 14, trailerCaptions: 15, browseDefaults: 16, alerts: 17},
 };
 
 test('the key catalogue names every A5.2 key exactly', () => {
@@ -65,6 +66,7 @@ test('the key catalogue names every A5.2 key exactly', () => {
     imageHost: KEYS.imageHost,
     titleUi: KEYS.titleUi,
     libraryUi: KEYS.libraryUi,
+    alerts: KEYS.alerts,
     plusEntitlement: KEYS.plusEntitlement,
     adsLastShownAt: KEYS.adsLastShownAt,
   }, {
@@ -87,6 +89,7 @@ test('the key catalogue names every A5.2 key exactly', () => {
     imageHost: 'v2.image.host',
     titleUi: 'v2.ui.title',
     libraryUi: 'v2.ui.library',
+    alerts: 'v2.alerts',
     plusEntitlement: 'plus.entitlement.v1',
     adsLastShownAt: 'ads.lastShownAt',
   });
@@ -160,6 +163,7 @@ test('valid values round-trip through every codec unchanged', () => {
     ['imageHost', CODECS.imageHost as Codec<never>, {mode: 'proxy', until: 1764150000000}],
     ['titleUi', CODECS.titleUi as Codec<never>, {signInHintShown: true}],
     ['libraryUi', CODECS.libraryUi as Codec<never>, {signInRowHidden: false}],
+    ['alerts', CODECS.alerts as Codec<never>, {enabled: false}],
   ];
   assert.deepEqual(cases.map(([name]) => name).sort(), Object.keys(CODECS).sort());
   for (const [name, codec, value] of cases) assert.deepEqual(roundTrip(codec, value as never), value, name);
@@ -170,16 +174,19 @@ test('preferences decode field by field and an invalid field falls back to its d
     values: {
       theme: 'sepia', accent: 'rust', region: 'india', services: {IN: [8, 8, -1, 'x', 119], in: [1], US: 'all', GB: []}, recentPaused: 'yes', trailerCaptions: true,
       browseDefaults: {genre: 'anime', quality: null, minimumRating: 0, sort: 'date_added', order: 'desc'},
+      alerts: {dailyHour: 30, quality: '1080p', genre: 'Drama'},
     },
-    stamps: {theme: 5, accent: 6, region: 7, services: 8, recentPaused: 9, trailerCaptions: -1, browseDefaults: 10},
+    stamps: {theme: 5, accent: 6, region: 7, services: 8, recentPaused: 9, trailerCaptions: -1, browseDefaults: 10, alerts: 11},
   });
   assert.deepEqual(decoded, {
     values: {
       theme: 'dark', accent: 'default', region: null, services: {IN: [8, 119]}, recentPaused: false, trailerCaptions: true,
       browseDefaults: {genre: null, quality: null, minimumRating: 0, sort: 'date_added', order: 'desc'},
+      alerts: {dailyPicks: true, dailyHour: 19, quality: '1080p', minimumRating: 0, genre: null, quietHours: false, quietStartHour: 22, quietEndHour: 8, perTitle: false},
     },
-    stamps: {theme: 0, accent: 0, region: 0, services: 8, recentPaused: 0, trailerCaptions: 0, browseDefaults: 0},
+    stamps: {theme: 0, accent: 0, region: 0, services: 8, recentPaused: 0, trailerCaptions: 0, browseDefaults: 0, alerts: 11},
   });
+  assert.equal(decodeData(CODECS.prefs, {values: {alerts: 'on'}, stamps: {alerts: 4}})?.stamps.alerts, 0);
   const browse = decodeData(CODECS.prefs, {values: {browseDefaults: {genre: 'sci-fi', quality: '2160p', minimumRating: 7, sort: 'seeds', order: 'asc'}}, stamps: {browseDefaults: 3}});
   assert.deepEqual([browse?.values.browseDefaults, browse?.stamps.browseDefaults], [{genre: 'sci-fi', quality: '2160p', minimumRating: 7, sort: 'seeds', order: 'asc'}, 3]);
   assert.deepEqual(decodeData(CODECS.prefs, {}), decodeData(CODECS.prefs, {values: null, stamps: []}));
@@ -211,6 +218,8 @@ test('consent, detected region, owner, image host and UI flags reject invalid re
   for (const invalid of [{}, {confirmedAt: '2026-12-23'}, {confirmedAt: 1766482200000}, {confirmedAt: null}, null, true]) {
     assert.equal(decodeData(CODECS.welcome, invalid), null, JSON.stringify(invalid));
   }
+  assert.equal(decodeData(CODECS.alerts, {enabled: 'false'}), null);
+  assert.equal(decodeData(CODECS.alerts, null), null);
 });
 
 test('recent searches keep the newest ten distinct terms, ignoring case', () => {

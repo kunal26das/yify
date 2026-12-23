@@ -1,3 +1,4 @@
+import {decodeAlertPreferences} from '../alerts';
 import {decodeCatalogFilters} from '../catalog';
 import type {Accent, Preferences, PreferencesSectionState, PreferenceStamps, ThemePreference} from '../preferences';
 import {DEFAULT_PREFERENCES} from '../preferences';
@@ -17,10 +18,10 @@ const MAX_PROVIDER_ID = 999999;
 const THEMES: readonly ThemePreference[] = ['system', 'light', 'dark'];
 const ACCENTS: readonly Accent[] = ['default', 'accent1', 'accent2', 'accent3'];
 
-export const PREFERENCE_FIELDS: readonly (keyof Preferences)[] = ['theme', 'accent', 'region', 'services', 'recentPaused', 'trailerCaptions', 'browseDefaults'];
+export const PREFERENCE_FIELDS: readonly (keyof Preferences)[] = ['theme', 'accent', 'region', 'services', 'recentPaused', 'trailerCaptions', 'browseDefaults', 'alerts'];
 
 export function zeroStamps(): PreferenceStamps {
-  return {theme: 0, accent: 0, region: 0, services: 0, recentPaused: 0, trailerCaptions: 0, browseDefaults: 0};
+  return {theme: 0, accent: 0, region: 0, services: 0, recentPaused: 0, trailerCaptions: 0, browseDefaults: 0, alerts: 0};
 }
 
 export function empty(): PreferencesSectionState {
@@ -55,6 +56,7 @@ const DECODERS: Decoders = {
   recentPaused: (value) => (typeof value === 'boolean' ? value : undefined),
   trailerCaptions: (value) => (typeof value === 'boolean' ? value : undefined),
   browseDefaults: decodeCatalogFilters,
+  alerts: decodeAlertPreferences,
 };
 
 function decodeField<K extends keyof Preferences>(field: K, values: Record<string, unknown>, stamps: Record<string, unknown>, target: PreferencesSectionState): void {

@@ -18,6 +18,7 @@ import {
   parsePrivacyChoices,
   parseRecentSearches,
   parseStampString,
+  parseV1NotificationsEnabled,
   parseWatchlistItems,
   parseWatchlistState,
 } from '@/core/domain/legacy/v1Formats';
@@ -134,6 +135,7 @@ function migratePreferences(writer: Writer, snapshot: V1Snapshot): void {
     historyPaused: values.historyPaused,
     playback: values.playback,
     browseDefaults: values.browseDefaults,
+    notify: values.notify,
   });
   if (Object.keys(parsed).length === 0) return;
   const converted: PreferencesSectionState = convertPreferences(parsed, parseStampString(values.preferencesUpdatedAt) ?? 1);
@@ -141,6 +143,12 @@ function migratePreferences(writer: Writer, snapshot: V1Snapshot): void {
   const merged = preferences.merge(existing ?? preferences.empty(), converted);
   if (existing !== null && preferences.encode(merged) === preferences.encode(existing)) return;
   writer.write(KEYS.prefs, CODECS.prefs, merged);
+}
+
+function migrateAlerts(writer: Writer, snapshot: V1Snapshot): void {
+  const enabled = parseV1NotificationsEnabled(snapshot.values.notifications);
+  if (enabled === null || readValue(writer.store, KEYS.alerts, CODECS.alerts) !== null) return;
+  writer.write(KEYS.alerts, CODECS.alerts, {enabled});
 }
 
 function migrateConsent(writer: Writer, snapshot: V1Snapshot): void {
@@ -206,6 +214,7 @@ export function runPhaseA(store: KeyValueStore, current: MigrationState, now: nu
   if (converted.lists !== null) mergeSection(writer, KEYS.lists, CODECS.lists, lists, converted.lists);
   if (converted.recent !== null) mergeSection(writer, KEYS.recent, CODECS.recent, recent, converted.recent);
   migratePreferences(writer, snapshot);
+  migrateAlerts(writer, snapshot);
   migrateConsent(writer, snapshot);
   migrateSearches(writer, snapshot);
   if (owner.uid !== null && deleted.has(owner.uid)) markDeleted(writer, owner.uid);

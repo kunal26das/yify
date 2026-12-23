@@ -40,6 +40,21 @@ test('the generated manifest removes every blocked permission and requests only 
     assert.deepEqual([...requested].sort(), KEPT_PERMISSIONS);
 });
 
+test('only the notification permission is unblocked for alerts; badges and push registration stay removed', () => {
+    const blocked = app.expo.android.blockedPermissions;
+    assert.equal(blocked.includes('android.permission.POST_NOTIFICATIONS'), false);
+    for (const permission of ['android.permission.READ_APP_BADGE', 'com.google.android.c2dm.permission.RECEIVE', 'com.sec.android.provider.badge.permission.WRITE', 'me.everything.badger.permission.BADGE_COUNT_WRITE']) {
+        assert.ok(blocked.includes(permission), permission);
+    }
+    const expoNotifications = require('node:fs').readFileSync(require.resolve('expo-notifications/android/src/main/AndroidManifest.xml', {paths: [projectRoot]}), 'utf8');
+    assert.match(expoNotifications, /android\.permission\.POST_NOTIFICATIONS/);
+});
+
+test('Firebase Messaging auto-init is off, so launching the app creates no push token', () => {
+    const metaData = application['meta-data'].filter((entry) => entry.$['android:name'] === 'firebase_messaging_auto_init_enabled').map((entry) => entry.$['android:value']);
+    assert.deepEqual(metaData, ['false']);
+});
+
 test('notifications default to the brand icon and colour and leave channels to the app', () => {
     const metaData = Object.fromEntries(application['meta-data'].map((entry) => [entry.$['android:name'], entry.$['android:resource'] ?? entry.$['android:value']]));
     for (const prefix of ['expo.modules.notifications', 'com.google.firebase.messaging']) {

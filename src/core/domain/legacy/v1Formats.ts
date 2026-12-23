@@ -1,3 +1,5 @@
+import type {AlertPreferences} from '../alerts';
+import {DEFAULT_ALERT_PREFERENCES, isAlertHour, isAlertRating} from '../alerts';
 import {isSafeImageUrl, MAX_IMAGE_URL_LENGTH} from '../artwork';
 import type {CatalogFilters} from '../catalog';
 import {DEFAULT_CATALOG_FILTERS, isCatalogGenre, isCatalogOrder, isCatalogQuality, isCatalogSort, isMinimumRating} from '../catalog';
@@ -98,6 +100,7 @@ export interface V1Preferences {
   historyPaused?: boolean;
   trailerCaptions?: boolean;
   browseDefaults?: CatalogFilters;
+  alerts?: AlertPreferences;
 }
 
 export interface V1PrivacyChoices {
@@ -120,6 +123,7 @@ export interface V1LocalSettings {
   historyPaused?: string;
   playback?: string;
   browseDefaults?: string;
+  notify?: string;
 }
 
 function record(value: unknown): JsonRecord | null {
@@ -355,6 +359,39 @@ export function parseBrowseDefaults(value: unknown): CatalogFilters | undefined 
   };
 }
 
+function notifyQuality(value: unknown): AlertPreferences['quality'] | undefined {
+  if (value === '') return null;
+  return isCatalogQuality(value) ? value : undefined;
+}
+
+function notifyGenre(value: unknown): AlertPreferences['genre'] | undefined {
+  if (value === '') return null;
+  return isCatalogGenre(value) ? value : undefined;
+}
+
+export function parseV1Notify(value: unknown): AlertPreferences | undefined {
+  const data = record(value);
+  if (data === null) return undefined;
+  const alerts: AlertPreferences = {...DEFAULT_ALERT_PREFERENCES};
+  if (typeof data.dailyPicks === 'boolean') alerts.dailyPicks = data.dailyPicks;
+  if (isAlertHour(data.dailyHour)) alerts.dailyHour = data.dailyHour;
+  const quality = notifyQuality(data.quality);
+  if (quality !== undefined) alerts.quality = quality;
+  if (isAlertRating(data.minimumRating)) alerts.minimumRating = data.minimumRating;
+  const genre = notifyGenre(data.genre);
+  if (genre !== undefined) alerts.genre = genre;
+  if (typeof data.quietHours === 'boolean') alerts.quietHours = data.quietHours;
+  if (isAlertHour(data.quietStartHour)) alerts.quietStartHour = data.quietStartHour;
+  if (isAlertHour(data.quietEndHour)) alerts.quietEndHour = data.quietEndHour;
+  if (typeof data.perTitle === 'boolean') alerts.perTitle = data.perTitle;
+  return alerts;
+}
+
+export function parseV1NotificationsEnabled(raw: string | undefined): boolean | null {
+  if (raw === undefined) return null;
+  return raw !== 'false';
+}
+
 export function parseSyncedPreferences(raw: string | undefined): V1Preferences | null {
   const data = record(parseJson(raw));
   if (data === null) return null;
@@ -370,6 +407,8 @@ export function parseSyncedPreferences(raw: string | undefined): V1Preferences |
   if (typeof playback?.trailerCaptions === 'boolean') result.trailerCaptions = playback.trailerCaptions;
   const browse = parseBrowseDefaults(data.browseDefaults);
   if (browse !== undefined) result.browseDefaults = browse;
+  const alerts = parseV1Notify(data.notify);
+  if (alerts !== undefined) result.alerts = alerts;
   return result;
 }
 
@@ -388,6 +427,8 @@ export function parseLocalSettings(settings: V1LocalSettings): V1Preferences {
   if (typeof playback?.trailerCaptions === 'boolean') result.trailerCaptions = playback.trailerCaptions;
   const browse = parseBrowseDefaults(parseJson(settings.browseDefaults));
   if (browse !== undefined) result.browseDefaults = browse;
+  const alerts = parseV1Notify(parseJson(settings.notify));
+  if (alerts !== undefined) result.alerts = alerts;
   return result;
 }
 

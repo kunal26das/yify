@@ -9,6 +9,7 @@ import {QueryProvider} from '@/core/query/QueryProvider';
 import {ConfirmProvider} from '@/core/ui/components/ConfirmDialog';
 import {SnackbarHost} from '@/core/ui/components/SnackbarHost';
 import {ThemeProvider} from '@/core/ui/theme/ThemeProvider';
+import {AlertTapHost} from '@/features/alerts/public/AlertTapHost';
 import {AdTransitionHost} from '@/features/monetization/public/AdTransitionHost';
 import {effectiveAccent, usePlus} from '@/features/monetization/public/plus';
 import {PlusSheetHost} from '@/features/monetization/public/PlusSheetHost';
@@ -39,6 +40,7 @@ function ThemedApp({children}: {children: ReactNode}) {
           <ConsentPrompt/>
           <WelcomeSheet/>
           <AdTransitionHost/>
+          <AlertTapHost/>
         </ConfirmProvider>
       </SnackbarHost>
     </ThemeProvider>

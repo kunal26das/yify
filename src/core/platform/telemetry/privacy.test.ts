@@ -19,6 +19,7 @@ test('routes collapse to their patterns and unknown paths are dropped', () => {
   assert.equal(sanitizeRoute('/title/tv/1399-game-of-thrones/season/1'), '/title/tv/[id]/season/[season]');
   assert.equal(sanitizeRoute('/person/6384-keanu-reeves'), undefined);
   assert.equal(sanitizeRoute('/settings/browse'), '/settings/browse');
+  assert.equal(sanitizeRoute('/settings/notifications'), '/settings/notifications');
   assert.equal(sanitizeRoute('/settings/privacy'), '/settings/privacy');
   assert.equal(sanitizeRoute('/library/watched?view=insights'), '/library/watched');
   assert.equal(sanitizeRoute('/list/l_abc'), '/list/[id]');

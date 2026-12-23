@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {DEFAULT_ALERT_PREFERENCES} from '../alerts';
 import {liveEntries as liveDiary} from '../sync/diary';
 import {liveItems, liveLists} from '../sync/lists';
 import {liveEntries as liveRecent} from '../sync/recent';
@@ -26,6 +27,7 @@ import {
   parseLocalSettings,
   parsePrivacyChoices,
   parseSyncedPreferences,
+  parseV1NotificationsEnabled,
   parseWatchlistItems,
   parseWatchlistState,
 } from './v1Formats';
@@ -146,26 +148,39 @@ test('local settings become stamped preferences with the tmdb prefix stripped', 
     historyPaused: 'true',
     playback: JSON.stringify({autoplayTrailers: true, trailerCaptions: true}),
     browseDefaults: JSON.stringify({sort_by: 'seeds', order_by: 'asc', quality: '2160p', genre: '', minimum_rating: 7}),
+    notify: JSON.stringify({dailyPicks: false, dailyHour: 21, quality: '', minimumRating: 6, genre: 'horror', quietHours: true, quietStartHour: 23, quietEndHour: 7, perTitle: true}),
   });
   const state = convertPreferences(settings, 777);
   assert.deepEqual(state.values, {
     theme: 'light', accent: 'default', region: 'IN', services: {IN: [8, 119]}, recentPaused: true, trailerCaptions: true,
     browseDefaults: {genre: null, quality: '2160p', minimumRating: 7, sort: 'seeds', order: 'asc'},
+    alerts: {dailyPicks: false, dailyHour: 21, quality: null, minimumRating: 6, genre: 'horror', quietHours: true, quietStartHour: 23, quietEndHour: 7, perTitle: true},
   });
-  assert.deepEqual(state.stamps, {theme: 777, accent: 0, region: 777, services: 777, recentPaused: 777, trailerCaptions: 777, browseDefaults: 777});
+  assert.deepEqual(state.stamps, {theme: 777, accent: 0, region: 777, services: 777, recentPaused: 777, trailerCaptions: 777, browseDefaults: 777, alerts: 777});
   assert.deepEqual(convertPreferences(parseLocalSettings({watchRegion: ''}), 1).values.region, null);
-  assert.deepEqual(convertPreferences(parseLocalSettings({}), 1).stamps, {theme: 0, accent: 0, region: 0, services: 0, recentPaused: 0, trailerCaptions: 0, browseDefaults: 0});
+  assert.deepEqual(convertPreferences(parseLocalSettings({}), 1).stamps, {theme: 0, accent: 0, region: 0, services: 0, recentPaused: 0, trailerCaptions: 0, browseDefaults: 0, alerts: 0});
+  assert.deepEqual(convertPreferences(parseLocalSettings({notify: JSON.stringify({dailyHour: 25, quality: '4K', genre: 'Horror', minimumRating: 7.5})}), 1).values.alerts,
+    {...DEFAULT_ALERT_PREFERENCES, minimumRating: 7.5});
+  assert.equal(parseLocalSettings({notify: 'not json'}).alerts, undefined);
   assert.deepEqual(convertPreferences(parseLocalSettings({browseDefaults: JSON.stringify({sort_by: 'popular', genre: 'anime', minimum_rating: 12})}), 1).values.browseDefaults,
     {genre: null, quality: null, minimumRating: 0, sort: 'date_added', order: 'desc'});
 });
 
 test('synced v1 preferences keep only the fields v2 still has, browse defaults included', () => {
   const parsed = parseSyncedPreferences(JSON.stringify({theme: 'system', watchRegion: 'US', streamingServices: {US: ['tmdb:15']}, historyPaused: false,
-    browseDefaults: {sort_by: 'seeds', genre: 'sci-fi'}, playback: {trailerCaptions: false, miniPlayer: true}, notify: {dailyPicks: true}}));
+    browseDefaults: {sort_by: 'seeds', genre: 'sci-fi'}, playback: {trailerCaptions: false, miniPlayer: true}, notify: {dailyPicks: false, quality: '1080p'}}));
   assert.deepEqual(parsed, {
     theme: 'system', watchRegion: 'US', streamingServices: {US: [15]}, historyPaused: false, trailerCaptions: false,
     browseDefaults: {genre: 'sci-fi', quality: null, minimumRating: 0, sort: 'seeds', order: 'desc'},
+    alerts: {...DEFAULT_ALERT_PREFERENCES, dailyPicks: false, quality: '1080p'},
   });
+});
+
+test('the v1 alerts switch reads as on unless it is exactly false, and absent means no value', () => {
+  assert.equal(parseV1NotificationsEnabled('false'), false);
+  assert.equal(parseV1NotificationsEnabled('true'), true);
+  assert.equal(parseV1NotificationsEnabled('yes'), true);
+  assert.equal(parseV1NotificationsEnabled(undefined), null);
 });
 
 test('privacy choices pass the v1 validity check before they carry over', () => {

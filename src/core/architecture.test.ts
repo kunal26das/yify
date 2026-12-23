@@ -32,6 +32,7 @@ const STATIC_METADATA: Readonly<Record<string, string>> = {
   'app/(tabs)/(you)/settings/index.tsx': 'settings',
   'app/(tabs)/(you)/settings/appearance.tsx': 'appearance',
   'app/(tabs)/(you)/settings/browse.tsx': 'browse',
+  'app/(tabs)/(you)/settings/notifications.tsx': 'notifications',
   'app/(tabs)/(you)/settings/streaming.tsx': 'streaming',
   'app/(tabs)/(you)/settings/privacy.tsx': 'privacy',
   'app/(tabs)/(you)/settings/account.tsx': 'account',

@@ -1,3 +1,4 @@
+import {decodeAlertPreferences} from '@/core/domain/alerts';
 import type {CatalogHomeResponse} from '@/core/domain/catalog';
 import {decodeCatalogFilters} from '@/core/domain/catalog';
 import {isLocalDate} from '@/core/domain/dates';
@@ -105,6 +106,10 @@ export interface WelcomeState {
 
 export interface LibraryUiState {
   signInRowHidden: boolean;
+}
+
+export interface AlertsDeviceState {
+  enabled: boolean;
 }
 
 type JsonRecord = Record<string, unknown>;
@@ -318,6 +323,7 @@ const PREFERENCE_DECODERS: PreferenceDecoders = {
   recentPaused: (value) => (typeof value === 'boolean' ? value : undefined),
   trailerCaptions: (value) => (typeof value === 'boolean' ? value : undefined),
   browseDefaults: decodeCatalogFilters,
+  alerts: decodeAlertPreferences,
 };
 
 const PREFERENCE_FIELDS = Object.keys(PREFERENCE_DECODERS) as (keyof Preferences)[];
@@ -325,7 +331,7 @@ const PREFERENCE_FIELDS = Object.keys(PREFERENCE_DECODERS) as (keyof Preferences
 function emptyPreferences(): PreferencesSectionState {
   return {
     values: {...DEFAULT_PREFERENCES, services: {}},
-    stamps: {theme: 0, accent: 0, region: 0, services: 0, recentPaused: 0, trailerCaptions: 0, browseDefaults: 0},
+    stamps: {theme: 0, accent: 0, region: 0, services: 0, recentPaused: 0, trailerCaptions: 0, browseDefaults: 0, alerts: 0},
   };
 }
 
@@ -496,6 +502,11 @@ function decodeLibraryUi(value: unknown): LibraryUiState | null {
   return typeof signInRowHidden === 'boolean' ? {signInRowHidden} : null;
 }
 
+function decodeAlertsDevice(value: unknown): AlertsDeviceState | null {
+  const enabled = asRecord(value)?.enabled;
+  return typeof enabled === 'boolean' ? {enabled} : null;
+}
+
 function codec<T>(decode: (data: unknown) => T | null): Codec<T> {
   return {version: 1, decode, encode: (value: T) => value};
 }
@@ -543,6 +554,7 @@ export const KEYS = {
   imageHost: 'v2.image.host',
   titleUi: 'v2.ui.title',
   libraryUi: 'v2.ui.library',
+  alerts: 'v2.alerts',
   plusEntitlement: 'plus.entitlement.v1',
   adsLastShownAt: 'ads.lastShownAt',
 } as const;
@@ -567,4 +579,5 @@ export const CODECS = {
   catalogEpoch: codec(decodeCatalogEpoch),
   titleUi: codec(decodeTitleUi),
   libraryUi: codec(decodeLibraryUi),
+  alerts: codec(decodeAlertsDevice),
 } as const;

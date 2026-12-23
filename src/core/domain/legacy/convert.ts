@@ -263,6 +263,10 @@ export function convertPreferences(preferences: V1Preferences, stamp: number): P
     state.values.browseDefaults = {...preferences.browseDefaults};
     state.stamps.browseDefaults = stamp;
   }
+  if (preferences.alerts !== undefined) {
+    state.values.alerts = {...preferences.alerts};
+    state.stamps.alerts = stamp;
+  }
   return state;
 }
 

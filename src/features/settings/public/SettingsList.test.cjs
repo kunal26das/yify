@@ -14,11 +14,12 @@ function pressable(root, label) {
 
 const DEFAULT_BROWSE = {genre: null, quality: null, minimumRating: 0, sort: 'date_added', order: 'desc'};
 
-function loadList({session = SIGNED_OUT, status = 'free', ads = true, services = [8, 119], versionCode = 116, browseDefaults = DEFAULT_BROWSE} = {}) {
+function loadList({session = SIGNED_OUT, status = 'free', ads = true, services = [8, 119], versionCode = 116, browseDefaults = DEFAULT_BROWSE, alerts = 'Daily · 7 PM'} = {}) {
   const kit = createKit();
   const openPaywall = spy();
   const {SettingsList} = kit.load('src/features/settings/public/SettingsList.tsx', {
     '@/features/account/public/session': {useSession: () => session},
+    '@/features/alerts/public/summary': {useAlertsSummary: () => alerts},
     '@/features/monetization/public/plus': {usePlus: () => ({status, entitlement: {billingIssue: false}, ensureKnown: async () => status, openPaywall})},
     '../platform/capabilities': {SHOWS_IN_APP_ADS: ads},
     './region': {useEffectiveRegion: () => 'IN'},
@@ -33,11 +34,11 @@ test('the signed-out Android list has the B4.11 groups and rows', () => {
   const {kit, SettingsList, openPaywall} = loadList();
   const view = render(React.createElement(SettingsList));
   const lines = texts(view.root);
-  for (const line of ['Settings', 'Appearance', 'Browse defaults', 'Default', 'Region and services', 'India · 2 services', 'Privacy', 'Ads', 'Ad-free with Plus', 'About', `About ${APP_NAME}`, 'Version 2.0.0 (116)']) {
+  for (const line of ['Settings', 'Appearance', 'Browse defaults', 'Default', 'Notifications', 'Daily · 7 PM', 'Region and services', 'India · 2 services', 'Privacy', 'Ads', 'Ad-free with Plus', 'About', `About ${APP_NAME}`, 'Version 2.0.0 (116)']) {
     assert.ok(lines.includes(line), line);
   }
   assert.equal(lines.includes('Account'), false);
-  for (const [label, href] of [['Appearance', '/settings/appearance'], ['Browse defaults', '/settings/browse'], ['Region and services', '/settings/streaming'], ['Privacy', '/settings/privacy'], [`About ${APP_NAME}`, '/settings/about']]) {
+  for (const [label, href] of [['Appearance', '/settings/appearance'], ['Browse defaults', '/settings/browse'], ['Notifications', '/settings/notifications'], ['Region and services', '/settings/streaming'], ['Privacy', '/settings/privacy'], [`About ${APP_NAME}`, '/settings/about']]) {
     act(() => pressable(view.root, label).props.onPress({}));
     assert.deepEqual(kit.router.push.calls.at(-1), [href]);
   }
@@ -82,6 +83,16 @@ test('the Browse defaults row summarises the saved defaults the way v1 did', () 
     const {SettingsList} = loadList({browseDefaults});
     const view = render(React.createElement(SettingsList));
     assert.ok(texts(view.root).includes(summary), summary);
+    view.unmount();
+  }
+});
+
+test('the Notifications row shows whether alerts are off, blocked or how they arrive', () => {
+  for (const summary of ['Off', 'Blocked', 'On · 2160p']) {
+    const {SettingsList} = loadList({alerts: summary});
+    const view = render(React.createElement(SettingsList));
+    const lines = texts(view.root);
+    assert.equal(lines[lines.indexOf('Notifications') + 1], summary);
     view.unmount();
   }
 });
