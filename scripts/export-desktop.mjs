@@ -1,9 +1,13 @@
 import {cpSync, existsSync, rmSync, writeFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
 import {dirname, isAbsolute, join, relative, resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {request, serveExport} from './check-web-export.mjs';
 
+const {CLIENT_ID_ENV, CLIENT_SECRET_ENV, writeGoogleClient} = createRequire(import.meta.url)('../desktop/google-config.js');
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const DESKTOP = join(ROOT, 'desktop');
 const HYDRATE_FLAG = '<script id="_R_">globalThis.__EXPO_ROUTER_HYDRATE__=true;</script>';
 const ROOT_OPEN = '<div id="root">';
 const IMAGE_PRELOAD = /<link\b[^>]*\bas="image"[^>]*>/g;
@@ -34,11 +38,12 @@ function assertOutput(dist, out) {
   if (inside(dist, out) || inside(out, dist)) throw new Error('The desktop export must not overlap the web export.');
 }
 
-export async function exportDesktop(distDirectory, outDirectory) {
+export async function exportDesktop(distDirectory, outDirectory, {env = process.env, configDirectory = DESKTOP} = {}) {
   const dist = resolve(ROOT, distDirectory);
   const out = resolve(ROOT, outDirectory);
   const client = join(dist, 'client');
   assertOutput(dist, out);
+  const signIn = writeGoogleClient(configDirectory, env);
   if (!existsSync(client)) throw new Error(`${relative(ROOT, client)} is missing. Run yarn export:web first.`);
   const server = await serveExport(distDirectory);
   let html;
@@ -52,7 +57,7 @@ export async function exportDesktop(distDirectory, outDirectory) {
   rmSync(out, {recursive: true, force: true});
   cpSync(client, out, {recursive: true, filter: (source) => !source.endsWith('.map')});
   writeFileSync(join(out, 'index.html'), html);
-  return {out, bytes: Buffer.byteLength(html)};
+  return {out, bytes: Buffer.byteLength(html), signIn};
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -62,8 +67,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exit(2);
   }
   try {
-    const {out, bytes} = await exportDesktop(distDirectory, outDirectory);
+    const {out, bytes, signIn} = await exportDesktop(distDirectory, outDirectory);
     console.log(`Desktop export written to ${relative(ROOT, out)} (index.html ${bytes} bytes, client-rendered).`);
+    console.log(signIn ? 'Desktop Google sign-in: configured.' : `Desktop Google sign-in: not configured, so it stays hidden. Set ${CLIENT_ID_ENV} and ${CLIENT_SECRET_ENV} to offer it.`);
   } catch (error) {
     console.error(`FAIL ${error.message}`);
     process.exitCode = 1;

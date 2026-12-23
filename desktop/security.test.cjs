@@ -118,6 +118,8 @@ test('the renderer runs isolated, sandboxed and without Node', () => {
     assert.equal(preferences.allowRunningInsecureContent, false);
     assert.equal(preferences.webviewTag, false);
     assert.deepEqual(preferences.additionalArguments, ['--yify-api-origin=https://yify.expo.app', `--yify-app-origin=${APP}`]);
+    const signIn = security.secureWebPreferences({preload: '/app/desktop/preload.js', apiOrigin: 'https://yify.expo.app', appOrigin: APP, googleSignIn: true});
+    assert.deepEqual(signIn.additionalArguments, ['--yify-api-origin=https://yify.expo.app', `--yify-app-origin=${APP}`, '--yify-google-sign-in=1']);
 });
 
 test('permissions: notifications and clipboard writes for the app, fullscreen for players, nothing else', () => {
@@ -154,4 +156,13 @@ test('settings messages are trusted only from a frame on the app origin', () => 
     assert.equal(security.isTrustedSender({senderFrame: {url: 'https://www.youtube-nocookie.com/embed/abc'}}, APP), false);
     assert.equal(security.isTrustedSender({senderFrame: null}, APP), false);
     assert.equal(security.isTrustedSender({}, APP), false);
+});
+
+test('sign-in requests are trusted only from the top frame of the app origin', () => {
+    assert.equal(security.isTrustedTopFrame({senderFrame: {url: `${APP}/you`, parent: null}}, APP), true);
+    assert.equal(security.isTrustedTopFrame({senderFrame: {url: `${APP}/you`, parent: {url: `${APP}/`}}}, APP), false);
+    assert.equal(security.isTrustedTopFrame({senderFrame: {url: 'https://evil.example/', parent: null}}, APP), false);
+    assert.equal(security.isTrustedTopFrame({senderFrame: {url: 'http://localhost:41783/you', parent: null}}, APP), false);
+    assert.equal(security.isTrustedTopFrame({senderFrame: null}, APP), false);
+    assert.equal(security.isTrustedTopFrame(undefined, APP), false);
 });

@@ -1,10 +1,13 @@
 const path = require('path');
 const brand = require('../config/brand.json');
 const staticServer = require('./static-server');
+const {readGoogleClient} = require('./google-config');
+const {createGoogleSignIn} = require('./google-sign-in');
 const {createNewMoviesNotifier} = require('./new-movies-notifier');
 const {applyStaticChrome} = require('./static-chrome');
 const {
-    CANONICAL_API_ORIGIN, SETTINGS_CHANNEL, apiOriginFrom, hardenSession, hardenWebContents, isTrustedSender, secureWebPreferences,
+    CANONICAL_API_ORIGIN, GOOGLE_SIGN_IN_CANCEL_CHANNEL, GOOGLE_SIGN_IN_CHANNEL, SETTINGS_CHANNEL,
+    apiOriginFrom, hardenSession, hardenWebContents, isTrustedSender, isTrustedTopFrame, secureWebPreferences,
 } = require('./security');
 
 const WINDOW_SIZE = {width: 1280, height: 832, minWidth: 720, minHeight: 480};
@@ -31,14 +34,14 @@ function windowChrome(platform, dark) {
     return {backgroundColor: surfaceColor(dark)};
 }
 
-function windowOptions({platform, dark, apiOrigin, appOrigin, show = false, offscreen = false}) {
+function windowOptions({platform, dark, apiOrigin, appOrigin, show = false, offscreen = false, googleSignIn = false}) {
     return {
         ...WINDOW_SIZE,
         show,
         title: brand.appName,
         ...(platform === 'darwin' ? {} : {icon: ICON}),
         ...windowChrome(platform, dark),
-        webPreferences: {...secureWebPreferences({preload: PRELOAD, apiOrigin, appOrigin}), ...(offscreen ? {offscreen: true} : {})},
+        webPreferences: {...secureWebPreferences({preload: PRELOAD, apiOrigin, appOrigin, googleSignIn}), ...(offscreen ? {offscreen: true} : {})},
     };
 }
 
@@ -51,6 +54,8 @@ function startDesktop({
     processInfo = process,
     server = staticServer,
     createNotifier = createNewMoviesNotifier,
+    createSignIn = createGoogleSignIn,
+    googleClient,
     dirname = __dirname,
     log = console,
 }) {
@@ -65,6 +70,11 @@ function startDesktop({
     const apiOrigin = configuredApiOrigin ?? CANONICAL_API_ORIGIN;
     const distDir = distDirectory(app, processInfo, dirname);
     const notifier = createNotifier({Notification, apiOrigin, userDataPath: () => app.getPath('userData')});
+    const googleSignIn = createSignIn({
+        config: googleClient === undefined ? readGoogleClient(dirname, {log}) : googleClient,
+        openExternal: (url) => shell.openExternal(url),
+        log,
+    });
 
     let mainWindow = null;
     let staticHandle = null;
@@ -77,7 +87,7 @@ function startDesktop({
 
     const appOrigin = () => (currentPort === null ? '' : `http://127.0.0.1:${currentPort}`);
     const optionsFor = (show) => windowOptions({
-        platform: processInfo.platform, dark: nativeTheme.shouldUseDarkColors, apiOrigin, appOrigin: appOrigin(), show,
+        platform: processInfo.platform, dark: nativeTheme.shouldUseDarkColors, apiOrigin, appOrigin: appOrigin(), show, googleSignIn: googleSignIn.available,
     });
 
     function createWindow() {
@@ -219,6 +229,17 @@ function startDesktop({
         notifier.writeSettings(value);
     });
 
+    ipcMain.handle(GOOGLE_SIGN_IN_CHANNEL, async (event) => {
+        if (!googleSignIn.available || !isTrustedTopFrame(event, appOrigin())) return {status: 'unavailable'};
+        const result = await googleSignIn.start();
+        if (result.status === 'ok' && !isTrustedTopFrame(event, appOrigin())) return {status: 'cancelled'};
+        return result;
+    });
+
+    ipcMain.on(GOOGLE_SIGN_IN_CANCEL_CHANNEL, (event) => {
+        if (isTrustedTopFrame(event, appOrigin())) googleSignIn.cancel();
+    });
+
     app.on('second-instance', () => {
         void app.whenReady().then(() => showWindow());
     });
@@ -244,6 +265,7 @@ function startDesktop({
     });
 
     app.on('quit', () => {
+        googleSignIn.cancel();
         if (stopNotifier) stopNotifier();
         if (staticHandle) staticHandle.close();
     });

@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
+import {existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {test} from 'node:test';
 import {desktopShell, exportDesktop} from '../../scripts/export-desktop.mjs';
+
+const CLIENT_ID = '000000000000-fakedesktopclientfortests.apps.googleusercontent.com';
+const CLIENT_SECRET = 'fake-desktop-client-secret-for-tests';
 
 const HEAD = '<!DOCTYPE html><html lang="en"><head><meta charSet="utf-8"/><title>Yify</title>'
   + '<style id="web-theme">:root{--c-surface:#0B0D13}html,body{background-color:var(--c-surface)}</style>'
@@ -41,4 +47,36 @@ test('the desktop export never writes outside the repository or into the web exp
   await assert.rejects(exportDesktop('dist/client', 'dist'), /must not overlap/);
   await assert.rejects(exportDesktop('dist', '../elsewhere'), /Refusing to write/);
   await assert.rejects(exportDesktop('dist', '.'), /Refusing to write/);
+});
+
+test('the desktop build writes the Google client from the environment before reading the web export', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'yify-export-google-'));
+  const file = join(directory, 'google-sign-in.json');
+  try {
+    const env = {YIFY_DESKTOP_GOOGLE_CLIENT_ID: CLIENT_ID, YIFY_DESKTOP_GOOGLE_CLIENT_SECRET: CLIENT_SECRET};
+    await assert.rejects(exportDesktop('dist-missing-for-test', 'dist-desktop-missing-for-test', {env, configDirectory: directory}), /is missing/);
+    assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), {clientId: CLIENT_ID, clientSecret: CLIENT_SECRET});
+
+    await assert.rejects(exportDesktop('dist-missing-for-test', 'dist-desktop-missing-for-test', {env: {}, configDirectory: directory}), /is missing/);
+    assert.equal(existsSync(file), false, 'a build without the variables removes the stale client');
+  } finally {
+    rmSync(directory, {recursive: true, force: true});
+  }
+});
+
+test('a half-set Google client fails the desktop build, removes any stale client and names only the variables', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'yify-export-google-'));
+  const file = join(directory, 'google-sign-in.json');
+  try {
+    writeFileSync(file, JSON.stringify({clientId: CLIENT_ID, clientSecret: CLIENT_SECRET}));
+    await assert.rejects(exportDesktop('dist-missing-for-test', 'dist-desktop-missing-for-test', {env: {YIFY_DESKTOP_GOOGLE_CLIENT_ID: CLIENT_ID}, configDirectory: directory}), (error) => {
+      assert.match(error.message, /YIFY_DESKTOP_GOOGLE_CLIENT_ID/);
+      assert.match(error.message, /YIFY_DESKTOP_GOOGLE_CLIENT_SECRET/);
+      assert.equal(error.message.includes(CLIENT_ID), false);
+      return true;
+    });
+    assert.equal(existsSync(file), false);
+  } finally {
+    rmSync(directory, {recursive: true, force: true});
+  }
 });
