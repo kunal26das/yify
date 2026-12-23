@@ -342,7 +342,7 @@ Everything else restores v1 behaviour. These differ from v1 on purpose:
 
 ### Stages
 
-Each stage merged into `redesign/v2` through its own pull request, in this order within a wave. K2 and D were planned for wave C and landed in wave B; S10 joined K3, and D2 and Q were added in wave C. In wave D, D3 landed before K4. The fix stage of 2026-12-24 followed S9 with two stages, W and T, and the cutover stage X prepared the switch to `main`.
+Each stage merged into `redesign/v2` through its own pull request, in this order within a wave. K2 and D were planned for wave C and landed in wave B; S10 joined K3, and D2 and Q were added in wave C. In wave D, D3 landed before K4. The fix stage of 2026-12-24 followed S9 with two stages, W and T. T landed first, the cutover stage X prepared the switch to `main`, and W landed after X.
 
 | Wave | Stage | Pull request | Scope |
 | --- | --- | --- | --- |
@@ -377,6 +377,7 @@ Each stage merged into `redesign/v2` through its own pull request, in this order
 | D | S9 | | Run by the lead: the preview redeploy, hosted parity and the App Distribution upload (decision 4) |
 | Fix | T | #1183 | Clock-independent tests and pre-merge hygiene: tests on injected clocks, the `yarn test:future` sweep, no clock captured at module load, the availability check on the server clock, `check:expo`'s offline warning and this table (see "Rebuild T" below) |
 | Cutover | X | #1184 | Main's workflows, records and deploy for v2: "Test locked EAS CLI" in CI, the production deploy from `main` through `deploy-hosting.yml` checked by `scripts/main-ci.mjs`, the Sentry upload and map removal, the private-route and preflight probes, and the docs as `main` will carry them (see "Cutover X" below) |
+| Fix | W | #1186 | Web pages within the hosting platform's per-request CPU limit: static output with API routes, every page prerendered at export, title pages as client-rendered templates that replace a non-canonical URL in place, one HTML cache policy, the noindex preview as an export flavour, the request-header audit, and the live, hosted and local CPU checks (see "Fix W" below) |
 
 ### Rules for every rebuild stage
 
@@ -738,3 +739,128 @@ The deploy runs on a successful push CI run on `main` (or by hand). `scripts/mai
 - **Decision 4:** every merge into `main` is a production deployment and needs the owner's go-ahead.
 - **Rules for every rebuild stage:** they applied to stages on `redesign/v2`; `CLAUDE.md`'s "Delivery" section replaces them for work on `main`.
 - **SPEC C6.2, C6.4 and I-8:** superseded as above.
+
+## Fix W (2026-12-24): web pages within the hosting platform's per-request CPU limit
+
+The fix stage's stage W. S9's hosted probe of the preview found that the server-rendered pages hit the hosting platform's per-request CPU limit on half of their uncached requests: `/`, `/shows`, `/search`, `/plus` and a movie page each failed 6 of 12. The API routes it probed answered every request, apart from one of the two uncached Home API requests. Since W no page renders per request: every page is prerendered when the site is exported, and the server runs code only for the API routes, the legacy middleware and the config redirects.
+
+### W: lead decisions
+
+- **Static output with API routes.** `app.json` sets `web.output: 'static'` and expo-router's `apiRoutes: true`. The production export holds 26 prerendered pages, the 24 API routes and the middleware, and no loaders. This supersedes the server rendering of C3.2.
+- **Accepted behaviour changes.** What people see once a page has loaded does not change. These differ from the server-rendered pages:
+  - **Title pages are templates.** Movie, show, season and legacy-link pages are prerendered templates titled "Movie | Yify", "TV series | Yify", "Season | Yify" and "Opening link | Yify". They carry v1's generic share description, `og:site_name`, `og:title`, `og:description`, `og:type` `website`, the 1200×630 `https://yify.expo.app/og-card.png` with its alt text, and a `summary_large_image` Twitter card with the same title and description. They carry no canonical, no `og:url` and no JSON-LD. The client loads the title and then sets the exact document title. This replaces decision 3's server-rendered link-preview metadata; movie pages still carry `noindex` and stay out of the sitemap.
+  - **Missing titles answer 200.** An unknown movie or show, and a legacy link that resolves to one, answer the template with status 200, and the client shows the not-found screen that in-app navigation already showed.
+  - **No canonical 301.** `/title/movie/<id>` and stale slugs answer the template. Once the title loads, the page replaces the URL with the canonical slug in place: `CanonicalMovieUrl` sets the `id` param on its own route, which writes `history.replaceState`, so there is no new history entry and no remount, and the query stays. Native is unchanged.
+  - **Screen views.** Screen tracking ignores a change of slug alone (`screenViewPath`), so the replacement counts one screen view, as the server redirect did. Consent handling is unchanged, and no `/api/v2` request happens before the 18+ confirmation.
+  - **First paint.** Before hydration a title page shows the template (the shell, the tab bar with Home current and a loading skeleton), and URL state (the search query, Plus's `?source`, the diary tab and the header search box) shows its default. On a first visit the title loads after the 18+ confirmation, as it does on in-app navigation.
+  - **One response per page.** A page answers the same bytes for every `Accept` header, so no `Accept` variant can reach a shared cache. `/_expo/loaders/*` answers the 404 page.
+  - **Every exported page has one `<title>`,** the season, legacy and not-found pages included.
+  - **One HTML cache policy.** Every page answers `Cache-Control: public, max-age=0, s-maxage=600, stale-while-revalidate=600` (`HTML_CACHE` in `config/webHeaders.cjs`) from a catch-all page rule. Title pages already had it; the other pages had the platform's default.
+  - **The preview is an export flavour.** The same files serve every host, so the preview's `noindex, nofollow` can no longer be decided per request. `yarn export:web:preview` derives `dist-preview` from the checked `dist` (below), and previews deploy from `dist-preview` only.
+  - **Production deployment URLs.** A production deployment's own `yify--<id>.expo.app` URL serves the production files, so its `/` is indexable with the canonical `https://yify.expo.app/`, the same exposure as v1. Every other page keeps its `noindex` there.
+- **D7 is dropped.** The legacy middleware stays as it is. Importing it is about half of a cold page request, and that cost is inside the measured margin below.
+- **Hosted verification is the lead's.** After redeploying the preview from `dist-preview`: `yarn check:hosted-cpu --origin https://yify--v2.expo.app`, `node scripts/check-live-web.mjs --origin https://yify--v2.expo.app --preview` and `node scripts/check-web-preview.mjs https://yify--v2.expo.app`.
+
+### W: the rendering model
+
+- `expo export` renders each page once. `generateMetadata` runs at export: the static routes return `staticMetadata(page)` and the six template routes `templateMetadata(kind)` from `src/core/config/seo.ts`. On EAS the worker serves a page's file by path, with the global headers and the matching page rules.
+- `scripts/finalize-web-export.mjs <dir>` runs after every export. It fails the export if `routes.json` names a rendering mode or a loader, or a page route has no prerendered file. Where several tab groups share a URL it keeps only the copy the client hydrates, in expo-router's sorted order, and it removes the HTML files no route serves. `check-web-export.mjs` checks the same on `dist` and `dist-fixtures`, with one route per URL and one `<title>` in each HTML file.
+- The movie and show `.web.tsx` route twins, the loaders, `documentRender`, `JsonLdScript` and every `src/server/seo/` module except `sitemaps.ts` are gone. `app/**/*.tsx` may not import `src/server` (architecture test 6 and the lint zone).
+- **Hydration (D9, extended).** A page is prerendered once for every URL of its route, without route params or a query. Anything derived from the URL renders the template's value until `useHydrated()` is true. `useUrlState` reads no params before hydration, and the movie, show and season routes render `TitleTemplatePage` until then. The hidden Home stack anchor renders nothing while it is neither focused nor hydrated, which keeps the title templates near 60 KB.
+
+### W: robots, headers and caching
+
+| Page | Production export | Preview export |
+| --- | --- | --- |
+| `/` | indexable, canonical `https://yify.expo.app/` | `noindex, nofollow` in the robots meta and `X-Robots-Tag` |
+| Other app pages | robots meta `noindex, follow`, `/anime` `noindex, nofollow`; `/shows` and `/anime` also `X-Robots-Tag: noindex` | `noindex, nofollow` in the robots meta and `X-Robots-Tag` |
+| Movie, show, season and legacy templates | robots meta `noindex, nofollow`; movie, show and season also `X-Robots-Tag: noindex` | `noindex, nofollow` in the robots meta and `X-Robots-Tag` |
+| Static files (`/privacy.html`, `/guide.html`, `/licenses.html` and the rest) | indexable | robots meta `noindex, nofollow` |
+| API routes | no `X-Robots-Tag` | unchanged |
+
+- `node scripts/finalize-web-export.mjs dist --preview dist-preview` copies `dist`, gives every HTML file exactly one `noindex, nofollow` robots meta (static files included, which the platform serves without route headers), sets every page rule's `X-Robots-Tag` to `noindex, nofollow` and adds a trailing catch-all rule for the other pages. The global headers stay, so API responses do not change. `check-web-export.mjs dist-preview --preview-of dist` proves that the two exports differ only in those files and in the merged page headers, then serves the preview to confirm.
+- Every page response, the 404 included, carries the CSP, the report-only CSP, `X-Content-Type-Options: nosniff`, `Referrer-Policy` and `Permissions-Policy` from `config/webHeaders.cjs`, in the manifest and over a local server. Static files from `dist/client` are served without route headers, as before W.
+
+### W: request headers and caches
+
+No page depends on a request header: every page is a file chosen by its path. `tests/web/headerReads.test.cjs` lists every request header that server code reads, with a cache verdict for each, and fails on a new read until it is audited. It also checks that `ApiContext.publicHost` is read nowhere and that no route page reads headers, cookies or the request.
+
+| Header | Read by | Response | Verdict |
+| --- | --- | --- | --- |
+| `Authorization` | the availability status, the subscriber catalogs, `/api/v2/anime` and `/api/v2/anime/access` | `private, no-store` with `Vary: Authorization`; the anime and subscriber catalog routes add `CDN-Cache-Control: no-store` | private |
+| `EAS-IP-Country` | `/api/v2/geo` | `private, no-store` | private |
+| `X-Real-IP` | admission for `/api/v2`, the v1 catalog and the legacy middleware | a refusal is a 429 with `no-store`; in the middleware it drops the slug from the 301 (below) | rate limit |
+| `Access-Control-Request-Method` and `-Headers` | the v1 catalog preflight | `no-store` | preflight |
+| `Content-Length`, `Content-Type` | POST body reads | POST is never cached | request body |
+| `X-Forwarded-Host`, `EAS-Colo` | `respond.ts` | logs and reports only | log |
+| cookies and the rest | the Firebase auth proxy forwards them | `no-store` | proxy |
+| `Accept`, `Origin` | nothing | | |
+
+The legacy middleware's 301 carries only `Location`, so a shared cache may keep it. When admission refuses the lookup or the upstream fails, the redirect goes to the slug-less title URL instead of the slugged one; both serve the same page, which then shows the canonical URL, so a cached slug-less redirect is harmless.
+
+### W: checks
+
+- `check-web-export.mjs` checks the static export (26 prerendered pages, no loaders, no rendering mode, one route per URL, one `<title>` in each HTML file), the template metadata, the same bytes for every `Accept`, the client not-found screen, the server 404s, robots in both exports, the security headers, the canonical replacement in the browser (no pushed history entry, `replaceState` only, no remount) and, after the browser run, one row counting hydration errors and page exceptions over every tab, failing on any.
+- `check-web-preview.mjs` expects the movie template without JSON-LD or canonical, `noindex` in the meta and the header, and the 404 page for loader paths. `check-web-budget.mjs` is unchanged.
+- `check-live-web.mjs` compares `Cache-Control` as a set of directives, because the edge reorders them. It retries a CPU-limit 5xx once and lists it, and a second one fails as "504 CPU limit". The preview run checks host isolation against production (`--counterpart <origin>` names another host): both hosts answer the same fresh URL in both orders and each keeps its own robots, because the edge overwrites `X-Forwarded-Host`. The production run checks that Home and the legal pages, `/licenses.html` included, stay indexable. The accept probe expects the page's own bytes for `Accept: application/json`, and a cold show page must answer within 5000 ms.
+- `yarn check:hosted-cpu --origin <origin> [--rounds <n>]` (lead only) requests every page kind and the main API routes for a number of rounds. Titles come from the deployment's own lists, API requests vary only parameters the routes accept, because v2's API rejects unknown ones (`tests/contracts/hosted-cpu-requests.test.ts`), and each page request adds a unique `probe` parameter to reach the worker past the edge cache. It passes only with zero CPU-limit failures.
+
+### W: measurements
+
+`yarn measure:web-cpu --head <export> [--base <export>]` measures the server CPU of each request offline, through the EAS request handler, with upstream data recorded from the committed fixtures. Each route runs as the first request of a fresh process (cold), the first after `handler.preload()`, requests 2 to 20 of one process (warm) and the same with the server state reset (uncached). Base and head alternate for every cold sample. It is a local tool, not a gate. To repeat the comparison for this stage:
+
+```
+git switch --detach 92848da
+NODE_OPTIONS=--max-old-space-size=8192 npx expo export --platform web --clear --source-maps --output-dir <base-export>
+git switch -
+yarn export:web
+yarn measure:web-cpu --base <base-export> --head dist
+```
+
+Three runs on 2026-12-24 with Node 24.23.0. Run 3 measured this stage's head against its base, `92848da`, under a load average of 67 to 76. Runs 1 and 2 measured an earlier head against `207c2da` under 15 to 24; #1185, between the two bases, changes no measured route. Thread CPU medians in ms (run 3):
+
+| Route | Base cold | Base warm (p90) | Head cold | Head warm (p90) |
+| --- | --- | --- | --- | --- |
+| `/` | 107.08 | 12.27 (15.30) | 6.09 | 0.61 (0.69) |
+| `/search?q=matrix` | 94.42 | 5.63 (9.22) | 5.03 | 0.14 (0.19) |
+| `/shows` | 109.21 | 12.73 (15.03) | 4.95 | 0.14 (0.19) |
+| `/anime` | 111.18 | 12.05 (14.67) | 5.06 | 0.13 (0.18) |
+| `/library` | 100.58 | 5.60 (8.80) | 5.30 | 0.12 (0.18) |
+| `/you` | 89.12 | 4.93 (7.86) | 4.79 | 0.15 (0.22) |
+| `/plus` | 91.43 | 5.74 (9.46) | 4.89 | 0.15 (0.24) |
+| `/settings` | 92.06 | 5.84 (8.98) | 5.20 | 0.16 (0.22) |
+| movie | 147.81 | 20.97 (26.35) | 5.34 | 0.22 (0.28) |
+| movie without slug | 60.50 (301) | 0.22 (0.35) | 5.18 | 0.22 (0.27) |
+| movie, `Accept: application/json` | 121.67 | 15.18 (18.22) | 5.09 | 0.22 (0.28) |
+| missing title | 59.17 (404) | 0.16 (0.25) | 5.17 | 0.23 (0.30) |
+| show | 118.43 | 12.79 (15.68) | 5.26 | 0.23 (0.28) |
+| season | 109.13 | 12.15 (15.09) | 5.23 | 0.23 (0.38) |
+| legacy link | 80.66 | 2.42 (4.21) | 5.01 | 0.18 (0.24) |
+| legacy redirect (middleware) | 6.97 | 0.10 (0.21) | 6.88 | 0.10 (0.20) |
+| not found | 88.02 | 3.24 (6.59) | 5.27 | 0.12 (0.17) |
+
+The 14 API routes run the same code in both exports: head-to-base median ratios were 0.91 to 0.96 cold, 0.82 to 1.14 warm and 0.82 to 1.35 uncached, and no route was slower by more than 25% and 0.25 ms (runs 1 and 2: 0.87 to 1.00, 0.65 to 1.28 and 0.81 to 1.36). The 14 page requests that the base rendered on the server cost 16 to 28 times as much cold and 13 to 95 times as much warm as the same head pages (runs 1 and 2: 15 to 27 and 13 to 100).
+
+Calibration against S9's hosted outcomes:
+
+- **Warm.** The base pages that failed half their hosted requests cost 5.63 to 20.97 ms warm here (runs 1 and 2: 5.92 to 36.81). The head's worst warm p90 over every page is 0.69 ms (runs 1 and 2: 0.74 and 0.76), so the cheapest of those pages costs 8.2 times as much (runs 1 and 2: 8.0 and 8.8).
+- **Cold.** Head pages cost 4.79 to 6.88 ms cold here (runs 1 and 2: 5.06 to 9.29), below the 8.62 to 14.50 ms (runs 1 and 2: 8.49 to 18.79) of the API routes that answered every hosted request in S9. Every page request also imports the unchanged legacy middleware, and the legacy redirect, which runs it, is the most expensive head page cold in every run.
+- The hosted probe after the lead's redeploy confirms these local margins on the platform.
+
+### Earlier notes this section changes
+
+- **Decision 3:** movie pages are prerendered templates with generic link-preview metadata; they keep `noindex` and stay out of the sitemap.
+- **Hydration rule (D9):** it covers URL-derived state, as above.
+- **Stages, S4:** movie pages are no longer server-rendered.
+- **Kit 3, Kit 3.2 and K3, P8-a:** no route has a loader, so `patches/expo-native/expo-router-loader-keys-array-groups.patch` is dormant. Removing it changes the installed tree, so a kit stage does it.
+- **Integration decision D3:** no route has a loader, so there is no loader-data rule.
+- **Rebuild C, notes for later stages, `check-live-web`:** `LIVE_LEGAL_FILES` now lists `/licenses.html`, which every export since stage C carries.
+- **SPEC I-3, I-28, I-35, I-54, A3, A1.2, A1.5 checks 5 and 6, the `titles.ts` note, C3.2, C3.4, C3.5, C3.8, the `app.json` example, P8, release check 4 and R-1:** amended as above, with links here.
+
+### Notes for later stages
+
+- A page that reads its route params or query while rendering must wait for `useHydrated()`, or the static page brings back a hydration mismatch. `check-web-export.mjs`'s browser run fails on one.
+- Re-verify `finalize-web-export.mjs`'s grouped-copy rule after every expo-router update.
+- Deploy previews only from `dist-preview`. A preview deployed from `dist` would be indexable on `/`.
+- Static files in `dist/client` carry no route headers, as before W, so the CSP and nosniff headers do not reach them.
+- `yarn measure:web-cpu` numbers depend on the machine and its load: compare a base and a head from the same run, not across runs.

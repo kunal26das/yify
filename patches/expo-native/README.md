@@ -14,6 +14,8 @@ Reanimated 4.8.1 applies the non-layout operations of an event at once and defer
 
 `expo-router-loader-keys-array-groups.patch` (before `607db5e4…`, after `9e2ef2dc…`) strips group segments in `build/loaders/resolveLoaderPath.js`, so the loader key the client derives for a shared route such as `/(tabs)/(home,search,library,you)/title/movie/603-the-matrix` matches the key the server writes under the concrete group. A hydrating title page then reads the server's loader data instead of fetching `/_expo/loaders/...`. `tests/web/loaderKeys.test.cjs` checks that every concrete group resolves to the same key and that parameter values and the query keep their parentheses. Drop the entry and its patch once expo-router keys shared routes by the concrete route.
 
+Since Fix W no route has a loader, so the patch changes nothing the app runs. It stays until a kit stage removes the entry, because removing it changes the installed tree.
+
 ## Upgrading a patched package
 
 When a patched package changes version, rebase the patch onto the new upstream source, record the new `before` and `after` digests and version in `manifest.json`, and run the native crash guards. Remove the entry and its patch when upstream ships the fix.

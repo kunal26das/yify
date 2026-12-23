@@ -51,7 +51,7 @@ Operations: `api.<route>` for every call to our API; `auth.initialize`, `auth.si
 
 ## Google Analytics events
 
-27 events, snake_case, at most 10 parameters each. `screen_view` is logged manually on route focus; automatic screen reporting stays off in `firebase.json`.
+27 events, snake_case, at most 10 parameters each. `screen_view` is logged manually on route focus, once per screen and path, so a title page that replaces its URL with the canonical slug logs one view; automatic screen reporting stays off in `firebase.json`.
 
 | Event | When | Parameters |
 | --- | --- | --- |
