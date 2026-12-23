@@ -23,6 +23,7 @@ function loadStart({confirmed = true, client = true} = {}) {
     '@/core/ui/connectivity': {setConnectivity},
     '@/core/ui/imageHost': {settleImageHost: record('settleImageHost')},
     '@/features/account/public/session': {startSession: record('startSession')},
+    '@/features/alerts/public/start': {startAlerts: record('startAlerts')},
     '@/features/library/public/migration': {migrateLocalV1: record('migrateLocalV1')},
     '@/features/monetization/public/ads': {startAds: record('startAds')},
     '@/features/monetization/public/plus': {startPlus: record('startPlus')},
@@ -58,6 +59,7 @@ const STARTERS = [
   'startRegionDetection',
   'startPlus',
   'startAds',
+  'startAlerts',
 ];
 
 test('prepareLocalState applies the catalog epoch, then migrates v1 data, then settles the image host', () => {

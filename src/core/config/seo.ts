@@ -3,7 +3,7 @@ import {APP_NAME, PLUS_NAME, SITE_ORIGIN} from './app';
 
 export type StaticPage =
   | 'home' | 'search' | 'shows' | 'watchlist' | 'watched' | 'lists' | 'recent' | 'list' | 'you' | 'plus'
-  | 'settings' | 'appearance' | 'browse' | 'streaming' | 'privacy' | 'account' | 'about' | 'anime';
+  | 'settings' | 'appearance' | 'browse' | 'notifications' | 'streaming' | 'privacy' | 'account' | 'about' | 'anime';
 
 export interface PageMetadata {
   title: string;
@@ -58,6 +58,7 @@ export const STATIC_PAGE_NAMES: Readonly<Record<Exclude<StaticPage, 'home'>, str
   settings: 'Settings',
   appearance: 'Appearance',
   browse: 'Browse defaults',
+  notifications: 'Notifications',
   streaming: 'Region and services',
   privacy: 'Privacy',
   account: 'Account',

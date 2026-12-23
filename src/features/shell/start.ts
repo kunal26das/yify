@@ -7,6 +7,7 @@ import {kv} from '@/core/storage/kv';
 import {setConnectivity} from '@/core/ui/connectivity';
 import {settleImageHost} from '@/core/ui/imageHost';
 import {startSession} from '@/features/account/public/session';
+import {startAlerts} from '@/features/alerts/public/start';
 import {migrateLocalV1} from '@/features/library/public/migration';
 import {startAds} from '@/features/monetization/public/ads';
 import {startPlus} from '@/features/monetization/public/plus';
@@ -38,6 +39,7 @@ export function startApp(): void {
   startRegionDetection();
   startPlus();
   startAds();
+  startAlerts();
 }
 
 function beginServices(): void {

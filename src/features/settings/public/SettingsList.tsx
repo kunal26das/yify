@@ -7,6 +7,7 @@ import {ListItem} from '@/core/ui/components/ListItem';
 import {SectionHeader} from '@/core/ui/components/SectionHeader';
 import {useTheme} from '@/core/ui/theme/useTheme';
 import {useSession} from '@/features/account/public/session';
+import {useAlertsSummary} from '@/features/alerts/public/summary';
 import {usePlus} from '@/features/monetization/public/plus';
 import {versionLine} from '../appVersion';
 import {browseSummary} from '../browseDefaults';
@@ -20,6 +21,7 @@ export const SETTINGS_LIST_COPY = {
   settings: 'Settings',
   appearance: STATIC_PAGE_NAMES.appearance,
   browse: STATIC_PAGE_NAMES.browse,
+  notifications: STATIC_PAGE_NAMES.notifications,
   streaming: STATIC_PAGE_NAMES.streaming,
   privacy: STATIC_PAGE_NAMES.privacy,
   account: STATIC_PAGE_NAMES.account,
@@ -48,6 +50,7 @@ function selectBrowseSummary(preferences: Preferences): string {
 export function SettingsList() {
   const session = useSession();
   const browse = usePreferences(selectBrowseSummary);
+  const alerts = useAlertsSummary();
   const plus = usePlus();
   const region = useEffectiveRegion();
   const {regions} = useRegions();
@@ -58,6 +61,7 @@ export function SettingsList() {
       <Group title={SETTINGS_LIST_COPY.settings}>
         <ListItem headline={SETTINGS_LIST_COPY.appearance} leading={{kind: 'icon', icon: 'palette'}} trailing={{kind: 'chevron'}} href="/settings/appearance"/>
         <ListItem headline={SETTINGS_LIST_COPY.browse} supporting={browse} leading={{kind: 'icon', icon: 'tune'}} trailing={{kind: 'chevron'}} href="/settings/browse"/>
+        <ListItem headline={SETTINGS_LIST_COPY.notifications} supporting={alerts} leading={{kind: 'icon', icon: 'movie'}} trailing={{kind: 'chevron'}} href="/settings/notifications"/>
         <ListItem
           headline={SETTINGS_LIST_COPY.streaming}
           supporting={`${regionName(regions, region)} · ${servicesCount(services.length)}`}

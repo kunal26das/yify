@@ -33,7 +33,7 @@ const contextFields: Record<string, ReadonlySet<string>> = {
 };
 const STATIC_ROUTES = new Set([
   'search', 'library', 'library/watched', 'library/lists', 'library/recent', 'you', 'plus', 'settings', 'settings/appearance',
-  'settings/browse', 'settings/streaming', 'settings/privacy', 'settings/account', 'settings/about', 'movies', 'shows',
+  'settings/browse', 'settings/notifications', 'settings/streaming', 'settings/privacy', 'settings/account', 'settings/about', 'movies', 'shows',
 ]);
 const DYNAMIC_ROUTES: readonly [RegExp, string][] = [
   [/^title\/movie\/[^/]+$/, '/title/movie/[id]'],

@@ -1,0 +1,131 @@
+const assert = require('node:assert/strict');
+const {test} = require('node:test');
+const {React, act, createKit, render, spy, texts} = require('../../../core/ui/testing/kit.cjs');
+const {loadTs} = require('../../../../tests/helpers/loadTs.cjs');
+
+const {APP_NAME} = loadTs('src/core/config/app.ts');
+const {DEFAULT_ALERT_PREFERENCES} = loadTs('src/core/domain/alerts.ts');
+
+function pressable(root, label) {
+  return root.findAll((node) => node.type === 'Pressable' && texts(node).includes(label)).at(-1);
+}
+
+function switchFor(view, label) {
+  return view.byRole('switch').find((node) => texts(node).includes(label));
+}
+
+function insideModal(node) {
+  for (let parent = node.parent; parent !== null; parent = parent.parent) {
+    if (parent.type === 'Modal') return true;
+  }
+  return false;
+}
+
+function screenTexts(view) {
+  return view.root.findAll((node) => node.type === 'Text' && !insideModal(node)).map((node) => texts(node).join(''));
+}
+
+function visibleSheets(view) {
+  return view.root.findAll((node) => node.type === 'Modal' && node.props.visible === true);
+}
+
+function choose(t, view, row, option) {
+  act(() => pressable(view.root, row).props.onPress({}));
+  const sheets = visibleSheets(view).filter((node) => texts(node).includes(row));
+  assert.equal(sheets.length, 1, row);
+  act(() => pressable(sheets[0], option).props.onPress({}));
+  act(() => t.mock.timers.tick(1000));
+  assert.equal(visibleSheets(view).length, 0, row);
+}
+
+function loadScreen({alerts = DEFAULT_ALERT_PREFERENCES, enabled = true, status = 'granted', error = null} = {}) {
+  const kit = createKit();
+  if (!enabled) kit.kv.data.set('v2.alerts', JSON.stringify({v: 1, d: {enabled: false}}));
+  const toggle = spy(async () => undefined);
+  const setPreference = spy();
+  const {AlertsSettingsScreen} = kit.load('src/features/alerts/screens/AlertsSettingsScreen.tsx', {
+    '@/features/settings/public/preferences': {
+      usePreferences: (select) => select({alerts}),
+      getPreferences: () => ({alerts}),
+      setPreference,
+    },
+    '../hooks/useAlertPermission': {useAlertPermission: () => ({status, error, toggle})},
+  });
+  return {AlertsSettingsScreen, toggle, setPreference};
+}
+
+test('the screen carries v1 rows: the switch, daily picks with their time, the filters and quiet hours', () => {
+  const {AlertsSettingsScreen} = loadScreen();
+  const view = render(React.createElement(AlertsSettingsScreen));
+  const lines = screenTexts(view);
+  for (const line of ['Notifications', 'Movie notifications', 'Daily picks', 'One film a day from your watchlist or the catalogue.', 'Delivery time', '7 PM',
+    'Quality', 'Minimum rating', 'Any', 'Genre', 'All', 'Quiet hours', 'Keep alerts outside your quiet hours.']) {
+    assert.ok(lines.includes(line), line);
+  }
+  assert.equal(lines.includes('One alert per title'), false);
+  assert.equal(lines.includes('Quiet from'), false);
+  assert.equal(switchFor(view, 'Movie notifications').props['aria-checked'], true);
+  view.unmount();
+});
+
+test('the main switch goes through the permission flow, which asks only when turning alerts on', async () => {
+  const {AlertsSettingsScreen, toggle} = loadScreen();
+  const view = render(React.createElement(AlertsSettingsScreen));
+  await act(async () => switchFor(view, 'Movie notifications').props.onPress({}));
+  assert.deepEqual(toggle.calls, [[false]]);
+  view.unmount();
+  const off = loadScreen({enabled: false});
+  const hidden = render(React.createElement(off.AlertsSettingsScreen));
+  assert.equal(screenTexts(hidden).includes('Daily picks'), false);
+  await act(async () => switchFor(hidden, 'Movie notifications').props.onPress({}));
+  assert.deepEqual(off.toggle.calls, [[true]]);
+  hidden.unmount();
+});
+
+test('switches and choices save the synced alert preferences and keep the other filters', (t) => {
+  t.mock.timers.enable({apis: ['setTimeout']});
+  const {AlertsSettingsScreen, setPreference} = loadScreen();
+  const view = render(React.createElement(AlertsSettingsScreen));
+  act(() => switchFor(view, 'Daily picks').props.onPress({}));
+  assert.deepEqual(setPreference.calls.at(-1), ['alerts', {...DEFAULT_ALERT_PREFERENCES, dailyPicks: false}]);
+  choose(t, view, 'Delivery time', '9 PM');
+  assert.deepEqual(setPreference.calls.at(-1), ['alerts', {...DEFAULT_ALERT_PREFERENCES, dailyHour: 21}]);
+  choose(t, view, 'Genre', 'Sci-Fi');
+  assert.deepEqual(setPreference.calls.at(-1), ['alerts', {...DEFAULT_ALERT_PREFERENCES, genre: 'sci-fi'}]);
+  choose(t, view, 'Minimum rating', '7+');
+  assert.deepEqual(setPreference.calls.at(-1), ['alerts', {...DEFAULT_ALERT_PREFERENCES, minimumRating: 7}]);
+  choose(t, view, 'Quality', 'All');
+  assert.deepEqual(setPreference.calls.at(-1), ['alerts', {...DEFAULT_ALERT_PREFERENCES, quality: null}]);
+  assert.equal(setPreference.calls.length, 5);
+  view.unmount();
+});
+
+test('arrival mode offers one alert per title and quiet hours reveal their hours', () => {
+  const {AlertsSettingsScreen, setPreference} = loadScreen({alerts: {...DEFAULT_ALERT_PREFERENCES, dailyPicks: false, quietHours: true}});
+  const view = render(React.createElement(AlertsSettingsScreen));
+  const lines = screenTexts(view);
+  for (const line of ['One alert per title', 'Quiet from', '10 PM', 'Quiet until', '8 AM']) assert.ok(lines.includes(line), line);
+  assert.equal(lines.includes('Delivery time'), false);
+  act(() => switchFor(view, 'One alert per title').props.onPress({}));
+  assert.deepEqual(setPreference.calls.at(-1), ['alerts', {...DEFAULT_ALERT_PREFERENCES, dailyPicks: false, quietHours: true, perTitle: true}]);
+  view.unmount();
+});
+
+test('a blocked permission explains where to allow it and an unasked one offers the prompt', async () => {
+  const blocked = loadScreen({status: 'denied'});
+  const view = render(React.createElement(blocked.AlertsSettingsScreen));
+  assert.ok(screenTexts(view).includes(`Allow notifications for ${APP_NAME} in your device settings.`));
+  assert.equal(screenTexts(view).includes('Allow notifications'), false);
+  view.unmount();
+  const unasked = loadScreen({status: 'undetermined'});
+  const prompt = render(React.createElement(unasked.AlertsSettingsScreen));
+  await act(async () => pressable(prompt.root, 'Allow notifications').props.onPress({}));
+  assert.deepEqual(unasked.toggle.calls, [[true]]);
+  prompt.unmount();
+  const failed = loadScreen({status: 'granted', error: 'Could not enable alerts. Please try again.'});
+  const retry = render(React.createElement(failed.AlertsSettingsScreen));
+  assert.ok(screenTexts(retry).includes('Could not enable alerts. Please try again.'));
+  await act(async () => pressable(retry.root, 'Retry alerts').props.onPress({}));
+  assert.deepEqual(failed.toggle.calls, [[true]]);
+  retry.unmount();
+});
