@@ -1,0 +1,57 @@
+{
+  "v": 2,
+  "key": "tv:9100001",
+  "season": 1,
+  "episodes": [
+    {
+      "id": 2600110,
+      "season": 1,
+      "episode": 5,
+      "name": "Harbor Lights S01E05 1080p WEB h264-EXAMPLE EZTV",
+      "sizeBytes": 1610612736,
+      "seeds": 412,
+      "peers": 61,
+      "releasedAt": "2025-12-22T10:00:00.000Z"
+    },
+    {
+      "id": 2600102,
+      "season": 1,
+      "episode": 4,
+      "name": "Harbor Lights S01E04 1080p WEB h264-EXAMPLE EZTV",
+      "sizeBytes": 1610612736,
+      "seeds": 501,
+      "peers": 40,
+      "releasedAt": "2025-12-15T10:00:00.000Z"
+    },
+    {
+      "id": 2600095,
+      "season": 1,
+      "episode": 3,
+      "name": "Harbor Lights S01E03 1080p WEB h264-EXAMPLE EZTV",
+      "sizeBytes": 1610612736,
+      "seeds": 520,
+      "peers": 33,
+      "releasedAt": "2025-12-08T10:00:00.000Z"
+    },
+    {
+      "id": 2600089,
+      "season": 1,
+      "episode": 2,
+      "name": "Harbor Lights S01E02 720p WEB h264-EXAMPLE EZTV",
+      "sizeBytes": 805306368,
+      "seeds": 650,
+      "peers": 20,
+      "releasedAt": "2025-12-01T09:58:20.000Z"
+    },
+    {
+      "id": 2600088,
+      "season": 1,
+      "episode": 1,
+      "name": "Harbor Lights S01E01 1080p WEB h264-EXAMPLE EZTV",
+      "sizeBytes": 1610612736,
+      "seeds": 702,
+      "peers": 18,
+      "releasedAt": "2025-11-24T10:00:00.000Z"
+    }
+  ]
+}

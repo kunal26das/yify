@@ -591,6 +591,75 @@ test('client navigation needs the title in the first frame of the new screen and
   assert.deepEqual(clientNavigationVerdict([home, missing, title], NAME, false).failures, [`client navigation: the first title frame shows "Title not found | Title not found" without "${NAME}"`]);
 });
 
+test('the click-through follows the committed Home: hero and rail movies with title fixtures, and the show with TMDB artwork', async () => {
+  const {clickThroughPlan, fixtureFile, movieExpectation, seasonExpectation, showExpectation} = await checker;
+  const home = fixtureFile('home.json');
+  const plan = clickThroughPlan();
+  assert.deepEqual(plan.heroes, home.hero.map((item) => item.id));
+  assert.equal(plan.heroes.includes(plan.rail), false);
+  assert.deepEqual(plan.show, {id: 910001, imdbId: 'tt0910001'});
+  const linked = [...new Set([...home.hero, ...home.rails.flatMap((rail) => rail.items)].filter((item) => item.type === 'movie').map((item) => item.id))];
+  for (const id of linked) {
+    const expected = movieExpectation(id);
+    assert.equal(expected.missing, null, `movie ${id}`);
+    assert.equal(expected.heading, fixtureFile(`title.movie.${id}.json`).title.title);
+    assert.match(`/title/movie/${id}-${fixtureFile(`title.movie.${id}.json`).title.slug}`, new RegExp(expected.pattern));
+  }
+  const show = showExpectation(910001, 'tt0910001');
+  assert.equal(show.heading, 'Lantern Street');
+  assert.deepEqual(show.artwork, ['/fixtureLanternStreetPoster.jpg', '/fixtureLanternStreetBackdrop.jpg']);
+  assert.deepEqual(show.texts, ['A night-shift locksmith opens doors for strangers along one ']);
+  for (const {season} of fixtureFile('title.tv.910001.json').show.seasons) {
+    const expected = seasonExpectation(910001, season);
+    assert.equal(expected.missing, null, `season ${season}`);
+    assert.equal(expected.selectors.length, 1);
+  }
+  assert.equal(movieExpectation(1).missing, 'title.movie.1.json');
+  assert.equal(seasonExpectation(910001, 9).missing, 'season.tv.910001.9.json');
+  assert.deepEqual(clickThroughPlan(() => null), {heroes: [], rail: null, show: null});
+});
+
+test('a click-through step passes only on its own page: path, visible heading, content and artwork, never a not-found page', async () => {
+  const {clickThroughVerdict, homeExpectation, movieExpectation, showExpectation, showsExpectation, titleApiErrors} = await checker;
+  const movie = movieExpectation(38698);
+  const name = movie.heading;
+  const page = {path: '/title/movie/38698-the-matrix', headings: [name], text: name, found: []};
+  assert.deepEqual(clickThroughVerdict(movie, page), []);
+  assert.deepEqual(clickThroughVerdict(movie, {...page, headings: ['Title not found']}), [`movie 38698: the visible level-1 headings are ["Title not found"], not "${name}"`]);
+  assert.deepEqual(clickThroughVerdict(movie, {...page, headings: []}), ['movie 38698: no visible level-1 heading', `movie 38698: the visible level-1 headings are [], not "${name}"`]);
+  assert.deepEqual(clickThroughVerdict(movie, {...page, path: '/title/movie/386980'}), ['movie 38698: the browser is at /title/movie/386980']);
+  assert.deepEqual(clickThroughVerdict(movie, null), ['movie 38698: the page state could not be read']);
+  assert.deepEqual(clickThroughVerdict(movieExpectation(1), page), ['movie 1: linked from the click-through but title.movie.1.json is not a fixture']);
+  const show = showExpectation(910001, 'tt0910001');
+  const showPage = {path: '/title/tv/910001', headings: ['Lantern Street'], text: `Overview ${show.texts[0]}`, found: []};
+  assert.deepEqual(clickThroughVerdict(show, showPage, ['https://image.tmdb.org/t/p/w780/fixtureLanternStreetBackdrop.jpg']), []);
+  assert.deepEqual(clickThroughVerdict(show, showPage, ['https://image.tmdb.org/t/p/w780/other.jpg']), ['show 910001: none of its artwork (/fixtureLanternStreetPoster.jpg, /fixtureLanternStreetBackdrop.jpg) was requested']);
+  assert.deepEqual(clickThroughVerdict(show, {...showPage, text: 'Lantern Street'}, [`/api/v2/img/w342${show.artwork[0]}`]), [`show 910001: "${show.texts[0]}" is not on the page`]);
+  const home = homeExpectation({heroes: [80691], rail: 80689, show: null});
+  assert.deepEqual(home.selectors, ['a[href="/title/movie/80689"], a[href^="/title/movie/80689-"]']);
+  assert.deepEqual(clickThroughVerdict(home, {path: '/', headings: [], text: '', found: home.selectors}), []);
+  assert.deepEqual(clickThroughVerdict(home, {path: '/', headings: [], text: '', found: []}), [`Home: nothing matches ${home.selectors[0]}`]);
+  const shows = showsExpectation();
+  assert.deepEqual(clickThroughVerdict(shows, {path: '/shows', headings: ['Shows'], text: shows.texts[0], found: []}), []);
+  assert.deepEqual(titleApiErrors([
+    {url: 'http://127.0.0.1:1/api/v2/title/movie/23', status: 200},
+    {url: 'http://127.0.0.1:1/api/v2/title/movie/1/releases', status: 404},
+    {url: 'http://127.0.0.1:1/api/v2/find/tt9100001', status: 404},
+    {url: 'http://127.0.0.1:1/api/v2/img/w342/a.jpg', status: 404},
+  ]), ['/api/v2/title/movie/1/releases answered 404']);
+});
+
+test('the title error page passes with one visible H1 inside the alert, shown once, at every width', async () => {
+  const {errorPageVerdict} = await checker;
+  const TITLE = "Couldn't load this title";
+  const label = 'title error page at 390 px';
+  assert.deepEqual(errorPageVerdict(label, {path: '/title/movie/1', headings: [TITLE], inAlert: true, occurrences: 1}), []);
+  assert.deepEqual(errorPageVerdict(label, {path: '/title/movie/1', headings: [TITLE, TITLE], inAlert: false, occurrences: 0}), [`${label}: 2 visible level-1 headings ["${TITLE}","${TITLE}"], expected one`]);
+  assert.deepEqual(errorPageVerdict(label, {path: '/title/movie/1', headings: [], inAlert: false, occurrences: 0}), [`${label}: 0 visible level-1 headings [], expected one`]);
+  assert.deepEqual(errorPageVerdict(label, {path: '/title/movie/1', headings: [TITLE], inAlert: false, occurrences: 2}), [`${label}: the level-1 heading "${TITLE}" is outside the alert`, `${label}: "${TITLE}" shows 2 times on the page`]);
+  assert.deepEqual(errorPageVerdict(label, null), [`${label}: the error page never rendered`]);
+});
+
 test('the guide check needs the guide itself within one redirect, not Home or another page', async () => {
   const {GUIDE_PAGE, guideFailures} = await checker;
   const guide = readFileSync(join(__dirname, '../../public/guide.html'), 'utf8');

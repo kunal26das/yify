@@ -33,6 +33,7 @@ export type CatalogOrder = (typeof CATALOG_ORDERS)[number];
 
 export const MAX_MINIMUM_RATING = 9;
 export const CATALOG_PAGE_SIZE = 50;
+export const CATALOG_PAGES_PER_BATCH = 2;
 
 export const QUALITY_LABELS: Readonly<Record<CatalogQuality, string>> = {
   '480p': '480p',
@@ -255,6 +256,31 @@ export type CatalogRail =
 
 export interface CatalogPage<T> extends Paged<T> {
   hasMore: boolean;
+}
+
+export function catalogBatchPages(firstPage: number): number[] {
+  return Array.from({length: CATALOG_PAGES_PER_BATCH}, (_, offset) => firstPage + offset);
+}
+
+export function mergeCatalogBatch<T extends {key: string}>(pages: readonly [CatalogPage<T>, ...CatalogPage<T>[]]): CatalogPage<T> {
+  const first = pages[0];
+  const last = pages[pages.length - 1];
+  const seen = new Set<string>();
+  const results: T[] = [];
+  for (const page of pages) {
+    for (const item of page.results) {
+      if (seen.has(item.key)) continue;
+      seen.add(item.key);
+      results.push(item);
+    }
+  }
+  return {
+    page: last.page,
+    totalPages: first.totalPages,
+    totalResults: first.totalResults,
+    hasMore: pages.every((page) => page.results.length > 0) && last.hasMore,
+    results,
+  };
 }
 
 export interface CatalogHomeResponse {

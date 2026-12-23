@@ -1,0 +1,26 @@
+{
+  "v": 2,
+  "key": "movie:28",
+  "releases": [
+    {
+      "quality": "720p",
+      "type": "bluray",
+      "codec": "x264",
+      "bitDepth": "8",
+      "audioChannels": "2.0",
+      "size": "873.06 MB",
+      "seeds": 15,
+      "peers": 0
+    },
+    {
+      "quality": "1080p",
+      "type": "bluray",
+      "codec": "x264",
+      "bitDepth": "8",
+      "audioChannels": "2.0",
+      "size": "1.85 GB",
+      "seeds": 63,
+      "peers": 3
+    }
+  ]
+}

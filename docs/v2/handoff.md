@@ -51,7 +51,7 @@ These notes amend `docs/v2/SPEC.md`. Where they disagree with the spec, these no
 
 ## After F0-D (#1119, `16b7e01`): foundation complete
 
-- **Route ids** accept 1..MAX_TMDB_ID with up to 10 digits (amends A7.2 and C3.2's `\d{1,9}`); P4 and P8 implement the same rule.
+- **Route ids** accept 1..MAX_TITLE_ID with up to 10 digits (amends A7.2 and C3.2's `\d{1,9}`); P4 and P8 implement the same rule.
 - **Fixtures:** only titles 603, 299536, 1399, season 1399/1 and person 6384 have detail fixtures; other ids answer 404 in fixture mode by design.
 - **Placeholders:** each stream replaces its own; "is being rebuilt" appears only in stream-owned files. Keep every F0.5 signature and pass the page title from `seo.ts` on every screen.
 - **Library (P5):** the section tab list must stay a direct child of the headless tabs (a `LibraryShell tabs={...}` prop registers nothing); section tabs navigate with `router.navigate` because the kit `Touchable` drops the press event `TabTrigger` needs on web. Once, on the dev server only, the first render of `/library/watched` hit a server-rendering stack overflow (not reproduced, never on the production build): P5 must check it.

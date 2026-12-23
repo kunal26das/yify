@@ -1,5 +1,5 @@
 {
-  "origin": "composed 2026-12-22 for the v2 catalog loader tests: each movie list reuses the movie objects recorded in recordings.json under an envelope chosen to drive the loader rules, because live YTS is not fetched; the show pages extend the synthetic EZTV pages in recordings.json, because eztvx.to does not resolve from the recording network; the failed show page answers 502 so a scan of 9100002 keeps its first page and loses the rest, the partial failure stage S7 shows as Episode releases unavailable",
+  "origin": "composed 2026-12-22 for the v2 catalog loader tests and extended 2026-12-23 for fixture mode: each movie list reuses the movie objects recorded in recordings.json under an envelope chosen to drive the loader rules, because live YTS is not fetched; each composed movie detail is the recorded list object of that movie without its list-only fields, with the list summary as its intro and no cast, screenshots or like count, and its suggestions name other recorded movies, so every movie Home links to opens in fixture mode; the show pages extend the synthetic EZTV pages in recordings.json, because eztvx.to does not resolve from the recording network, and give every show on the first shows page its own episode pages; the failed show page answers 502 so a scan of 9100002 keeps its first page and loses the rest, the partial failure stage S7 shows as Episode releases unavailable",
   "movieLists": [
     {
       "query": "page=1&limit=10&minimum_rating=6&sort_by=date_added&order_by=desc",
@@ -137,6 +137,143 @@
       ]
     }
   ],
+  "movieDetails": [
+    {
+      "id": 59406,
+      "suggestions": [
+        38698,
+        38130,
+        26977,
+        24
+      ]
+    },
+    {
+      "id": 38130,
+      "suggestions": [
+        38698,
+        59406,
+        26977,
+        23
+      ]
+    },
+    {
+      "id": 26977,
+      "suggestions": [
+        38698,
+        59406,
+        38130,
+        23
+      ]
+    },
+    {
+      "id": 80691,
+      "suggestions": [
+        80689,
+        80688,
+        80687,
+        59406
+      ]
+    },
+    {
+      "id": 80689,
+      "suggestions": [
+        80691,
+        80688,
+        80687,
+        28
+      ]
+    },
+    {
+      "id": 80688,
+      "suggestions": [
+        80691,
+        80689,
+        80687,
+        39166
+      ]
+    },
+    {
+      "id": 80687,
+      "suggestions": [
+        80691,
+        80689,
+        80688,
+        24
+      ]
+    },
+    {
+      "id": 23,
+      "suggestions": [
+        38130,
+        28,
+        26977,
+        24
+      ]
+    },
+    {
+      "id": 24,
+      "suggestions": [
+        38698,
+        38746,
+        39166,
+        40617
+      ]
+    },
+    {
+      "id": 28,
+      "suggestions": [
+        29,
+        23,
+        80689,
+        38746
+      ]
+    },
+    {
+      "id": 29,
+      "suggestions": [
+        38746,
+        38982,
+        28,
+        40617
+      ]
+    },
+    {
+      "id": 38746,
+      "suggestions": [
+        38982,
+        39166,
+        40617,
+        29
+      ]
+    },
+    {
+      "id": 38982,
+      "suggestions": [
+        38746,
+        39166,
+        40617,
+        29
+      ]
+    },
+    {
+      "id": 39166,
+      "suggestions": [
+        40617,
+        38982,
+        38746,
+        24
+      ]
+    },
+    {
+      "id": 40617,
+      "suggestions": [
+        39166,
+        38982,
+        38746,
+        38698
+      ]
+    }
+  ],
   "showPages": [
     {
       "query": "page=1&limit=50",
@@ -201,6 +338,70 @@
         2600105,
         2600096
       ]
+    },
+    {
+      "query": "page=1&limit=50&imdb_id=9100003",
+      "imdbId": "9100003",
+      "torrentsCount": 4,
+      "torrents": [
+        2600107,
+        2600103,
+        2600097,
+        2600091
+      ]
+    },
+    {
+      "query": "page=2&limit=50&imdb_id=9100003",
+      "imdbId": "9100003",
+      "torrentsCount": 4,
+      "torrents": []
+    },
+    {
+      "query": "page=1&limit=50&imdb_id=9100004",
+      "imdbId": "9100004",
+      "torrentsCount": 3,
+      "torrents": [
+        2600104,
+        2600099,
+        2600093
+      ]
+    },
+    {
+      "query": "page=2&limit=50&imdb_id=9100004",
+      "imdbId": "9100004",
+      "torrentsCount": 3,
+      "torrents": []
+    },
+    {
+      "query": "page=1&limit=50&imdb_id=9100005",
+      "imdbId": "9100005",
+      "torrentsCount": 3,
+      "torrents": [
+        2600101,
+        2600100,
+        2600094
+      ]
+    },
+    {
+      "query": "page=2&limit=50&imdb_id=9100005",
+      "imdbId": "9100005",
+      "torrentsCount": 3,
+      "torrents": []
+    },
+    {
+      "query": "page=1&limit=50&imdb_id=9100006",
+      "imdbId": "9100006",
+      "torrentsCount": 2,
+      "torrents": [
+        2600098,
+        2600092
+      ]
+    },
+    {
+      "query": "page=2&limit=50&imdb_id=9100006",
+      "imdbId": "9100006",
+      "torrentsCount": 2,
+      "torrents": []
     }
   ],
   "failedShowPages": [

@@ -1,0 +1,17 @@
+{
+  "v": 2,
+  "key": "tv:9100005",
+  "season": 3,
+  "episodes": [
+    {
+      "id": 2600094,
+      "season": 3,
+      "episode": 12,
+      "name": "Northbound S03E12 720p WEB h264-EXAMPLE EZTV",
+      "sizeBytes": 966367641,
+      "seeds": 18,
+      "peers": 2,
+      "releasedAt": "2025-12-22T05:46:40.000Z"
+    }
+  ]
+}

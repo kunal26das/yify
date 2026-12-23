@@ -1,0 +1,17 @@
+{
+  "v": 2,
+  "key": "tv:9100006",
+  "season": 0,
+  "episodes": [
+    {
+      "id": 2600092,
+      "season": 0,
+      "episode": 0,
+      "name": "Glass Harbor Files S00E00 720p WEB h264-EXAMPLE EZTV",
+      "sizeBytes": 644245094,
+      "seeds": 3,
+      "peers": 1,
+      "releasedAt": "2025-12-22T05:13:20.000Z"
+    }
+  ]
+}

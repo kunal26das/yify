@@ -43,7 +43,7 @@ const UNREACHABLE_BY_ROUTES = new Set([
 ]);
 const UNRECORDED_BY_DESIGN = new Set([
   '/find/tt10838180?external_source=imdb_id&language=en-US',
-  ...['tt9100001', 'tt9100002', 'tt9100003', 'tt9100004', 'tt9100005', 'tt9100006', 'tt0910001'].map((imdbId) => `/find/${imdbId}?external_source=imdb_id&language=en-US`),
+  ...['tt9100001', 'tt9100002', 'tt9100003', 'tt9100004', 'tt9100005', 'tt9100006'].map((imdbId) => `/find/${imdbId}?external_source=imdb_id&language=en-US`),
 ]);
 
 const DECODERS: Readonly<Record<RouteResponse, (body: unknown) => unknown>> = {

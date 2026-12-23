@@ -35,9 +35,12 @@ import {readValue, writeValue} from '@/core/storage/json';
 import type {AccountStash, MigrationState, Revisioned, SyncRecord} from '@/core/storage/keys';
 import {CODECS, KEYS} from '@/core/storage/keys';
 import type {KeyValueStore} from '@/core/storage/kv';
+import {kv} from '@/core/storage/kv';
 import type {V1Snapshot} from '@/core/storage/legacyV1';
 import {hasV1Data, readV1Snapshot, removeRetiredV1Keys, removeV1Backup} from '@/core/storage/legacyV1';
 import {emptySyncRecord} from '@/core/domain/sync/record';
+import {clock} from '../stores/clock';
+import {migrationStore} from './migrationStore';
 
 export const V1_BACKUP_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -191,7 +194,7 @@ function markDeleted(writer: Writer, uid: string): void {
   writer.write(key, CODECS.syncState, record);
 }
 
-export function runPhaseA(store: KeyValueStore, current: MigrationState, now: number): MigrationState {
+function runPhaseA(store: KeyValueStore, current: MigrationState, now: number): MigrationState {
   if (current.localV1 !== 'pending') return current;
   if (!hasV1Data(store)) return {...current, localV1: 'none'};
   removeRetiredV1Keys(store);
@@ -223,8 +226,13 @@ export function runPhaseA(store: KeyValueStore, current: MigrationState, now: nu
   return {...current, localV1: 'done', completedAt: now, v1CleanupAt: now + V1_BACKUP_DAYS * DAY_MS};
 }
 
-export function runV1Cleanup(store: KeyValueStore, current: MigrationState, now: number): MigrationState {
+function runV1Cleanup(store: KeyValueStore, current: MigrationState, now: number): MigrationState {
   if (current.localV1 !== 'done' || current.v1CleanupAt === null || now < current.v1CleanupAt) return current;
   removeV1Backup(store);
   return {...current, v1CleanupAt: null};
+}
+
+export function migrateLocalNow(): void {
+  const now = clock.now();
+  migrationStore.set((state) => runV1Cleanup(kv, runPhaseA(kv, state, now), now));
 }

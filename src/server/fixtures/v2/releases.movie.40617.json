@@ -1,0 +1,66 @@
+{
+  "v": 2,
+  "key": "movie:40617",
+  "releases": [
+    {
+      "quality": "3D",
+      "type": "",
+      "codec": "x264",
+      "bitDepth": "8",
+      "audioChannels": "5.1",
+      "size": "2.82 GB",
+      "seeds": 18,
+      "peers": 5
+    },
+    {
+      "quality": "720p",
+      "type": "",
+      "codec": "x264",
+      "bitDepth": "8",
+      "audioChannels": "2.0",
+      "size": "1.33 GB",
+      "seeds": 100,
+      "peers": 12
+    },
+    {
+      "quality": "1080p",
+      "type": "",
+      "codec": "x264",
+      "bitDepth": "8",
+      "audioChannels": "5.1",
+      "size": "2.73 GB",
+      "seeds": 100,
+      "peers": 100
+    },
+    {
+      "quality": "2160p",
+      "type": "",
+      "codec": "x265",
+      "bitDepth": "10",
+      "audioChannels": "5.1",
+      "size": "6.93 GB",
+      "seeds": 100,
+      "peers": 9
+    },
+    {
+      "quality": "720p",
+      "type": "",
+      "codec": "x264",
+      "bitDepth": "8",
+      "audioChannels": "2.0",
+      "size": "1.33 GB",
+      "seeds": 21,
+      "peers": 1
+    },
+    {
+      "quality": "1080p",
+      "type": "",
+      "codec": "x264",
+      "bitDepth": "8",
+      "audioChannels": "5.1",
+      "size": "2.73 GB",
+      "seeds": 81,
+      "peers": 8
+    }
+  ]
+}

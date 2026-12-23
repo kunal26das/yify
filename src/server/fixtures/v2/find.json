@@ -11,6 +11,18 @@
       "rating": 8.3
     }
   },
+  "tt0910001": {
+    "v": 2,
+    "imdbId": "tt0910001",
+    "artwork": {
+      "type": "tv",
+      "title": "Lantern Street",
+      "overview": "A night-shift locksmith opens doors for strangers along one lamplit street and keeps the secrets she finds behind them.",
+      "posterPath": "/fixtureLanternStreetPoster.jpg",
+      "backdropPath": "/fixtureLanternStreetBackdrop.jpg",
+      "rating": 7.4
+    }
+  },
   "tt0944947": {
     "v": 2,
     "imdbId": "tt0944947",

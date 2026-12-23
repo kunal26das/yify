@@ -3,13 +3,18 @@ import {test} from 'node:test';
 import {
   CATALOG_GENRES,
   CATALOG_ORDERS,
+  CATALOG_PAGE_SIZE,
+  CATALOG_PAGES_PER_BATCH,
   CATALOG_QUALITIES,
   CATALOG_SORTS,
+  catalogBatchPages,
   DEFAULT_CATALOG_QUERY,
   genreForName,
   genreRailId,
   genreRailQuery,
+  mergeCatalogBatch,
 } from './catalog';
+import type {CatalogPage} from './catalog';
 
 const V1_GENRE_OPTIONS = [
   {value: '', label: 'All'},
@@ -54,4 +59,27 @@ test('catalog genre names map to slugs the way v1 linked them, and other names s
 test('a genre rail is the v1 genre shelf query: that genre by downloads, descending, from page 1', () => {
   assert.equal(genreRailId('sci-fi'), 'genre-sci-fi');
   assert.deepEqual(genreRailQuery('horror'), {genre: 'horror', quality: null, minimumRating: 0, sort: 'download_count', order: 'desc', page: 1});
+});
+
+function catalogPage(page: number, ids: readonly number[], hasMore: boolean, totalResults = 240): CatalogPage<{key: string; id: number}> {
+  return {page, totalPages: Math.ceil(totalResults / CATALOG_PAGE_SIZE), totalResults, hasMore, results: ids.map((id) => ({key: `movie:${id}`, id}))};
+}
+
+test('browse and search load v1 batches: two pages of 50, starting on the first page of the batch', () => {
+  assert.equal(CATALOG_PAGE_SIZE, 50);
+  assert.equal(CATALOG_PAGES_PER_BATCH, 2);
+  assert.deepEqual(catalogBatchPages(1), [1, 2]);
+  assert.deepEqual(catalogBatchPages(3), [3, 4]);
+});
+
+test('a batch keeps the first page totals, ends on its last page and drops titles the batch already holds', () => {
+  const merged = mergeCatalogBatch([catalogPage(1, [10, 11, 12], true), catalogPage(2, [12, 13], true)]);
+  assert.deepEqual(merged.results.map((item) => item.id), [10, 11, 12, 13]);
+  assert.equal(merged.page, 2);
+  assert.equal(merged.totalResults, 240);
+  assert.equal(merged.totalPages, 5);
+  assert.equal(merged.hasMore, true);
+  assert.equal(mergeCatalogBatch([catalogPage(3, [20], true), catalogPage(4, [21], false)]).hasMore, false);
+  assert.equal(mergeCatalogBatch([catalogPage(1, [10], true), catalogPage(2, [], true)]).hasMore, false);
+  assert.deepEqual(mergeCatalogBatch([catalogPage(1, [], false, 0), catalogPage(2, [], false, 0)]), {page: 2, totalPages: 0, totalResults: 0, hasMore: false, results: []});
 });

@@ -1,4 +1,4 @@
-import {migrateLocalNow} from '../legacy/legacyRunner';
+import {migrateLocalNow} from '../legacy/migrateLocal';
 
 export function migrateLocalV1(): void {
   migrateLocalNow();

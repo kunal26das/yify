@@ -22,6 +22,7 @@ const FIXTURE_SHOW_PAGES = readJson('src/server/fixtures/v2/shows.json');
 const FIXTURE_SHOWS = FIXTURE_SHOW_PAGES['1'].results;
 export const FIXTURE_SHOW_KEYS = [...new Set(Object.values(FIXTURE_SHOW_PAGES).flatMap((page) => page.results.map((show) => show.key)))];
 export const FIXTURE_SHOW_PAGE_NUMBERS = Object.keys(FIXTURE_SHOW_PAGES).map(Number).sort((a, b) => a - b);
+export const FIXTURE_DIRECTORY = 'src/server/fixtures/v2';
 export const MOVIE_PATH = `/title/movie/${FIXTURE_MOVIE.id}-${FIXTURE_MOVIE.slug}`;
 export const SHOW_PATH = `/title/tv/${FIXTURE_SHOW.id}`;
 export const SEASON_PATH = `${SHOW_PATH}/season/2`;
@@ -169,6 +170,7 @@ const THEME_SETTLE_MS = 1000;
 const THEME_SCRIPT_DELAY_MS = 750;
 const WELCOME_HOLD_MS = 2500;
 const WELCOME_RESUME_MS = 15_000;
+const CLICK_THROUGH_TIMEOUT_MS = 15_000;
 const REQUEST_TIMEOUT_MS = 30_000;
 const RENDER_SAMPLES = 15;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
@@ -708,6 +710,94 @@ export function clientNavigationVerdict(frames, name, detailAvailable) {
   else if (replaced.some((frame) => frame.header.includes(name))) failures.push(`client navigation: the header text came back after the not-found page replaced it at frame ${lost}`);
   else notes.push(`client navigation: the export has no detail for "${name}", so its not-found page ("${replaced[0].header}") replaced the header at frame ${lost}`);
   return {first, failures, notes};
+}
+
+export function fixtureFile(name) {
+  const path = join(ROOT, FIXTURE_DIRECTORY, name);
+  return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null;
+}
+
+export function clickThroughPlan(read = fixtureFile) {
+  const home = read('home.json') ?? {};
+  const find = read('find.json') ?? {};
+  const items = (home.rails ?? []).flatMap((rail) => rail.items ?? []);
+  const heroes = (home.hero ?? []).filter((item) => item.type === 'movie').map((item) => item.id);
+  const rail = items.find((item) => item.type === 'movie' && !heroes.includes(item.id))?.id ?? null;
+  const show = items.find((item) => item.type === 'tv' && find[item.imdbId] !== undefined) ?? null;
+  return {heroes, rail, show: show === null ? null : {id: show.id, imdbId: show.imdbId}};
+}
+
+function moviePattern(ids) {
+  return `^/title/movie/(?:${ids.join('|')})(?:-[a-z0-9-]*)?$`;
+}
+
+export function homeExpectation(plan) {
+  return {label: 'Home', pattern: '^/$', heading: null, headingRequired: false, texts: [], selectors: [`a[href="/title/movie/${plan.rail}"], a[href^="/title/movie/${plan.rail}-"]`], artwork: [], missing: null};
+}
+
+export function movieExpectation(id, read = fixtureFile) {
+  const body = read(`title.movie.${id}.json`);
+  return {label: `movie ${id}`, pattern: moviePattern([id]), heading: body?.title.title ?? null, headingRequired: true, texts: [], selectors: [], artwork: [], missing: body === null ? `title.movie.${id}.json` : null};
+}
+
+export function showExpectation(id, imdbId, read = fixtureFile) {
+  const body = read(`title.tv.${id}.json`);
+  const artwork = read('find.json')?.[imdbId]?.artwork ?? null;
+  return {
+    label: `show ${id}`,
+    pattern: `^/title/tv/${id}$`,
+    heading: artwork?.title || body?.show.title || null,
+    headingRequired: true,
+    texts: artwork?.overview ? [artwork.overview.slice(0, 60)] : [],
+    selectors: [],
+    artwork: [artwork?.posterPath, artwork?.backdropPath].filter(Boolean),
+    missing: body === null ? `title.tv.${id}.json` : null,
+  };
+}
+
+export function seasonExpectation(showId, season, read = fixtureFile) {
+  const body = read(`season.tv.${showId}.${season}.json`);
+  const first = body?.episodes?.[0];
+  return {
+    label: `season ${season} of show ${showId}`,
+    pattern: `^/title/tv/${showId}/season/${season}$`,
+    heading: null,
+    headingRequired: true,
+    texts: [],
+    selectors: first === undefined ? [] : [`[role="button"][aria-label^="${episodeCode(first)}. "]`],
+    artwork: [],
+    missing: body === null ? `season.tv.${showId}.${season}.json` : null,
+  };
+}
+
+export function showsExpectation() {
+  return {label: SHOWS_PATH, pattern: `^${SHOWS_PATH}$`, heading: 'Shows', headingRequired: true, texts: [FIXTURE_SHOWS[0].title], selectors: [], artwork: [], missing: null};
+}
+
+export function clickThroughVerdict(expected, state, requested = []) {
+  if (expected.missing !== null) return [`${expected.label}: linked from the click-through but ${expected.missing} is not a fixture`];
+  if (state === null) return [`${expected.label}: the page state could not be read`];
+  const failures = [];
+  if (!new RegExp(expected.pattern).test(state.path)) failures.push(`${expected.label}: the browser is at ${state.path}`);
+  if (expected.headingRequired && state.headings.length === 0) failures.push(`${expected.label}: no visible level-1 heading`);
+  if (expected.heading !== null && !state.headings.some((heading) => heading.includes(expected.heading))) failures.push(`${expected.label}: the visible level-1 headings are ${JSON.stringify(state.headings)}, not "${expected.heading}"`);
+  for (const text of expected.texts) if (!state.text.includes(text)) failures.push(`${expected.label}: "${text}" is not on the page`);
+  for (const selector of expected.selectors) if (!state.found.includes(selector)) failures.push(`${expected.label}: nothing matches ${selector}`);
+  if (expected.artwork.length > 0 && !requested.some((url) => expected.artwork.some((path) => url.endsWith(path)))) failures.push(`${expected.label}: none of its artwork (${expected.artwork.join(', ')}) was requested`);
+  return failures;
+}
+
+export function errorPageVerdict(label, state) {
+  if (state === null) return [`${label}: the error page never rendered`];
+  if (state.headings.length !== 1) return [`${label}: ${state.headings.length} visible level-1 headings ${JSON.stringify(state.headings)}, expected one`];
+  const failures = [];
+  if (!state.inAlert) failures.push(`${label}: the level-1 heading "${state.headings[0]}" is outside the alert`);
+  if (state.occurrences !== 1) failures.push(`${label}: "${state.headings[0]}" shows ${state.occurrences} times on the page`);
+  return failures;
+}
+
+export function titleApiErrors(responses) {
+  return responses.filter((response) => new URL(response.url).pathname.startsWith('/api/v2/title/') && response.status >= 400).map((response) => `${new URL(response.url).pathname} answered ${response.status}`);
 }
 
 export function maxInFlight(entries) {
@@ -1306,11 +1396,11 @@ export async function launchBrowser(binary, profile = null) {
   };
 }
 
-async function openTab(devTools, origin, {width = 1280, height = 800, scripts = true, scriptDelayMs = 0} = {}) {
+async function openTab(devTools, origin, {width = 1280, height = 800, scripts = true, scriptDelayMs = 0, fulfill = null} = {}) {
   const {targetId} = await devTools.send('Target.createTarget', {url: 'about:blank'});
   const {sessionId} = await devTools.send('Target.attachToTarget', {targetId, flatten: true});
   const send = (method, params = {}) => devTools.send(method, params, sessionId);
-  const log = {requests: [], network: [], blocked: [], console: [], exceptions: [], timeline: new Map()};
+  const log = {requests: [], network: [], responses: [], blocked: [], console: [], exceptions: [], timeline: new Map()};
   const waiters = new Set();
   const local = new URL(origin).origin;
   const stop = devTools.listen((message) => {
@@ -1329,7 +1419,11 @@ async function openTab(devTools, origin, {width = 1280, height = 800, scripts = 
       } catch {
         allowed = false;
       }
-      if (allowed) {
+      const replacement = allowed && fulfill !== null ? fulfill(params.request.url) : null;
+      if (replacement !== null) {
+        const responseHeaders = [{name: 'Content-Type', value: 'application/json'}];
+        send('Fetch.fulfillRequest', {requestId: params.requestId, responseCode: replacement.status, responseHeaders, body: Buffer.from(replacement.body).toString('base64')}).catch(() => undefined);
+      } else if (allowed) {
         const proceed = () => send('Fetch.continueRequest', {requestId: params.requestId}).catch(() => undefined);
         if (scriptDelayMs > 0 && params.resourceType === 'Script') setTimeout(proceed, scriptDelayMs);
         else proceed();
@@ -1341,6 +1435,8 @@ async function openTab(devTools, origin, {width = 1280, height = 800, scripts = 
       log.requests.push(params.request.url);
       log.network.push({url: params.request.url, type: params.type ?? 'Other'});
       log.timeline.set(params.requestId, {url: params.request.url, start: params.timestamp, end: null});
+    } else if (method === 'Network.responseReceived') {
+      log.responses.push({url: params.response.url, status: params.response.status});
     } else if (method === 'Network.loadingFinished' || method === 'Network.loadingFailed') {
       const entry = log.timeline.get(params.requestId);
       if (entry) entry.end = params.timestamp;
@@ -1793,6 +1889,176 @@ async function browserClientNavigation(context, devTools, shots) {
   }
 }
 
+const VISIBLE = `(node) => { const style = getComputedStyle(node); const box = node.getBoundingClientRect(); return style.display !== 'none' && style.visibility !== 'hidden' && box.width > 0 && box.height > 0; }`;
+
+function screenState(selectors) {
+  return `(() => {
+    const visible = ${VISIBLE};
+    const screens = document.querySelectorAll('main[data-screen]');
+    const top = screens[screens.length - 1];
+    if (!top) return {path: location.pathname, headings: [], text: '', found: []};
+    const headings = [...top.querySelectorAll('h1, [role="heading"][aria-level="1"]')].filter(visible).map((node) => node.textContent.trim()).filter(Boolean);
+    return {path: location.pathname, headings, text: top.innerText, found: ${JSON.stringify(selectors)}.filter((selector) => top.querySelector(selector) !== null)};
+  })()`;
+}
+
+function linkPoint(pattern, reveal) {
+  return `(() => {
+    const visible = ${VISIBLE};
+    const pattern = new RegExp(${JSON.stringify(pattern)});
+    const screens = document.querySelectorAll('main[data-screen]');
+    const top = screens[screens.length - 1];
+    if (!top) return null;
+    for (const node of top.querySelectorAll('a[href]')) {
+      const href = node.getAttribute('href');
+      if (!pattern.test(href) || node.closest('[aria-hidden="true"]') !== null || !visible(node)) continue;
+      node.scrollIntoView({block: 'center', inline: 'center'});
+      const box = node.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      const y = box.top + box.height / 2;
+      const hit = document.elementFromPoint(x, y);
+      if (hit === null || !node.contains(hit)) continue;
+      return {href, x, y};
+    }
+    const revealed = ${JSON.stringify(reveal)} === null ? [] : top.querySelectorAll(${JSON.stringify(reveal)});
+    revealed[revealed.length - 1]?.scrollIntoView({block: 'center', inline: 'center'});
+    return null;
+  })()`;
+}
+
+async function reach(tab, expected, since) {
+  const deadline = Date.now() + CLICK_THROUGH_TIMEOUT_MS;
+  for (;;) {
+    const state = await tab.evaluate(screenState(expected.selectors)).catch(() => null);
+    const requested = [...tab.log.requests.slice(since.requests), ...tab.log.blocked.slice(since.blocked)];
+    const failures = clickThroughVerdict(expected, state, requested);
+    if (failures.length === 0 || expected.missing !== null || Date.now() > deadline) return {state, failures};
+    await delay(150);
+  }
+}
+
+function logMark(tab) {
+  return {requests: tab.log.requests.length, blocked: tab.log.blocked.length};
+}
+
+async function follow(tab, label, pattern, expectationOf, reveal = null) {
+  await tab.waitUntil(linkPoint(pattern, reveal), CLICK_THROUGH_TIMEOUT_MS, `${label}: a link matching ${pattern}`);
+  await delay(300);
+  const point = await tab.waitUntil(linkPoint(pattern, reveal), CLICK_THROUGH_TIMEOUT_MS, `${label}: a link matching ${pattern}`);
+  const from = await tab.evaluate('location.pathname');
+  const since = logMark(tab);
+  await click(tab, point);
+  await tab.waitUntil(`location.pathname !== ${JSON.stringify(from)}`, CLICK_THROUGH_TIMEOUT_MS, `${label}: leaving ${from} for ${point.href}`);
+  const expected = expectationOf(await tab.evaluate('location.pathname'));
+  return {expected, ...(await reach(tab, expected, since))};
+}
+
+async function goBack(tab, expected) {
+  const since = logMark(tab);
+  await tab.evaluate('(history.back(), true)');
+  return {expected, ...(await reach(tab, expected, since))};
+}
+
+async function browserClickThrough(context, devTools, shots) {
+  const plan = clickThroughPlan();
+  if (plan.heroes.length === 0 || plan.rail === null || plan.show === null) {
+    context.failures.push(`click-through: Home needs a hero movie, a rail movie outside the hero and a show with a find fixture (${JSON.stringify(plan)})`);
+    return;
+  }
+  const home = homeExpectation(plan);
+  for (const width of BROWSER_WIDTHS) {
+    const label = `click-through at ${width} px`;
+    const tab = await openTab(devTools, context.origin, {width, height: width < 600 ? 844 : 800});
+    const visited = [];
+    const failures = [];
+    const record = (step) => {
+      visited.push(step.state?.path ?? step.expected.label);
+      failures.push(...step.failures.map((failure) => `${label}: ${failure}`));
+      return step.failures.length === 0;
+    };
+    try {
+      await tab.navigate('/');
+      await tab.waitUntil(HYDRATED, 20_000, `${label}: Home hydration`);
+      const steps = [
+        () => reach(tab, home, logMark(tab)).then((result) => ({expected: home, ...result})),
+        () => follow(tab, 'the hero', moviePattern(plan.heroes), (path) => movieExpectation(Number(/^\/title\/movie\/(\d+)/.exec(path)?.[1] ?? 0))),
+        () => goBack(tab, home),
+        () => follow(tab, 'a rail movie', moviePattern([plan.rail]), () => movieExpectation(plan.rail)),
+        () => goBack(tab, home),
+        () => follow(tab, 'a show', `^/title/tv/${plan.show.id}$`, () => showExpectation(plan.show.id, plan.show.imdbId), 'a[href^="/title/tv/"]'),
+        () => follow(tab, 'a season', `^/title/tv/${plan.show.id}/season/\\d+$`, (path) => seasonExpectation(plan.show.id, Number(/\/season\/(\d+)$/.exec(path)?.[1] ?? -1))),
+        () => goBack(tab, {...showExpectation(plan.show.id, plan.show.imdbId), artwork: []}),
+        () => goBack(tab, home),
+        () => follow(tab, 'See all shows', `^${SHOWS_PATH}$`, () => showsExpectation()),
+        () => goBack(tab, home),
+      ];
+      const reached = [];
+      for (const [index, run] of steps.entries()) {
+        const step = await run();
+        const passed = record(step);
+        await tab.screenshot(shotPath(shots, `click-through-${width}-${index}`));
+        if (!passed) break;
+        if (step.expected !== home && !reached.some((other) => other.state.path === step.state.path)) reached.push(step);
+      }
+      for (const {expected, state} of reached) {
+        const cold = {...expected, label: `${expected.label} loaded cold`, artwork: []};
+        await tab.navigate(state.path);
+        await tab.waitUntil(HYDRATED, 20_000, `${label}: ${state.path} hydration`);
+        record({...(await reach(tab, cold, logMark(tab))), expected: cold});
+      }
+      failures.push(...titleApiErrors(tab.log.responses).map((error) => `${label}: ${error}`));
+    } catch (error) {
+      failures.push(`${label}: ${error.message}`);
+    } finally {
+      reportConsole(context, label, tab);
+      await tab.close();
+    }
+    context.failures.push(...failures);
+    context.rows.push({check: 'browser click-through', path: `${width}px`, status: failures.length === 0 ? 'reached' : `${failures.length} failures`, detail: visited.join(' > ')});
+  }
+}
+
+const ERROR_PAGE_STATE = `(() => {
+  const visible = ${VISIBLE};
+  const screens = document.querySelectorAll('main[data-screen]');
+  const top = screens[screens.length - 1];
+  const alert = top?.querySelector('[role="alert"]');
+  if (!top || !alert || !location.pathname.startsWith('/title/')) return null;
+  const headings = [...top.querySelectorAll('h1, [role="heading"][aria-level="1"]')].filter(visible);
+  const name = headings.length === 1 ? headings[0].textContent.trim() : '';
+  return {path: location.pathname, headings: headings.map((node) => node.textContent.trim()), inAlert: headings.length === 1 && alert.contains(headings[0]), occurrences: name === '' ? 0 : top.innerText.split(name).length - 1};
+})()`;
+
+async function browserTitleErrorPage(context, devTools, shots) {
+  const {rail} = clickThroughPlan();
+  if (rail === null) return;
+  const failing = `/api/v2/title/movie/${rail}`;
+  const fulfill = (url) => (new URL(url).pathname === failing ? {status: 502, body: JSON.stringify({error: {code: 'upstream_unavailable', message: 'The catalog is unavailable.'}})} : null);
+  for (const width of BROWSER_WIDTHS) {
+    const label = `title error page at ${width} px`;
+    const tab = await openTab(devTools, context.origin, {width, height: width < 600 ? 844 : 800, fulfill});
+    let state = null;
+    try {
+      await tab.navigate('/');
+      await tab.waitUntil(HYDRATED, 20_000, `${label}: Home hydration`);
+      await tab.waitUntil(linkPoint(moviePattern([rail]), null), CLICK_THROUGH_TIMEOUT_MS, `${label}: the rail movie`);
+      await delay(300);
+      await click(tab, await tab.waitUntil(linkPoint(moviePattern([rail]), null), CLICK_THROUGH_TIMEOUT_MS, `${label}: the rail movie`));
+      state = await tab.waitUntil(ERROR_PAGE_STATE, 20_000, `${label}: the error page`).catch(() => null);
+      await delay(500);
+      state = (await tab.evaluate(ERROR_PAGE_STATE)) ?? state;
+      context.failures.push(...errorPageVerdict(label, state));
+      await tab.screenshot(shotPath(shots, `title-error-${width}`));
+    } catch (error) {
+      context.failures.push(`${label}: ${error.message}`);
+    } finally {
+      reportConsole(context, label, tab);
+      await tab.close();
+    }
+    context.rows.push({check: 'browser title error', path: `${state?.path ?? failing} @ ${width}px`, status: state === null ? 'missing' : `${state.headings.length} H1`, detail: `${failing} answered 502; ${JSON.stringify(state?.headings ?? [])}`});
+  }
+}
+
 async function browserNoScriptNavigation(context, devTools, shots) {
   for (const {width, nav} of NAV_WIDTHS) {
     for (const path of ['/', '/search', SSR_PAGES[0].path]) {
@@ -2060,6 +2326,8 @@ async function browserChecks(context, {browser, profile, shots}) {
     await browserNotices(context, chrome.devTools, shots);
     await browserShowsDecoration(context, chrome.devTools, shots);
     await browserClientNavigation(context, chrome.devTools, shots);
+    await browserClickThrough(context, chrome.devTools, shots);
+    await browserTitleErrorPage(context, chrome.devTools, shots);
     await browserNoScriptNavigation(context, chrome.devTools, shots);
     await browserLightTheme(context, chrome.devTools, shots);
     await browserLegacy(context, chrome.devTools, shots);

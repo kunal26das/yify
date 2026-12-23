@@ -78,7 +78,7 @@ export function mediaTypeParam(value: string | undefined): MediaType {
 }
 
 export function idParam(value: string | undefined): number {
-  if (value === undefined || !ID.test(value) || Number(value) > MAX_TITLE_ID) throw invalidRequest('id is not a valid title id.');
+  if (value === undefined || !ID.test(value) || Number(value) > MAX_TITLE_ID) throw invalidRequest('Invalid title id.');
   return Number(value);
 }
 

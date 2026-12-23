@@ -237,6 +237,10 @@ test('the strip gives up after 12 empty pages after the first, or at the first p
 });
 
 test('TMDB find names the shows and gives them a poster, then a backdrop, and a show TMDB does not know keeps its EZTV name and screenshot', async () => {
+  const decorated: Readonly<Record<string, {title: string; slug: string; thumbnailPath: string}>> = {
+    'tv:944947': {title: 'Game of Thrones', slug: 'game-of-thrones', thumbnailPath: '/1XS1oqL89opfnbLl8WnZY1O1uJx.jpg'},
+    'tv:910001': {title: 'Lantern Street', slug: 'lantern-street', thumbnailPath: '/fixtureLanternStreetPoster.jpg'},
+  };
   const known = RECORDED_TORRENTS.map((torrent, index) => (index === 0 ? {...torrent, imdb_id: '0944947'} : torrent));
   const upstream = createLoaderFetch((url) => {
     const page = torrentPage(url);
@@ -252,10 +256,8 @@ test('TMDB find names the shows and gives them a poster, then a backdrop, and a 
   const shows = episodesOf(await loadCatalogHome({signal: new AbortController().signal, fetch: upstream.fetch}));
   assert.deepEqual(shows.map((show) => show.key), plain.map((show) => show.key));
   assert.ok(shows.length <= LATEST_EPISODES_SIZE);
-  for (const [index, show] of shows.entries()) {
-    if (show.key !== 'tv:944947') assert.deepEqual(show, plain[index]);
-    else assert.deepEqual(show, {...plain[index], title: 'Game of Thrones', slug: 'game-of-thrones', thumbnailPath: '/1XS1oqL89opfnbLl8WnZY1O1uJx.jpg'});
-  }
+  assert.ok(shows.some((show) => show.key === 'tv:910001') && shows.some((show) => !(show.key in decorated)));
+  for (const [index, show] of shows.entries()) assert.deepEqual(show, {...plain[index], ...decorated[show.key]});
   resetServerState();
   tmdbOverride = (request) => (request.url.includes('/find/tt0944947')
     ? new Response(JSON.stringify({movie_results: [], tv_results: [{id: 1399, name: 'Game of Thrones', backdrop_path: '/zZqpAXxVSBtxV9qPBcscfXBcL2w.jpg'}]}), {status: 200, headers: {'Content-Type': 'application/json'}})

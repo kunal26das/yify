@@ -1,0 +1,35 @@
+{
+  "v": 2,
+  "show": {
+    "key": "tv:9100003",
+    "type": "tv",
+    "id": 9100003,
+    "imdbId": "tt9100003",
+    "slug": "signal-coast",
+    "title": "Signal Coast",
+    "thumbnailPath": "https://artwork.example.org/eztv/signal-coast-s02e01-2160p-large.jpg",
+    "updatedAt": "2025-12-22T09:30:00.000Z",
+    "latestEpisode": {
+      "id": 2600107,
+      "season": 2,
+      "episode": 1,
+      "name": "Signal Coast S02E01 2160p WEB h264-EXAMPLE EZTV",
+      "sizeBytes": 4294967296,
+      "seeds": 45,
+      "peers": 30,
+      "releasedAt": "2025-12-22T09:30:00.000Z"
+    },
+    "releaseStatus": "available",
+    "releaseCount": 4,
+    "seasons": [
+      {
+        "season": 2,
+        "releaseCount": 1
+      },
+      {
+        "season": 1,
+        "releaseCount": 3
+      }
+    ]
+  }
+}

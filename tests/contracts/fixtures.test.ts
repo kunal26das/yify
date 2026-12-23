@@ -26,9 +26,18 @@ const CATALOG_FIXTURE_DIRS = ['src/server/sources/fixtures', 'src/server/v2catal
 const KB = 1024;
 
 const EXPECTED = [
-  'availability.IN.json', 'availability.US.json', 'find.json', 'home.json', 'lists.json', 'providers.IN.json',
-  'providers.US.json', 'regions.json', 'releases.movie.38698.json', 'search.json', 'season.tv.910001.0.json', 'season.tv.910001.1.json',
-  'season.tv.910001.2.json', 'shows.json', 'title.movie.38698.json', 'title.tv.9100001.json', 'title.tv.9100002.json', 'title.tv.910001.json',
+  'availability.IN.json', 'availability.US.json', 'find.json', 'home.json', 'lists.json', 'providers.IN.json', 'providers.US.json', 'regions.json',
+  'releases.movie.23.json', 'releases.movie.24.json', 'releases.movie.26977.json', 'releases.movie.28.json', 'releases.movie.29.json',
+  'releases.movie.38130.json', 'releases.movie.38698.json', 'releases.movie.38746.json', 'releases.movie.38982.json', 'releases.movie.39166.json',
+  'releases.movie.40617.json', 'releases.movie.59406.json', 'releases.movie.80687.json', 'releases.movie.80688.json', 'releases.movie.80689.json',
+  'releases.movie.80691.json', 'search.json', 'season.tv.9100001.1.json', 'season.tv.9100003.1.json', 'season.tv.9100003.2.json',
+  'season.tv.9100004.1.json', 'season.tv.9100005.3.json', 'season.tv.9100005.4.json', 'season.tv.9100006.0.json', 'season.tv.9100006.1.json',
+  'season.tv.910001.0.json', 'season.tv.910001.1.json', 'season.tv.910001.2.json', 'shows.json', 'title.movie.23.json', 'title.movie.24.json',
+  'title.movie.26977.json', 'title.movie.28.json', 'title.movie.29.json', 'title.movie.38130.json', 'title.movie.38698.json',
+  'title.movie.38746.json', 'title.movie.38982.json', 'title.movie.39166.json', 'title.movie.40617.json', 'title.movie.59406.json',
+  'title.movie.80687.json', 'title.movie.80688.json', 'title.movie.80689.json', 'title.movie.80691.json', 'title.tv.9100001.json',
+  'title.tv.9100002.json', 'title.tv.9100003.json', 'title.tv.9100004.json', 'title.tv.9100005.json', 'title.tv.9100006.json',
+  'title.tv.910001.json',
 ];
 
 type Decoder = (body: unknown) => unknown;
@@ -146,9 +155,52 @@ test('search holds the text, IMDb code and empty searches, and the text search f
 
 test('the mapping fixtures hold TMDB artwork by IMDb id', () => {
   const find = json('find.json');
-  assert.deepEqual(Object.keys(find).sort(), ['tt0133093', 'tt0944947', 'tt2224026', 'tt4154756']);
+  assert.deepEqual(Object.keys(find).sort(), ['tt0133093', 'tt0910001', 'tt0944947', 'tt2224026', 'tt4154756']);
   assert.equal(find.tt0133093.artwork.type, 'movie');
   assert.equal(find.tt0944947.artwork.type, 'tv');
+});
+
+test('a show in fixture mode has TMDB artwork: Lantern Street, its show page, its seasons and its card on Home and Shows', () => {
+  const lantern = json('find.json').tt0910001;
+  assert.equal(lantern.artwork.type, 'tv');
+  assert.equal(lantern.artwork.title, 'Lantern Street');
+  assert.ok(lantern.artwork.posterPath);
+  assert.equal(json('title.tv.910001.json').show.imdbId, 'tt0910001');
+  const strip = json('home.json').rails.find((rail: {id: string}) => rail.id === 'latest-episodes');
+  assert.equal(strip.items.find((show: {key: string}) => show.key === 'tv:910001').thumbnailPath, lantern.artwork.posterPath);
+  assert.ok((Object.values(json('shows.json')) as {results: {key: string}[]}[]).some((page) => page.results.some((show) => show.key === 'tv:910001')));
+});
+
+function linkedKeys(value: unknown, type: 'movie' | 'tv', keys = new Set<string>()): Set<string> {
+  if (Array.isArray(value)) for (const item of value) linkedKeys(item, type, keys);
+  else if (value !== null && typeof value === 'object') {
+    const key = (value as {key?: unknown}).key;
+    if (typeof key === 'string' && key.startsWith(`${type}:`)) keys.add(key);
+    for (const child of Object.values(value)) linkedKeys(child, type, keys);
+  }
+  return keys;
+}
+
+test('fixture mode clicks through: every movie and show a fixture links to has its own title fixture', () => {
+  const home = json('home.json');
+  const heroAndRails = linkedKeys([home.hero, home.rails.filter((rail: {kind: string}) => rail.kind !== 'shows')], 'movie');
+  assert.ok(home.hero.length > 0 && heroAndRails.size > home.hero.length);
+  for (const key of heroAndRails) assert.ok(fixtureFiles().includes(`title.movie.${key.slice('movie:'.length)}.json`), `Home links to ${key} without a title fixture`);
+  const everything = fixtureFiles().map((name) => json(name));
+  for (const key of linkedKeys(everything, 'movie')) {
+    const id = key.slice('movie:'.length);
+    assert.ok(fixtureFiles().includes(`title.movie.${id}.json`), `${key} is linked but has no title fixture`);
+    assert.ok(fixtureFiles().includes(`releases.movie.${id}.json`), `${key} is linked but has no releases fixture`);
+  }
+  const shows = linkedKeys([home, json('shows.json')], 'tv');
+  assert.equal(shows.size, 7);
+  for (const key of linkedKeys(everything, 'tv')) {
+    const id = key.slice('tv:'.length);
+    assert.ok(fixtureFiles().includes(`title.tv.${id}.json`), `${key} is linked but has no show fixture`);
+    for (const {season} of json(`title.tv.${id}.json`).show.seasons as {season: number}[]) {
+      assert.ok(fixtureFiles().includes(`season.tv.${id}.${season}.json`), `${key} lists season ${season} but has no season fixture`);
+    }
+  }
 });
 
 test('the availability fixtures hold the recorded show for both fixture regions', () => {
