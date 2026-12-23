@@ -7,6 +7,7 @@ import {diaryInsights, insightYears} from '@/core/domain/insights';
 import type {EntryKey, TitleKey} from '@/core/domain/keys';
 import {parseTitleKey} from '@/core/domain/keys';
 import type {DiaryEntry} from '@/core/domain/library';
+import {useHydrated} from '@/core/ui/layout/useWindowClass';
 import {movieQueryOptions} from '@/features/title/public/titleQuery';
 import {useDiary} from '../public/diary';
 
@@ -19,7 +20,7 @@ export interface DiaryInsightsOptions {
 }
 
 export interface DiaryInsightsResult {
-  insights: DiaryInsights;
+  insights: DiaryInsights | null;
   years: readonly number[];
   factsLoading: boolean;
 }
@@ -54,12 +55,12 @@ export function factsOf(movie: MovieTitle): TitleFacts {
 export function useDiaryInsights(period: 'year' | 'month', options: DiaryInsightsOptions = {}): DiaryInsightsResult {
   const entries = useDiary(selectEntries);
   const years = useMemo(() => insightYears(entries), [entries]);
-  const today = new Date();
-  const year = options.year ?? years[0] ?? today.getFullYear();
-  const month = period === 'month' ? options.month ?? today.getMonth() + 1 : null;
-  const window = useMemo<InsightsWindow>(() => ({year, month}), [year, month]);
+  const today = useHydrated() ? new Date() : null;
+  const year = options.year ?? years[0] ?? today?.getFullYear() ?? null;
+  const month = period === 'month' ? options.month ?? (today === null ? null : today.getMonth() + 1) : null;
+  const window = useMemo<InsightsWindow | null>(() => (year === null ? null : {year, month}), [year, month]);
   const withFacts = options.facts !== false;
-  const keys = useMemo(() => (withFacts ? insightFactKeys(entries, window) : []), [entries, window, withFacts]);
+  const keys = useMemo(() => (withFacts && window !== null ? insightFactKeys(entries, window) : []), [entries, window, withFacts]);
   const combine = useCallback((results: readonly UseQueryResult<MovieTitle>[]): FactsTable => {
     const table = new Map<EntryKey, TitleFacts>();
     results.forEach((result, index) => {
@@ -69,6 +70,6 @@ export function useDiaryInsights(period: 'year' | 'month', options: DiaryInsight
     return {table, loading: results.some((result) => result.isPending)};
   }, [keys]);
   const facts = useQueries({queries: keys.map((key) => movieQueryOptions(key)), combine});
-  const insights = useMemo(() => diaryInsights(entries, window, (key) => facts.table.get(key) ?? null), [entries, window, facts]);
+  const insights = useMemo(() => (window === null ? null : diaryInsights(entries, window, (key) => facts.table.get(key) ?? null)), [entries, window, facts]);
   return {insights, years, factsLoading: facts.loading};
 }

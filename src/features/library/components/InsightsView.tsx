@@ -152,17 +152,21 @@ export function InsightsView({access, year, onYearChange}: InsightsViewProps) {
   const theme = useTheme();
   const plus = usePlus();
   const {insights, years} = useDiaryInsights('year', {year, facts: access === 'full'});
-  const shownYear = insights.year;
+  const shownYear = insights?.year ?? null;
   useEffect(() => {
+    if (shownYear === null) return;
     track({name: 'insights_view', params: {plus: access === 'full' ? 1 : 0, period: 'year'}});
   }, [access, shownYear]);
-  const pickerYears = years.includes(shownYear) ? years : [shownYear, ...years].sort((a, b) => b - a);
+  const columnStyle = [styles.column, {gap: theme.space.xl, paddingBottom: theme.space.xl}];
+  const heading = <Heading level={2} variant="titleLarge">Insights</Heading>;
+  if (insights === null) return <View style={columnStyle}>{heading}</View>;
+  const pickerYears = years.includes(insights.year) ? years : [insights.year, ...years].sort((a, b) => b - a);
   return (
-    <View style={[styles.column, {gap: theme.space.xl, paddingBottom: theme.space.xl}]}>
-      <Heading level={2} variant="titleLarge">Insights</Heading>
-      <YearPicker years={pickerYears} year={shownYear} onChange={onYearChange}/>
+    <View style={columnStyle}>
+      {heading}
+      <YearPicker years={pickerYears} year={insights.year} onChange={onYearChange}/>
       {insights.watches === 0 ? (
-        <EmptyState icon="calendar_month" title={emptyYear(shownYear)} size="section"/>
+        <EmptyState icon="calendar_month" title={emptyYear(insights.year)} size="section"/>
       ) : (
         <>
           <Tiles insights={insights} access={access}/>
