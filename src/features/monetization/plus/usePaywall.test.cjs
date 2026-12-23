@@ -20,7 +20,7 @@ afterEach(() => {
   delete globalThis.yifyDesktop;
 });
 
-function setup({mode = 'web_checkout', active = false, uid = 'uid-a', web = mode === 'web_checkout', mocks = {}} = {}) {
+function setup({mode = 'web_checkout', active = false, uid = 'uid-a', web = mode === 'web_checkout', mocks = {}, signInAvailable = true} = {}) {
   const kit = createKit({web});
   const machine = kit.load('src/features/monetization/plus/plusMachine.ts');
   const {createStore} = kit.load('src/core/store/createStore.ts');
@@ -40,7 +40,7 @@ function setup({mode = 'web_checkout', active = false, uid = 'uid-a', web = mode
   const {usePaywall} = kit.load('src/features/monetization/plus/usePaywall.ts', {
     './plusRuntime': {plusController: () => controller},
     '@/core/platform/telemetry/events': {track: (event) => tracked.push(event)},
-    '@/features/account/public/session': {signIn},
+    '@/features/account/public/session': {signIn, useSession: () => ({ready: true, signingIn: false, available: signInAvailable, account: null, error: null})},
     '@/core/platform/openUrl': {openUrl},
     ...mocks,
   });
@@ -125,6 +125,16 @@ describe('usePaywall (C1.9, C5.5)', () => {
     assert.deepEqual(h.openUrl.calls, [['https://yify.expo.app/plus?source=accent_theme']]);
     h.seen.current.signIn();
     assert.equal(h.signIn.calls.length, 1);
+  });
+
+  it('the model follows whether this build can sign in', () => {
+    assert.equal(setup({mode: 'web_link', uid: null}).seen.current, null);
+    const offered = setup({mode: 'web_link', uid: null});
+    offered.mount('you_card');
+    assert.equal(offered.seen.current.signInAvailable, true);
+    const hidden = setup({mode: 'web_link', uid: null, signInAvailable: false});
+    hidden.mount('you_card');
+    assert.equal(hidden.seen.current.signInAvailable, false);
   });
 
   it('Android opens the website /plus in an in-app browser tab', () => {

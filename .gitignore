@@ -38,6 +38,7 @@ yarn-error.*
 .env
 .env*.local
 .env.sentry-build-plugin
+/desktop/google-sign-in.json
 
 # typescript
 *.tsbuildinfo

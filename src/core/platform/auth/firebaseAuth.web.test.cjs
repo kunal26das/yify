@@ -1,10 +1,13 @@
 const assert = require('node:assert/strict');
 const {afterEach, test} = require('node:test');
 const {loadTs} = require('../../../../tests/helpers/loadTs.cjs');
-const {REDIRECT_FLAG, REDIRECT_REAUTH, STORED_SESSION, called, drain, firebaseUser, loadWebAuth, settled} = require('./testing/webAuth.cjs');
+const {REDIRECT_FLAG, REDIRECT_REAUTH, STORED_SESSION, called, desktopBridge, drain, firebaseUser, loadWebAuth, settled} = require('./testing/webAuth.cjs');
+
+const ID_TOKEN = 'eyJhbGciOiJSUzI1NiJ9.eyJhdWQiOiJkZXNrdG9wIn0.c2lnbmF0dXJl';
 
 afterEach(() => {
   delete globalThis.window;
+  delete globalThis.yifyDesktop;
 });
 
 test('without a stored session the web session is ready and signed out before the SDK loads', () => {
@@ -279,4 +282,124 @@ test('the auth domain is same-origin only on the proxied hosts and the emulator 
   const native = loadTs('src/core/platform/firebase/webApp.ts');
   assert.equal(native.firebaseAuthEmulatorUrl(), null);
   assert.equal(native.firebaseApiKey(), null);
+});
+
+test('on desktop without a configured client sign-in stays hidden, never opens a popup, and a saved session still restores', async () => {
+  const hidden = loadWebAuth({desktop: desktopBridge([], {signIn: false}).bridge});
+  hidden.auth.start();
+  assert.deepEqual(hidden.auth.getSession(), {ready: true, signingIn: false, available: false, account: null, error: null});
+  assert.equal(hidden.auth.signInOpensBrowser(), false);
+  assert.equal(await settled(hidden.auth.signIn()), false);
+  assert.equal(hidden.auth.getSession().error, 'sign-in unavailable');
+  assert.equal(hidden.auth.getSession().signingIn, false);
+  assert.equal(hidden.sdk.calls.length, 0, 'the SDK never loads and no popup or redirect starts');
+  assert.deepEqual(hidden.reports, [['auth.sign_in', 'configuration', 'not_configured']]);
+  assert.doesNotThrow(() => hidden.auth.cancelSignIn());
+
+  const restored = loadWebAuth({desktop: desktopBridge([], {signIn: false}).bridge, localStorage: STORED_SESSION, currentUser: firebaseUser('alice')});
+  restored.auth.start();
+  assert.equal(restored.auth.getSession().available, false);
+  restored.idle[0]();
+  await drain();
+  assert.equal(restored.auth.getSession().account.uid, 'alice');
+  await settled(restored.auth.signOut());
+  assert.equal(restored.auth.getSession().account, null);
+});
+
+test('on desktop sign-in goes through the browser and hands Firebase a Google credential for the ID token', async () => {
+  const desktop = desktopBridge([{status: 'ok', idToken: ID_TOKEN}]);
+  const {sdk, auth, signIns, reports} = loadWebAuth({desktop: desktop.bridge, newUser: true});
+  auth.start();
+  assert.equal(auth.getSession().available, true);
+  assert.equal(auth.signInOpensBrowser(), true);
+  assert.equal(await settled(auth.signIn()), true);
+  assert.deepEqual(desktop.calls, [['signInWithGoogle', 0]]);
+  const credential = sdk.calls.find(([name]) => name === 'GoogleAuthProvider.credential');
+  assert.deepEqual(credential, ['GoogleAuthProvider.credential', ID_TOKEN, undefined]);
+  assert.deepEqual(sdk.calls.find(([name]) => name === 'signInWithCredential'), ['signInWithCredential', {providerId: 'google.com', signInMethod: 'google.com', idToken: ID_TOKEN}]);
+  for (const name of ['signInWithPopup', 'signInWithRedirect', 'setCustomParameters']) assert.equal(called(sdk, name), false, name);
+  assert.deepEqual(signIns, [{uid: 'alice', newUser: true}]);
+  assert.equal(auth.getSession().account.uid, 'alice');
+  assert.equal(auth.getSession().signingIn, false);
+  assert.deepEqual(reports, [['auth.sign_in', 'ok', undefined]]);
+});
+
+test('every browser outcome other than success leaves the app signed out with its own error and no popup', async () => {
+  const cases = [
+    [{status: 'busy'}, 'desktop/busy', 'cancelled', 'in_progress'],
+    [{status: 'cancelled'}, 'desktop/cancelled', 'cancelled', 'cancelled'],
+    [{status: 'denied'}, 'desktop/denied', 'cancelled', 'access_denied'],
+    [{status: 'timeout'}, 'desktop/timeout', 'timeout', 'timeout'],
+    [{status: 'browser'}, 'desktop/browser', 'blocked', 'browser_unavailable'],
+    [{status: 'failed', reason: 'token'}, 'desktop/failed', 'unknown', 'token_exchange_failed'],
+    [{status: 'failed', reason: 'network'}, 'desktop/failed', 'network', 'network_request_failed'],
+    [{status: 'failed', reason: 'port'}, 'desktop/failed', 'blocked', 'loopback_unavailable'],
+    [{status: 'unavailable'}, 'sign-in unavailable', 'configuration', 'not_configured'],
+    [{status: 'ok', idToken: 'not a token'}, 'desktop/failed', 'unknown', 'unknown'],
+    [() => Promise.reject(new Error('No handler registered for yify:google-sign-in')), 'desktop/failed', 'unknown', 'unknown'],
+  ];
+  for (const [result, error, outcome, code] of cases) {
+    const desktop = desktopBridge([result]);
+    const {sdk, auth, reports, signIns} = loadWebAuth({desktop: desktop.bridge});
+    auth.start();
+    assert.equal(await settled(auth.signIn()), false, error);
+    assert.deepEqual(auth.getSession(), {ready: true, signingIn: false, available: true, account: null, error}, error);
+    assert.deepEqual(reports, [['auth.sign_in', outcome, code]], error);
+    assert.deepEqual(signIns, []);
+    for (const name of ['signInWithCredential', 'signInWithPopup', 'signInWithRedirect']) assert.equal(called(sdk, name), false, `${error} ${name}`);
+  }
+});
+
+test('a token Firebase refuses leaves the usual error, and cancelling reaches the main process', async () => {
+  const desktop = desktopBridge([{status: 'ok', idToken: ID_TOKEN}]);
+  const {auth, reports} = loadWebAuth({desktop: desktop.bridge, credentialError: 'auth/invalid-credential'});
+  auth.start();
+  assert.equal(await settled(auth.signIn()), false);
+  assert.equal(auth.getSession().error, 'auth/invalid-credential');
+  assert.deepEqual(reports, [['auth.sign_in', 'unknown', 'invalid_credential']]);
+  auth.cancelSignIn();
+  assert.deepEqual(desktop.calls, [['signInWithGoogle', 0], ['cancelGoogleSignIn', 0]]);
+});
+
+test('a second sign-in while the browser is open joins the first instead of opening another', async () => {
+  let finish;
+  const desktop = desktopBridge([() => new Promise((resolve) => {
+    finish = resolve;
+  })]);
+  const {auth} = loadWebAuth({desktop: desktop.bridge});
+  auth.start();
+  const first = auth.signIn();
+  await drain();
+  const second = auth.signIn();
+  assert.equal(first, second);
+  assert.equal(auth.getSession().signingIn, true);
+  finish({status: 'cancelled'});
+  assert.equal(await settled(first), false);
+  assert.deepEqual(desktop.calls, [['signInWithGoogle', 0]]);
+  assert.equal(auth.getSession().signingIn, false);
+});
+
+test('desktop reauthentication confirms the same account through the browser', async () => {
+  const user = firebaseUser('alice');
+  const run = async (results, options = {}) => {
+    const desktop = desktopBridge(results);
+    const loaded = loadWebAuth({desktop: options.bridge ?? desktop.bridge, currentUser: user, localStorage: STORED_SESSION, ...options});
+    loaded.auth.start();
+    return {...loaded, desktop, outcome: await settled(loaded.module.reauthenticateWithOutcome())};
+  };
+  const ok = await run([{status: 'ok', idToken: ID_TOKEN}]);
+  assert.equal(ok.outcome, 'ok');
+  assert.deepEqual(ok.sdk.calls.find(([name]) => name === 'reauthenticateWithCredential'), ['reauthenticateWithCredential', 'alice', {providerId: 'google.com', signInMethod: 'google.com', idToken: ID_TOKEN}]);
+  assert.equal(called(ok.sdk, 'reauthenticateWithPopup'), false);
+  assert.equal(called(ok.sdk, 'reauthenticateWithRedirect'), false);
+  assert.equal((await run([{status: 'ok', idToken: ID_TOKEN}], {reauthUid: 'mallory'})).outcome, 'cancelled');
+  assert.equal((await run([{status: 'ok', idToken: ID_TOKEN}], {reauthError: 'auth/user-mismatch'})).outcome, 'cancelled');
+  assert.equal((await run([{status: 'ok', idToken: ID_TOKEN}], {reauthError: 'auth/network-request-failed'})).outcome, 'failed');
+  assert.equal((await run([{status: 'denied'}])).outcome, 'cancelled');
+  assert.equal((await run([{status: 'cancelled'}])).outcome, 'cancelled');
+  assert.equal((await run([{status: 'timeout'}])).outcome, 'failed');
+  assert.equal((await run([{status: 'failed', reason: 'token'}])).outcome, 'failed');
+  const unconfigured = await run([], {bridge: desktopBridge([], {signIn: false}).bridge});
+  assert.equal(unconfigured.outcome, 'failed');
+  assert.equal(called(unconfigured.sdk, 'reauthenticateWithPopup'), false);
 });

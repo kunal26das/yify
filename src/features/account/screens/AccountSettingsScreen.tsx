@@ -18,7 +18,7 @@ import {importV1Again, useSyncStatus, useV1ImportStatus} from '@/features/sync/p
 import {SyncStatusLine} from '../components/SyncStatusLine';
 import {accountDisplayName} from '../public/AccountCard';
 import type {DeleteAccountResult} from '../public/deletion';
-import {deleteAccount, finishAccountDeletion, useDeletionIncomplete} from '../public/deletion';
+import {cancelBrowserConfirmation, deleteAccount, finishAccountDeletion, useConfirmingInBrowser, useDeletionIncomplete} from '../public/deletion';
 import {useSession} from '../public/session';
 import {signOut} from '../public/signOut';
 
@@ -39,10 +39,16 @@ export const ACCOUNT_COPY = {
   deleteBody: `This permanently deletes your ${APP_NAME} account and the watchlist, diary, lists, history and settings saved to it, on our servers and on this device.`,
   deletePlus: `If you have ${APP_NAME} Plus, deleting your account does not cancel it. Cancel your subscription first.`,
   deleting: 'Deleting…',
+  confirmingInBrowser: 'Continue in your browser…',
   deleted: 'Your account was deleted.',
   deleteFailed: "Couldn't delete your account. Try again.",
   finishDeleting: 'Finish deleting account',
 } as const;
+
+function deleteLabel(deleting: boolean, confirmingInBrowser: boolean): string {
+  if (confirmingInBrowser) return ACCOUNT_COPY.confirmingInBrowser;
+  return deleting ? ACCOUNT_COPY.deleting : ACCOUNT_COPY.deleteAccount;
+}
 
 function reportDeletion(result: DeleteAccountResult): void {
   if (result === 'deleted') showSnackbar({message: ACCOUNT_COPY.deleted});
@@ -55,6 +61,7 @@ function AccountBody({account}: {account: {name: string | null; email: string | 
   const status = useSyncStatus();
   const v1Import = useV1ImportStatus();
   const incomplete = useDeletionIncomplete();
+  const confirmingInBrowser = useConfirmingInBrowser();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [finishing, setFinishing] = useState(false);
@@ -139,10 +146,15 @@ function AccountBody({account}: {account: {name: string | null; email: string | 
         presentation="dialog"
         footer={(
           <>
-            <Button variant="text" label={ACCOUNT_COPY.cancel} disabled={deleting} onPress={() => setDialogOpen(false)}/>
+            <Button
+              variant="text"
+              label={ACCOUNT_COPY.cancel}
+              disabled={deleting && !confirmingInBrowser}
+              onPress={() => (confirmingInBrowser ? cancelBrowserConfirmation() : setDialogOpen(false))}
+            />
             <Button
               variant="destructive"
-              label={deleting ? ACCOUNT_COPY.deleting : ACCOUNT_COPY.deleteAccount}
+              label={deleteLabel(deleting, confirmingInBrowser)}
               loading={deleting}
               onPress={() => void runDelete()}
             />

@@ -36,7 +36,10 @@ type Handler = (request: Request, params?: Record<string, string>) => Promise<Re
 
 const keys = await generateKeyPair('RS256');
 const jwk = {...await exportJWK(keys.publicKey), kid: 'anime-key', alg: 'RS256', use: 'sig'};
-const token = await new SignJWT({sub: UID, aud: PROJECT, iss: `https://securetoken.google.com/${PROJECT}`, iat: NOW / 1000 - 60, auth_time: NOW / 1000 - 120, exp: NOW / 1000 + 86_400})
+const SIGNED_AT = Math.floor(Date.now() / 1000);
+const ISSUED_AT = Math.min(NOW / 1000, SIGNED_AT);
+const EXPIRES_AT = Math.max(NOW / 1000, SIGNED_AT) + 86_400;
+const token = await new SignJWT({sub: UID, aud: PROJECT, iss: `https://securetoken.google.com/${PROJECT}`, iat: ISSUED_AT - 60, auth_time: ISSUED_AT - 120, exp: EXPIRES_AT})
   .setProtectedHeader({alg: 'RS256', kid: jwk.kid}).sign(keys.privateKey);
 
 const originalLog = console.log;

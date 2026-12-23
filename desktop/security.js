@@ -1,7 +1,10 @@
 const CANONICAL_API_ORIGIN = 'https://yify.expo.app';
 const API_ORIGIN_ARGUMENT = '--yify-api-origin=';
 const APP_ORIGIN_ARGUMENT = '--yify-app-origin=';
+const GOOGLE_SIGN_IN_ARGUMENT = '--yify-google-sign-in=';
 const SETTINGS_CHANNEL = 'yify:notification-settings';
+const GOOGLE_SIGN_IN_CHANNEL = 'yify:google-sign-in';
+const GOOGLE_SIGN_IN_CANCEL_CHANNEL = 'yify:google-sign-in-cancel';
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
 const APP_PERMISSIONS = new Set(['notifications', 'clipboard-sanitized-write', 'fullscreen']);
 const ANY_ORIGIN_PERMISSIONS = new Set(['fullscreen']);
@@ -41,12 +44,16 @@ function isTrustedSender(event, appOrigin) {
     return Boolean(frame) && isAppUrl(frame.url, appOrigin);
 }
 
+function isTrustedTopFrame(event, appOrigin) {
+    return isTrustedSender(event, appOrigin) && !event.senderFrame.parent;
+}
+
 function permissionAllowed(permission, requestingUrl, appOrigin) {
     if (ANY_ORIGIN_PERMISSIONS.has(permission)) return true;
     return APP_PERMISSIONS.has(permission) && isAppUrl(requestingUrl, appOrigin);
 }
 
-function secureWebPreferences({preload, apiOrigin, appOrigin}) {
+function secureWebPreferences({preload, apiOrigin, appOrigin, googleSignIn = false}) {
     return {
         preload,
         contextIsolation: true,
@@ -57,7 +64,11 @@ function secureWebPreferences({preload, apiOrigin, appOrigin}) {
         webSecurity: true,
         allowRunningInsecureContent: false,
         webviewTag: false,
-        additionalArguments: [`${API_ORIGIN_ARGUMENT}${apiOrigin}`, `${APP_ORIGIN_ARGUMENT}${appOrigin}`],
+        additionalArguments: [
+            `${API_ORIGIN_ARGUMENT}${apiOrigin}`,
+            `${APP_ORIGIN_ARGUMENT}${appOrigin}`,
+            ...(googleSignIn ? [`${GOOGLE_SIGN_IN_ARGUMENT}1`] : []),
+        ],
     };
 }
 
@@ -100,6 +111,9 @@ module.exports = {
     API_ORIGIN_ARGUMENT,
     APP_ORIGIN_ARGUMENT,
     CANONICAL_API_ORIGIN,
+    GOOGLE_SIGN_IN_ARGUMENT,
+    GOOGLE_SIGN_IN_CANCEL_CHANNEL,
+    GOOGLE_SIGN_IN_CHANNEL,
     SETTINGS_CHANNEL,
     apiOriginFrom,
     externalUrl,
@@ -107,6 +121,7 @@ module.exports = {
     hardenWebContents,
     isAppUrl,
     isTrustedSender,
+    isTrustedTopFrame,
     permissionAllowed,
     secureWebPreferences,
 };

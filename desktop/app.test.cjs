@@ -8,8 +8,23 @@ const {DESKTOP_PORT} = require('./static-server');
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 const APP = `http://127.0.0.1:${DESKTOP_PORT}`;
+const CLIENT = {clientId: '000000000000-fakedesktopclientfortests.apps.googleusercontent.com', clientSecret: 'fake-desktop-client-secret-for-tests'};
+const SIGN_IN = 'yify:google-sign-in';
+const CANCEL_SIGN_IN = 'yify:google-sign-in-cancel';
 
-function launchDesktop({ownsLock = true, startServer, env = {}, platform = 'linux', packaged = false} = {}) {
+function topFrame(url = `${APP}/you`) {
+    return {senderFrame: {url, parent: null}};
+}
+
+async function waitFor(check, label) {
+    const deadline = Date.now() + 5000;
+    while (!check()) {
+        if (Date.now() > deadline) throw new Error(`timed out waiting for ${label}`);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+}
+
+function launchDesktop({ownsLock = true, startServer, env = {}, platform = 'linux', packaged = false, googleClient, createSignIn} = {}) {
     const app = new EventEmitter();
     const windows = [];
     const serverCalls = [];
@@ -80,6 +95,11 @@ function launchDesktop({ownsLock = true, startServer, env = {}, platform = 'linu
     }
 
     const ipcMain = new EventEmitter();
+    const invokeHandlers = new Map();
+    ipcMain.handle = (channel, handler) => {
+        assert.equal(invokeHandlers.has(channel), false, `${channel} is handled once`);
+        invokeHandlers.set(channel, handler);
+    };
     const electron = {
         app,
         BrowserWindow,
@@ -113,6 +133,8 @@ function launchDesktop({ownsLock = true, startServer, env = {}, platform = 'linu
         electron,
         processInfo: {platform, env, resourcesPath: '/Applications/Yify.app/Contents/Resources'},
         dirname: '/repo/desktop',
+        googleClient,
+        ...(createSignIn ? {createSignIn} : {}),
         log: {warn: (...args) => warnings.push(args.join(' '))},
         server: {
             DESKTOP_PORT,
@@ -146,6 +168,7 @@ function launchDesktop({ownsLock = true, startServer, env = {}, platform = 'linu
     return {
         app, desktop, windows, serverCalls, errors, warnings, written, checks, opened, notifierOptions, menus, permissionHandlers, ipcMain, finishReady,
         click: (id) => clickHandler(id),
+        invoke: async (channel, event) => invokeHandlers.get(channel)(event),
         get quits() {
             return quits;
         },
@@ -315,6 +338,112 @@ test('every web contents gets the navigation allowlist', async () => {
     await flush();
     assert.deepEqual(desktop.opened, ['https://www.themoviedb.org/', 'https://www.youtube.com/watch?v=abc']);
     assert.equal(contents.openHandler({url: `${APP}/library`}).action, 'allow');
+});
+
+test('without a Google client the window offers no sign-in and the channel refuses to start one', async () => {
+    const desktop = launchDesktop();
+    desktop.finishReady();
+    await flush();
+    assert.deepEqual(desktop.windows[0].options.webPreferences.additionalArguments, ['--yify-api-origin=https://yify.expo.app', `--yify-app-origin=${APP}`]);
+    assert.deepEqual(await desktop.invoke(SIGN_IN, topFrame()), {status: 'unavailable'});
+    desktop.ipcMain.emit(CANCEL_SIGN_IN, topFrame());
+    assert.deepEqual(desktop.opened, []);
+    assert.deepEqual(desktop.warnings, []);
+});
+
+test('with a Google client only the app top frame can start or cancel sign-in, and the token goes back only to it', async () => {
+    const starts = [];
+    const cancels = [];
+    const configs = [];
+    const createSignIn = ({config, openExternal, log}) => {
+        configs.push({config, openExternal: typeof openExternal, log: typeof log.warn});
+        return {
+            available: config !== null,
+            start: () => new Promise((resolve) => starts.push(resolve)),
+            cancel: () => {
+                cancels.push(true);
+                return true;
+            },
+        };
+    };
+    const desktop = launchDesktop({googleClient: CLIENT, createSignIn});
+    desktop.finishReady();
+    await flush();
+    assert.deepEqual(configs, [{config: CLIENT, openExternal: 'function', log: 'function'}]);
+    assert.deepEqual(desktop.windows[0].options.webPreferences.additionalArguments, ['--yify-api-origin=https://yify.expo.app', `--yify-app-origin=${APP}`, '--yify-google-sign-in=1']);
+
+    for (const event of [topFrame('https://evil.example/'), topFrame('http://localhost:41783/you'), {senderFrame: {url: `${APP}/you`, parent: {url: APP}}}, {senderFrame: null}, {}]) {
+        assert.deepEqual(await desktop.invoke(SIGN_IN, event), {status: 'unavailable'});
+    }
+    assert.equal(starts.length, 0);
+
+    const trusted = desktop.invoke(SIGN_IN, topFrame());
+    await flush();
+    assert.equal(starts.length, 1);
+    starts[0]({status: 'ok', idToken: 'header.payload.signature'});
+    assert.deepEqual(await trusted, {status: 'ok', idToken: 'header.payload.signature'});
+
+    const moved = topFrame();
+    const leaving = desktop.invoke(SIGN_IN, moved);
+    await flush();
+    moved.senderFrame.url = 'https://evil.example/';
+    starts[1]({status: 'ok', idToken: 'header.payload.signature'});
+    assert.deepEqual(await leaving, {status: 'cancelled'}, 'a page that left the app never receives the token');
+
+    const gone = {senderFrame: {url: `${APP}/you`, parent: null}};
+    const destroyed = desktop.invoke(SIGN_IN, gone);
+    await flush();
+    gone.senderFrame = null;
+    starts[2]({status: 'timeout'});
+    assert.deepEqual(await destroyed, {status: 'timeout'});
+
+    desktop.ipcMain.emit(CANCEL_SIGN_IN, topFrame('https://evil.example/'));
+    desktop.ipcMain.emit(CANCEL_SIGN_IN, {senderFrame: {url: `${APP}/you`, parent: {url: APP}}});
+    assert.equal(cancels.length, 0);
+    desktop.ipcMain.emit(CANCEL_SIGN_IN, topFrame());
+    assert.equal(cancels.length, 1);
+    desktop.app.emit('quit');
+    assert.equal(cancels.length, 2, 'quitting closes any open sign-in');
+});
+
+test('the real browser flow opens Google outside the app, listens on loopback and stops when cancelled', async () => {
+    const desktop = launchDesktop({googleClient: CLIENT});
+    desktop.finishReady();
+    await flush();
+    const pending = desktop.invoke(SIGN_IN, topFrame());
+    await waitFor(() => desktop.opened.length === 1, 'the browser');
+    const consent = new URL(desktop.opened[0]);
+    assert.equal(`${consent.origin}${consent.pathname}`, 'https://accounts.google.com/o/oauth2/v2/auth');
+    assert.equal(consent.searchParams.get('client_id'), CLIENT.clientId);
+    assert.equal(consent.searchParams.get('client_secret'), null);
+    const redirect = new URL(consent.searchParams.get('redirect_uri'));
+    assert.equal(redirect.hostname, '127.0.0.1');
+    assert.equal((await fetch(`${redirect.origin}/?code=forged`)).status, 400);
+    assert.deepEqual(await desktop.invoke(SIGN_IN, topFrame()), {status: 'busy'});
+    assert.equal(desktop.opened.length, 1);
+    desktop.ipcMain.emit(CANCEL_SIGN_IN, topFrame());
+    assert.deepEqual(await pending, {status: 'cancelled'});
+    await assert.rejects(fetch(`${redirect.origin}/`));
+    assert.deepEqual(desktop.warnings, []);
+});
+
+test('on macOS every page the app opens gets the static page title bar chrome', async () => {
+    const desktop = launchDesktop({platform: 'darwin'});
+    desktop.app.dock = {hide: () => undefined, show: async () => undefined, setIcon: () => undefined};
+    desktop.finishReady();
+    await flush();
+    const contents = new EventEmitter();
+    contents.setWindowOpenHandler = () => undefined;
+    contents.getURL = () => `${APP}/privacy`;
+    const injected = [];
+    contents.insertCSS = async (css) => injected.push(['css', css]);
+    contents.executeJavaScript = async (code) => injected.push(['js', code]);
+    desktop.app.emit('web-contents-created', {}, contents);
+    contents.emit('dom-ready');
+    await flush();
+    await flush();
+    assert.deepEqual(injected.map(([kind]) => kind), ['css', 'js']);
+    assert.match(injected[0][1], /-webkit-app-region:drag/);
 });
 
 test('notification settings are accepted only from the app origin', async () => {

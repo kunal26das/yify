@@ -4,7 +4,7 @@ import {PRIVACY_URL, TERMS_URL} from '@/core/config/legal';
 import {openUrl} from '@/core/platform/openUrl';
 import {track} from '@/core/platform/telemetry/events';
 import {useStore} from '@/core/store/createStore';
-import {signIn} from '@/features/account/public/session';
+import {signIn, useSession} from '@/features/account/public/session';
 import type {PaywallPlacement, PlusEntitlement, PlusStatus} from '../public/types';
 import {checkoutUrl} from './checkout';
 import {isAlertMessage, manageUrl, messageText, PLUS_COPY, savingsText, statusLine} from './copy';
@@ -18,6 +18,7 @@ export interface PaywallModel {
   mode: PlusMode;
   placement: PaywallPlacement;
   signedIn: boolean;
+  signInAvailable: boolean;
   status: PlusStatus;
   entitlement: PlusEntitlement;
   offers: PlusOffer[];
@@ -57,9 +58,10 @@ export interface PaywallModelInput {
   now: number;
   origin?: string;
   locale?: string;
+  signInAvailable?: boolean;
 }
 
-export function paywallModel({state, mode, placement, chosen, now, origin = API_ORIGIN, locale}: PaywallModelInput): PaywallModel {
+export function paywallModel({state, mode, placement, chosen, now, origin = API_ORIGIN, locale, signInAvailable = true}: PaywallModelInput): PaywallModel {
   const status = plusStatusAt(state, now);
   const offers = state.offers.items;
   const selected = selectedOfferId(offers, chosen);
@@ -69,6 +71,7 @@ export function paywallModel({state, mode, placement, chosen, now, origin = API_
     mode,
     placement,
     signedIn: typeof state.identity.desired === 'string',
+    signInAvailable,
     status,
     entitlement: state.entitlement,
     offers,
@@ -105,9 +108,10 @@ export function usePaywall(placement: PaywallPlacement): Paywall {
   const controller = plusController();
   const state = useStore(controller.store, selectState);
   const [chosen, setChosen] = useState<string | null>(null);
+  const signInAvailable = useSession().available;
   const model = useMemo(
-    () => paywallModel({state, mode: controller.mode, placement, chosen, now: currentTime()}),
-    [state, controller.mode, placement, chosen],
+    () => paywallModel({state, mode: controller.mode, placement, chosen, now: currentTime(), signInAvailable}),
+    [state, controller.mode, placement, chosen, signInAvailable],
   );
 
   useEffect(() => controller.attachPaywall(), [controller]);
