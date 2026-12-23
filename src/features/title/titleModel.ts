@@ -58,6 +58,9 @@ export const TITLE_COPY = {
   cast: 'Cast',
   seasons: 'Seasons',
   otherReleases: 'Other releases',
+  releasesUnavailable: 'Episode releases unavailable',
+  releasesErrorTitle: 'Episode releases couldn’t load',
+  releasesErrorBody: 'Try again to load the releases for this series.',
   moreLikeThis: 'More like this',
   images: 'Images',
   details: 'Details',
@@ -219,6 +222,7 @@ export function movieMeta(header: TitleSummary, movie: MovieTitle | null): strin
 }
 
 export function showMeta(show: ShowDetails): string {
+  if (show.releaseStatus === 'unavailable') return TITLE_COPY.releasesUnavailable;
   const seasons = show.seasons.filter((season) => season.season > 0).length;
   const latest = show.latestEpisode;
   return [

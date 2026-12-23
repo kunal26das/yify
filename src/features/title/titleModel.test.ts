@@ -76,6 +76,7 @@ test('the show meta line counts real seasons and names the latest release', () =
   assert.equal(showMeta(show), '2 seasons · Latest: S02E02');
   assert.equal(showMeta({...show, seasons: [{season: 0, releaseCount: 3}], latestEpisode: null}), '');
   assert.equal(showMeta({...show, seasons: [{season: 1, releaseCount: 5}]}), '1 season · Latest: S02E02');
+  assert.equal(showMeta({...show, releaseStatus: 'unavailable', seasons: [], latestEpisode: null}), 'Episode releases unavailable');
 });
 
 test('movie details list year, runtime, language and rating', () => {

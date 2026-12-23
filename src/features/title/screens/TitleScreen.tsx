@@ -33,7 +33,7 @@ import {TrailerFrame} from '@/features/player/public/TrailerFrame';
 import {DetailsList} from '../components/DetailsList';
 import {ImageViewer} from '../components/ImageViewer';
 import {ErrorPage, NotFoundPage, OfflinePage, ShowNotFoundPage} from '../components/PageStates';
-import {SeasonRail} from '../components/SeasonRail';
+import {SeasonRail, SeasonsUnavailable} from '../components/SeasonRail';
 import {SimilarList} from '../components/SimilarList';
 import {TitleActions} from '../components/TitleActions';
 import {backdropHeight, TitleHeader} from '../components/TitleHeader';
@@ -72,10 +72,12 @@ export interface TitlePageModel {
   overview: string;
   cast: RailPersonItem[] | null;
   seasons: readonly ShowSeasonSummary[] | null;
+  releasesFailed: boolean;
   images: TitleImage[];
   facts: DetailRow[] | null;
   similar: MovieTitle['recommendations'] | null;
   refreshFailed: boolean;
+  retry: () => void;
 }
 
 interface DiaryRequest {
@@ -239,7 +241,9 @@ function TitlePage({model}: {model: TitlePageModel}) {
   );
   const overview = <Overview text={model.overview} windowClass={windowClass}/>;
   const cast = type === 'movie' ? <Cast items={model.cast}/> : null;
-  const seasons = model.seasons === null ? null : <SeasonRail titleKey={key} seasons={model.seasons} windowClass={windowClass}/>;
+  const seasons = model.releasesFailed
+    ? <SeasonsUnavailable windowClass={windowClass} onRetry={model.retry}/>
+    : model.seasons === null ? null : <SeasonRail titleKey={key} seasons={model.seasons} windowClass={windowClass}/>;
   const gallery = images.length > 0 ? (
     <Rail title={TITLE_COPY.images} variant="still" items={stillItems(images)} status="ready" surface="other" onOpenStill={setViewer}/>
   ) : null;
@@ -319,10 +323,12 @@ function movieModel(view: DetailsView<MovieTitle>): TitlePageModel {
     overview: movie?.overview ?? header?.overview ?? '',
     cast: movie === null ? null : castItems(movie),
     seasons: null,
+    releasesFailed: false,
     images: movie === null ? [] : titleImages(movie),
     facts: movie === null ? null : movieDetailRows(movie),
     similar: movie === null ? null : movie.recommendations,
     refreshFailed: view.refreshFailed,
+    retry: view.retry,
   };
 }
 
@@ -360,10 +366,12 @@ export function ShowScreen({titleKey}: {titleKey: TitleKey}): JSX.Element {
         overview: header?.overview ?? '',
         cast: null,
         seasons: show === null ? null : show.seasons,
+        releasesFailed: show?.releaseStatus === 'unavailable',
         images: [],
         facts: null,
         similar: null,
         refreshFailed: view.refreshFailed,
+        retry: view.retry,
       }}
     />
   );

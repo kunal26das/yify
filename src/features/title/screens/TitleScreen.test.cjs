@@ -5,6 +5,7 @@ const {React, act, createKit, findByProp, hosts, press, render, spy, texts} = re
 
 const MOVIE = require('../../../server/fixtures/v2/title.movie.38698.json').title;
 const SHOW = require('../../../server/fixtures/v2/title.tv.910001.json').show;
+const PARTIAL_SHOW = require('../../../server/fixtures/v2/title.tv.9100002.json').show;
 const {appName: APP_NAME} = require('../../../../config/brand.json');
 const SNAPSHOT = {title: 'The Matrix Resurrections', year: 2021, posterPath: MOVIE.posterPath, slug: 'the-matrix-resurrections'};
 const IN_AVAILABILITY = {
@@ -462,6 +463,22 @@ test('the movie page asks for the YTS title and gets Where to watch from one bat
   assert.equal(requests.some((request) => request.path.includes('/releases')), false);
   const [region] = findByProp(view.root, 'role', 'region').filter((node) => texts(node).includes('Where to watch'));
   assert.deepEqual(headings(region), ['Where to watch', 'Stream', 'Rent', 'Buy']);
+});
+
+test('a show whose episode pages failed keeps its header and says Episode releases unavailable with Try again, as v1 did', () => {
+  const {element, state} = setup({web: true, view: viewOf(PARTIAL_SHOW)});
+  const view = render(element());
+  assert.deepEqual(headings(view.root, 1), ['The Quiet Orchard']);
+  const shown = texts(view.root);
+  assert.ok(shown.includes('Episode releases unavailable'));
+  assert.equal(shown.some((text) => text.startsWith('Latest:')), false);
+  const [region] = findByProp(view.root, 'role', 'region').filter((node) => headings(node).includes('Seasons'));
+  assert.ok(region, 'no Seasons region');
+  assert.ok(texts(region).includes('Episode releases couldn’t load'));
+  assert.ok(texts(region).includes('Try again to load the releases for this series.'));
+  assert.equal(findByProp(region, 'role', 'listitem').length, 0);
+  press(hosts(region, 'Pressable').find((node) => texts(node).includes('Try again')));
+  assert.equal(state.view.retry.calls.length, 1);
 });
 
 test('expanded windows place Details and More like this in a side column', () => {
