@@ -4,6 +4,7 @@ import {ScreenScaffold} from '@/core/ui/components/ScreenScaffold';
 import {TopAppBar} from '@/core/ui/components/TopAppBar';
 import {useTheme} from '@/core/ui/theme/useTheme';
 import {AccountCard} from '@/features/account/public/AccountCard';
+import {AnimeEntry} from '@/features/anime/public/AnimeEntry';
 import {SettingsList} from '@/features/settings/public/SettingsList';
 import {PlusCard} from '../components/PlusCard';
 
@@ -17,6 +18,7 @@ export function YouScreen() {
           <AccountCard/>
           <PlusCard/>
         </View>
+        <AnimeEntry/>
         <SettingsList/>
       </ScrollView>
     </ScreenScaffold>
