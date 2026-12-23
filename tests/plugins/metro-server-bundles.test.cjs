@@ -10,6 +10,9 @@ const {
     CLIENT_ONLY_MESSAGE,
     CLIENT_ONLY_PACKAGES,
     CLIENT_ONLY_STUB,
+    FIXTURE_FLAG,
+    FIXTURE_MODULES,
+    FIXTURE_STUB,
     SERVER_STAND_INS,
     UNUSED_ON_SERVER,
     UNUSED_ON_SERVER_FILES,
@@ -21,13 +24,13 @@ const root = path.resolve(__dirname, '../..');
 const STAND_IN_PACKAGES = Object.keys(SERVER_STAND_INS);
 const h = React.createElement;
 
-function harness({upstream} = {}) {
+function harness({env = {}, upstream} = {}) {
     const calls = [];
     const resolveRequest = (context, moduleName, platform) => {
         calls.push(`${moduleName}@${platform}`);
         return {type: 'sourceFile', filePath: path.isAbsolute(moduleName) ? moduleName : path.join(root, 'node_modules', moduleName, 'index.js')};
     };
-    const config = withServerBundles({projectRoot: root, resolver: {resolveRequest: upstream}, serializer: {getPolyfills: () => []}}, {root});
+    const config = withServerBundles({projectRoot: root, resolver: {resolveRequest: upstream}, serializer: {getPolyfills: () => []}}, {root, env});
     const resolve = (moduleName, {environment, dev = false, platform = 'web'} = {}) => config.resolver.resolveRequest(
         {dev, resolveRequest, customResolverOptions: environment === undefined ? {} : {environment}},
         moduleName,
@@ -85,6 +88,25 @@ function appImports() {
     }
     return {used, members};
 }
+
+test('production exports resolve the fixture modules to the throwing stand-in unless YIFY_EXPORT_FIXTURES=1, and development never changes', () => {
+    for (const file of [...FIXTURE_MODULES, FIXTURE_STUB, CLIENT_ONLY_STUB, ...Object.values(SERVER_STAND_INS)]) {
+        assert.ok(fs.existsSync(path.join(root, file)), file);
+    }
+    assert.equal(FIXTURE_FLAG, 'YIFY_EXPORT_FIXTURES');
+    const production = harness();
+    const fixtures = harness({env: {[FIXTURE_FLAG]: '1'}});
+    for (const file of FIXTURE_MODULES) {
+        const absolute = path.join(root, file);
+        for (const environment of [undefined, 'node', 'react-server']) {
+            assert.deepEqual(production.resolve(absolute, {environment}), sourceFile(FIXTURE_STUB), `${file} in ${environment ?? 'client'}`);
+            assert.deepEqual(fixtures.resolve(absolute, {environment}), sourceFile(file), `${file} with the flag`);
+            assert.deepEqual(production.resolve(absolute, {environment, dev: true}), sourceFile(file), `${file} in development`);
+        }
+    }
+    const other = path.join(root, 'src/server/fixtures/v2/home.json');
+    assert.deepEqual(production.resolve(other, {environment: 'node'}), {type: 'sourceFile', filePath: other});
+});
 
 test('server bundles get the client-only stub, the server stand-ins and empty modules, and client bundles keep every real package', () => {
     const {calls, resolve} = harness();

@@ -63,3 +63,12 @@ test('a page that cannot be fetched names its route and the socket error underne
   assert.ok(failure instanceof Error);
   assert.match(describeError(failure), /^\/search could not be fetched <- fetch failed <- connect ECONNREFUSED 127\.0\.0\.1:\d+$/);
 });
+
+test('the command line takes the production export and an optional fixture export', async () => {
+  const {parseArguments} = await budget;
+  assert.deepEqual(parseArguments(['dist']), {distDirectory: 'dist', fixtures: null});
+  assert.deepEqual(parseArguments(['dist', '--fixtures', 'dist-f']), {distDirectory: 'dist', fixtures: 'dist-f'});
+  for (const argv of [[], ['--fixtures', 'dist-f'], ['dist', '--fixtures'], ['dist', '--fixtures', '--x'], ['dist', 'extra'], ['dist', '--strict']]) {
+    assert.equal(parseArguments(argv), null, argv.join(' '));
+  }
+});

@@ -1,5 +1,13 @@
 const path = require('node:path');
 
+const FIXTURE_FLAG = 'YIFY_EXPORT_FIXTURES';
+const FIXTURE_MODULES = [
+  'src/server/fixtures/catalog.ts',
+  'src/server/fixtures/providers.ts',
+  'src/server/fixtures/regions.ts',
+  'src/server/sources/fixtures/fixtureFetch.ts',
+];
+const FIXTURE_STUB = 'src/server/fixtures/excluded.ts';
 const CLIENT_ONLY_PACKAGES = ['@revenuecat/purchases-js', '@sentry/browser', 'firebase/app', 'firebase/auth', 'firebase/analytics'];
 const CLIENT_ONLY_STUB = 'scripts/metro/clientOnly.cjs';
 const CLIENT_ONLY_MESSAGE = 'This client-only SDK is left out of server bundles.';
@@ -27,8 +35,10 @@ function createScopedModuleIdFactory() {
   };
 }
 
-function withServerBundles(config, {root = config.projectRoot} = {}) {
+function withServerBundles(config, {root = config.projectRoot, env = process.env} = {}) {
+  const fixtureModules = new Set(FIXTURE_MODULES.map((file) => path.join(root, file)));
   const unusedFiles = new Set(UNUSED_ON_SERVER_FILES.map((file) => path.join(root, file)));
+  const fixtureStub = path.join(root, FIXTURE_STUB);
   const clientOnlyStub = path.join(root, CLIENT_ONLY_STUB);
   const standIns = new Map(Object.entries(SERVER_STAND_INS).map(([name, file]) => [name, path.join(root, file)]));
   const upstream = config.resolver.resolveRequest;
@@ -46,6 +56,7 @@ function withServerBundles(config, {root = config.projectRoot} = {}) {
         if (server && UNUSED_ON_SERVER.includes(moduleName)) return {type: 'empty'};
         const resolution = resolve(context, moduleName, platform);
         if (resolution?.type !== 'sourceFile') return resolution;
+        if (fixtureModules.has(resolution.filePath) && env[FIXTURE_FLAG] !== '1') return {type: 'sourceFile', filePath: fixtureStub};
         if (server && unusedFiles.has(resolution.filePath)) return {type: 'empty'};
         return resolution;
       },
@@ -57,6 +68,9 @@ module.exports = {
   CLIENT_ONLY_MESSAGE,
   CLIENT_ONLY_PACKAGES,
   CLIENT_ONLY_STUB,
+  FIXTURE_FLAG,
+  FIXTURE_MODULES,
+  FIXTURE_STUB,
   SERVER_STAND_INS,
   UNUSED_ON_SERVER,
   UNUSED_ON_SERVER_FILES,

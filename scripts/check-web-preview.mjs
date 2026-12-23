@@ -102,7 +102,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       console.log(JSON.stringify(await checkWebPreview(process.argv[2]), null, 2));
       console.log(`Block ${TELEMETRY_HOSTS.join(', ')} in the browser before navigating.`);
     } catch (error) {
-      console.error(`Preview is not ready: ${error.message}. Serve the server export with YIFY_API_FIXTURES=1 npx expo serve dist --port <port> before browser navigation.`);
+      console.error(`Preview is not ready: ${error.message}. Serve the fixture export with YIFY_API_FIXTURES=1 npx expo serve dist-fixtures --port <port> before browser navigation.`);
       process.exitCode = 1;
     }
   }

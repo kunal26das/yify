@@ -152,7 +152,7 @@ test('the command line prints usage, the readiness error and the telemetry hosts
   await new Promise((done) => closed.close(done));
   const refused = await run([`http://127.0.0.1:${port}/`]);
   assert.equal(refused.code, 1);
-  assert.match(refused.stderr, /^Preview is not ready: \/api\/v2\/health: preview request failed, timed out or redirected\. Serve the server export with YIFY_API_FIXTURES=1 npx expo serve dist/);
+  assert.match(refused.stderr, /^Preview is not ready: \/api\/v2\/health: preview request failed, timed out or redirected\. Serve the fixture export with YIFY_API_FIXTURES=1 npx expo serve dist-fixtures --port <port> before browser navigation\.\n$/);
   assert.doesNotMatch(refused.stderr, /\n\s+at /);
   const server = await serve(t, serverExport());
   const ready = await run([server.url]);

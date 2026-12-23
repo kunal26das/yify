@@ -4,7 +4,7 @@ import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {test} from 'node:test';
-import {API_PREFIX, DEFAULT_BUILD, DEFAULT_PORT, createApiHandler, loadHttpAdapter, parseArguments, startApiServer} from '../../scripts/dev/serve-api.mjs';
+import {API_PREFIX, DEFAULT_BUILD, DEFAULT_FIXTURE_BUILD, DEFAULT_PORT, createApiHandler, loadHttpAdapter, parseArguments, startApiServer} from '../../scripts/dev/serve-api.mjs';
 
 const ROUTE_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -92,6 +92,9 @@ test('a missing server export is refused with the command that builds it', () =>
 
 test('arguments choose the port, the server build and fixture mode, and anything else prints the usage', () => {
   assert.deepEqual(parseArguments([]), {port: DEFAULT_PORT, build: DEFAULT_BUILD, fixtures: false});
+  assert.deepEqual(parseArguments(['--fixtures']), {port: DEFAULT_PORT, build: DEFAULT_FIXTURE_BUILD, fixtures: true});
+  assert.match(DEFAULT_BUILD, /[\\/]dist[\\/]server$/);
+  assert.match(DEFAULT_FIXTURE_BUILD, /[\\/]dist-fixtures[\\/]server$/);
   assert.deepEqual(parseArguments(['--port', '0', '--build', 'dist/server', '--fixtures']), {port: 0, build: resolve('dist/server'), fixtures: true});
   for (const argv of [['--port'], ['--port', '70000'], ['--port', 'x'], ['--build'], ['--live']]) {
     assert.throws(() => parseArguments(argv), /usage: node scripts\/dev\/serve-api\.mjs/, argv.join(' '));

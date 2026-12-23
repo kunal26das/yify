@@ -1,16 +1,26 @@
 const assert = require('node:assert/strict');
 const {mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync} = require('node:fs');
 const {tmpdir} = require('node:os');
-const {join} = require('node:path');
+const {join, relative, resolve} = require('node:path');
 const {test} = require('node:test');
-const {CLIENT_ONLY_MESSAGE} = require('../../scripts/metro/serverBundles.cjs');
+const {CLIENT_ONLY_MESSAGE, FIXTURE_FLAG, FIXTURE_STUB} = require('../../scripts/metro/serverBundles.cjs');
 
 const checker = import('../../scripts/check-web-export.mjs');
+const ROOT = resolve(__dirname, '../..');
 
 function scratch(t) {
   const directory = mkdtempSync(join(tmpdir(), 'yify-web-export-'));
   t.after(() => rmSync(directory, {recursive: true, force: true}));
   return directory;
+}
+
+function write(file, contents) {
+  mkdirSync(join(file, '..'), {recursive: true});
+  writeFileSync(file, contents);
+}
+
+function rootRelative(file) {
+  return relative(ROOT, file).split('\\').join('/');
 }
 
 const TITLE_HTML = [
@@ -256,47 +266,60 @@ test('percentiles take the nearest rank', async () => {
   assert.ok(Number.isNaN(percentile([], 0.5)));
 });
 
-test('fixture data is measured from JSON modules that carry a fixture string', async () => {
-  const {fixtureFingerprints, fixtureModuleBytes, serverBundleSize} = await checker;
-  const directory = mkdtempSync(join(tmpdir(), 'yify-web-export-'));
-  try {
-    mkdirSync(join(directory, 'fixtures'));
-    writeFileSync(join(directory, 'fixtures/title.json'), JSON.stringify({v: 2, title: {overview: 'A computer hacker learns the truth about reality', name: 'short'}}));
-    const fingerprints = fixtureFingerprints(join(directory, 'fixtures'));
-    assert.deepEqual(fingerprints, ['A computer hacker learns the truth about reality']);
-    const fixture = '{v:2,title:{overview:"A computer hacker learns the truth about reality",name:"short",list:[1,"}"]}}';
-    const bundle = [
-      '__d(function(g,r,i,a,m,e,d){m.exports={appName:"Yify"}},1,[]);',
-      `__d(function(g,r,i,a,m,e,d){m.exports=${fixture}},2,[]);`,
-      '__d(function(g,r,i,a,m,e,d){"use strict";e.answer=42},3,[]);',
-    ].join('\n');
-    assert.equal(fixtureModuleBytes(bundle, fingerprints), Buffer.byteLength(fixture));
-    assert.equal(fixtureModuleBytes(bundle, []), 0);
-    mkdirSync(join(directory, 'dist/server/_expo/loaders'), {recursive: true});
-    writeFileSync(join(directory, 'dist/server/_expo/loaders/a.js'), bundle);
-    writeFileSync(join(directory, 'dist/server/_expo/loaders/a.js.map'), '{"mappings":""}');
-    writeFileSync(join(directory, 'dist/server/_expo/routes.json'), '{}');
-    assert.deepEqual(serverBundleSize(join(directory, 'dist'), fingerprints), {
-      bytes: Buffer.byteLength(bundle) + 2,
-      maps: 15,
-      fixtureBytes: Buffer.byteLength(fixture),
-      fixtureBundles: 1,
-    });
-  } finally {
-    rmSync(directory, {recursive: true, force: true});
-  }
+test('fixture data is found by the exact value of each JSON module, release lists included', async (t) => {
+  const {fixtureFingerprints, fixtureModuleBytes, fixtureModules, serverBundleSize} = await checker;
+  const directory = scratch(t);
+  const title = {v: 2, title: {overview: 'A computer hacker learns the truth about reality', adult: false, rating: 8.7, list: [1, '}']}};
+  const releases = {v: 2, releases: [{quality: '1080p', size: '1.9 GB', seeds: 12}, {quality: '720p', size: '950 MB', seeds: 3}]};
+  write(join(directory, 'fixtures/title.json'), JSON.stringify(title));
+  write(join(directory, 'fixtures/nested/releases.json'), JSON.stringify(releases, null, 2));
+  const fingerprints = fixtureFingerprints(join(directory, 'fixtures'));
+  const titleName = rootRelative(join(directory, 'fixtures/title.json'));
+  const releasesName = rootRelative(join(directory, 'fixtures/nested/releases.json'));
+  assert.deepEqual([...fingerprints.values()], [[releasesName], [titleName]]);
+  const titleLiteral = '{v:2,title:{overview:"A computer hacker learns the truth about reality",adult:!1,rating:8.7,list:[1,"}"]}}';
+  const releasesLiteral = '{v:2,releases:[{quality:"1080p",size:"1.9 GB",seeds:12},{quality:"720p",size:"950 MB",seeds:3}]}';
+  const bundle = [
+    '__d(function(g,r,i,a,m,e,d){m.exports={appName:"Yify"}},1,[]);',
+    `__d(function(g,r,i,a,m,e,d){m.exports=${titleLiteral}},2,[]);`,
+    '__d(function(g,r,i,a,m,e,d){"use strict";e.answer=42},3,[]);',
+    `__d(function(t,e,o,i,n,a,s){n.exports=${releasesLiteral}},4,[]);`,
+    '__d(function(g,r,i,a,m,e,d){m.exports={releases:r(d[0])}},5,[6]);',
+    '__d(function(g,r,i,a,m,e,d){m.exports={v:2,releases:[{quality:"1080p",size:"1.9 GB",seeds:13}]}},7,[]);',
+  ].join('\n');
+  assert.deepEqual(fixtureModules(bundle, fingerprints), [
+    {names: [titleName], bytes: Buffer.byteLength(titleLiteral)},
+    {names: [releasesName], bytes: Buffer.byteLength(releasesLiteral)},
+  ]);
+  assert.equal(fixtureModuleBytes(bundle, fingerprints), Buffer.byteLength(titleLiteral) + Buffer.byteLength(releasesLiteral));
+  assert.equal(fixtureModuleBytes(bundle, new Map()), 0);
+  write(join(directory, 'dist/server/_expo/loaders/a.js'), bundle);
+  write(join(directory, 'dist/server/_expo/loaders/a.js.map'), '{"mappings":""}');
+  write(join(directory, 'dist/server/_expo/routes.json'), '{}');
+  assert.deepEqual(serverBundleSize(join(directory, 'dist'), fingerprints), {
+    bytes: Buffer.byteLength(bundle) + 2,
+    maps: 15,
+    fixtureBytes: Buffer.byteLength(titleLiteral) + Buffer.byteLength(releasesLiteral),
+    fixtureBundles: 1,
+    fixtures: [releasesName, titleName].sort(),
+  });
 });
 
-test('the repository fixtures yield fingerprints for the large fixture files, the catalog recordings included', async () => {
-  const {FIXTURE_DIRECTORIES, fixtureFingerprints} = await checker;
+test('every repository fixture is fingerprinted, and the fixture export must carry all but the test-only recordings', async () => {
+  const {FIXTURE_DIRECTORIES, TEST_ONLY_FIXTURES, expectedFixtures, fixtureFingerprints} = await checker;
   assert.deepEqual(FIXTURE_DIRECTORIES, ['src/server/fixtures/v2', 'src/server/sources/fixtures']);
-  const fingerprints = fixtureFingerprints();
-  assert.ok(fingerprints.length >= 20, String(fingerprints.length));
-  assert.ok(fingerprints.every((value) => /^[A-Za-z0-9 ,.:;!?()-]{24,}$/.test(value)));
-  const recordings = fixtureFingerprints(join(__dirname, '../../src/server/sources/fixtures'));
-  assert.ok(recordings.length >= 1);
-  assert.ok(recordings.every((value) => fingerprints.includes(value)));
+  assert.deepEqual(TEST_ONLY_FIXTURES, ['src/server/sources/fixtures/loaderRecordings.json']);
+  const names = [...fixtureFingerprints().values()].flat();
+  const titles = readdirJson(join(ROOT, 'src/server/fixtures/v2'));
+  assert.equal(titles.length, 60);
+  for (const file of [...titles, 'src/server/sources/fixtures/recordings.json', ...TEST_ONLY_FIXTURES]) assert.ok(names.includes(file), file);
+  assert.ok(names.some((name) => /\/releases\.movie\.\d+\.json$/.test(name)));
+  assert.deepEqual(expectedFixtures(), [...titles, 'src/server/sources/fixtures/recordings.json'].sort());
 });
+
+function readdirJson(directory) {
+  return require('node:fs').readdirSync(directory).filter((name) => name.endsWith('.json')).map((name) => rootRelative(join(directory, name))).sort();
+}
 
 test('the export replays every v1 golden that needs no token, environment, upstream override or preflight', async () => {
   const {exportGoldenCases, goldenDifferences} = await checker;
@@ -315,91 +338,98 @@ test('the export replays every v1 golden that needs no token, environment, upstr
   ]);
 });
 
-test('the command line takes one export directory, --strict and optional browser settings', async () => {
-  const {parseArguments} = await checker;
-  assert.deepEqual(parseArguments(['dist']), {distDirectory: 'dist', browser: null, profile: null, shots: null, strict: false});
-  assert.deepEqual(parseArguments(['dist', '--browser', '/bin/chrome', '--shots', '/tmp/shots', '--profile', '/tmp/p']), {
+test('the command line takes the production export, an optional fixture export and optional browser settings', async () => {
+  const {fixtureExportDirectory, parseArguments} = await checker;
+  assert.deepEqual(parseArguments(['dist']), {distDirectory: 'dist', fixtures: null, browser: null, profile: null, shots: null});
+  assert.deepEqual(parseArguments(['dist', '--fixtures', 'dist-f', '--browser', '/bin/chrome', '--shots', '/tmp/shots', '--profile', '/tmp/p']), {
     distDirectory: 'dist',
+    fixtures: 'dist-f',
     browser: '/bin/chrome',
     profile: '/tmp/p',
     shots: '/tmp/shots',
-    strict: false,
   });
-  assert.equal(parseArguments(['--strict', 'dist']).strict, true);
-  assert.equal(parseArguments(['dist', '--strict']).distDirectory, 'dist');
+  assert.equal(parseArguments(['dist', '--strict']), null);
   assert.equal(parseArguments([]), null);
   assert.equal(parseArguments(['dist', 'extra']), null);
   assert.equal(parseArguments(['dist', '--browser']), null);
+  assert.equal(parseArguments(['dist', '--fixtures']), null);
   assert.equal(parseArguments(['dist', '--browser', '--shots']), null);
   assert.equal(parseArguments(['dist', '--verbose']), null);
+  assert.equal(fixtureExportDirectory('dist'), 'dist-fixtures');
+  assert.equal(fixtureExportDirectory('out/web/'), 'out/web-fixtures');
+  assert.equal(fixtureExportDirectory('dist', 'other'), 'other');
 });
 
-test('the S1-4 server budget counts every non-map byte and allows bundled fixtures only off main', async () => {
-  const {BUNDLED_FIXTURE_ALLOWANCE, SERVER_BUDGET_BYTES, serverBudgetVerdict, strictServerBudget} = await checker;
+test('the S1-4 server budget fails above 5,000,000 bytes and names the largest contributors', async () => {
+  const {SERVER_BUDGET_BYTES, SERVER_CONTRIBUTOR_LIMIT, contributorSummary, serverBudgetFailure} = await checker;
   assert.equal(SERVER_BUDGET_BYTES, 5_000_000);
-  const measured = {bytes: 9_635_103, maps: 1, fixtureBytes: 4_658_532, fixtureBundles: 24};
-  assert.deepEqual(serverBudgetVerdict({...measured, bytes: 5_000_000}), {verdict: 'pass', message: 'dist/server: 5000000 bytes without source maps against the 5000000 byte budget of C3.3 S1-4', overage: 0});
-  const allowed = serverBudgetVerdict(measured);
-  assert.equal(allowed.verdict, 'allowed');
-  assert.equal(allowed.overage, 0);
-  assert.match(allowed.message, /9635103 bytes .* 4635103 bytes over; 4658532 of them .* 24 bundles \(4976571 bytes without it\)/);
-  assert.match(allowed.message, new RegExp(`Allowance ${BUNDLED_FIXTURE_ALLOWANCE} \\(D1\\) until Kit 4 .* never applies to main or with --strict$`));
-  const strict = serverBudgetVerdict(measured, {strict: true});
-  assert.equal(strict.verdict, 'fail');
-  assert.match(strict.message, /the bundled-fixtures allowance does not apply to main or with --strict$/);
-  assert.equal(strictServerBudget(false, {}), false);
-  assert.equal(strictServerBudget(true, {}), true);
-  assert.equal(strictServerBudget(false, {GITHUB_BASE_REF: 'redesign/v2', GITHUB_REF: 'refs/pull/1133/merge'}), false);
-  assert.equal(strictServerBudget(false, {GITHUB_BASE_REF: 'main', GITHUB_REF: 'refs/pull/1200/merge'}), true);
-  assert.equal(strictServerBudget(false, {GITHUB_BASE_REF: '', GITHUB_REF: 'refs/heads/main'}), true);
-});
-
-test('D10 notes the S1-4 overage without fixture data during integration and fails only above the 10,000,000 byte ceiling', async () => {
-  const {SERVER_BUDGET_DECISION, SERVER_INTEGRATION_CEILING_BYTES, serverBudgetVerdict} = await checker;
-  assert.equal(SERVER_BUDGET_DECISION, 'D10');
-  assert.equal(SERVER_INTEGRATION_CEILING_BYTES, 10_000_000);
-  const merged = {bytes: 13_232_535, maps: 9_430_772, fixtureBytes: 5_152_243, fixtureBundles: 24};
-  const integration = serverBudgetVerdict(merged);
-  assert.deepEqual([integration.verdict, integration.overage], ['allowed', 3_080_292]);
-  assert.match(integration.message, /8232535 bytes over; 5152243 of them .* \(8080292 bytes without it\)\. Allowance bundled-fixtures \(D1\) .*\. The other 3080292 bytes over are noted under D10 until the Kit 4 release-blocker pass$/);
-  const release = serverBudgetVerdict(merged, {strict: true});
-  assert.deepEqual([release.verdict, release.overage], ['fail', 3_080_292]);
-  assert.match(release.message, /8232535 bytes over, and still over without fixture data; .*; neither the bundled-fixtures allowance nor D10 applies to main or with --strict$/);
-  const plain = {bytes: 8_000_000, maps: 0, fixtureBytes: 0, fixtureBundles: 0};
-  assert.deepEqual(serverBudgetVerdict(plain), {
-    verdict: 'noted',
-    message: 'dist/server: 8000000 bytes without source maps against the 5000000 byte budget of C3.3 S1-4: 3000000 bytes over, noted under D10 until the Kit 4 release-blocker pass',
-    overage: 3_000_000,
-  });
-  const plainRelease = serverBudgetVerdict(plain, {strict: true});
-  assert.equal(plainRelease.verdict, 'fail');
-  assert.match(plainRelease.message, /3000000 bytes over; D10 does not apply to main or with --strict$/);
-  assert.equal(serverBudgetVerdict({...plain, bytes: 10_000_000}).verdict, 'noted');
-  const ceiling = serverBudgetVerdict({...plain, bytes: 10_000_001});
-  assert.deepEqual([ceiling.verdict, ceiling.overage], ['fail', 5_000_001]);
-  assert.match(ceiling.message, /5000001 bytes over; without fixture data it is 10000001 bytes, over the 10000000 byte integration ceiling of D10$/);
-  assert.equal(serverBudgetVerdict({...merged, bytes: 15_152_243}).verdict, 'allowed');
-  assert.equal(serverBudgetVerdict({...merged, bytes: 15_152_244}).verdict, 'fail');
-  assert.equal(serverBudgetVerdict({...plain, bytes: 10_000_001}, {ceiling: 20_000_000}).verdict, 'noted');
-});
-
-test('the D10 note gives the overage without fixture data and the largest contributors', async () => {
-  const {SERVER_CONTRIBUTOR_LIMIT, serverOverageNote} = await checker;
-  const contributors = [
-    {name: '@sentry/*', bytes: 1_221_524},
-    {name: '@revenuecat/purchases-js', bytes: 1_149_757},
-    {name: 'src/server/tmdb', bytes: 786_794},
-  ];
-  assert.equal(serverOverageNote({bytes: 9_635_103, fixtureBytes: 4_658_532}, contributors), null);
-  assert.equal(serverOverageNote({bytes: 5_000_000, fixtureBytes: 0}, contributors), null);
-  assert.equal(
-    serverOverageNote({bytes: 13_232_535, fixtureBytes: 5_152_243}, contributors, {limit: 2}),
-    'D10: dist/server is 8080292 bytes without fixture data, 3080292 bytes over the 5000000 byte S1-4 budget; under D10 this does not block integration merges until the Kit 4 release-blocker pass, and the check fails above the 10000000 byte integration ceiling. Largest contributors, in bytes summed over every server bundle: @sentry/* 1221524, @revenuecat/purchases-js 1149757',
-  );
-  assert.match(serverOverageNote({bytes: 8_000_000, fixtureBytes: 0}, [], {strict: true}), /^D10: dist\/server is 8000000 bytes without fixture data, 3000000 bytes over .*; D10 does not apply to main or with --strict, so S1-4 fails\. Largest contributors, in bytes summed over every server bundle: none attributed$/);
-  const many = Array.from({length: 12}, (_, index) => ({name: `package-${index}`, bytes: 100 - index}));
   assert.equal(SERVER_CONTRIBUTOR_LIMIT, 8);
-  assert.match(serverOverageNote({bytes: 6_000_000, fixtureBytes: 0}, many), /package-7 93$/);
+  const contributors = [
+    {name: 'expo-router', bytes: 514_301},
+    {name: 'jose', bytes: 447_940},
+    {name: 'src/server/http', bytes: 440_030},
+  ];
+  assert.equal(serverBudgetFailure({bytes: 5_000_000}, contributors), null);
+  assert.equal(
+    serverBudgetFailure({bytes: 5_000_001}, contributors, {limit: 2}),
+    'dist/server: 5000001 bytes without source maps, 1 bytes over the 5000000 byte budget of C3.3 S1-4. Largest contributors, in bytes summed over every server bundle: expo-router 514301, jose 447940',
+  );
+  assert.match(serverBudgetFailure({bytes: 6_000_000}, [], {label: 'out/server'}), /^out\/server: 6000000 bytes .*: none attributed$/);
+  const many = Array.from({length: 12}, (_, index) => ({name: `package-${index}`, bytes: 100 - index}));
+  assert.match(contributorSummary(many), /^package-0 100, .*, package-7 93$/);
+});
+
+test('a production export with fixture data, or a fixture export missing a fixture, fails and names the files', async () => {
+  const {fixtureExportFailure, productionFixtureFailure} = await checker;
+  assert.equal(productionFixtureFailure({fixtures: [], fixtureBytes: 0, fixtureBundles: 0}), null);
+  assert.equal(
+    productionFixtureFailure({fixtures: ['src/server/fixtures/v2/home.json', 'src/server/sources/fixtures/recordings.json'], fixtureBytes: 1234, fixtureBundles: 2}),
+    `dist/server: carries fixture data from src/server/fixtures/v2/home.json, src/server/sources/fixtures/recordings.json (1234 bytes in 2 bundles); production exports resolve the fixture modules to ${FIXTURE_STUB} unless ${FIXTURE_FLAG}=1`,
+  );
+  assert.equal(fixtureExportFailure({fixtures: ['a.json', 'b.json']}, ['a.json', 'b.json']), null);
+  assert.equal(fixtureExportFailure({fixtures: ['a.json']}, ['a.json', 'b.json', 'c.json']), 'dist-fixtures/server: lacks 2 of the 3 fixtures the page checks and the click-through read: b.json, c.json');
+});
+
+test('the production checks measure the production export, refuse fixture data and need the fixture export to serve the same client', async (t) => {
+  const {SERVER_BUDGET_BYTES, checkProductionExport, clientDifferences, fixtureFingerprints} = await checker;
+  const directory = scratch(t);
+  write(join(directory, 'fixtures/title.json'), JSON.stringify({v: 2, title: {id: 1}}));
+  write(join(directory, 'fixtures/home.json'), JSON.stringify({v: 2, hero: [1]}));
+  const fingerprints = fixtureFingerprints(join(directory, 'fixtures'));
+  const production = join(directory, 'dist');
+  const fixtures = join(directory, 'dist-fixtures');
+  const code = '__d(function(g,r,i,a,m,e,d){m.exports={appName:"Yify"}},1,[]);';
+  const titleModule = '__d(function(g,r,i,a,m,e,d){m.exports={v:2,title:{id:1}}},2,[]);';
+  const homeModule = '__d(function(g,r,i,a,m,e,d){m.exports={v:2,hero:[1]}},3,[]);';
+  write(join(production, 'server/_expo/server/render.js'), code);
+  write(join(production, 'server/_expo/routes.json'), '{}');
+  write(join(fixtures, 'server/_expo/server/render.js'), [code, titleModule, homeModule].join('\n'));
+  write(join(fixtures, 'server/_expo/routes.json'), '{}');
+  for (const root of [production, fixtures]) {
+    write(join(root, 'client/_expo/static/js/web/entry-0123.js'), 'console.log(1)');
+    write(join(root, 'client/favicon.ico'), 'icon');
+  }
+  const passed = checkProductionExport(production, fixtures, fingerprints);
+  assert.deepEqual(passed.failures, []);
+  assert.deepEqual(passed.rows.map((row) => `${row.check}:${row.status}`), ['server bundle:pass', 'production fixtures:none', 'fixture export:complete', 'client identity:identical']);
+  assert.match(passed.notes[0], new RegExp(`/server: ${Buffer.byteLength(code) + 2} bytes without source maps, ${SERVER_BUDGET_BYTES - Buffer.byteLength(code) - 2} under the 5000000 byte budget`));
+  write(join(production, 'server/_expo/server/render.js'), [code, homeModule].join('\n'));
+  write(join(fixtures, 'server/_expo/server/render.js'), [code, titleModule].join('\n'));
+  write(join(fixtures, 'client/_expo/static/js/web/entry-0123.js'), 'console.log(2)');
+  write(join(fixtures, 'client/extra.js'), '');
+  const failed = checkProductionExport(production, fixtures, fingerprints);
+  assert.equal(failed.failures.length, 3);
+  assert.match(failed.failures[0], /\/dist\/server: carries fixture data from .*fixtures\/home\.json \(\d+ bytes in 1 bundles\)/);
+  assert.match(failed.failures[1], /\/dist-fixtures\/server: lacks 1 of the 2 fixtures .*fixtures\/home\.json$/);
+  assert.match(failed.failures[2], /\/dist-fixtures\/client differs from .*\/dist\/client in 2 files \(_expo\/static\/js\/web\/entry-0123\.js differs; extra\.js is only in the fixture export\)/);
+  assert.deepEqual(clientDifferences(fixtures, production), ['_expo/static/js/web/entry-0123.js differs', 'extra.js is only in the production export']);
+  write(join(production, 'server/_expo/server/render.js'), code);
+  write(join(production, 'server/_expo/server/padding.js'), 'x'.repeat(SERVER_BUDGET_BYTES - Buffer.byteLength(code) - 2));
+  assert.equal(checkProductionExport(production, production, fingerprints).rows[0].status, 'pass');
+  write(join(production, 'server/_expo/server/padding.js'), 'x'.repeat(SERVER_BUDGET_BYTES - Buffer.byteLength(code) - 1));
+  const over = checkProductionExport(production, production, fingerprints);
+  assert.equal(over.rows[0].status, 'fail');
+  assert.match(over.failures[0], /\/dist\/server: 5000001 bytes without source maps, 1 bytes over the 5000000 byte budget of C3.3 S1-4\. Largest contributors, in bytes summed over every server bundle: \(unmapped\) 4999999$/);
 });
 
 test('error chains are printed down to the socket error that caused them', async () => {
@@ -512,28 +542,23 @@ test('bundle bytes go to the source of each mapped span, module wrappers include
   ]);
 });
 
-test('server contributors add up every server bundle without fixture data', async () => {
+test('server contributors add up every server bundle without fixture data', async (t) => {
   const {UNMAPPED_CONTRIBUTOR, serverContributors} = await checker;
-  const directory = mkdtempSync(join(tmpdir(), 'yify-web-export-'));
-  try {
-    const fingerprints = ['A computer hacker learns the truth about reality'];
-    const fixture = '{v:2,overview:"A computer hacker learns the truth about reality"}';
-    mkdirSync(join(directory, 'server/_expo/functions'), {recursive: true});
-    const mapped = ['__d(function(g,r,i,a,m,e,d){m.exports=function(){}},1,[]);', `__d(function(g,r,i,a,m,e,d){m.exports=${fixture}},2,[]);`].join('\n');
-    writeFileSync(join(directory, 'server/_expo/functions/a.js'), mapped);
-    writeFileSync(join(directory, 'server/_expo/functions/a.js.map'), JSON.stringify({sources: ['/node_modules/@sentry/core/build/index.js'], mappings: encodeMappings([[[28, 0]], [[0]]])}));
-    const unmapped = `__d(function(g,r,i,a,m,e,d){m.exports=${fixture}},2,[]);\nvar x=1;`;
-    writeFileSync(join(directory, 'server/_expo/functions/b.js'), unmapped);
-    writeFileSync(join(directory, 'server/_expo/routes.json'), '{}');
-    const wrapper = Buffer.byteLength(mapped.split('\n')[1]) - Buffer.byteLength(fixture);
-    assert.deepEqual(serverContributors(directory, fingerprints), [
-      {name: UNMAPPED_CONTRIBUTOR, bytes: Buffer.byteLength(unmapped) - Buffer.byteLength(fixture) + wrapper},
-      {name: '@sentry/core', bytes: Buffer.byteLength(mapped.split('\n')[0]) + 1},
-    ]);
-    assert.equal(serverContributors(directory, []).find((entry) => entry.name === UNMAPPED_CONTRIBUTOR).bytes, Buffer.byteLength(unmapped) + Buffer.byteLength(mapped.split('\n')[1]));
-  } finally {
-    rmSync(directory, {recursive: true, force: true});
-  }
+  const directory = scratch(t);
+  const fixture = '{v:2,overview:"A computer hacker learns the truth about reality"}';
+  const fingerprints = new Map([[JSON.stringify({v: 2, overview: 'A computer hacker learns the truth about reality'}), ['fixtures/title.json']]]);
+  const mapped = ['__d(function(g,r,i,a,m,e,d){m.exports=function(){}},1,[]);', `__d(function(g,r,i,a,m,e,d){m.exports=${fixture}},2,[]);`].join('\n');
+  write(join(directory, 'server/_expo/functions/a.js'), mapped);
+  write(join(directory, 'server/_expo/functions/a.js.map'), JSON.stringify({sources: ['/node_modules/@sentry/core/build/index.js'], mappings: encodeMappings([[[28, 0]], [[0]]])}));
+  const unmapped = `__d(function(g,r,i,a,m,e,d){m.exports=${fixture}},2,[]);\nvar x=1;`;
+  write(join(directory, 'server/_expo/functions/b.js'), unmapped);
+  write(join(directory, 'server/_expo/routes.json'), '{}');
+  const wrapper = Buffer.byteLength(mapped.split('\n')[1]) - Buffer.byteLength(fixture);
+  assert.deepEqual(serverContributors(directory, fingerprints), [
+    {name: UNMAPPED_CONTRIBUTOR, bytes: Buffer.byteLength(unmapped) - Buffer.byteLength(fixture) + wrapper},
+    {name: '@sentry/core', bytes: Buffer.byteLength(mapped.split('\n')[0]) + 1},
+  ]);
+  assert.equal(serverContributors(directory, new Map()).find((entry) => entry.name === UNMAPPED_CONTRIBUTOR).bytes, Buffer.byteLength(unmapped) + Buffer.byteLength(mapped.split('\n')[1]));
 });
 
 test('the light theme passes only when every sampled frame paints the light surface until it settles', async () => {
@@ -709,7 +734,7 @@ test('the guide check needs the guide itself within one redirect, not Home or an
 
 test('the client scan bans the ads SDK, the server-only markers, the server stand-ins and the TMDB key read from its one server file', async () => {
   const {CLIENT_MARKERS, LEGAL_PAGES, NAV_WIDTHS, TMDB_KEY_FILE, tmdbPublicKey} = await checker;
-  assert.deepEqual(CLIENT_MARKERS, ['api.themoviedb.org', 'TMDB_API_KEY', 'YIFY_API_FIXTURES', 'RNGoogleMobileAds', CLIENT_ONLY_MESSAGE, 'scripts/metro/']);
+  assert.deepEqual(CLIENT_MARKERS, ['api.themoviedb.org', 'TMDB_API_KEY', 'YIFY_API_FIXTURES', 'RNGoogleMobileAds', FIXTURE_FLAG, CLIENT_ONLY_MESSAGE, 'scripts/metro/']);
   assert.equal(TMDB_KEY_FILE, 'src/server/tmdb/key.ts');
   assert.match(tmdbPublicKey(), /^[0-9a-f]{32}$/);
   assert.equal(tmdbPublicKey("export const TMDB_PUBLIC_KEY = '0123456789abcdef0123456789abcdef';\n"), '0123456789abcdef0123456789abcdef');
