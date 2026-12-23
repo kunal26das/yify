@@ -4724,7 +4724,8 @@ Section C §5.5 owns the GA4 catalog (24 events) and `track()`. This section onl
 - `paywall_view`, `purchase_*`, `restore_result`;
 - `play_store_open`;
 - `insights_view`;
-- `setting_change` (region, theme, accent, services, analytics consent, trailer captions);
+- `setting_change` (region, theme, accent, services, analytics consent, trailer captions, and from stage P the Notifications switch and alert preferences);
+- `alert_open`, `release_tap`, `release_notice_dismiss`, `shows_impression` and `shows_unavailable` (stage P, C §5.5);
 - `screen_view` with C's `screen_name` values.
 
 Design-specific events from earlier drafts are dropped (`section_see_all`, `home_type`, `genre_open`, `undo`, `filter_change`), so the catalog stays small (decision 9). Search filter use is captured by C's `search.has_filters`.
@@ -7577,7 +7578,12 @@ Implementation:
 | `ad_shown` | interstitial `OPENED` | `placement` (title_open), `open_ordinal` | |
 | `ad_skipped` | skip with a reason in `LOGGED_SKIP_REASONS`, or `show_timeout` | `reason` | |
 | `insights_view` | insights opened | `plus` (0\|1), `period` (month\|year) | |
-| `setting_change` | region, theme, accent, services or analytics consent changed | `setting`, `value` | |
+| `setting_change` | region, theme, accent, services or analytics consent changed; from stage P also the Notifications switch (`notifications`) and each alert preference (`notifications_daily_picks`, `notifications_daily_hour`, `notifications_quality`, `notifications_minimum_rating`, `notifications_genre`, `notifications_quiet_hours`, `notifications_quiet_start`, `notifications_quiet_end`, `notifications_per_title`), v1's setting names | `setting`, `value` (`on`\|`off`, a number, a quality or genre id, or `any`) | |
+| `alert_open` | a notification tapped (stage P; GA4 and RNFirebase reserve `notification_open`) | `alert_kind` (daily_pick\|new_release\|availability), `content_id` for a single-title alert | |
+| `release_tap` | a movie release card or the Download pill opens the downloads notice (stage P) | `content_id`, `quality`, `release_type`, `size` | |
+| `release_notice_dismiss` | the movie downloads notice closes (stage P) | `content_id` | |
+| `shows_impression` | `/shows` first shows titles on a visit (stage P) | `show_count` | |
+| `shows_unavailable` | a `/shows` load fails with no show on screen (stage P) | none | |
 | `app_update` | store update flow events (§4.5) | `type` (flexible\|immediate), `result` (started\|declined\|installed\|failed) | |
 | `library_migration` | v1 → TMDB migration run (decision 11) | `resolved`, `unresolved`, `result` (ok\|partial\|failed) | |
 

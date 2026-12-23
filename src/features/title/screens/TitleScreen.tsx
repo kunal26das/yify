@@ -5,7 +5,7 @@ import {StyleSheet, useWindowDimensions, View} from 'react-native';
 import Animated, {useAnimatedScrollHandler, useSharedValue} from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {pageTitle, titleDocumentTitle} from '@/core/config/seo';
-import type {MovieGenre, MovieTitle, ShowSeasonSummary} from '@/core/domain/catalog';
+import type {MovieGenre, MovieTitle, Release, ShowSeasonSummary} from '@/core/domain/catalog';
 import {localToday} from '@/core/domain/dates';
 import type {TitleKey} from '@/core/domain/keys';
 import {titleKeyId, titleKeyType} from '@/core/domain/keys';
@@ -223,8 +223,16 @@ function TitlePage({model}: {model: TitlePageModel}) {
     showSnackbar({message: TITLE_COPY.linkCopied, duration: 'short'});
   };
 
+  const openRelease = (release: Release) => {
+    track({name: 'release_tap', params: {content_id: contentId(type, id), quality: release.quality, release_type: release.type, size: release.size}});
+    setNotice(movieNotice(release));
+  };
+  const closeNotice = () => {
+    if (notice !== null) track({name: 'release_notice_dismiss', params: {content_id: contentId(type, id)}});
+    setNotice(null);
+  };
   const firstRelease = type === 'movie' ? releases.at(0) ?? null : null;
-  const onDownload = firstRelease === null ? null : () => setNotice(movieNotice(firstRelease));
+  const onDownload = firstRelease === null ? null : () => openRelease(firstRelease);
 
   const overflow: ActionSheetAction[] = CAN_COPY_LINK ? [{icon: 'link', label: TITLE_COPY.copyLink, onPress: () => void onCopyLink()}] : [];
   const showMore = BAR_HIDDEN_WHEN_EXPANDED && expanded && overflow.length > 0;
@@ -255,7 +263,7 @@ function TitlePage({model}: {model: TitlePageModel}) {
   const seasons = model.releasesFailed
     ? <SeasonsUnavailable windowClass={windowClass} onRetry={model.retry}/>
     : model.seasons === null ? null : <SeasonRail titleKey={key} seasons={model.seasons} windowClass={windowClass}/>;
-  const qualities = type === 'movie' ? <ReleaseGrid releases={releases} windowClass={windowClass} onOpen={setNotice}/> : null;
+  const qualities = type === 'movie' ? <ReleaseGrid releases={releases} windowClass={windowClass} onOpen={openRelease}/> : null;
   const gallery = images.length > 0 ? (
     <Rail title={TITLE_COPY.images} variant="still" items={stillItems(images)} status="ready" surface="other" onOpenStill={setViewer}/>
   ) : null;
@@ -310,7 +318,7 @@ function TitlePage({model}: {model: TitlePageModel}) {
         <TopAppBar variant="overlay" title={name} back overflow={overflow} scrollY={scrollY} revealAfter={Math.max(0, backdrop - theme.layout.topAppBarHeight)}/>
       </View>
       {showMore ? <ActionSheet open={menuOpen} onClose={() => setMenuOpen(false)} title={name} actions={overflow}/> : null}
-      {type === 'movie' ? <DownloadsNoticeSheet release={notice} onClose={() => setNotice(null)}/> : null}
+      {type === 'movie' ? <DownloadsNoticeSheet release={notice} onClose={closeNotice}/> : null}
       {trailer !== null && header !== null ? (
         <TrailerFrame open={trailerOpen} onClose={() => setTrailerOpen(false)} video={trailer} title={header.title} titleKey={key} surface="title" backdropPath={header.backdropPath}/>
       ) : null}

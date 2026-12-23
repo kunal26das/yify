@@ -47,8 +47,10 @@ function setup({pages, failPages = [], finds = {}}) {
   };
   const kit = createKit();
   const openMedia = spy();
+  const track = spy();
   const {ShowsScreen} = kit.load('src/features/title/screens/ShowsScreen.tsx', {
     '../public/useOpenMedia': {useOpenMedia: () => openMedia},
+    '@/core/platform/telemetry/events': {track, contentId: (type, id) => `${type}:${id}`},
   });
   const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
   const view = render(React.createElement(QueryClientProvider, {client}, React.createElement(ShowsScreen)));
@@ -57,7 +59,11 @@ function setup({pages, failPages = [], finds = {}}) {
     await client.cancelQueries();
     client.clear();
   });
-  return {kit, view, requests, openMedia, failPages};
+  return {kit, view, requests, openMedia, failPages, track};
+}
+
+function events(track) {
+  return track.calls.map(([event]) => [event.name, event.params]);
 }
 
 function grid(view) {
@@ -188,4 +194,45 @@ test('opening a show card opens its title page through the shared open-title flo
   press(cards(view)[0]);
   assert.equal(openMedia.calls.length, 1);
   assert.equal(openMedia.calls[0][0].title.key, SHOWS[0].key);
+});
+
+test('Shows reports one shows_impression with the count of its first shows, as v1 did, and none for later pages', async () => {
+  const {view, track} = setup({
+    pages: {
+      1: page(1, SHOWS.slice(0, 3)),
+      2: page(2, SHOWS.slice(3, 5), false),
+    },
+  });
+  await settle();
+  assert.deepEqual(events(track), [['shows_impression', {show_count: 3}]]);
+  act(() => grid(view).props.onEndReached());
+  await settle();
+  assert.equal(grid(view).props.data.length, 5);
+  assert.deepEqual(events(track), [['shows_impression', {show_count: 3}]]);
+  const skipped = setup({pages: {1: page(1, []), 2: page(2, SHOWS.slice(0, 2), false)}});
+  await settle();
+  assert.deepEqual(events(skipped.track), [['shows_impression', {show_count: 2}]]);
+  const empty = setup({pages: {1: page(1, [], false)}});
+  await settle();
+  assert.deepEqual(events(empty.track), []);
+});
+
+test('every failed load with no show on screen reports shows_unavailable, and a failed later page does not', async () => {
+  const {view, failPages, track} = setup({pages: {1: page(1, SHOWS.slice(0, 2), false)}, failPages: [1]});
+  await settle();
+  assert.deepEqual(events(track), [['shows_unavailable', {}]]);
+  press(hosts(view.root, 'Pressable').find((node) => texts(node).includes('Try again')));
+  await settle();
+  assert.deepEqual(events(track), [['shows_unavailable', {}], ['shows_unavailable', {}]]);
+  failPages.splice(0);
+  press(hosts(view.root, 'Pressable').find((node) => texts(node).includes('Try again')));
+  await settle();
+  assert.deepEqual(events(track), [['shows_unavailable', {}], ['shows_unavailable', {}], ['shows_impression', {show_count: 2}]]);
+  const later = setup({pages: {1: page(1, SHOWS.slice(0, 2)), 2: page(2, SHOWS.slice(2, 3), false)}, failPages: [2]});
+  await settle();
+  act(() => grid(later.view).props.onEndReached());
+  await settle();
+  assert.deepEqual(events(later.track), [['shows_impression', {show_count: 2}]]);
+  const names = [...events(track), ...events(later.track)].flat();
+  assert.equal(JSON.stringify(names).match(/torrent|magnet/i), null);
 });

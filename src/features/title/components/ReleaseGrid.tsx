@@ -16,7 +16,7 @@ import {movieNotice, releaseCardLabel, swarmLine, TITLE_COPY} from '../titleMode
 export interface ReleaseGridProps {
   releases: readonly Release[];
   windowClass: WindowClass;
-  onOpen: (release: NoticeRelease) => void;
+  onOpen: (release: Release) => void;
 }
 
 export const RELEASE_CARD_MIN_WIDTH = 232;
@@ -66,7 +66,7 @@ export function ReleaseGrid({releases, windowClass, onOpen}: ReleaseGridProps): 
           const notice = movieNotice(release);
           return (
             <View role="listitem" key={`${release.quality}-${release.type}-${release.size}-${index}`} style={cardWidth === null ? styles.flexible : null}>
-              <ReleaseCard release={notice} width={cardWidth} onOpen={() => onOpen(notice)}/>
+              <ReleaseCard release={notice} width={cardWidth} onOpen={() => onOpen(release)}/>
             </View>
           );
         })}

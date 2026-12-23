@@ -615,6 +615,24 @@ test('v1\'s Download pill opens the downloads notice for the first release at ev
   }
 });
 
+test('a release tap from the grid or the Download pill reports release_tap with v1\'s fields, and closing the notice reports release_notice_dismiss once', () => {
+  const {element, calls} = setup({web: true, releases: RELEASES, view: viewOf(MOVIE)});
+  const view = render(element());
+  press(byLabel(view.root, '1080p web · x264, 2.73 GB'));
+  press(hosts(noticeOf(view.root), 'Pressable').find((node) => texts(node).includes('Got it')));
+  act(() => noticeOf(view.root).props.onRequestClose());
+  press(findByProp(view.root, 'aria-label', 'Download').find((node) => node.props.role === 'button'));
+  act(() => noticeOf(view.root).props.onRequestClose());
+  const events = calls.track.calls.map(([event]) => [event.name, event.params]);
+  assert.deepEqual(events, [
+    ['release_tap', {content_id: 'movie:38698', quality: '1080p', release_type: 'web', size: '2.73 GB'}],
+    ['release_notice_dismiss', {content_id: 'movie:38698'}],
+    ['release_tap', {content_id: 'movie:38698', quality: '720p', release_type: 'bluray', size: '1.33 GB'}],
+    ['release_notice_dismiss', {content_id: 'movie:38698'}],
+  ]);
+  assert.equal(JSON.stringify(events).match(/torrent|magnet/i), null);
+});
+
 test('a movie without releases has no Available qualities section, and a show never asks for releases', () => {
   const movie = setup({view: viewOf(MOVIE)});
   assert.equal(headings(render(movie.element()).root).includes('Available qualities'), false);
