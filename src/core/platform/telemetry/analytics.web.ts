@@ -107,7 +107,3 @@ export function setAnalyticsUserProperties(properties: Record<string, string>): 
     return;
   }
 }
-
-export async function analyticsInstanceId(): Promise<string | null> {
-  return null;
-}

@@ -37,6 +37,7 @@ updates:
           - "expo-network"
           - "expo-notifications"
           - "expo-router"
+          - "expo-server"
           - "expo-splash-screen"
           - "expo-sqlite"
           - "expo-status-bar"
@@ -65,7 +66,6 @@ updates:
       native-sdks:
         patterns:
           - "@sentry/*"
-          - "react-native-purchases"
           - "@revenuecat/*"
           - "react-native-google-mobile-ads"
           - "@react-native-google-signin/*"
@@ -76,6 +76,23 @@ updates:
       tooling:
         patterns: ["typescript", "eslint*", "@eslint/*", "@typescript-eslint/*", "@babel/*", "electron", "electron-builder"]
       everything-else:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      security-updates:
+        applies-to: security-updates
+        patterns: ["*"]
+  - package-ecosystem: "npm"
+    directory: "/tools/eas-cli"
+    schedule:
+      interval: "monthly"
+      time: "06:15"
+      timezone: "Asia/Kolkata"
+    open-pull-requests-limit: 20
+    versioning-strategy: increase
+    cooldown:
+      default-days: 3
+    groups:
+      eas-cli-updates:
         patterns: ["*"]
         update-types: ["minor", "patch"]
       security-updates:

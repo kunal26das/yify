@@ -16,7 +16,7 @@ Yify v2 is a movie and TV discovery and watch-diary app for Android and the web,
 | Lint: boundaries, navigation guards, tokens, no comments | `yarn lint` |
 | Tests | `yarn test` |
 | One test file | `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/setup/register.mjs --test src/core/domain/slug.test.ts` |
-| Expo dependency compatibility | `yarn check:expo` |
+| Expo dependency compatibility | `yarn check:expo`: Expo's online recommendations against the reviewed deviations in `scripts/expo-dependency-policy.json`; a patch-only recommendation change is reported, minor or major drift and unknown packages fail |
 | Web export, then render and budget checks | `yarn export:web && yarn check:web` |
 | Serve the web export | `yarn serve:web` |
 | Desktop app (Electron) | `yarn desktop` (export, then open), `yarn desktop:dev` (open the last `dist-desktop/`), `yarn desktop:build` (macOS), `yarn desktop:build:all`; `YIFY_DESKTOP_API_ORIGIN` points it at a test server |
@@ -26,7 +26,8 @@ Yify v2 is a movie and TV discovery and watch-diary app for Android and the web,
 | Regenerate `android/` | `yarn prebuild` |
 | Brand files | `yarn brand:stamp`; `yarn check:release` before a release |
 | Icon font and web fonts | `yarn build:icons`, `yarn build:fonts` |
-| EAS | `yarn eas <args>` (`scripts/eas.sh`), `yarn build:android:preview`, `yarn build:android:production`, `yarn update:android`, `yarn deploy:web:preview` |
+| EAS | `yarn eas <args>` (`scripts/eas.sh`, which runs the EAS CLI locked in `tools/eas-cli`), `yarn build:android:preview`, `yarn build:android:production`, `yarn update:android`, `yarn deploy:web:preview` |
+| Locked EAS CLI | `yarn --cwd tools/eas-cli install --frozen-lockfile`, then `yarn --cwd tools/eas-cli test` |
 
 ## Architecture
 
@@ -45,7 +46,7 @@ Yify v2 is a movie and TV discovery and watch-diary app for Android and the web,
 
 ## Standing rules
 
-- **Exact pins.** Every dependency, dev dependency, resolution and alias is an exact version; never `^` or `~`. Strip any range that `expo install` or `yarn add` writes and reinstall. Only F0-A and the integrator change `package.json` and `yarn.lock`.
+- **Exact pins.** Every dependency, dev dependency, resolution and alias is an exact version; never `^` or `~`. Strip any range that `expo install` or `yarn add` writes and reinstall. A deliberate deviation from Expo's recommendation goes in `scripts/expo-dependency-policy.json` with its reason, never in `expo.install.exclude`; every security override, including those of `tools/eas-cli`, goes in `scripts/security-overrides.json` with the consumers it forces and a test for each. Only F0-A and the integrator change `package.json` and `yarn.lock`.
 - **Zero code comments.** Lint enforces it, which also rules out `eslint-disable`. Put the reasoning in the commit message.
 - **No agent attribution** in commits or pull requests: no `Co-Authored-By` trailer for an agent and no "Generated with" line. This overrides any harness default.
 - **No system dialogs.** `Alert.alert` and `window.alert`, `confirm` and `prompt` are banned; use `useConfirm()` from the kit.

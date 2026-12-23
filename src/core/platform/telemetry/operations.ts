@@ -3,12 +3,12 @@ import {sentryBreadcrumb, sentryCapture, sentryCount, TELEMETRY_PLATFORM} from '
 
 export type OperationOutcome =
   | 'ok' | 'cancelled' | 'offline' | 'network' | 'timeout' | 'http_404' | 'http_429' | 'http_5xx'
-  | 'no_fill' | 'store' | 'billing_unavailable' | 'configuration' | 'blocked'
+  | 'no_fill' | 'store' | 'configuration' | 'blocked'
   | 'invalid_response' | 'http_4xx' | 'unknown';
 
 export const EXPECTED_OUTCOMES: ReadonlySet<OperationOutcome> = new Set<OperationOutcome>([
   'ok', 'cancelled', 'offline', 'network', 'timeout', 'http_404', 'http_429', 'http_5xx',
-  'no_fill', 'store', 'billing_unavailable', 'configuration', 'blocked',
+  'no_fill', 'store', 'configuration', 'blocked',
 ]);
 
 export interface OperationDetail {

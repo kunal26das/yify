@@ -1,5 +1,5 @@
 import type {MediaType} from '@/core/domain/keys';
-import {analyticsInstanceId, logAnalyticsEvent, logAnalyticsScreen, setAnalyticsUserProperties} from './analytics';
+import {logAnalyticsEvent, logAnalyticsScreen, setAnalyticsUserProperties} from './analytics';
 
 export type ScreenName = 'home' | 'search' | 'title_movie' | 'title_tv' | 'library' | 'you' | 'plus' | 'settings';
 export type CardSurface = 'home' | 'search' | 'library' | 'similar' | 'other';
@@ -69,8 +69,4 @@ export function setUserProperties(properties: {plus?: boolean; signed_in?: boole
   if (properties.plus !== undefined) values.plus = String(properties.plus);
   if (properties.signed_in !== undefined) values.signed_in = String(properties.signed_in);
   if (Object.keys(values).length > 0) setAnalyticsUserProperties(values);
-}
-
-export function getAppInstanceId(): Promise<string | null> {
-  return analyticsInstanceId();
 }
