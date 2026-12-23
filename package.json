@@ -24,6 +24,7 @@
     "export:web:preview": "node scripts/finalize-web-export.mjs dist --preview dist-preview && node scripts/check-web-export.mjs dist-preview --preview-of dist",
     "check:web": "node scripts/check-web-export.mjs dist && node scripts/check-web-budget.mjs dist",
     "check:hosted-cpu": "node scripts/check-hosted-cpu.mjs",
+    "measure:web-cpu": "node scripts/measure-web-cpu.mjs",
     "serve:web": "expo serve dist --port 8790",
     "export:desktop": "yarn export:web && node scripts/export-desktop.mjs dist dist-desktop",
     "desktop": "yarn export:desktop && electron desktop/main.js",
