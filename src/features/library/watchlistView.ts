@@ -1,5 +1,5 @@
 import type {EntryKey} from '@/core/domain/keys';
-import {parseTitleKey} from '@/core/domain/keys';
+import {titleKeyType} from '@/core/domain/keys';
 import type {LibraryEntry} from '@/core/domain/library';
 import {matchesQuery} from './textSearch';
 
@@ -38,7 +38,7 @@ export function hasFilters(filters: WatchlistFilters): boolean {
 
 function typeMatches(key: EntryKey, filters: WatchlistFilters): boolean {
   if (filters.movies === filters.tv) return true;
-  const type = parseTitleKey(key)?.type ?? 'movie';
+  const type = titleKeyType(key);
   return filters.movies ? type === 'movie' : type === 'tv';
 }
 

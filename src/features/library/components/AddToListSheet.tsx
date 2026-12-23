@@ -1,6 +1,7 @@
 import {useState} from 'react';
 import {View} from 'react-native';
 import type {EntryKey} from '@/core/domain/keys';
+import {titleKeyType} from '@/core/domain/keys';
 import type {UserList} from '@/core/domain/library';
 import {track} from '@/core/platform/telemetry/events';
 import {Button} from '@/core/ui/components/Button';
@@ -12,7 +13,6 @@ import {usePlus} from '@/features/monetization/public/plus';
 import {useNewListGate} from '../actions';
 import {createList, setListItem, useLists} from '../public/lists';
 import type {LibraryTarget} from '../target';
-import {contentTypeOf} from '../target';
 import {ListNameSheet} from './ListNameSheet';
 
 export interface AddToListSheetProps {
@@ -53,7 +53,7 @@ export function AddToListSheet({open, onClose, target}: AddToListSheetProps) {
 
   const toggle = (list: UserList, include: boolean) => {
     setListItem(list.id, target.key, target.snapshot, include);
-    if (include) track({name: 'list_item_add', params: {content_type: contentTypeOf(target.key)}});
+    if (include) track({name: 'list_item_add', params: {content_type: titleKeyType(target.key)}});
   };
   const close = () => {
     const now = includedIn(lists, target.key);

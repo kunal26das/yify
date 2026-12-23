@@ -1,6 +1,6 @@
 import {isLocalDate} from './dates';
-import type {EntryKey, MediaType} from './keys';
-import {parseTitleKey} from './keys';
+import type {EntryKey} from './keys';
+import {titleKeyType} from './keys';
 import type {DiaryEntry, TitleSnapshot} from './library';
 
 export const INSIGHTS_TOP_GENRES = 5;
@@ -78,10 +78,6 @@ function isRating(value: unknown): value is number {
 
 function revision(entry: DiaryEntry): number {
   return Math.max(entry.updatedAt, entry.deletedAt);
-}
-
-function mediaTypeOf(key: EntryKey): MediaType {
-  return parseTitleKey(key)?.type ?? 'movie';
 }
 
 function cleanGenre(value: unknown): string | null {
@@ -175,7 +171,7 @@ export function diaryInsights(entries: readonly DiaryEntry[], window: InsightsWi
     watchesByKey.set(entry.key, (watchesByKey.get(entry.key) ?? 0) + 1);
     const entryMonth = Number(watchedOn.slice(5, 7));
     monthCounts.set(entryMonth, (monthCounts.get(entryMonth) ?? 0) + 1);
-    const type = mediaTypeOf(entry.key);
+    const type = titleKeyType(entry.key);
     if (type === 'tv') result.tvShows += 1;
     else result.movies += 1;
     const known = facts(entry.key);

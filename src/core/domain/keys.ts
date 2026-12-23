@@ -23,6 +23,10 @@ export function parseTitleKey(value: string): {type: MediaType; id: number; key:
   return {type, id, key: `${type}:${id}`};
 }
 
+export function titleKeyType(key: TitleKey): MediaType {
+  return key.startsWith('tv:') ? 'tv' : 'movie';
+}
+
 export function isEntryKey(value: string): value is EntryKey {
   return parseTitleKey(value) !== null;
 }

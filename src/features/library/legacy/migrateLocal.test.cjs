@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const {test} = require('node:test');
 const {fixedClock, libraryMocks, memoryKv} = require('../testing/library.cjs');
 
-const RUNNER = 'src/features/library/legacy/legacyRunner.ts';
+const RUNNER = 'src/features/library/legacy/migrateLocal.ts';
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 11, 1, 12);
 const IMAGE = 'https://img.example.invalid';
@@ -331,4 +331,12 @@ test('the v1 backup is removed at v1CleanupAt and not before', () => {
   assert.deepEqual([...due.kv.data.keys()].filter((key) => !key.startsWith('v2.')).sort(), ['purchases:ads_removed:v2:A', ...Object.keys(ALERT_BOOKKEEPING)].sort());
   assert.deepEqual(value(due.kv, 'v2.alerts'), {enabled: false});
   assert.equal(value(due.kv, 'v2.migration').v1CleanupAt, null);
+});
+
+test('migrateLocal runs itself: its one entry point applies phase A and the backup cleanup to the device store', () => {
+  const env = device(v1Device(), {now: NOW});
+  assert.deepEqual(Object.keys(env.runner).filter((name) => typeof env.runner[name] === 'function'), ['migrateLocalNow']);
+  env.runner.migrateLocalNow();
+  assert.equal(value(env.kv, 'v2.migration').localV1, 'done');
+  assert.equal(value(env.kv, 'v2.migration').v1CleanupAt, NOW + 30 * DAY);
 });

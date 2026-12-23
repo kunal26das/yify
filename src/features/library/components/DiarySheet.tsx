@@ -1,6 +1,7 @@
 import {useCallback, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {localToday} from '@/core/domain/dates';
+import {titleKeyType} from '@/core/domain/keys';
 import type {DiaryEntry, DiaryState, HalfStars} from '@/core/domain/library';
 import {LIMITS} from '@/core/domain/library';
 import type {Revisioned} from '@/core/storage/keys';
@@ -21,7 +22,6 @@ import {SAVE_FAILED} from '../copy';
 import {logWatch, removeEntry, restoreEntry, updateEntry, useWatched} from '../public/diary';
 import {diaryStore} from '../stores/diaryStore';
 import type {LibraryTarget} from '../target';
-import {contentTypeOf} from '../target';
 import {DatePickerSheet} from './DatePickerSheet';
 import {StarRating} from './StarRating';
 
@@ -125,7 +125,7 @@ export function DiarySheet({open, onClose, target, entryId, startNew}: DiaryShee
       if (logged === 'full') return;
       track({
         name: 'watched_add',
-        params: {content_type: contentTypeOf(target.key), has_rating: form.rating === null ? 0 : 1, has_note: form.note.trim().length > 0 ? 1 : 0, rewatch: form.rewatch ? 1 : 0},
+        params: {content_type: titleKeyType(target.key), has_rating: form.rating === null ? 0 : 1, has_note: form.note.trim().length > 0 ? 1 : 0, rewatch: form.rewatch ? 1 : 0},
       });
     }
     onClose();
