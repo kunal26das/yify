@@ -12,6 +12,11 @@ interface MovieList {
   movies: number[];
 }
 
+interface MovieDetail {
+  id: number;
+  suggestions: number[];
+}
+
 interface ShowPage {
   query: string;
   imdbId?: string;
@@ -27,6 +32,7 @@ interface FailedPage {
 interface LoaderSpec {
   origin: string;
   movieLists: MovieList[];
+  movieDetails: MovieDetail[];
   showPages: ShowPage[];
   failedShowPages: FailedPage[];
   torrents: {id: number}[];
@@ -36,6 +42,7 @@ type Recorded = CatalogRecording & {origin: string};
 
 const RECORDED = (recordings as {responses: Recorded[]}).responses;
 const SPEC = spec as LoaderSpec;
+const LIST_ONLY_FIELDS: ReadonlySet<string> = new Set(['summary', 'synopsis', 'state']);
 
 function itemsOf(prefix: string, field: 'movies' | 'torrents'): Map<number, unknown> {
   const items = new Map<number, unknown>();
@@ -61,17 +68,42 @@ function pick(items: ReadonlyMap<number, unknown>, id: number, kind: string): un
   return item;
 }
 
-function movieList(list: MovieList): Recorded {
-  const params = new URLSearchParams(list.query);
-  const data: Record<string, unknown> = {movie_count: list.movieCount, limit: Number(params.get('limit')), page_number: Number(params.get('page'))};
-  if (list.movies.length > 0) data.movies = list.movies.map((id) => pick(RECORDED_MOVIES, id, 'movie'));
+function moviesResponse(url: string, data: Record<string, unknown>): Recorded {
   return {
     origin: SPEC.origin,
-    url: `${MOVIES_BASE}list_movies.json?${list.query}`,
+    url,
     status: 200,
     contentType: 'application/json; charset=utf-8',
     json: {status: 'ok', status_message: 'Query was successful', data, '@meta': {api_version: 2, execution_time: '0 ms'}},
   };
+}
+
+function movieList(list: MovieList): Recorded {
+  const params = new URLSearchParams(list.query);
+  const data: Record<string, unknown> = {movie_count: list.movieCount, limit: Number(params.get('limit')), page_number: Number(params.get('page'))};
+  if (list.movies.length > 0) data.movies = list.movies.map((id) => pick(RECORDED_MOVIES, id, 'movie'));
+  return moviesResponse(`${MOVIES_BASE}list_movies.json?${list.query}`, data);
+}
+
+function detailOf(id: number): Record<string, unknown> {
+  const detail: Record<string, unknown> = {};
+  for (const [field, value] of Object.entries(pick(RECORDED_MOVIES, id, 'movie') as Record<string, unknown>)) {
+    if (field === 'summary') detail.description_intro = value;
+    else if (!LIST_ONLY_FIELDS.has(field)) detail[field] = value;
+  }
+  return detail;
+}
+
+function movieDetail(entry: MovieDetail): Recorded[] {
+  const details = `${MOVIES_BASE}movie_details.json?movie_id=${entry.id}&with_images=true&with_cast=true`;
+  if (catalogRecording(details) !== undefined) throw new Error(`loaderRecordings.json composes details recordings.json already holds for movie ${entry.id}`);
+  return [
+    moviesResponse(details, {movie: detailOf(entry.id)}),
+    moviesResponse(`${MOVIES_BASE}movie_suggestions.json?movie_id=${entry.id}`, {
+      movie_count: entry.suggestions.length,
+      movies: entry.suggestions.map((id) => pick(RECORDED_MOVIES, id, 'movie')),
+    }),
+  ];
 }
 
 function showPage(page: ShowPage): Recorded {
@@ -91,6 +123,7 @@ function failedShowPage(page: FailedPage): Recorded {
 
 export const LOADER_RECORDINGS: readonly Recorded[] = [
   ...SPEC.movieLists.map(movieList),
+  ...SPEC.movieDetails.flatMap(movieDetail),
   ...SPEC.showPages.map(showPage),
   ...SPEC.failedShowPages.map(failedShowPage),
 ];

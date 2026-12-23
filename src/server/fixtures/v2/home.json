@@ -408,7 +408,7 @@
             "releasedAt": "2025-12-22T04:40:00.000Z"
           },
           "updatedAt": "2025-12-22T04:40:00.000Z",
-          "thumbnailPath": "https://artwork.example.org/eztv/lantern-street-s02e02-1080p-large.jpg"
+          "thumbnailPath": "/fixtureLanternStreetPoster.jpg"
         }
       ]
     },

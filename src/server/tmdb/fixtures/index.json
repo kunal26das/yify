@@ -1,7 +1,11 @@
 {
   "recordedOn": "2026-12-15",
+  "composed": {
+    "/find/tt0910001?external_source=imdb_id&language=en-US": "composed 2026-12-23 for fixture mode, not recorded: TMDB has no match for Lantern Street, a synthetic show of the catalog recordings, so this answer gives fixture mode one show with TMDB artwork"
+  },
   "entries": {
     "/find/tt0133093?external_source=imdb_id&language=en-US": "find.tt0133093.json",
+    "/find/tt0910001?external_source=imdb_id&language=en-US": "find.tt0910001.json",
     "/find/tt0944947?external_source=imdb_id&language=en-US": "find.tt0944947.json",
     "/find/tt2224026?external_source=imdb_id&language=en-US": "find.tt2224026.json",
     "/find/tt4154756?external_source=imdb_id&language=en-US": "find.tt4154756.json",

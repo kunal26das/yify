@@ -1,0 +1,36 @@
+{
+  "v": 2,
+  "key": "movie:24",
+  "releases": [
+    {
+      "quality": "720p",
+      "type": "bluray",
+      "codec": "x264",
+      "bitDepth": "8",
+      "audioChannels": "2.0",
+      "size": "853.57 MB",
+      "seeds": 58,
+      "peers": 7
+    },
+    {
+      "quality": "1080p",
+      "type": "bluray",
+      "codec": "x264",
+      "bitDepth": "8",
+      "audioChannels": "2.0",
+      "size": "2.38 GB",
+      "seeds": 100,
+      "peers": 25
+    },
+    {
+      "quality": "2160p",
+      "type": "bluray",
+      "codec": "x265",
+      "bitDepth": "10",
+      "audioChannels": "5.1",
+      "size": "7.02 GB",
+      "seeds": 100,
+      "peers": 23
+    }
+  ]
+}

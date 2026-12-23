@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readdirSync, readFileSync} from 'node:fs';
 import {afterEach, beforeEach, test} from 'node:test';
 import {availabilityRoute} from './availability';
 import {catalogListRoute} from './catalogList';
@@ -16,6 +17,8 @@ import {showsRoute} from './shows';
 import {titleRoute} from './title';
 
 process.env.YIFY_API_FIXTURES = '1';
+
+const FIXTURES = new URL('../fixtures/v2/', import.meta.url);
 
 const originalLog = console.log;
 
@@ -93,6 +96,25 @@ test('title, releases, shows and seasons answer their fixtures and 404 everythin
   assert.equal(other.episodes.length, 1);
   assert.equal((await seasonRoute(get('/title/tv/910001/season/9'), {type: 'tv', id: '910001', season: '9'})).status, 404);
   assert.equal((await seasonRoute(get('/title/movie/38698/season/1'), {type: 'movie', id: '38698', season: '1'})).status, 404);
+});
+
+test('fixture mode serves every generated title, release list, show and season, so a click-through meets no fixture gap', async () => {
+  const names = readdirSync(FIXTURES).filter((name) => name.endsWith('.json'));
+  const fixture = (name: string) => JSON.parse(readFileSync(new URL(name, FIXTURES), 'utf8'));
+  let served = 0;
+  for (const name of names) {
+    const [kind, type, id, season] = name.replace(/\.json$/, '').split('.');
+    let response: Response | null = null;
+    if (kind === 'title') response = await titleRoute(get(`/title/${type}/${id}`), {type, id});
+    else if (kind === 'releases') response = await releasesRoute(get(`/title/${type}/${id}/releases`), {type, id});
+    else if (kind === 'season') response = await seasonRoute(get(`/title/${type}/${id}/season/${season}`), {type, id, season});
+    if (response === null) continue;
+    assert.equal(response.status, 200, name);
+    assert.deepEqual(await json(response), fixture(name), name);
+    served += 1;
+  }
+  assert.equal(served, names.filter((name) => /^(?:title|releases|season)\./.test(name)).length);
+  assert.ok(served > 0);
 });
 
 test('reference routes answer regions and providers', async () => {

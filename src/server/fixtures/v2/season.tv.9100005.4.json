@@ -1,0 +1,27 @@
+{
+  "v": 2,
+  "key": "tv:9100005",
+  "season": 4,
+  "episodes": [
+    {
+      "id": 2600101,
+      "season": 4,
+      "episode": 2,
+      "name": "Northbound S04E02 1080p WEB h264-EXAMPLE EZTV",
+      "sizeBytes": 1932735283,
+      "seeds": 77,
+      "peers": 8,
+      "releasedAt": "2025-12-22T08:20:00.000Z"
+    },
+    {
+      "id": 2600100,
+      "season": 4,
+      "episode": 1,
+      "name": "Northbound S04E01 1080p WEB h264-EXAMPLE EZTV",
+      "sizeBytes": 1932735283,
+      "seeds": 64,
+      "peers": 7,
+      "releasedAt": "2025-12-22T07:26:40.000Z"
+    }
+  ]
+}

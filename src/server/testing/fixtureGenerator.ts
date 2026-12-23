@@ -1,6 +1,7 @@
 import type {CatalogQuery} from '@/core/domain/catalog';
 import {DEFAULT_CATALOG_QUERY, genreRailQuery} from '@/core/domain/catalog';
-import type {TitleKey} from '@/core/domain/keys';
+import type {MediaType, TitleKey} from '@/core/domain/keys';
+import {parseTitleKey} from '@/core/domain/keys';
 import {utcDate} from '@/server/http/clock';
 import {loadProviders, loadRegions} from '@/server/tmdb/reference';
 import {loadAvailability} from '@/server/v2catalog/availability';
@@ -16,11 +17,8 @@ import {createLoaderFetch} from './loaderRecordings';
 
 export const FIXTURE_NOW = Date.UTC(2026, 11, 22, 12, 0, 0);
 export const FIXTURE_REGIONS = ['IN', 'US'] as const;
-export const FIXTURE_MOVIE_IDS = [38698] as const;
-export const FIXTURE_SHOW_IDS = [910001, 9100001, 9100002] as const;
-export const FIXTURE_SEASONS: readonly (readonly [number, number])[] = [[910001, 0], [910001, 1], [910001, 2]];
 export const FIXTURE_SHOW_PAGES = [1, 2] as const;
-export const FIXTURE_FIND_IDS = ['tt0133093', 'tt0944947', 'tt2224026', 'tt4154756'] as const;
+export const FIXTURE_FIND_IDS = ['tt0133093', 'tt0910001', 'tt0944947', 'tt2224026', 'tt4154756'] as const;
 export const FIXTURE_AVAILABILITY_KEYS: readonly TitleKey[] = ['tv:944947'];
 export const FIXTURE_SEARCH_TERMS = ['matrix', 'tt10838180', 'zxqvbnmlkjhg'] as const;
 export const FIXTURE_LIST_QUERIES: readonly CatalogQuery[] = [
@@ -35,6 +33,23 @@ export const FIXTURE_LIST_QUERIES: readonly CatalogQuery[] = [
 
 function serialize(value: unknown): string {
   return `${JSON.stringify(value, null, 2)}\n`;
+}
+
+export function linkedTitleIds(value: unknown, type: MediaType): number[] {
+  const ids = new Set<number>();
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item);
+      return;
+    }
+    if (node === null || typeof node !== 'object') return;
+    const {key} = node as {key?: unknown};
+    const parsed = typeof key === 'string' ? parseTitleKey(key) : null;
+    if (parsed !== null && parsed.type === type) ids.add(parsed.id);
+    for (const child of Object.values(node)) visit(child);
+  };
+  visit(value);
+  return [...ids].sort((a, b) => a - b);
 }
 
 async function keyed<K extends string | number, T>(keys: readonly K[], load: (key: K) => Promise<T>, keyOf: (key: K) => string = String): Promise<Record<string, T>> {
@@ -60,20 +75,31 @@ export async function buildFixtures(): Promise<Map<string, string>> {
   const context: CatalogContext = {signal, fetch: upstream.fetch};
   const files = new Map<string, string>();
   try {
-    files.set('home.json', serialize((await loadCatalogHome(context)).body));
-    files.set('lists.json', serialize(await keyed(FIXTURE_LIST_QUERIES.map((query) => listQueryKey(query)), async (key) => {
+    const home = (await loadCatalogHome(context)).body;
+    files.set('home.json', serialize(home));
+    const lists = await keyed(FIXTURE_LIST_QUERIES.map((query) => listQueryKey(query)), async (key) => {
       const query = FIXTURE_LIST_QUERIES.find((candidate) => listQueryKey(candidate) === key) ?? DEFAULT_CATALOG_QUERY;
       return (await loadCatalogList(query, context)).body;
-    })));
-    files.set('search.json', serialize(await keyed(FIXTURE_SEARCH_TERMS, async (term) => (await loadCatalogSearch(term, DEFAULT_CATALOG_QUERY, context)).body,
-      (term) => listQueryKey(DEFAULT_CATALOG_QUERY, term))));
-    for (const id of FIXTURE_MOVIE_IDS) {
-      files.set(`title.movie.${id}.json`, serialize((await loadMovieTitle(id, context)).body));
+    });
+    files.set('lists.json', serialize(lists));
+    const search = await keyed(FIXTURE_SEARCH_TERMS, async (term) => (await loadCatalogSearch(term, DEFAULT_CATALOG_QUERY, context)).body,
+      (term) => listQueryKey(DEFAULT_CATALOG_QUERY, term));
+    files.set('search.json', serialize(search));
+    const movies = linkedTitleIds([home, lists, search], 'movie');
+    for (let index = 0; index < movies.length; index += 1) {
+      const id = movies[index];
+      const title = (await loadMovieTitle(id, context)).body;
+      files.set(`title.movie.${id}.json`, serialize(title));
       files.set(`releases.movie.${id}.json`, serialize((await loadMovieReleases(id, context)).body));
+      for (const linked of linkedTitleIds(title, 'movie')) if (!movies.includes(linked)) movies.push(linked);
     }
-    files.set('shows.json', serialize(await keyed(FIXTURE_SHOW_PAGES, async (page) => (await loadShows(page, context)).body)));
-    for (const id of FIXTURE_SHOW_IDS) files.set(`title.tv.${id}.json`, serialize((await loadShow(id, context)).body));
-    for (const [id, season] of FIXTURE_SEASONS) files.set(`season.tv.${id}.${season}.json`, serialize((await loadShowSeason(id, season, context)).body));
+    const shows = await keyed(FIXTURE_SHOW_PAGES, async (page) => (await loadShows(page, context)).body);
+    files.set('shows.json', serialize(shows));
+    for (const id of linkedTitleIds([home, shows], 'tv')) {
+      const body = (await loadShow(id, context)).body;
+      files.set(`title.tv.${id}.json`, serialize(body));
+      for (const {season} of body.show.seasons) files.set(`season.tv.${id}.${season}.json`, serialize((await loadShowSeason(id, season, context)).body));
+    }
     files.set('find.json', serialize(await keyed(FIXTURE_FIND_IDS, async (imdbId) => {
       const found = await loadFind(imdbId, signal);
       if (found === null) throw new Error(`The TMDB fixtures have no match for ${imdbId}`);

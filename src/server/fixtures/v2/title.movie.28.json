@@ -1,0 +1,182 @@
+{
+  "v": 2,
+  "title": {
+    "key": "movie:28",
+    "type": "movie",
+    "id": 28,
+    "slug": "21-grams",
+    "title": "21 Grams",
+    "originalTitle": "21 Grams",
+    "year": 2003,
+    "releaseDate": null,
+    "overview": "A freak accident brings together a critically ill mathematician, a grieving mother, and a born-again ex-con.",
+    "posterPath": "https://yts.pw/assets/images/movies/21_Grams_2003/medium-cover.jpg",
+    "backdropPath": "https://yts.pw/assets/images/movies/21_Grams_2003/background.jpg",
+    "rating": 7.6,
+    "voteCount": null,
+    "genres": [
+      {
+        "name": "Action",
+        "slug": "action"
+      },
+      {
+        "name": "Crime",
+        "slug": "crime"
+      },
+      {
+        "name": "Drama",
+        "slug": "drama"
+      },
+      {
+        "name": "Thriller",
+        "slug": "thriller"
+      }
+    ],
+    "originalLanguage": "en",
+    "posterLargePath": "https://yts.pw/assets/images/movies/21_Grams_2003/large-cover.jpg",
+    "runtimeMinutes": 124,
+    "certification": "R",
+    "imdbId": "tt0315733",
+    "downloadCount": null,
+    "trailer": {
+      "key": "x_tPi8pYzSw",
+      "type": "Trailer",
+      "name": "Trailer",
+      "official": false,
+      "language": null,
+      "publishedAt": null
+    },
+    "screenshots": [],
+    "cast": [],
+    "recommendations": [
+      {
+        "key": "movie:29",
+        "type": "movie",
+        "id": 29,
+        "slug": "21-jump-street",
+        "title": "21 Jump Street",
+        "originalTitle": "21 Jump Street",
+        "year": 2012,
+        "releaseDate": null,
+        "overview": "A pair of underachieving cops are sent back to a local high school to blend in and bring down a synthetic drug ring.",
+        "posterPath": "https://yts.pw/assets/images/movies/21_Jump_Street_2012/medium-cover.jpg",
+        "backdropPath": "https://yts.pw/assets/images/movies/21_Jump_Street_2012/background.jpg",
+        "rating": 7.2,
+        "voteCount": null,
+        "genres": [
+          {
+            "name": "Action",
+            "slug": "action"
+          },
+          {
+            "name": "Comedy",
+            "slug": "comedy"
+          },
+          {
+            "name": "Crime",
+            "slug": "crime"
+          }
+        ],
+        "originalLanguage": "en"
+      },
+      {
+        "key": "movie:23",
+        "type": "movie",
+        "id": 23,
+        "slug": "20-000-days-on-earth",
+        "title": "20,000 Days on Earth",
+        "originalTitle": "20,000 Days on Earth",
+        "year": 2014,
+        "releaseDate": null,
+        "overview": "Writer and musician Nick Cave marks his 20,000th day on the planet Earth.",
+        "posterPath": "https://yts.pw/assets/images/movies/20_000_Days_on_Earth_2014/medium-cover.jpg",
+        "backdropPath": "https://yts.pw/assets/images/movies/20_000_Days_on_Earth_2014/background.jpg",
+        "rating": 7.4,
+        "voteCount": null,
+        "genres": [
+          {
+            "name": "Action",
+            "slug": "action"
+          },
+          {
+            "name": "Documentary",
+            "slug": "documentary"
+          },
+          {
+            "name": "Drama",
+            "slug": "drama"
+          },
+          {
+            "name": "Music",
+            "slug": null
+          }
+        ],
+        "originalLanguage": "en"
+      },
+      {
+        "key": "movie:80689",
+        "type": "movie",
+        "id": 80689,
+        "slug": "dias-de-agosto",
+        "title": "Días de agosto",
+        "originalTitle": "Días de agosto",
+        "year": 2026,
+        "releaseDate": null,
+        "overview": "A young couple's seaside summer getaway is thrown into turmoil by the sudden arrival of his father and her young partner, unleashing hidden desires and tensions that lead to life-altering choices.",
+        "posterPath": "https://yts.pw/assets/images/movies/dias_de_agosto_2026/medium-cover.jpg",
+        "backdropPath": "https://yts.pw/assets/images/movies/dias_de_agosto_2026/background.jpg",
+        "rating": 5.7,
+        "voteCount": null,
+        "genres": [
+          {
+            "name": "Drama",
+            "slug": "drama"
+          },
+          {
+            "name": "Romance",
+            "slug": "romance"
+          },
+          {
+            "name": "Thriller",
+            "slug": "thriller"
+          }
+        ],
+        "originalLanguage": "es"
+      },
+      {
+        "key": "movie:38746",
+        "type": "movie",
+        "id": 38746,
+        "slug": "dont-look-up",
+        "title": "Don't Look Up",
+        "originalTitle": "Don't Look Up",
+        "year": 2021,
+        "releaseDate": null,
+        "overview": "Two low-level astronomers must go on a giant media tour to warn humankind of an approaching comet that will destroy planet Earth.",
+        "posterPath": "https://yts.pw/assets/images/movies/dont_look_up_2021/medium-cover.jpg",
+        "backdropPath": "https://yts.pw/assets/images/movies/dont_look_up_2021/background.jpg",
+        "rating": 7.1,
+        "voteCount": null,
+        "genres": [
+          {
+            "name": "Action",
+            "slug": "action"
+          },
+          {
+            "name": "Comedy",
+            "slug": "comedy"
+          },
+          {
+            "name": "Drama",
+            "slug": "drama"
+          },
+          {
+            "name": "Sci-Fi",
+            "slug": "sci-fi"
+          }
+        ],
+        "originalLanguage": "en"
+      }
+    ]
+  }
+}
