@@ -1,5 +1,7 @@
 import {ScrollViewStyleReset, useServerDocumentContext} from 'expo-router/html';
 import type {ReactNode} from 'react';
+import {Children, isValidElement} from 'react';
+import {APP_NAME} from '@/core/config/app';
 import {MAIN_ID} from '../components/ScreenScaffold';
 import {themeColorFor, WEB_FONT_PRELOADS, webDocumentCss} from '../theme/webCss';
 import {themeBootScript} from './bootScript';
@@ -12,6 +14,10 @@ export const DOCUMENT_LINKS: readonly {rel: string; href: string; sizes?: string
 
 export function skipTargetCss(): string {
   return `#${MAIN_ID}:focus,#${MAIN_ID}:focus-visible{outline:none}`;
+}
+
+export function hasDocumentTitle(nodes: ReactNode): boolean {
+  return Children.toArray(nodes).some((node) => isValidElement(node) && node.type === 'title');
 }
 
 export function WebDocument({children}: {children: ReactNode}) {
@@ -29,6 +35,7 @@ export function WebDocument({children}: {children: ReactNode}) {
         <ScrollViewStyleReset/>
         <style dangerouslySetInnerHTML={{__html: `${webDocumentCss()}\n${skipTargetCss()}`}}/>
         {headNodes}
+        {hasDocumentTitle(headNodes) ? null : <title>{APP_NAME}</title>}
       </head>
       <body {...bodyAttributes}>
         {children}

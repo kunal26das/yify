@@ -150,8 +150,10 @@ function loadHome(options = {}) {
   const entries = options.watchlist ?? [];
   const router = kit.mocks['expo-router'];
   const reanimated = kit.mocks['react-native-reanimated'];
+  const hydration = options.hydrated === undefined ? {} : {'@/core/ui/layout/useWindowClass': {useHydrated: () => options.hydrated, useWindowClass: () => (options.hydrated ? 'expanded' : null)}};
   const mod = kit.load('src/features/home/screens/HomeScreen.tsx', {
-    'expo-router': {...router, useScrollToTop: spy(), useIsFocused: () => true},
+    ...hydration,
+    'expo-router': {...router, useScrollToTop: spy(), useIsFocused: () => options.focused ?? true},
     'react-native-reanimated': {...reanimated, useReducedMotion: () => options.reduceMotion === true},
     '@/core/platform/telemetry/events': {track, contentId: (type, id) => `${type}:${id}`},
     '@/features/library/public/diary': {useDiary: (select) => select([])},
@@ -267,6 +269,20 @@ test('loading: the first load shows the hero and every rail as skeletons under t
   assert.equal(hosts(view.root, 'FlatList').length, 0);
   assert.equal(shown.includes("Couldn't load Home"), false);
   assert.equal(shown.includes("You're offline"), false);
+  assert.deepEqual(calls, ['/api/v2/home']);
+});
+
+test('the Home anchor under a cold title page renders nothing until it hydrates, so the prerendered page carries no Home and asks for nothing', async () => {
+  const calls = serve(pending);
+  const hidden = mount(loadHome({focused: false, hydrated: false}).HomeScreen);
+  await settle();
+  assert.equal(hidden.root.findAll((node) => typeof node.type === 'string').length, 0);
+  assert.deepEqual(calls, []);
+  for (const [focused, hydrated] of [[true, false], [false, true]]) {
+    const shown = mount(loadHome({focused, hydrated}).HomeScreen);
+    await settle();
+    assert.equal(findByProp(shown.root, 'role', 'main').length, 1, `focused ${focused}, hydrated ${hydrated}`);
+  }
   assert.deepEqual(calls, ['/api/v2/home']);
 });
 

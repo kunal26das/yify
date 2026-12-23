@@ -57,7 +57,7 @@ function reach(entry: string): {files: Set<string>; packages: Set<string>} {
 
 const MODULES = walk(HERE).filter((path) => path.endsWith('.ts') && !TEST_FILE.test(path));
 
-test('only the API endpoints, the legacy redirects, the movie page SEO and the fixtures import the v2 catalog loaders', () => {
+test('only the API endpoints, the legacy redirects and the fixtures import the v2 catalog loaders', () => {
   const importers = [...walk('app'), ...walk('src')]
     .filter((path) => /\.(?:ts|tsx|js|cjs|mjs)$/.test(path) && !TEST_FILE.test(path) && !path.startsWith(`${HERE}/`) && !path.includes('/testing/'))
     .filter((path) => /v2catalog/.test(readFileSync(join(ROOT, path), 'utf8')))
@@ -76,7 +76,6 @@ test('only the API endpoints, the legacy redirects, the movie page SEO and the f
     'src/server/endpoints/title.ts',
     'src/server/fixtures/catalog.ts',
     'src/server/middleware/legacyRedirects.ts',
-    'src/server/seo/titlePage.ts',
   ]);
 });
 

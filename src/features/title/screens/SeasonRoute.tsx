@@ -13,11 +13,11 @@ import {Text} from '@/core/ui/components/Text';
 import {TopAppBar} from '@/core/ui/components/TopAppBar';
 import {Touchable} from '@/core/ui/components/Touchable';
 import {VisuallyHidden} from '@/core/ui/components/VisuallyHidden';
-import {useWindowClass} from '@/core/ui/layout/useWindowClass';
+import {useHydrated, useWindowClass} from '@/core/ui/layout/useWindowClass';
 import {useTheme} from '@/core/ui/theme/useTheme';
 import {DownloadsNoticeSheet} from '../components/DownloadsNoticeSheet';
 import {EpisodeRow} from '../components/EpisodeRow';
-import {ErrorPage, NotFoundPage, OfflinePage} from '../components/PageStates';
+import {ErrorPage, NotFoundPage, OfflinePage, TitleTemplatePage} from '../components/PageStates';
 import {SeasonPickerSheet} from '../components/SeasonPickerSheet';
 import {useSeason} from '../hooks/useSeason';
 import {useShow} from '../hooks/useTitle';
@@ -136,6 +136,8 @@ function SeasonScreen({titleKey, seasonNumber}: SeasonScreenProps) {
 
 export function SeasonRoute(): JSX.Element {
   const params = useLocalSearchParams<{id?: string; season?: string}>();
+  const hydrated = useHydrated();
+  if (!hydrated) return <TitleTemplatePage/>;
   const key = routeTitleKey('tv', params.id);
   const seasonNumber = parseSeasonNumber(params.season);
   if (key === null || seasonNumber === null) return <NotFoundPage title={SEASON_COPY.notFound} body={SEASON_COPY.notFoundBody}/>;

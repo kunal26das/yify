@@ -11,7 +11,7 @@ import {ScreenScaffold} from '@/core/ui/components/ScreenScaffold';
 import {SiteFooter} from '@/core/ui/components/SiteFooter';
 import {showSnackbar} from '@/core/ui/components/SnackbarHost';
 import {TopAppBar} from '@/core/ui/components/TopAppBar';
-import {useWindowClass} from '@/core/ui/layout/useWindowClass';
+import {useHydrated, useWindowClass} from '@/core/ui/layout/useWindowClass';
 import {useTheme} from '@/core/ui/theme/useTheme';
 import {useAnimeLink} from '@/features/anime/public/animeLink';
 import {useDiary} from '@/features/library/public/diary';
@@ -58,6 +58,12 @@ function SectionSlot({id, first, onHeight, children}: SectionSlotProps) {
 }
 
 export function HomeScreen() {
+  const hydrated = useHydrated();
+  const focused = useIsFocused();
+  return hydrated || focused ? <HomeContent/> : null;
+}
+
+function HomeContent() {
   const theme = useTheme();
   const windowClass = useWindowClass();
   const focused = useIsFocused();

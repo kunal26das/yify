@@ -17,9 +17,9 @@ function occurrences(text, needle) {
 }
 
 export function desktopShell(html) {
-  if (html.includes('__EXPO_ROUTER_LOADER_DATA__')) throw new Error('The server render embeds loader data, which the desktop shell must not ship.');
-  if (occurrences(html, HYDRATE_FLAG) !== 1) throw new Error('Expected exactly one hydration flag in the server render.');
-  if (occurrences(html, ROOT_OPEN) !== 1) throw new Error('Expected exactly one root element in the server render.');
+  if (html.includes('__EXPO_ROUTER_LOADER_DATA__')) throw new Error('The prerendered page embeds loader data, which the desktop shell must not ship.');
+  if (occurrences(html, HYDRATE_FLAG) !== 1) throw new Error('Expected exactly one hydration flag in the prerendered page.');
+  if (occurrences(html, ROOT_OPEN) !== 1) throw new Error('Expected exactly one root element in the prerendered page.');
   const start = html.indexOf(ROOT_OPEN) + ROOT_OPEN.length;
   const scripts = html.indexOf('<script', start);
   if (scripts === -1) throw new Error('Expected the bundle scripts after the root element.');
@@ -49,7 +49,7 @@ export async function exportDesktop(distDirectory, outDirectory, {env = process.
   let html;
   try {
     const response = await request(server.origin, '/');
-    if (response.status !== 200) throw new Error(`The server render of / answered ${response.status}.`);
+    if (response.status !== 200) throw new Error(`The prerendered / answered ${response.status}.`);
     html = desktopShell(await response.text());
   } finally {
     await server.stop();

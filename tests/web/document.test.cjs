@@ -1,30 +1,30 @@
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const {test} = require('node:test');
-const {React, createKit, hosts, render, spy} = require('../../src/core/ui/testing/kit.cjs');
+const {React, createKit, hosts, render} = require('../../src/core/ui/testing/kit.cjs');
 const {loadTs} = require('../helpers/loadTs.cjs');
 
 process.env.YIFY_API_FIXTURES = '1';
 
-const SHARED = 'app/(tabs)/(home,search,library,you)';
 const {tokens} = loadTs('src/core/ui/theme/tokens.ts');
 const {themeBootScript} = loadTs('src/core/ui/document/bootScript.ts');
-const movie38698 = require('../../src/server/fixtures/v2/title.movie.38698.json').title;
 
-function documentContext() {
+function documentContext(headNodes) {
   return {
     htmlAttributes: {'data-route': 'title'},
-    headNodes: [React.createElement('title', {key: 'title'}, 'The Matrix Resurrections (2021)'), React.createElement('link', {key: 'canonical', rel: 'canonical', href: 'https://yify.expo.app/title/movie/38698-the-matrix-resurrections'})],
+    headNodes,
     bodyAttributes: {'data-body': ''},
     bodyNodes: [React.createElement('script', {key: 'boot', id: 'loader-data'})],
   };
 }
 
-function renderDocument() {
+const TITLED_HEAD = [React.createElement('title', {key: 'title'}, 'Movie | Yify'), React.createElement('meta', {key: 'robots', name: 'robots', content: 'noindex, nofollow'})];
+
+function renderDocument(headNodes = TITLED_HEAD) {
   const kit = createKit({web: true});
   const {WebDocument, DOCUMENT_LINKS, skipTargetCss} = kit.load('src/core/ui/document/WebDocument.tsx', {
     'expo-router/html': {
-      useServerDocumentContext: documentContext,
+      useServerDocumentContext: () => documentContext(headNodes),
       ScrollViewStyleReset: () => React.createElement('style', {id: 'expo-reset'}),
     },
   });
@@ -40,8 +40,8 @@ test('WebDocument spreads the server document context so generateMetadata reache
   assert.equal(html.props['data-accent'], 'default');
   assert.equal(html.props['data-route'], 'title');
   const [head] = hosts(view.root, 'head');
-  assert.equal(hosts(head, 'title').length, 1);
-  assert.equal(hosts(head, 'link').some((node) => node.props.rel === 'canonical'), true);
+  assert.deepEqual(hosts(head, 'title').map((node) => node.props.children), ['Movie | Yify']);
+  assert.equal(hosts(head, 'meta').some((node) => node.props.name === 'robots' && node.props.content === 'noindex, nofollow'), true);
   const [body] = hosts(view.root, 'body');
   assert.equal(body.props['data-body'], '');
   assert.deepEqual(body.props.children.flat().map((child) => child.props.id), ['root', 'loader-data']);
@@ -160,71 +160,12 @@ test('the boot script sets a Plus accent only for an active, unexpired entitleme
   assert.equal(runBoot({storage: {'v2.prefs': prefs({accent: 'iris'}), 'plus.entitlement.v1': entitlement({})}}).accent, 'default');
 });
 
-function loadTwin(file, {hydrated, loaderData}) {
-  const kit = createKit({web: true});
-  const useLoaderData = spy(() => loaderData);
-  const routeProps = [];
-  const route = (name) => function RouteStub(props) {
-    routeProps.push({name, props});
-    return React.createElement(name, props);
-  };
-  const twin = kit.load(`${SHARED}/${file}`, {
-    'expo-router': {...kit.mocks['expo-router'], useLoaderData},
-    '../layout/useWindowClass': {useHydrated: () => hydrated},
-    '@/core/ui/document/JsonLdScript': kit.load('src/core/ui/document/JsonLdScript.web.tsx'),
-    '@/features/title/screens/MovieRoute': {MovieRoute: route('MovieRoute')},
-    '@/features/title/screens/ShowRoute': {ShowRoute: route('ShowRoute')},
-  });
-  const view = render(React.createElement(twin.default));
-  return {twin, view, useLoaderData, routeProps};
-}
-
-test('a movie document render hydrates the movie query from the loader and writes JSON-LD into the body', () => {
-  const jsonLd = '{"@type":"Movie","name":"\\u003c/script>"}';
-  const {view, useLoaderData, routeProps} = loadTwin('title/movie/[id].web.tsx', {hydrated: false, loaderData: {title: movie38698, jsonLd}});
-  assert.equal(useLoaderData.calls.length > 0, true);
-  assert.deepEqual(routeProps.at(-1), {name: 'MovieRoute', props: {initialData: movie38698}});
-  const [script] = hosts(view.root, 'script');
-  assert.equal(script.props.type, 'application/ld+json');
-  assert.equal(script.props.dangerouslySetInnerHTML.__html, jsonLd);
-});
-
-test('loader data of null never reaches the movie screen as initialData', () => {
-  const {view, routeProps} = loadTwin('title/movie/[id].web.tsx', {hydrated: false, loaderData: null});
-  assert.deepEqual(routeProps.at(-1), {name: 'MovieRoute', props: {initialData: null}});
-  assert.equal(hosts(view.root, 'script').length, 0);
-});
-
-test('the show twin renders the show screen with metadata only: no loader, no loader data and no JSON-LD', () => {
-  for (const hydrated of [false, true]) {
-    const {twin, view, useLoaderData, routeProps} = loadTwin('title/tv/[id]/index.web.tsx', {hydrated, loaderData: {title: movie38698, jsonLd: '{}'}});
-    assert.equal(twin.loader, undefined);
-    assert.equal(typeof twin.generateMetadata, 'function');
-    assert.equal(useLoaderData.calls.length, 0);
-    assert.deepEqual(routeProps.at(-1), {name: 'ShowRoute', props: {}});
-    assert.equal(hosts(view.root, 'script').length, 0);
+test('a page whose metadata has no title, as the prerendered not-found page, gets the app name as its one <title>', () => {
+  for (const headNodes of [[], [React.createElement('meta', {key: 'robots', name: 'robots', content: 'noindex'})], undefined]) {
+    const {view} = renderDocument(headNodes ?? null);
+    const [head] = hosts(view.root, 'head');
+    assert.deepEqual(hosts(head, 'title').map((node) => node.props.children), ['Yify']);
   }
-});
-
-test('in-app navigation renders the movie screen at once and never reads loader data', () => {
-  const {view, useLoaderData, routeProps} = loadTwin('title/movie/[id].web.tsx', {hydrated: true, loaderData: {title: movie38698, jsonLd: '{}'}});
-  assert.equal(useLoaderData.calls.length, 0);
-  assert.equal(routeProps.at(-1).props.initialData, undefined);
-  assert.equal(hosts(view.root, 'script').length, 0);
-});
-
-test('the twin loader and metadata delegate to src/server/seo through a dynamic import, and both pages are noindex', async () => {
-  const {twin} = loadTwin('title/movie/[id].web.tsx', {hydrated: true, loaderData: null});
-  const data = await twin.loader(new Request('https://yify.expo.app/_expo/loaders/title/movie/38698', {headers: {accept: 'application/json'}}), {id: '38698'});
-  assert.ok(data instanceof Response);
-  assert.equal(await data.json(), null);
-  const document = await twin.loader(new Request('https://yify.expo.app/title/movie/38698-the-matrix-resurrections'), {id: '38698-the-matrix-resurrections'});
-  assert.equal(document.title.key, 'movie:38698');
-  const metadata = await twin.generateMetadata(new Request('https://yify.expo.app/title/movie/38698-the-matrix-resurrections'), {id: '38698-the-matrix-resurrections'});
-  assert.equal(metadata.alternates.canonical, 'https://yify.expo.app/title/movie/38698-the-matrix-resurrections');
-  assert.deepEqual(metadata.robots, {index: false, follow: false});
-  const show = loadTwin('title/tv/[id]/index.web.tsx', {hydrated: true, loaderData: null}).twin;
-  const showHead = await show.generateMetadata(new Request('https://yify.expo.app/title/tv/910001'), {id: '910001'});
-  assert.equal(showHead.alternates.canonical, 'https://yify.expo.app/title/tv/910001');
-  assert.deepEqual(showHead.robots, {index: false, follow: false});
+  const titled = renderDocument().view;
+  assert.deepEqual(hosts(hosts(titled.root, 'head')[0], 'title').map((node) => node.props.children), ['Movie | Yify']);
 });

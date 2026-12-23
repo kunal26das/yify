@@ -7,7 +7,7 @@ import {normalizeSearchQuery} from '@/core/api/endpoints';
 import {searchHref} from '@/core/navigation/hrefs';
 import {searchUrlCodec} from '@/core/navigation/searchUrl';
 import {SearchField} from '@/core/ui/components/SearchField';
-import {useWindowClass} from '@/core/ui/layout/useWindowClass';
+import {useHydrated, useWindowClass} from '@/core/ui/layout/useWindowClass';
 import {commitHeaderQuery, requestSearchFocus, useRegisteredQuery} from '../headerQuery';
 import {useLiveQuery} from '../hooks/useLiveQuery';
 import {rememberSearch} from '../hooks/useRecentSearches';
@@ -21,7 +21,8 @@ export function HeaderSearch(): JSX.Element {
   const registered = useRegisteredQuery();
   const pathname = usePathname();
   const params = useGlobalSearchParams();
-  const routeQuery = pathname === SEARCH_PATH ? searchUrlCodec.parse(params).q : null;
+  const hydrated = useHydrated();
+  const routeQuery = hydrated && pathname === SEARCH_PATH ? searchUrlCodec.parse(params).q : null;
   const inputRef = useRef<TextInputInstance>(null);
   const restoreFocus = useRef(false);
 

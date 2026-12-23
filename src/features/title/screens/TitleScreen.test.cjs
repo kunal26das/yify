@@ -128,7 +128,7 @@ function setup(options = {}) {
   const titleKey = options.titleKey ?? state.view.key;
   const element = () => (titleKey.startsWith('tv:')
     ? React.createElement(mod.ShowScreen, {titleKey})
-    : React.createElement(mod.MovieScreen, {titleKey, initialData: null}));
+    : React.createElement(mod.MovieScreen, {titleKey}));
   return {kit, mod, state, calls, sheets, removed, entry, element};
 }
 
@@ -443,18 +443,15 @@ test('the not-found page says so once, as the single H1, with no repeated title 
   assert.equal(texts(view.root).some((text) => /Title not found/.test(text)), false);
 });
 
-test('a missing movie reads exactly as v1 did, under the title v1 gave it, with the same words as the server 404 page', async () => {
-  const {notFoundHtml} = require('../../../../tests/helpers/loadTs.cjs').loadTs('src/server/seo/notFoundHtml.ts');
+test('a missing movie reads exactly as v1 did, under the title v1 gave it, in the words of the shared not-found copy', async () => {
+  const {MOVIE_NOT_FOUND} = require('../../../../tests/helpers/loadTs.cjs').loadTs('src/core/config/seo.ts');
   const missing = setup({web: true, view: viewOf(null, {status: 'not_found'})});
   const view = render(missing.element());
   assert.deepEqual(hosts(view.root, 'title').map((node) => node.props.children), [APP_NAME]);
+  assert.equal(MOVIE_NOT_FOUND.documentTitle, APP_NAME);
   const shown = texts(view.root).filter((text) => text !== 'Navigate up');
   assert.deepEqual(shown.slice(-4), ["Couldn't load this movie", 'This movie is no longer available in the catalog.', 'Try again', 'Go to Home']);
-  const html = notFoundHtml('movie', '/title/movie/999999');
-  const decoded = html.replace(/&#39;/g, "'");
-  assert.ok(decoded.includes(`<title>${APP_NAME}</title>`));
-  assert.ok(decoded.includes("<h1>Couldn't load this movie</h1><p>This movie is no longer available in the catalog.</p>"));
-  assert.ok(decoded.includes('<a href="/title/movie/999999">Try again</a><a href="/">Go to Home</a>'));
+  assert.deepEqual(shown.slice(-4), [MOVIE_NOT_FOUND.heading, MOVIE_NOT_FOUND.body, MOVIE_NOT_FOUND.retry, MOVIE_NOT_FOUND.home]);
 });
 
 test('the error page has one H1 at every width: the bar keeps only Navigate up and the title shows once', () => {

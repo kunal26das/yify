@@ -1,13 +1,15 @@
 import {useLocalSearchParams} from 'expo-router';
 import type {JSX} from 'react';
-import type {MovieTitle} from '@/core/domain/catalog';
-import {MovieNotFoundPage} from '../components/PageStates';
+import {useHydrated} from '@/core/ui/layout/useWindowClass';
+import {MovieNotFoundPage, TitleTemplatePage} from '../components/PageStates';
 import {routeTitleKey} from '../titleModel';
 import {MovieScreen} from './TitleScreen';
 
-export function MovieRoute({initialData = null}: {initialData?: MovieTitle | null}): JSX.Element {
+export function MovieRoute(): JSX.Element {
   const params = useLocalSearchParams<{id?: string}>();
+  const hydrated = useHydrated();
+  if (!hydrated) return <TitleTemplatePage/>;
   const key = routeTitleKey('movie', params.id);
   if (key === null) return <MovieNotFoundPage/>;
-  return <MovieScreen key={key} titleKey={key} initialData={initialData}/>;
+  return <MovieScreen key={key} titleKey={key}/>;
 }

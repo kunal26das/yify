@@ -31,15 +31,15 @@ function setup() {
     },
   });
   const seen = [];
-  function MovieProbe({titleKey, initialData}) {
-    seen.push(useMovie(titleKey, initialData));
+  function MovieProbe({titleKey}) {
+    seen.push(useMovie(titleKey));
     return null;
   }
   function ShowProbe({titleKey}) {
     seen.push(useShow(titleKey));
     return null;
   }
-  const mount = (titleKey, initialData = null) => render(React.createElement(titleKey.startsWith('tv:') ? ShowProbe : MovieProbe, {titleKey, initialData}));
+  const mount = (titleKey) => render(React.createElement(titleKey.startsWith('tv:') ? ShowProbe : MovieProbe, {titleKey}));
   return {errors, decode, state, seen, mount};
 }
 
@@ -80,16 +80,16 @@ test('a 404 is not found, other failures are errors, and a paused query is offli
   assert.equal(seen.at(-1).status, 'offline');
 });
 
-test('server-rendered details seed the movie query for the same id only', () => {
+test('a movie loads from its own query without seed data, and keeps placeholder data only for the same id', () => {
   const {state, seen, mount} = setup();
-  mount('movie:38698', MOVIE);
+  mount('movie:38698');
   assert.deepEqual(state.options.queryKey, ['v2', 'title', 'movie:38698']);
-  assert.equal(state.options.initialData.key, 'movie:38698');
-  assert.equal(seen.at(-1).status, 'ready');
-  assert.equal(seen.at(-1).details.key, 'movie:38698');
-  mount('movie:38699', MOVIE);
   assert.equal(state.options.initialData, undefined);
+  assert.equal(seen.at(-1).status, 'loading');
   assert.equal(seen.at(-1).details, null);
+  assert.equal(state.options.placeholderData(MOVIE), MOVIE);
+  assert.equal(state.options.placeholderData({...MOVIE, key: 'movie:38699'}), undefined);
+  assert.equal(state.options.placeholderData(undefined), undefined);
 });
 
 test('a show loads from its own query without seed data, and a failed refresh keeps the show with retry', () => {

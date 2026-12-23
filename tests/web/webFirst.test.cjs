@@ -19,13 +19,16 @@ test('page titles, descriptions and social metadata make no store or device clai
   const seo = loadTs('src/core/config/seo.ts');
   const pages = ['home', 'search', 'shows', 'watchlist', 'watched', 'lists', 'recent', 'list', 'you', 'plus', 'settings', 'appearance', 'browse',
     'notifications', 'streaming', 'privacy', 'account', 'about', 'anime'];
-  const texts = [seo.HOME_TITLE, seo.HOME_DESCRIPTION, ...pages.map((page) => JSON.stringify(seo.staticMetadata(page, 'yify.expo.app')))];
+  const templates = ['movie', 'tv', 'season', 'legacy'];
+  const texts = [seo.HOME_TITLE, seo.HOME_DESCRIPTION, seo.SHARE_TITLE, seo.SHARE_DESCRIPTION, ...pages.map((page) => JSON.stringify(seo.staticMetadata(page))), ...templates.map((page) => JSON.stringify(seo.templateMetadata(page)))];
   for (const text of texts) assert.doesNotMatch(text, STORE_CLAIM, text);
 });
 
-test('the document shell, the JSON-LD builders and the web manifest make no store or device claims', () => {
-  const files = ['app/+html.tsx', 'src/core/config/seo.ts', ...sources('src/server/seo'), 'public/manifest.json'];
-  for (const file of files) assert.doesNotMatch(fs.readFileSync(path.join(root, file), 'utf8'), STORE_CLAIM, file);
-  const jsonLd = fs.readFileSync(path.join(root, 'src/server/seo/jsonLd.ts'), 'utf8');
-  assert.doesNotMatch(jsonLd, /SoftwareApplication|MobileApplication|operatingSystem/, 'JSON-LD describes titles, not an app listing');
+test('the document shell, the sitemaps and the web manifest make no store or device claims, and no page carries an app listing', () => {
+  const files = ['app/+html.tsx', 'src/core/config/seo.ts', ...sources('src/server/seo'), ...sources('src/core/ui/document'), 'public/manifest.json'];
+  for (const file of files) {
+    const text = fs.readFileSync(path.join(root, file), 'utf8');
+    assert.doesNotMatch(text, STORE_CLAIM, file);
+    assert.doesNotMatch(text, /SoftwareApplication|MobileApplication|operatingSystem/, file);
+  }
 });

@@ -46,11 +46,11 @@ interface DetailsQuery<T> {
   refetch(): unknown;
 }
 
-function useKept<T extends {key: TitleKey}>(key: TitleKey, query: DetailsQuery<T>, seed: T | null): DetailsView<T> {
+function useKept<T extends {key: TitleKey}>(key: TitleKey, query: DetailsQuery<T>): DetailsView<T> {
   const fresh = query.data !== undefined && !query.isPlaceholderData ? query.data : null;
   const [kept, setKept] = useState<T | null>(fresh);
   if (fresh !== null && fresh !== kept) setKept(fresh);
-  const fallback = kept !== null && kept.key === key ? kept : seed;
+  const fallback = kept !== null && kept.key === key ? kept : null;
   const details = query.data ?? fallback;
   return {
     key,
@@ -64,14 +64,12 @@ function useKept<T extends {key: TitleKey}>(key: TitleKey, query: DetailsQuery<T
   };
 }
 
-export function useMovie(key: TitleKey, initialData: MovieTitle | null = null): DetailsView<MovieTitle> {
-  const seed = initialData !== null && initialData.key === key ? initialData : null;
+export function useMovie(key: TitleKey): DetailsView<MovieTitle> {
   const query = useQuery({
     ...movieQueryOptions(key),
-    initialData: seed ?? undefined,
-    placeholderData: (previous: MovieTitle | undefined) => (previous !== undefined && previous.key === key ? previous : seed ?? undefined),
+    placeholderData: (previous: MovieTitle | undefined) => (previous !== undefined && previous.key === key ? previous : undefined),
   });
-  return useKept(key, query, seed);
+  return useKept(key, query);
 }
 
 export function useShow(key: TitleKey): DetailsView<ShowDetails> {
@@ -79,5 +77,5 @@ export function useShow(key: TitleKey): DetailsView<ShowDetails> {
     ...showQueryOptions(key),
     placeholderData: (previous: ShowDetails | undefined) => (previous !== undefined && previous.key === key ? previous : undefined),
   });
-  return useKept(key, query, null);
+  return useKept(key, query);
 }

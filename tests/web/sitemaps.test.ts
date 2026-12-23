@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
 import {test} from 'node:test';
-import {INDEXABLE_HOST, staticMetadata} from '@/core/config/seo';
+import {staticMetadata} from '@/core/config/seo';
 import {
   escapeXml,
   SITEMAP_CACHE_CONTROL,
@@ -50,9 +50,9 @@ test('the static sitemap lists the five indexable static pages, the guide includ
     'https://yify.expo.app/support.html',
   ]);
   assert.doesNotMatch(xml, /\/title\/|\/person\/|\/search|\/shows|\/anime/);
-  assert.equal(staticMetadata('home', INDEXABLE_HOST).robots, undefined);
+  assert.equal(staticMetadata('home').robots, undefined);
   for (const page of ['search', 'plus'] as const) {
-    assert.deepEqual(staticMetadata(page, INDEXABLE_HOST).robots, {index: false, follow: true}, page);
+    assert.deepEqual(staticMetadata(page).robots, {index: false, follow: true}, page);
   }
 });
 

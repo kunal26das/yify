@@ -349,13 +349,8 @@ function movieModel(view: DetailsView<MovieTitle>): TitlePageModel {
   };
 }
 
-export interface MovieScreenProps {
-  titleKey: TitleKey;
-  initialData: MovieTitle | null;
-}
-
-export function MovieScreen({titleKey, initialData}: MovieScreenProps): JSX.Element {
-  const view = useMovie(titleKey, initialData);
+export function MovieScreen({titleKey}: {titleKey: TitleKey}): JSX.Element {
+  const view = useMovie(titleKey);
   if (view.status === 'not_found') return <MovieNotFoundPage onRetry={view.retry}/>;
   if (view.status === 'error') return <MovieErrorPage onRetry={view.retry}/>;
   if (view.status === 'offline' && view.details === null && view.summary === null) return <OfflinePage/>;

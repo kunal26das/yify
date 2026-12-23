@@ -7,7 +7,7 @@ const {act, render} = require('../../../tests/helpers/render.cjs');
 const {searchUrlCodec} = loadTs('src/core/navigation/searchUrl.ts');
 const {DEFAULT_SEARCH_URL_STATE} = loadTs('src/core/domain/search.ts');
 
-function setup(initial) {
+function setup(initial, {hydrated = true} = {}) {
   let params = initial;
   const writes = [];
   const navigation = {
@@ -22,7 +22,7 @@ function setup(initial) {
       throw new Error('the global router must not be used');
     },
   };
-  const {useUrlState} = loadTs('src/core/navigation/urlState.ts', {'expo-router': expoRouter});
+  const {useUrlState} = loadTs('src/core/navigation/urlState.ts', {'expo-router': expoRouter, '@/core/ui/layout/useWindowClass': {useHydrated: () => hydrated}});
   const seen = [];
   function Probe() {
     const url = useUrlState(searchUrlCodec);
@@ -45,6 +45,12 @@ function setup(initial) {
 test('URL state is the codec parse of the route params', () => {
   const screen = setup({q: 'dune', genre: 'drama', page: '2', sort: null, quality: ['2160p', '720p']});
   assert.deepEqual(screen.latest().state, {...DEFAULT_SEARCH_URL_STATE, q: 'dune', genre: 'drama', quality: '2160p'});
+  screen.unmount();
+});
+
+test('while the screen hydrates the URL state is the default, as in the page prerendered without a request', () => {
+  const screen = setup({q: 'dune', genre: 'drama'}, {hydrated: false});
+  assert.deepEqual(screen.latest().state, DEFAULT_SEARCH_URL_STATE);
   screen.unmount();
 });
 
@@ -81,7 +87,7 @@ test('commit writes every codec key through the screen navigation and clears def
 test('the codec parses every route param, including aliases it never writes', () => {
   let params = {tab: 'insights'};
   const expoRouter = {useLocalSearchParams: () => ({...params}), useNavigation: () => ({setParams() {}})};
-  const {useUrlState} = loadTs('src/core/navigation/urlState.ts', {'expo-router': expoRouter});
+  const {useUrlState} = loadTs('src/core/navigation/urlState.ts', {'expo-router': expoRouter, '@/core/ui/layout/useWindowClass': {useHydrated: () => true}});
   const sectionCodec = {
     keys: ['section'],
     parse: (all) => ({section: all.section ?? (all.tab === 'insights' ? 'watched' : 'watchlist')}),

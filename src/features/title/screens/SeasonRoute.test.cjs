@@ -26,7 +26,9 @@ function setup(options = {}) {
     }},
     '@/core/query/options': {findQueryOptions: (imdbId) => ({queryKey: ['v2', 'find', imdbId]})},
   });
+  const hydration = options.hydrated === false ? {'@/core/ui/layout/useWindowClass': {useHydrated: () => false, useWindowClass: () => null}} : {};
   const mod = kit.load('src/features/title/screens/SeasonRoute.tsx', {
+    ...hydration,
     'expo-router': {...kit.mocks['expo-router'], useLocalSearchParams: () => params},
     '../hooks/useTitle': {useShow: (key) => {
       requested.push(['show', key]);
@@ -75,6 +77,15 @@ test('the season page titles itself by season, links back to the show and lists 
   assert.ok(shown.includes('1.88 GB · 210 seeds · 34 peers · 22 Dec 2025'));
   const [head] = hosts(view.root, 'Head');
   assert.match(head.props.children.props.children, /^Season 2 — Lantern Street/);
+});
+
+test('before hydration the season route renders the title template the export prerendered, and loads nothing', () => {
+  const {element, requested} = setup({web: true, hydrated: false, params: {id: '[id]', season: '[season]'}});
+  const view = render(element());
+  assert.deepEqual(requested, []);
+  assert.ok(texts(view.root).includes('Loading title'));
+  assert.equal(findByProp(view.root, 'aria-busy', true).length, 1);
+  assert.equal(texts(view.root).some((text) => /Season|not found/i.test(text)), false);
 });
 
 function notice(root) {

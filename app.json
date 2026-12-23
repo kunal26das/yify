@@ -58,9 +58,9 @@
         }
       ]
     },
-    "web": {"output": "server", "favicon": "./assets/images/favicon.png"},
+    "web": {"output": "static", "favicon": "./assets/images/favicon.png"},
     "plugins": [
-      ["expo-router", {"sitemap": false, "headOrigin": "https://yify.expo.app"}],
+      ["expo-router", {"sitemap": false, "headOrigin": "https://yify.expo.app", "apiRoutes": true}],
       ["expo-splash-screen", {"image": "./assets/images/splash-icon.png", "imageWidth": 96, "resizeMode": "contain", "dark": {"image": "./assets/images/splash-icon-dark.png"}}],
       ["expo-font", {"fonts": ["./src/core/ui/icons/YifyIcons.ttf", "./src/core/ui/icons/YifyIconsFilled.ttf"]}],
       "@react-native-firebase/app",

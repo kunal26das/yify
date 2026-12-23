@@ -1,5 +1,6 @@
 import {useCallback, useMemo} from 'react';
 import {useLocalSearchParams, useNavigation} from 'expo-router';
+import {useHydrated} from '@/core/ui/layout/useWindowClass';
 
 export type UrlParams = Record<string, string | string[] | undefined>;
 
@@ -21,7 +22,8 @@ function paramValue(value: unknown): string | string[] | null {
 }
 
 export function useUrlState<S>(codec: UrlCodec<S>): UrlState<S> {
-  const params: Record<string, unknown> = useLocalSearchParams();
+  const routeParams: Record<string, unknown> = useLocalSearchParams();
+  const params = useHydrated() ? routeParams : {};
   const navigation = useNavigation<{setParams(params: Record<string, string | undefined>): void}>();
   const signature = JSON.stringify(Object.keys(params).sort().map((key) => [key, paramValue(params[key])]));
   const parsed = useMemo(() => {

@@ -20,10 +20,11 @@ function section(markdown, heading) {
   return markdown.slice(start, next === -1 ? undefined : start + heading.length + 2 + next);
 }
 
-test('yarn export:web writes the fixture export that serve-api --fixtures reads', () => {
+test('yarn export:web writes and finalizes the production export, then the fixture export that serve-api --fixtures reads', () => {
   assert.equal(FIXTURE_EXPORT, 'dist-fixtures');
-  assert.match(scripts['export:web'], /--output-dir dist && yarn export:web:fixtures$/);
+  assert.match(scripts['export:web'], /--output-dir dist && node scripts\/finalize-web-export\.mjs dist && yarn export:web:fixtures$/);
   assert.match(scripts['export:web:fixtures'], /^YIFY_EXPORT_FIXTURES=1 /);
+  assert.match(scripts['export:web:fixtures'], /--output-dir dist-fixtures && node scripts\/finalize-web-export\.mjs dist-fixtures$/);
   assert.equal(relative(root, DEFAULT_FIXTURE_BUILD), `${FIXTURE_EXPORT}/server`);
 });
 

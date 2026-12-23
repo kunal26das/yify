@@ -76,8 +76,8 @@ const zones = [
   {target: './app', from: './src/features/**',
     except: ['**/src/features/*/screens/**', '**/src/features/*/public/**'],
     message: 'Routes import feature screens or public modules only.'},
-  {target: './app/**/*.tsx', from: './src/server', except: ['./seo'],
-    message: 'Only +api.ts, +middleware.ts and the web route twins (through src/server/seo) may use server code.'},
+  {target: './app/**/*.tsx', from: './src/server',
+    message: 'Only +api.ts and +middleware.ts may use server code; pages are prerendered at export time.'},
 ];
 
 const CLIENT = ['src/core/**/*.{ts,tsx}', 'src/features/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}'];

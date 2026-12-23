@@ -16,7 +16,7 @@ export interface PageMetadata {
     url?: string;
     siteName?: string;
     type?: string;
-    images?: {url: string}[];
+    images?: {url: string; width?: number; height?: number; alt?: string}[];
   };
   twitter?: {
     card?: 'summary' | 'summary_large_image';
@@ -57,7 +57,6 @@ export const MOVIE_NOT_FOUND = {
   home: 'Go to Home',
 } as const;
 
-export const INDEXABLE_HOST = SITE_ORIGIN.replace(/^https:\/\//, '');
 export const OG_IMAGE_URL = `${SITE_ORIGIN}/og-card.png`;
 export const HOME_TITLE = `${APP_NAME} — find where to watch movies and TV`;
 export const HOME_DESCRIPTION = 'Watch trailers, see where movies and TV shows are streaming in your country, and keep a watch diary.';
@@ -96,12 +95,27 @@ export function titleDocumentTitle(input: TitleDocumentInput): string {
   return pageTitle(`${input.title}${year} — trailer, cast & where to watch`);
 }
 
-export function showDocumentTitle(name: string | null): string {
-  return name === null ? pageTitle('TV show') : titleDocumentTitle({type: 'tv', title: name, year: null});
-}
+export type TemplatePage = 'movie' | 'tv' | 'season' | 'legacy';
 
-export function isIndexableHost(host: string | null): boolean {
-  return (host ?? INDEXABLE_HOST).split(',')[0].trim().toLowerCase() === INDEXABLE_HOST;
+export const TEMPLATE_PAGE_NAMES: Readonly<Record<TemplatePage, string>> = {
+  movie: 'Movie',
+  tv: 'TV series',
+  season: 'Season',
+  legacy: 'Opening link',
+};
+
+export const SHARE_TITLE = `${APP_NAME} — Movie Discovery App for the Web`;
+export const SHARE_DESCRIPTION = 'Discover popular and newly added movies, explore trailers and ratings, and find where to watch. Keep your favorites in a personal watchlist.';
+export const SHARE_IMAGE = {url: OG_IMAGE_URL, width: 1200, height: 630, alt: `${APP_NAME} — movie discovery app`} as const;
+
+export function templateMetadata(page: TemplatePage): PageMetadata {
+  return {
+    title: pageTitle(TEMPLATE_PAGE_NAMES[page]),
+    description: SHARE_DESCRIPTION,
+    robots: {index: false, follow: false},
+    openGraph: {title: SHARE_TITLE, description: SHARE_DESCRIPTION, siteName: APP_NAME, type: 'website', images: [{...SHARE_IMAGE}]},
+    twitter: {card: 'summary_large_image', title: SHARE_TITLE, description: SHARE_DESCRIPTION, images: [OG_IMAGE_URL]},
+  };
 }
 
 export function staticPageTitle(page: StaticPage): string {
@@ -110,16 +124,12 @@ export function staticPageTitle(page: StaticPage): string {
 
 const NOFOLLOW_PAGES: ReadonlySet<StaticPage> = new Set(['anime']);
 
-export function staticMetadata(page: StaticPage, host: string | null): PageMetadata {
-  const indexable = isIndexableHost(host);
-  if (page !== 'home') {
-    return {title: staticPageTitle(page), robots: {index: false, follow: indexable && !NOFOLLOW_PAGES.has(page)}};
-  }
+export function staticMetadata(page: StaticPage): PageMetadata {
+  if (page !== 'home') return {title: staticPageTitle(page), robots: {index: false, follow: !NOFOLLOW_PAGES.has(page)}};
   const canonical = `${SITE_ORIGIN}/`;
   return {
     title: HOME_TITLE,
     description: HOME_DESCRIPTION,
-    ...(indexable ? {} : {robots: {index: false, follow: false}}),
     alternates: {canonical},
     openGraph: {
       title: HOME_TITLE,

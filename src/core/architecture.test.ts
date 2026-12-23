@@ -13,11 +13,6 @@ const API_FILES = [
   'providers', 'availability', 'find/[imdbId]', 'geo', 'health', 'img/[size]/[file]', 'anime', 'anime/access',
 ].map((route) => `app/api/v2/${route}+api.ts`);
 
-const WEB_TWINS = [
-  `${SHARED}/title/movie/[id].web.tsx`,
-  `${SHARED}/title/tv/[id]/index.web.tsx`,
-];
-
 const STATIC_METADATA: Readonly<Record<string, string>> = {
   'app/(tabs)/(home)/index.tsx': 'home',
   'app/(tabs)/(search)/search.tsx': 'search',
@@ -40,6 +35,15 @@ const STATIC_METADATA: Readonly<Record<string, string>> = {
   'app/(tabs)/(home,search,library,you)/anime.tsx': 'anime',
 };
 
+const TEMPLATE_METADATA: Readonly<Record<string, string>> = {
+  [`${SHARED}/title/movie/[id].tsx`]: 'movie',
+  [`${SHARED}/title/tv/[id]/index.tsx`]: 'tv',
+  [`${SHARED}/title/tv/[id]/season/[season].tsx`]: 'season',
+  'app/movie/[id].tsx': 'legacy',
+  'app/movies.tsx': 'legacy',
+  'app/show/[imdbId].tsx': 'legacy',
+};
+
 const APP_FILES = [
   'app/_layout.tsx',
   'app/+html.tsx',
@@ -52,7 +56,6 @@ const APP_FILES = [
   `${SHARED}/title/movie/[id].tsx`,
   `${SHARED}/title/tv/[id]/index.tsx`,
   `${SHARED}/title/tv/[id]/season/[season].tsx`,
-  ...WEB_TWINS,
   'app/movies.tsx',
   'app/movie/[id].tsx',
   'app/show/[imdbId].tsx',
@@ -68,7 +71,7 @@ const APP_FILES = [
 ];
 
 const ALLOWED_TWIN_PREFIXES = ['src/core/platform/', 'src/core/ui/'];
-const ALLOWED_TWIN_FILES = ['src/core/api/baseUrl.web.ts', 'src/core/query/lifecycle.web.ts', 'src/core/storage/kv.web.ts', ...WEB_TWINS];
+const ALLOWED_TWIN_FILES = ['src/core/api/baseUrl.web.ts', 'src/core/query/lifecycle.web.ts', 'src/core/storage/kv.web.ts'];
 const FEATURE_PLATFORM = /^src\/features\/[^/]+\/platform\//;
 const SOURCE_FILE = /\.(?:ts|tsx|js|cjs|mjs)$/;
 const TEXT_FILE = /\.(?:ts|tsx|js|cjs|mjs|json|css|html|md|txt|svg|xml)$/;
@@ -280,7 +283,7 @@ test('4. no barrel index files under src/', () => {
   assert.deepEqual(walk('src').filter((path) => /\/index\.tsx?$/.test(path)), []);
 });
 
-test('5. platform twins live only in the allowed folders, named adapters and route twins', () => {
+test('5. platform twins live only in the allowed folders and the named adapters, and app/ has none', () => {
   const twins = [...walk('src'), ...appFiles].filter((path) => /\.web\.tsx?$/.test(path));
   const violations = twins.filter((path) => !ALLOWED_TWIN_FILES.includes(path)
     && !ALLOWED_TWIN_PREFIXES.some((prefix) => path.startsWith(prefix))
@@ -288,46 +291,44 @@ test('5. platform twins live only in the allowed folders, named adapters and rou
   assert.deepEqual(violations, []);
 });
 
-test('6. loader and generateMetadata exports follow the twin and static-route rules', () => {
+test('6. no route renders per request: no loader, no dynamic import, and generateMetadata only as the export-time static or template call', () => {
   const violations: string[] = [];
   const exporting = new Set<string>();
-  for (const path of appFiles.filter((file) => file.endsWith('.tsx'))) {
+  const metadataRoutes: Readonly<Record<string, {call: string; page: string}>> = {
+    ...Object.fromEntries(Object.entries(STATIC_METADATA).map(([path, page]) => [path, {call: 'staticMetadata', page}])),
+    ...Object.fromEntries(Object.entries(TEMPLATE_METADATA).map(([path, page]) => [path, {call: 'templateMetadata', page}])),
+  };
+  for (const path of appFiles.filter((file) => /\.tsx?$/.test(file))) {
     const text = read(path);
-    if (/from\s+['"]@\/server\//.test(text)) violations.push(`${path}: static import of @/server`);
-    for (const match of text.matchAll(/\bimport\(\s*['"]([^'"]+)['"]\s*\)/g)) {
-      if (!WEB_TWINS.includes(path)) violations.push(`${path}: dynamic import ${match[1]} outside the web twins`);
-      else if (!match[1].startsWith('@/server/seo/')) violations.push(`${path}: dynamic import ${match[1]} is not under @/server/seo/`);
-    }
-    for (const name of ['loader', 'generateMetadata']) {
+    if (path.endsWith('.tsx') && /from\s+['"]@\/server\//.test(text)) violations.push(`${path}: static import of @/server`);
+    for (const match of text.matchAll(/\bimport\(\s*['"]([^'"]+)['"]\s*\)/g)) violations.push(`${path}: dynamic import ${match[1]}`);
+    if (!path.endsWith('.tsx')) continue;
+    for (const name of ['loader', 'generateMetadata', 'generateStaticParams']) {
       const found = exportedFunction(text, name);
       if (found === null) continue;
+      if (name !== 'generateMetadata') {
+        violations.push(`${path}: exports ${name}; pages are prerendered once at export time`);
+        continue;
+      }
       if (found === 'declaration') {
-        violations.push(`${path}: ${name} must be an exported function declaration, not a re-export or variable`);
+        violations.push(`${path}: generateMetadata must be an exported function declaration, not a re-export or variable`);
         continue;
       }
-      if (name === 'generateMetadata') exporting.add(path);
-      if (WEB_TWINS.includes(path)) {
-        if (!found.async) violations.push(`${path}: ${name} must be async`);
-        if (!/^const \{(\w+)\} = await import\('@\/server\/seo\/[\w/]+'\); return \1\([^;]*\);$/.test(found.body)) {
-          violations.push(`${path}: ${name} body must be one await import('@/server/seo/...') and one call`);
-        }
+      exporting.add(path);
+      const expected = metadataRoutes[path];
+      if (expected === undefined) {
+        violations.push(`${path}: generateMetadata is exported only by the C3.2 static routes and the title, season and legacy templates`);
         continue;
       }
-      const page = STATIC_METADATA[path];
-      if (name === 'loader' || page === undefined) {
-        violations.push(`${path}: ${name} is exported only by the three web twins${name === 'generateMetadata' ? ' and the C3.2 static routes' : ''}`);
-        continue;
-      }
-      if (found.async) violations.push(`${path}: the static generateMetadata must be synchronous`);
-      if (found.body !== `return staticMetadata('${page}', request?.headers.get('x-forwarded-host') ?? null);`) {
-        violations.push(`${path}: generateMetadata must return staticMetadata('${page}', <x-forwarded-host>) only`);
-      }
-      if (!/import\s*\{[^}]*\bstaticMetadata\b[^}]*\}\s*from\s*'@\/core\/config\/seo'/.test(text)) {
-        violations.push(`${path}: staticMetadata must come from @/core/config/seo`);
+      if (found.async) violations.push(`${path}: generateMetadata must be synchronous`);
+      if (!/^export\s+function\s+generateMetadata\s*\(\s*\)/m.test(text)) violations.push(`${path}: generateMetadata must take no request; the export renders it once without one`);
+      if (found.body !== `return ${expected.call}('${expected.page}');`) violations.push(`${path}: generateMetadata must return ${expected.call}('${expected.page}') only`);
+      if (!new RegExp(`import\\s*\\{[^}]*\\b${expected.call}\\b[^}]*\\}\\s*from\\s*'@\\/core\\/config\\/seo'`).test(text)) {
+        violations.push(`${path}: ${expected.call} must come from @/core/config/seo`);
       }
     }
   }
-  for (const path of [...WEB_TWINS, ...Object.keys(STATIC_METADATA)]) {
+  for (const path of Object.keys(metadataRoutes)) {
     if (!exporting.has(path)) violations.push(`${path}: must export generateMetadata`);
   }
   assert.deepEqual(violations, []);
