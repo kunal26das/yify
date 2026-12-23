@@ -30,6 +30,8 @@ export interface AuthAdapter {
   getSession(): AuthSession;
   subscribe(listener: () => void): () => void;
   signIn(): Promise<boolean>;
+  signInOpensBrowser(): boolean;
+  cancelSignIn(): void;
   signOut(): Promise<void>;
   reauthenticate(): Promise<boolean>;
   deleteUser(): Promise<DeleteUserResult>;
@@ -234,6 +236,8 @@ export const auth: AuthAdapter = {
   getSession: () => state.get(),
   subscribe: (listener) => state.subscribe(listener),
   signIn,
+  signInOpensBrowser: () => false,
+  cancelSignIn: () => undefined,
   signOut,
   reauthenticate,
   deleteUser,

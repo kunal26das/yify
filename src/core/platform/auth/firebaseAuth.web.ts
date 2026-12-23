@@ -1,10 +1,13 @@
 import type {Auth, GoogleAuthProvider, User, UserCredential} from 'firebase/auth';
 import type {Account} from '@/core/domain/account';
+import type {DesktopGoogleSignIn} from '@/core/platform/desktop';
+import {desktopGoogleSignIn, isDesktopApp} from '@/core/platform/desktop';
 import {firebaseApiKey, firebaseAuthEmulatorUrl, loadFirebaseApp} from '@/core/platform/firebase/webApp';
 import type {OperationOutcome} from '@/core/platform/telemetry/operations';
 import {reportOperation} from '@/core/platform/telemetry/operations';
 import {authDiagnosticCode, authOutcome, errorCode, isSilentDiagnostic} from './authErrors';
 import {createAuthState} from './authState';
+import {DESKTOP_SIGN_IN_ERROR, desktopSignInDiagnostic} from './desktopSignIn';
 import type {AuthAdapter, DeleteUserResult, ReauthOutcome, SignInEvent, SignInListener} from './firebaseAuth';
 import {createIdTokenReader} from './idToken';
 
@@ -185,6 +188,14 @@ async function completeRedirect(reauthenticating: boolean): Promise<void> {
   state.update({signingIn: false, error});
 }
 
+function signInOpensBrowser(): boolean {
+  return desktopGoogleSignIn() !== null;
+}
+
+function cancelSignIn(): void {
+  desktopGoogleSignIn()?.cancel();
+}
+
 function start(): void {
   if (started || typeof window === 'undefined') return;
   started = true;
@@ -192,19 +203,20 @@ function start(): void {
     state.update({ready: true, available: false});
     return;
   }
+  const available = !isDesktopApp() || signInOpensBrowser();
   if (readSession(REDIRECT_FLAG) === '1') {
-    state.update({available: true, ready: false, signingIn: true});
+    state.update({available, ready: false, signingIn: true});
     void completeRedirect(readSession(REDIRECT_REAUTH) === '1');
     return;
   }
   if (hasPersistedSession()) {
-    state.update({available: true, ready: false});
+    state.update({available, ready: false});
     scheduleIdle(() => {
       void loadAuth();
     });
     return;
   }
-  state.update({available: true, ready: true});
+  state.update({available, ready: true});
 }
 
 async function redirectInstead(run: () => Promise<never>, operation: string, reauthenticating: boolean): Promise<string | null> {
@@ -220,7 +232,30 @@ async function redirectInstead(run: () => Promise<never>, operation: string, rea
   }
 }
 
+async function signInThroughBrowser(ready: LoadedAuth, browser: DesktopGoogleSignIn): Promise<boolean> {
+  const result = await browser.signIn();
+  if (result.status !== 'ok') {
+    report('auth.sign_in', desktopSignInDiagnostic(result), 'browser');
+    state.update({signingIn: false, error: DESKTOP_SIGN_IN_ERROR[result.status]});
+    return false;
+  }
+  try {
+    const credential = ready.sdk.GoogleAuthProvider.credential(result.idToken);
+    completeSignIn(ready, await ready.sdk.signInWithCredential(ready.auth, credential), 'browser');
+    return true;
+  } catch (error) {
+    state.update({signingIn: false, error: fail('auth.sign_in', 'credential', error)});
+    return false;
+  }
+}
+
 async function performSignIn(): Promise<boolean> {
+  const browser = desktopGoogleSignIn();
+  if (browser === null && isDesktopApp()) {
+    report('auth.sign_in', 'not_configured', 'browser');
+    state.update({signingIn: false, error: DESKTOP_SIGN_IN_ERROR.unavailable});
+    return false;
+  }
   const signedIn = state.get().account !== null;
   state.update({signingIn: true, error: null});
   const ready = await loadAuth();
@@ -233,6 +268,7 @@ async function performSignIn(): Promise<boolean> {
     state.update({account: toAccount(restored), signingIn: false});
     return true;
   }
+  if (browser !== null) return signInThroughBrowser(ready, browser);
   const provider = googleProvider(ready.sdk);
   try {
     completeSignIn(ready, await ready.sdk.signInWithPopup(ready.auth, provider), 'popup');
@@ -268,6 +304,35 @@ async function signOut(): Promise<void> {
   state.update({account: null});
 }
 
+function confirmedSameUser(ready: LoadedAuth, user: User, refreshed: User, stage: string): ReauthOutcome {
+  if (refreshed.uid === user.uid && ready.auth.currentUser?.uid === user.uid) {
+    succeed('auth.reauthenticate', stage);
+    return 'ok';
+  }
+  report('auth.reauthenticate', 'user_mismatch', 'identity');
+  return 'cancelled';
+}
+
+async function reauthenticateThroughBrowser(ready: LoadedAuth, user: User): Promise<ReauthOutcome> {
+  const browser = desktopGoogleSignIn();
+  if (browser === null) {
+    report('auth.reauthenticate', 'not_configured', 'browser');
+    return 'failed';
+  }
+  const result = await browser.signIn();
+  if (result.status !== 'ok') {
+    const code = desktopSignInDiagnostic(result);
+    report('auth.reauthenticate', code, 'browser');
+    return isSilentDiagnostic(code) ? 'cancelled' : 'failed';
+  }
+  try {
+    const refreshed = await ready.sdk.reauthenticateWithCredential(user, ready.sdk.GoogleAuthProvider.credential(result.idToken));
+    return confirmedSameUser(ready, user, refreshed.user, 'browser');
+  } catch (error) {
+    return fail('auth.reauthenticate', 'credential', error) === null ? 'cancelled' : 'failed';
+  }
+}
+
 export async function reauthenticateWithOutcome(): Promise<ReauthOutcome> {
   const ready = await loadAuth();
   const user = ready?.auth.currentUser ?? null;
@@ -276,15 +341,11 @@ export async function reauthenticateWithOutcome(): Promise<ReauthOutcome> {
     succeed('auth.reauthenticate', 'redirect');
     return 'ok';
   }
+  if (isDesktopApp()) return reauthenticateThroughBrowser(ready, user);
   const provider = googleProvider(ready.sdk);
   try {
     const result = await ready.sdk.reauthenticateWithPopup(user, provider);
-    if (result.user.uid === user.uid && ready.auth.currentUser?.uid === user.uid) {
-      succeed('auth.reauthenticate', 'popup');
-      return 'ok';
-    }
-    report('auth.reauthenticate', 'user_mismatch', 'identity');
-    return 'cancelled';
+    return confirmedSameUser(ready, user, result.user, 'popup');
   } catch (error) {
     const popupFailure = fail('auth.reauthenticate', 'popup', error);
     const failure = POPUP_FALLBACK.has(errorCode(error))
@@ -335,6 +396,8 @@ export const auth: AuthAdapter = {
   getSession: () => state.get(),
   subscribe: (listener) => state.subscribe(listener),
   signIn,
+  signInOpensBrowser,
+  cancelSignIn,
   signOut,
   reauthenticate,
   deleteUser,

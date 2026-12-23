@@ -48,9 +48,25 @@ function fakeAuthSdk(options = {}) {
       for (const listener of listeners) listener(user);
     },
     GoogleAuthProvider: class {
+      static credential(idToken, accessToken) {
+        calls.push(['GoogleAuthProvider.credential', idToken, accessToken]);
+        return {providerId: 'google.com', signInMethod: 'google.com', idToken};
+      }
       setCustomParameters(params) {
         calls.push(['setCustomParameters', params]);
       }
+    },
+    signInWithCredential: async (instance, credential) => {
+      calls.push(['signInWithCredential', credential]);
+      if (options.credentialError) throw errorWith(options.credentialError);
+      const user = firebaseUser(options.signInUid ?? 'alice');
+      sdk.emit(user);
+      return {user, operationType: 'signIn', additionalUserInfo: {isNewUser: options.newUser === true}};
+    },
+    reauthenticateWithCredential: async (user, credential) => {
+      calls.push(['reauthenticateWithCredential', user.uid, credential]);
+      if (options.reauthError) throw errorWith(options.reauthError);
+      return {user: firebaseUser(options.reauthUid ?? user.uid)};
     },
     getAdditionalUserInfo: (credential) => credential.additionalUserInfo ?? null,
     signInWithPopup: async () => {
@@ -95,8 +111,25 @@ function fakeAuthSdk(options = {}) {
   return sdk;
 }
 
+function desktopBridge(results = [], {signIn = true} = {}) {
+  const calls = [];
+  const queue = [...results];
+  const bridge = {isDesktop: true, platform: 'darwin', apiOrigin: 'https://yify.expo.app'};
+  if (signIn) {
+    bridge.signInWithGoogle = (...args) => {
+      calls.push(['signInWithGoogle', args.length]);
+      const next = queue.length > 0 ? queue.shift() : {status: 'cancelled'};
+      return typeof next === 'function' ? next() : Promise.resolve(next);
+    };
+    bridge.cancelGoogleSignIn = (...args) => calls.push(['cancelGoogleSignIn', args.length]);
+  }
+  return {bridge, calls};
+}
+
 function loadWebAuth(options = {}) {
   const sdk = fakeAuthSdk(options);
+  if (options.desktop === undefined) delete globalThis.yifyDesktop;
+  else globalThis.yifyDesktop = options.desktop;
   const idle = [];
   const reports = [];
   const failures = {app: options.appFailures ?? 0, sdk: options.sdkFailures ?? 0};
@@ -149,4 +182,4 @@ async function settled(promise) {
   return result.value;
 }
 
-module.exports = {API_KEY, REDIRECT_FLAG, REDIRECT_REAUTH, STORED_SESSION, called, drain, firebaseUser, loadWebAuth, settled};
+module.exports = {API_KEY, REDIRECT_FLAG, REDIRECT_REAUTH, STORED_SESSION, called, desktopBridge, drain, firebaseUser, loadWebAuth, settled};
