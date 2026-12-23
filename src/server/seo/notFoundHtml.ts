@@ -1,5 +1,6 @@
 import {APP_NAME} from '@/core/config/app';
 import {brand} from '@/core/config/brand';
+import {SHOW_NOT_FOUND} from '@/core/config/seo';
 
 export type PageKind = 'movie' | 'show';
 
@@ -12,7 +13,7 @@ interface ErrorPage {
 
 export const NOT_FOUND_COPY: Readonly<Record<PageKind, {heading: string; body: string}>> = {
   movie: {heading: "We couldn't find this movie", body: 'This movie is no longer available in the catalog.'},
-  show: {heading: "We couldn't find this show", body: 'It may have been removed from the catalog, or the link is incomplete.'},
+  show: {heading: SHOW_NOT_FOUND.heading, body: SHOW_NOT_FOUND.body},
 };
 
 export const UNAVAILABLE_COPY = {
@@ -60,10 +61,17 @@ function errorHtml(page: ErrorPage): string {
   ].join('');
 }
 
-export function notFoundHtml(kind: PageKind): string {
+export function notFoundHtml(kind: PageKind, retryPath: string): string {
+  if (kind === 'show') {
+    return errorHtml({
+      documentTitle: SHOW_NOT_FOUND.documentTitle,
+      ...NOT_FOUND_COPY.show,
+      links: [{label: SHOW_NOT_FOUND.browse, href: '/shows'}, {label: SHOW_NOT_FOUND.retry, href: retryPath}],
+    });
+  }
   return errorHtml({
     documentTitle: `Not found · ${APP_NAME}`,
-    ...NOT_FOUND_COPY[kind],
+    ...NOT_FOUND_COPY.movie,
     links: [{label: 'Go to Home', href: '/'}, {label: 'Search', href: '/search'}],
   });
 }

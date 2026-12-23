@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {APP_NAME, PLUS_NAME} from './app';
 import {
-  HOME_DESCRIPTION, HOME_TITLE, isIndexableHost, pageTitle, showDocumentTitle, staticMetadata, staticPageTitle, titleDocumentTitle,
+  HOME_DESCRIPTION, HOME_TITLE, isIndexableHost, pageTitle, SHOW_NOT_FOUND, showDocumentTitle, staticMetadata, staticPageTitle, titleDocumentTitle,
 } from './seo';
 
 test('document titles follow the metadata table', () => {
@@ -10,13 +10,23 @@ test('document titles follow the metadata table', () => {
   assert.equal(HOME_TITLE, `${APP_NAME} — find where to watch movies and TV`);
   assert.equal(titleDocumentTitle({type: 'movie', title: 'The Matrix', year: 1999}), `The Matrix (1999) — trailer, cast & where to watch | ${APP_NAME}`);
   assert.equal(titleDocumentTitle({type: 'movie', title: 'Untitled', year: null}), `Untitled — trailer, cast & where to watch | ${APP_NAME}`);
-  assert.equal(titleDocumentTitle({type: 'tv', title: 'Dark', year: 2017}), `Dark (TV series 2017) — trailer & where to watch | ${APP_NAME}`);
-  assert.equal(titleDocumentTitle({type: 'tv', title: 'Pilot', year: null}), `Pilot (TV series) — trailer & where to watch | ${APP_NAME}`);
-  assert.equal(showDocumentTitle('Lantern Street'), `Lantern Street (TV series) — trailer & where to watch | ${APP_NAME}`);
+  assert.equal(titleDocumentTitle({type: 'tv', title: 'Dark', year: 2017}), `Dark (TV series 2017) — where to watch | ${APP_NAME}`);
+  assert.equal(titleDocumentTitle({type: 'tv', title: 'Pilot', year: null}), `Pilot (TV series) — where to watch | ${APP_NAME}`);
+  assert.equal(showDocumentTitle('Lantern Street'), `Lantern Street (TV series) — where to watch | ${APP_NAME}`);
   assert.equal(showDocumentTitle(null), `TV show | ${APP_NAME}`);
   assert.equal(staticPageTitle('browse'), `Browse defaults | ${APP_NAME}`);
   assert.equal(staticPageTitle('plus'), `${PLUS_NAME} | ${APP_NAME}`);
   assert.equal(staticPageTitle('home'), HOME_TITLE);
+});
+
+test('a missing show reads as v1 did, with the title v1 gave every series page', () => {
+  assert.deepEqual(SHOW_NOT_FOUND, {
+    documentTitle: `Series — ${APP_NAME}`,
+    heading: 'Series not found',
+    body: 'This series is not listed in the catalog. Browse other shows or try again.',
+    browse: 'Browse shows',
+    retry: 'Try again',
+  });
 });
 
 test('only the production host is indexable', () => {

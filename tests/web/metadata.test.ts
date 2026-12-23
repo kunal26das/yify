@@ -37,7 +37,7 @@ test('movie and show titles follow the document title table and match the client
   assert.equal(moviePageMetadata(movie()).title, titleDocumentTitle({type: 'movie', title: 'The Matrix Resurrections', year: 2021}));
   const show = fixtureShow(910001)?.show ?? null;
   assert.ok(show);
-  assert.equal(showPageMetadata(910001, show).title, `Lantern Street (TV series) — trailer & where to watch | ${APP_NAME}`);
+  assert.equal(showPageMetadata(910001, show).title, `Lantern Street (TV series) — where to watch | ${APP_NAME}`);
   assert.equal(showPageMetadata(910001, show).title, showDocumentTitle('Lantern Street'));
   assert.equal(showPageMetadata(1, null).title, `TV show | ${APP_NAME}`);
 });

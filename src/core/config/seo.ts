@@ -32,6 +32,14 @@ export interface TitleDocumentInput {
   year: number | null;
 }
 
+export const SHOW_NOT_FOUND = {
+  documentTitle: `Series — ${APP_NAME}`,
+  heading: 'Series not found',
+  body: 'This series is not listed in the catalog. Browse other shows or try again.',
+  browse: 'Browse shows',
+  retry: 'Try again',
+} as const;
+
 export const INDEXABLE_HOST = SITE_ORIGIN.replace(/^https:\/\//, '');
 export const OG_IMAGE_URL = `${SITE_ORIGIN}/og-card.png`;
 export const HOME_TITLE = `${APP_NAME} — find where to watch movies and TV`;
@@ -63,7 +71,7 @@ export function pageTitle(name: string): string {
 export function titleDocumentTitle(input: TitleDocumentInput): string {
   if (input.type === 'tv') {
     const series = input.year === null ? 'TV series' : `TV series ${input.year}`;
-    return pageTitle(`${input.title} (${series}) — trailer & where to watch`);
+    return pageTitle(`${input.title} (${series}) — where to watch`);
   }
   const year = input.year === null ? '' : ` (${input.year})`;
   return pageTitle(`${input.title}${year} — trailer, cast & where to watch`);

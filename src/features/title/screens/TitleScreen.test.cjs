@@ -350,9 +350,15 @@ test('loading keeps the bar and shows busy skeletons; not found, error and offli
   press(home);
   assert.deepEqual(missing.kit.router.push.calls, [['/']]);
   const show = setup({titleKey: 'tv:910001', view: viewOf(null, {key: 'tv:910001', status: 'not_found'})});
-  const goneShow = texts(render(show.element()).root);
-  assert.ok(goneShow.includes("We couldn't find this show"));
-  assert.ok(goneShow.includes('This show is no longer available in the catalog.'));
+  const goneShowView = render(show.element());
+  const goneShow = texts(goneShowView.root);
+  assert.ok(goneShow.includes('Series not found'));
+  assert.ok(goneShow.includes('This series is not listed in the catalog. Browse other shows or try again.'));
+  assert.deepEqual(hosts(goneShowView.root, 'title').map((node) => node.props.children), [`Series — ${APP_NAME}`]);
+  press(hosts(goneShowView.root, 'Pressable').find((node) => texts(node).includes('Browse shows')));
+  assert.deepEqual(show.kit.router.push.calls, [['/shows']]);
+  press(hosts(goneShowView.root, 'Pressable').find((node) => texts(node).includes('Try again')));
+  assert.equal(show.state.view.retry.calls.length, 1);
   const failed = setup({view: viewOf(null, {status: 'error'})});
   const error = render(failed.element());
   assert.ok(texts(error.root).includes("Couldn't load this title"));

@@ -32,7 +32,7 @@ import {removeFromWatchlist, restoreWatchlistEntry, toggleWatchlist, useInWatchl
 import {TrailerFrame} from '@/features/player/public/TrailerFrame';
 import {DetailsList} from '../components/DetailsList';
 import {ImageViewer} from '../components/ImageViewer';
-import {ErrorPage, NotFoundPage, OfflinePage} from '../components/PageStates';
+import {ErrorPage, NotFoundPage, OfflinePage, ShowNotFoundPage} from '../components/PageStates';
 import {SeasonRail} from '../components/SeasonRail';
 import {SimilarList} from '../components/SimilarList';
 import {TitleActions} from '../components/TitleActions';
@@ -343,7 +343,7 @@ export function ShowScreen({titleKey}: {titleKey: TitleKey}): JSX.Element {
   const view = useShow(titleKey);
   const show = view.details;
   const artworks = useShowArtwork(show === null ? [] : [show.imdbId]);
-  if (view.status === 'not_found') return <NotFoundPage title={TITLE_COPY.showNotFoundTitle} body={TITLE_COPY.showNotFoundBody}/>;
+  if (view.status === 'not_found') return <ShowNotFoundPage onRetry={view.retry}/>;
   if (view.status === 'error') return <ErrorPage title={TITLE_COPY.pageError} onRetry={view.retry}/>;
   if (view.status === 'offline' && show === null && view.summary === null) return <OfflinePage/>;
   const artwork = show === null ? null : artworks.get(show.imdbId) ?? null;
