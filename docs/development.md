@@ -2,4 +2,28 @@
 
 [Back to README](../README.md)
 
-This branch rebuilds Yify as version 2.0.0. Until the docs stream writes the v2 development guide (`docs/v2/SPEC.md`, C6.8 item 5), `CLAUDE.md` lists the commands, the source layout and the rules, and `docs/v2/SPEC.md` is the contract. The v1 guide described layers and tools that no longer exist on this branch; read it with `git show v1-baseline:docs/development.md`.
+`CLAUDE.md` lists every command, the source layout and the rules; `docs/v2/SPEC.md`, as amended by `docs/v2/handoff.md`, is the contract. This page covers setup.
+
+## Setup
+
+- Node.js 24, Yarn Classic (`yarn install --frozen-lockfile`). In a parallel worktree add `--cache-folder "$HOME/.cache/yify-yarn/<branch>"` so concurrent installs never share Yarn's cache.
+- For Android: JDK 17 (`export JAVA_HOME=$(/usr/libexec/java_home -v 17)`; Android Studio's bundled JBR 25 fails with a misleading CMake error) and the Android SDK.
+- Copy `.env.example` to `.env` for the Firebase, Google sign-in and RevenueCat values. Without them the app still runs: sign-in and Plus stay unavailable.
+
+## Local servers
+
+- `yarn web` runs the website and its API routes. `YIFY_API_FIXTURES=1 yarn web` answers the API from the committed fixtures instead of YTS, EZTV, Nyaa and TMDB; fixture mode covers every title that Home, the lists, Search and the Shows pages link to.
+- `yarn export:web && yarn serve:web` serves the server-rendered production build on port 8790.
+- `node scripts/dev/serve-api.mjs [--fixtures]` serves the `/api` routes of `dist/server` on port 18790 with each route's own `OPTIONS` handler, for the desktop app: `YIFY_DESKTOP_API_ORIGIN=http://127.0.0.1:18790 yarn desktop:dev`.
+- A native development build reads the API and opens Plus checkout on `EXPO_PUBLIC_API_ORIGIN`. Without that line in `.env.local`, a development build reads the production API and its Plus button opens the production `https://yify.expo.app/plus`. To use a local server, put `EXPO_PUBLIC_API_ORIGIN=http://<LAN IP>:8081` and `EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN=yify-2da67.firebaseapp.com` in `.env.local`.
+- Launch an installed build with `adb shell am start -n io.github.kunal26das.yify/.MainActivity`, never with `adb shell monkey`.
+
+## Testing purchases and ads
+
+- Plus checkout takes real payments only on the production host with the production Web Billing key. Previews, local builds and test builds sell only when `EXPO_PUBLIC_REVENUECAT_WEB_SANDBOX_KEY` holds a Web Billing sandbox key (`rcb_sb_…`); otherwise checkout stays off.
+- Development and preview builds use Google's test ad unit IDs (`EXPO_PUBLIC_ADMOB_MODE=test` in the EAS profiles). `EXPO_PUBLIC_ADMOB_TEST_DEVICES` registers test devices for the consent form.
+- `EXPO_PUBLIC_DIAGNOSTICS=1` adds Sentry test buttons to About, including a native crash.
+
+## Checks
+
+`yarn check:pins`, `yarn typecheck`, `yarn lint`, `yarn test`, `yarn check:expo`, `yarn check:release`, and for web changes `yarn export:web && yarn check:web`. `node scripts/check-web-export.mjs dist --browser <Chromium-based browser>` adds the rendering checks in a headless browser; block outbound requests when you run it. After a dependency change, run `node scripts/licenses/build-licenses.mjs` so `public/licenses.html` matches the installed packages.
