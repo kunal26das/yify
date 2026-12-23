@@ -5,7 +5,7 @@ import type {Provider} from '@/core/domain/providers';
 import type {TitleSummary} from '@/core/domain/title';
 import type {RailItem} from '@/core/ui/components/Rail';
 import {showTitleSummary} from '@/features/title/public/showArtwork';
-import {episodeCaption} from './copy';
+import {latestEpisodeLabel} from '@/features/title/public/showLabels';
 
 export const NO_RAIL_ITEMS: readonly RailItem[] = [];
 export const NO_ENTRIES: readonly LibraryEntry[] = [];
@@ -24,7 +24,7 @@ export function showItems(shows: readonly ShowSummary[], watched: ReadonlySet<En
     kind: 'media',
     media: {kind: 'title', title: showTitleSummary(show, null)},
     watched: watched.has(show.key),
-    subtitle: episodeCaption(show.latestEpisode.season, show.latestEpisode.episode),
+    subtitle: latestEpisodeLabel(show),
   }));
 }
 

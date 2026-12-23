@@ -5,7 +5,8 @@ import type {MediaCardItem} from '@/core/navigation/hrefs';
 import {showsQueryOptions} from '@/core/query/options';
 import {useHydrated} from '@/core/ui/layout/useWindowClass';
 import {showTitleSummary, useShowArtwork} from '../public/showArtwork';
-import {hasMoreShows, latestEpisodeLabel, seenShowIds, showsPages, skipsEmptyPage, withSeen} from '../showsModel';
+import {latestEpisodeLabel} from '../public/showLabels';
+import {hasMoreShows, seenShowIds, showsPages, skipsEmptyPage, withSeen} from '../showsModel';
 
 export type ShowsStatus = 'loading' | 'ready' | 'empty' | 'unavailable';
 

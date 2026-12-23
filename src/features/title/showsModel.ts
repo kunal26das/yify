@@ -1,5 +1,4 @@
 import type {ShowSummary, ShowsResponse} from '@/core/domain/catalog';
-import {episodeCode} from './titleModel';
 
 export const SHOWS_COPY = {
   screen: 'Shows',
@@ -9,7 +8,6 @@ export const SHOWS_COPY = {
   emptyBody: 'The catalog returned no series. Check again for new listings.',
   retry: 'Try again',
   browseMovies: 'Browse movies',
-  newReleases: 'New releases',
 } as const;
 
 export const MAX_EMPTY_PAGES = 12;
@@ -17,12 +15,6 @@ export const MAX_EMPTY_PAGES = 12;
 export interface ShowsPages {
   shows: readonly ShowSummary[];
   emptyTail: number;
-}
-
-export function latestEpisodeLabel(show: Pick<ShowSummary, 'latestEpisode'>): string {
-  const {season, episode} = show.latestEpisode;
-  if (season === 0 && episode === 0) return SHOWS_COPY.newReleases;
-  return `Latest ${episodeCode(show.latestEpisode)}`;
 }
 
 export function showsPages(pages: readonly ShowsResponse[] | undefined): ShowsPages {
