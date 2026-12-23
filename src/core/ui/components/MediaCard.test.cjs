@@ -106,3 +106,18 @@ test('a landscape card shows its subtitle under the title and joins it to the ca
   assert.equal(hosts(view.root, 'Pressable')[0].props['aria-label'], 'Harbor Lights, TV show, Latest S01E05');
   assert.ok(texts(view.root).includes('Latest S01E05'));
 });
+
+test('saved entries show the rating and backdrop their snapshots carry, and older snapshots show neither', () => {
+  const kit = createKit();
+  const {MediaCard, mediaCardFacts, mediaCardName} = kit.load('src/core/ui/components/MediaCard.tsx');
+  const saved = entry('movie:603', 'The Matrix', 1999, '/abcdefghijk.jpg');
+  saved.snapshot.rating = 8.7;
+  saved.snapshot.backdropPath = '/backdrop1234.jpg';
+  assert.deepEqual(mediaCardFacts(saved), {title: 'The Matrix', year: 1999, type: 'movie', rating: 8.7, posterPath: '/abcdefghijk.jpg', backdropPath: '/backdrop1234.jpg'});
+  assert.equal(mediaCardName(mediaCardFacts(saved)), 'The Matrix, 1999, Movie, rated 8.7 out of 10');
+  const view = render(React.createElement(MediaCard, {item: saved, variant: 'landscape', width: 213, surface: 'home', onOpen: spy()}));
+  assert.ok(hosts(view.root, 'ExpoImage')[0].props.source.uri.includes('backdrop1234'));
+  assert.ok(texts(view.root).includes('8.7'));
+  const older = entry('movie:604', 'The Matrix Reloaded', 2003, '/abcdefghijk.jpg');
+  assert.deepEqual([mediaCardFacts(older).rating, mediaCardFacts(older).backdropPath], [null, null]);
+});

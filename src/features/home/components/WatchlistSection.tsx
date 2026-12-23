@@ -20,7 +20,8 @@ function WatchlistSectionView({title, seeAll, entries, watched, mounted, onOpen}
   return (
     <Rail
       title={title}
-      variant="poster"
+      variant="landscape"
+      posterFallback
       items={items}
       status={mounted ? 'ready' : 'loading'}
       seeAll={link}

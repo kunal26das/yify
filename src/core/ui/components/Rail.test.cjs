@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const {test} = require('node:test');
 const {React, createKit, findByProp, hosts, render, spy, texts} = require('../testing/kit.cjs');
-const {title} = require('../testing/fixtures.cjs');
+const {entry, title} = require('../testing/fixtures.cjs');
 
 const MEDIA = [title(603, 'The Matrix', 1999), title(438631, 'Dune', 2021)].map((media) => ({kind: 'media', media}));
 
@@ -121,4 +121,32 @@ test('landscape rails size cards from the poster width, mark every card New when
   const {railCardWidth: webWidth} = web.load('src/core/ui/components/Rail.tsx');
   assert.equal(webWidth('landscape', 112), 'clamp(213px, 22.8vw, 319px)');
   assert.equal(webWidth('poster', 112), 'clamp(112px, 12vw, 168px)');
+});
+
+test('a landscape rail with the poster fallback shows backdrop cards, and a poster card for an entry without a backdrop', () => {
+  const kit = createKit();
+  kit.rn.setWindowDimensions({width: 390});
+  const {Rail, railCardWidth} = kit.load('src/core/ui/components/Rail.tsx');
+  const withBackdrop = entry('movie:603', 'The Matrix', 1999, '/matrixposter1.jpg');
+  withBackdrop.snapshot.backdropPath = '/matrixbackdrop.jpg';
+  withBackdrop.snapshot.rating = 8.7;
+  const posterOnly = entry('movie:604', 'The Matrix Reloaded', 2003, '/reloadedposter.jpg');
+  const items = [withBackdrop, posterOnly].map((media) => ({kind: 'media', media}));
+  const view = render(React.createElement(Rail, {title: 'Watchlist', variant: 'landscape', posterFallback: true, items, status: 'ready', surface: 'home'}));
+  const ratio = (value) => view.root.findAll((node) => node.type === 'View' && [node.props.style].flat(Infinity).some((style) => style?.aspectRatio === value));
+  assert.equal(ratio(16 / 9).length, 1);
+  assert.equal(ratio(2 / 3).length, 1);
+  const uris = hosts(view.root, 'ExpoImage').map((node) => node.props.source.uri);
+  assert.ok(uris[0].includes('matrixbackdrop'));
+  assert.ok(uris[1].includes('reloadedposter'));
+  const names = hosts(view.root, 'Pressable').map((node) => node.props['aria-label']).filter(Boolean);
+  assert.deepEqual(names.slice(0, 2), ['The Matrix, 1999, Movie, rated 8.7 out of 10', 'The Matrix Reloaded, 2003, Movie']);
+  const widths = findByProp(view.root, 'role', 'listitem')
+    .map((node) => node.findAll((child) => child.type === 'View' && child.props.dataSet?.surface === 'home')[0])
+    .map((card) => [card.props.style].flat(Infinity).find((style) => style?.width !== undefined)?.width);
+  assert.ok(widths[0] > widths[1], `${widths}`);
+  assert.equal(railCardWidth('landscape', widths[1]), widths[0]);
+  const plain = render(React.createElement(Rail, {title: 'Just Added', variant: 'landscape', items, status: 'ready', surface: 'home'}));
+  const plainRatio = plain.root.findAll((node) => node.type === 'View' && [node.props.style].flat(Infinity).some((style) => style?.aspectRatio === 16 / 9));
+  assert.equal(plainRatio.length, 2);
 });

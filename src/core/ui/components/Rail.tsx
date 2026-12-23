@@ -14,7 +14,7 @@ import {Avatar} from './Avatar';
 import {ErrorState} from './ErrorState';
 import {IconButton} from './IconButton';
 import type {CardSurface} from './MediaCard';
-import {LANDSCAPE_SCALE, MediaCard} from './MediaCard';
+import {LANDSCAPE_SCALE, MediaCard, mediaCardFacts} from './MediaCard';
 import {itemKey} from './posterGridLayout';
 import {SectionHeader} from './SectionHeader';
 import {Skeleton} from './Skeleton';
@@ -33,6 +33,7 @@ export interface RailProps {
   title: string;
   subtitle?: string;
   variant?: 'poster' | 'ranked' | 'landscape' | 'still' | 'person';
+  posterFallback?: boolean;
   items: readonly RailItem[];
   markNew?: boolean;
   status: 'loading' | 'ready' | 'error';
@@ -95,7 +96,7 @@ export function railCardWidth(variant: RailProps['variant'], posterWidth: number
   return IS_WEB ? WEB_CARD_WIDTH : posterWidth;
 }
 
-export function Rail({title, subtitle, variant = 'poster', items, markNew = false, status, onRetry, seeAll, surface, onOpen, emptyText, onOpenStill}: RailProps) {
+export function Rail({title, subtitle, variant = 'poster', posterFallback = false, items, markNew = false, status, onRetry, seeAll, surface, onOpen, emptyText, onOpenStill}: RailProps) {
   const theme = useTheme();
   const windowClass = useWindowClass() ?? 'compact';
   const headerId = useId();
@@ -103,6 +104,7 @@ export function Rail({title, subtitle, variant = 'poster', items, markNew = fals
   const [offset, setOffset] = useState(0);
   const [viewport, setViewport] = useState(0);
   const cardWidth = railCardWidth(variant, theme.layout.railPosterWidth[windowClass]);
+  const posterWidth = railCardWidth('poster', theme.layout.railPosterWidth[windowClass]);
   const gutter = railGutter(theme.layout.gutter[windowClass]);
 
   if (status === 'ready' && items.length === 0 && emptyText === undefined) return null;
@@ -119,14 +121,16 @@ export function Rail({title, subtitle, variant = 'poster', items, markNew = fals
     </View>
   ) : null;
 
+  const asPoster = (media: MediaCardItem) => posterFallback && variant === 'landscape' && mediaCardFacts(media).backdropPath === null;
+
   const renderItem: FlatListProps<RailItem>['renderItem'] = ({item, index}) => (
     <View role="listitem">
       {item.kind === 'media' ? (
         <MediaCard
           item={item.media}
-          variant={variant === 'ranked' || variant === 'landscape' ? variant : 'poster'}
+          variant={asPoster(item.media) ? 'poster' : variant === 'ranked' || variant === 'landscape' ? variant : 'poster'}
           rank={variant === 'ranked' ? index + 1 : undefined}
-          width={cardWidth}
+          width={asPoster(item.media) ? posterWidth : cardWidth}
           surface={surface}
           watched={item.watched}
           provider={item.provider ?? null}
