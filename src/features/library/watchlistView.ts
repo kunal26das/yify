@@ -69,7 +69,7 @@ export function selectWatchlist(entries: readonly LibraryEntry[], selection: Wat
   if (selection.sort === 'title') return selected.sort(compareTitles);
   if (selection.sort === 'year') return selected.sort((a, b) => nullsLast(a.snapshot.year, b.snapshot.year) || byAdded(a, b));
   if (selection.sort === 'rating') {
-    const ratings = new Map(selected.map((entry) => [entry.key, selection.ratingOf(entry.key)]));
+    const ratings = new Map(selected.map((entry) => [entry.key, entry.snapshot.rating ?? selection.ratingOf(entry.key)]));
     return selected.sort((a, b) => nullsLast(ratings.get(a.key) ?? null, ratings.get(b.key) ?? null) || byAdded(a, b));
   }
   return selected.sort(byAdded);
