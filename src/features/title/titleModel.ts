@@ -85,8 +85,6 @@ export const TITLE_COPY = {
   markedWatched: 'Marked as watched',
   addDetails: 'Add details',
   logWithDetails: 'Log with details',
-  watchlistFull: 'Your watchlist is full (2,000 titles). Remove some titles to add more.',
-  diaryFull: 'Your diary is full. Remove some entries to add more.',
   linkCopied: 'Link copied',
   refreshFailed: "Couldn't refresh. Showing saved results.",
   offlineTitle: "You're offline",

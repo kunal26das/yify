@@ -54,6 +54,7 @@ test('a full watchlist refuses new titles with the limit copy and keeps every sa
   const watchlist = env.load(WATCHLIST);
   assert.equal(watchlist.toggleWatchlist('movie:99999', snapshot('One too many')), 'full');
   assert.deepEqual(messages(env.showSnackbar), ['Your watchlist is full (2,000 titles). Remove some titles to add more.']);
+  assert.equal(env.showSnackbar.calls[0][0].duration, 'long');
   assert.equal(Object.keys(stored(env.kv, 'v2.library.watchlist').state.entries).length, 2000);
   assert.equal(watchlist.toggleWatchlist('movie:1', snapshot('Title 1')), 'removed');
   assert.equal(watchlist.toggleWatchlist('movie:99999', snapshot('Now it fits')), 'added');
@@ -129,6 +130,7 @@ test('a diary with 2,500 live entries refuses another with the limit copy', () =
   const diary = env.load(DIARY);
   assert.equal(diary.logWatch({key: 'movie:2', snapshot: snapshot('B'), watchedOn: '2026-01-02', rating: null, note: '', rewatch: false}), 'full');
   assert.deepEqual(messages(env.showSnackbar), ['Your diary is full. Remove some entries to add more.']);
+  assert.equal(env.showSnackbar.calls[0][0].duration, 'long');
 });
 
 test('a diary near its 800,000-byte budget refuses an entry that would pass it', () => {

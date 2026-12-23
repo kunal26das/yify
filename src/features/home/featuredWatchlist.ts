@@ -22,10 +22,7 @@ export function toggleFeaturedWatchlist(title: TitleSummary, inWatchlist: boolea
     return;
   }
   const result = toggleWatchlist(title.key, titleSnapshot(title));
-  if (result === 'full') {
-    showSnackbar({message: HOME_COPY.watchlistFull, duration: 'long'});
-    return;
-  }
+  if (result === 'full') return;
   if (result === 'removed') {
     trackRemoval(title);
     showSnackbar({message: HOME_COPY.removedFromWatchlist, duration: 'short'});

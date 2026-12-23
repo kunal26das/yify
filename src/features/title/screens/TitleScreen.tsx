@@ -172,10 +172,7 @@ function TitlePage({model}: {model: TitlePageModel}) {
       return;
     }
     const result = toggleWatchlist(key, snapshotOf(header));
-    if (result === 'full') {
-      showSnackbar({message: TITLE_COPY.watchlistFull, duration: 'long'});
-      return;
-    }
+    if (result === 'full') return;
     if (result === 'removed') {
       track({name: 'watchlist_remove', params: {content_type: type, content_id: contentId(type, id)}});
       showSnackbar({message: TITLE_COPY.removed, duration: 'short'});
@@ -197,10 +194,7 @@ function TitlePage({model}: {model: TitlePageModel}) {
       return;
     }
     const entry = logWatch({key, snapshot: snapshotOf(header), watchedOn: localToday(), rating: null, note: '', rewatch: false});
-    if (entry === 'full') {
-      showSnackbar({message: TITLE_COPY.diaryFull, duration: 'long'});
-      return;
-    }
+    if (entry === 'full') return;
     track({name: 'watched_add', params: {content_type: type, has_rating: 0, has_note: 0, rewatch: 0}});
     showSnackbar({message: TITLE_COPY.markedWatched, action: {label: TITLE_COPY.addDetails, onPress: () => setDiary({entryId: entry.id, startNew: false})}, duration: 'long'});
   };

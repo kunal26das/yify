@@ -45,7 +45,7 @@ export function logWatch(input: LogWatchInput): DiaryEntry | 'full' {
     rewatch: input.rewatch === true,
   });
   if (result === 'invalid' || result === 'full') {
-    showSnackbar({message: LIMIT_COPY.diaryFull});
+    showSnackbar({message: LIMIT_COPY.diaryFull, duration: 'long'});
     return 'full';
   }
   return result;

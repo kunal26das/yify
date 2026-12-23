@@ -10,7 +10,7 @@ import {addToWatchlist, liveWatchlist, removeWatchlistKey, restoreWatchlistKey, 
 export type ToggleResult = 'added' | 'removed' | 'full';
 
 function reportFull(): 'full' {
-  showSnackbar({message: LIMIT_COPY.watchlistFull});
+  showSnackbar({message: LIMIT_COPY.watchlistFull, duration: 'long'});
   return 'full';
 }
 
