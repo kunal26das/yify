@@ -2229,9 +2229,7 @@ async function browserShowsDecoration(context, devTools, shots) {
       const pages = showsPagesRequested(tab.log.requests);
       if (pages.join() !== FIXTURE_SHOW_PAGE_NUMBERS.join()) context.failures.push(`${label}: requested show pages ${pages.join(', ') || 'none'}, expected ${FIXTURE_SHOW_PAGE_NUMBERS.join(', ')}`);
       const unattributed = offScreenLookups([first, second], looked);
-      if (unattributed.length > 0) {
-        context.notes.push(`${label}: ${unattributed.join(', ')} looked up without appearing on screen; Home stays mounted under a directly loaded ${SHOWS_PATH} and looks up its own shows rail, so these requests are not the grid's, whose limit to cards it has seen rests on ShowsScreen.test.cjs and PosterGrid.web.test.cjs`);
-      }
+      if (unattributed.length > 0) context.failures.push(`${label}: ${unattributed.join(', ')} looked up without appearing on screen; the grid looks up only the cards it has shown`);
       reportConsole(context, label, tab);
       context.rows.push({
         check: 'browser shows',

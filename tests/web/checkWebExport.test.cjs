@@ -125,7 +125,7 @@ test('the notice targets tap a movie quality, the Download pill and a season epi
   assert.equal(latestLabel({latestEpisode: {season: 0, episode: 0}}), 'New releases');
 });
 
-test('every show on screen must be looked up; lookups for shows never on screen are reported apart, since Home looks up its own rail', async () => {
+test('every show on screen must be looked up, and a show looked up without reaching the screen is found', async () => {
   const {decorationVerdict, findRequestKeys, offScreenLookups} = await checker;
   const origin = 'http://127.0.0.1:9';
   assert.deepEqual(findRequestKeys([`${origin}/api/v2/find/tt9100001`, `${origin}/api/v2/find/tt9100001`, `${origin}/api/v2/shows?page=1`, `${origin}/api/v2/find/tt0944947`]), ['tv:9100001', 'tv:944947']);
