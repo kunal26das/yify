@@ -4909,6 +4909,11 @@ One screen for movies and TV: `src/features/title/screens/TitleScreen.tsx`. It r
 - Dropped with the TMDB-only extras: crew ("Director", "Created by"), collection, tagline, vote counts, TMDB recommendations, the TV "Next" episode line, network and creator details, and the "Open on TMDB" overflow item. Cast shows v1's strip of photo, name and character, without person links.
 - Movie pages add v1's "Available qualities" grid (stage S7), rendered only in the browser from `GET /api/v2/title/movie/{id}/releases`. Tapping a quality opens v1's "Downloads aren't available" notice in v2's style. Server-rendered HTML and loader data carry no release values.
 - v1's copy returns (stage S7): the rating as "8.4/10", "More like this" for the catalog's suggestions, and the not-found sentence "This movie is no longer available in the catalog."
+- Stage P restores v1's failure pages and Download pill:
+  - A missing movie and a movie that fails to load are both headed "Couldn't load this movie", under the document title `{APP_NAME}`. The not-found page uses the same words and links as the server 404 page.
+  - A show that fails to load says "Series information couldn’t load" / "We couldn’t check this series right now. Check your connection and try again.", with "Try again" and "Browse shows".
+  - A movie with releases adds a "Download" pill to the action row, which opens the notice for the first release. With no releases there is no pill.
+  - Release type and codec are capitalised in the grid and the notice ("Bluray · X264").
 - Where to watch reads the availability batch instead of the title response (stage S2).
 - TV pages show the show's artwork and title from TMDB's find, and seasons with v1's release rows (§4.5).
 
@@ -5011,8 +5016,8 @@ Content order:
 | --- | --- |
 | Loading with a placeholder (`summaryCache` hit) | Header from the cache, skeleton actions, skeletons for the other sections |
 | Loading cold | A full skeleton with the same geometry, so nothing shifts |
-| Not found (`404 not_found`, including adult titles, A §3.4.4) | `EmptyState` `movie` "Title not found" / "It may have been removed from TMDB." / "Go to Home" |
-| Error | Page `ErrorState` "Couldn't load this title" |
+| Not found (`404 not_found`, including adult titles, A §3.4.4) | Movie: `EmptyState` `movie` "Couldn't load this movie" / "This movie is no longer available in the catalog." / "Try again" and "Go to Home" (only "Go to Home" for a malformed id). TV: `EmptyState` `tv` with "Browse shows" |
+| Error | Movie: page `ErrorState` "Couldn't load this movie" / "Check your connection and try again." / "Try again". TV: page `ErrorState` "Series information couldn’t load" / "We couldn’t check this series right now. Check your connection and try again." / "Try again" and "Browse shows" |
 
 **Copy.**
 
