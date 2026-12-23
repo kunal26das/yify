@@ -46,8 +46,111 @@ test('track forwards the typed event, screen views go through the screen API and
   assert.deepEqual(calls.events, [['watchlist_add', {content_type: 'movie', content_id: 'movie:603', surface: 'home'}]]);
   assert.deepEqual(calls.screens, [['title_movie'], ['home']]);
   assert.deepEqual(calls.properties, [[{plus: 'true', signed_in: 'false'}]]);
-  assert.equal(events.ANALYTICS_EVENT_NAMES.length, 22);
-  assert.equal(new Set(events.ANALYTICS_EVENT_NAMES).size, 22);
+  assert.equal(events.ANALYTICS_EVENT_NAMES.length, 27);
+  assert.equal(new Set(events.ANALYTICS_EVENT_NAMES).size, 27);
+});
+
+const STAGE_P_EVENTS = [
+  {name: 'setting_change', params: {setting: 'notifications', value: 'on'}},
+  {name: 'setting_change', params: {setting: 'notifications_daily_hour', value: '21'}},
+  {name: 'setting_change', params: {setting: 'notifications_quality', value: 'any'}},
+  {name: 'alert_open', params: {alert_kind: 'daily_pick', content_id: 'movie:80691'}},
+  {name: 'alert_open', params: {alert_kind: 'new_release'}},
+  {name: 'release_tap', params: {content_id: 'movie:38698', quality: '720p', release_type: 'bluray', size: '1.33 GB'}},
+  {name: 'release_notice_dismiss', params: {content_id: 'movie:38698'}},
+  {name: 'shows_impression', params: {show_count: 3}},
+  {name: 'shows_unavailable', params: {}},
+];
+const STAGE_P_PARAMS = new Set(['setting', 'value', 'alert_kind', 'content_id', 'quality', 'release_type', 'size', 'show_count']);
+
+function firebase() {
+  const calls = [];
+  const record = (name) => (...args) => {
+    calls.push([name, ...args.slice(1)]);
+    return Promise.resolve(undefined);
+  };
+  return {
+    calls,
+    logged: () => calls.filter(([name]) => name === 'logEvent').map(([, event, params]) => [event, params]),
+    module: {
+      getAnalytics: () => ({}),
+      logEvent: record('logEvent'),
+      logScreenView: record('logScreenView'),
+      resetAnalyticsData: record('resetAnalyticsData'),
+      setAnalyticsCollectionEnabled: record('setAnalyticsCollectionEnabled'),
+      setConsent: record('setConsent'),
+      setUserProperties: record('setUserProperties'),
+    },
+  };
+}
+
+const flush = async () => {
+  for (let index = 0; index < 10; index += 1) await new Promise((resolve) => setTimeout(resolve, 0));
+};
+
+test('the alert, release and shows events are in the closed catalog, without the banned words or personal data', () => {
+  const {ANALYTICS_EVENT_NAMES} = loadTs('src/core/platform/telemetry/events.ts', {'./analytics': analytics().module});
+  for (const name of ['alert_open', 'release_tap', 'release_notice_dismiss', 'shows_impression', 'shows_unavailable']) assert.ok(ANALYTICS_EVENT_NAMES.includes(name), name);
+  assert.equal(ANALYTICS_EVENT_NAMES.includes('notification_open'), false);
+  assert.deepEqual(ANALYTICS_EVENT_NAMES.filter((name) => /torrent|magnet/.test(name)), []);
+  for (const event of STAGE_P_EVENTS) {
+    assert.ok(ANALYTICS_EVENT_NAMES.includes(event.name), event.name);
+    assert.deepEqual(Object.keys(event.params).filter((key) => !STAGE_P_PARAMS.has(key)), [], event.name);
+    if ('content_id' in event.params) assert.match(event.params.content_id, /^movie:[1-9]\d*$/);
+  }
+});
+
+test('alert, release and shows events reach native Firebase only while analytics consent is granted, with exactly their params', async () => {
+  const sdk = firebase();
+  const gate = loadTs('src/core/platform/telemetry/analytics.ts', {'@react-native-firebase/analytics': sdk.module});
+  const events = loadTs('src/core/platform/telemetry/events.ts', {'./analytics': gate});
+  for (const event of STAGE_P_EVENTS) events.track(event);
+  gate.applyAnalyticsConsent(false);
+  await flush();
+  for (const event of STAGE_P_EVENTS) events.track(event);
+  assert.deepEqual(sdk.logged(), []);
+  gate.applyAnalyticsConsent(true);
+  await flush();
+  for (const event of STAGE_P_EVENTS) events.track(event);
+  assert.deepEqual(sdk.logged(), STAGE_P_EVENTS.map((event) => [event.name, event.params]));
+  gate.applyAnalyticsConsent(false);
+  await flush();
+  for (const event of STAGE_P_EVENTS) events.track(event);
+  assert.equal(sdk.logged().length, STAGE_P_EVENTS.length);
+});
+
+test('on the web the same events are dropped without consent and sent with only the page context added once it is granted', async () => {
+  const sent = [];
+  const mocks = {
+    '@/core/platform/firebase/webApp': {getFirebaseMeasurementId: () => 'G-TEST', loadFirebaseApp: async () => ({options: {}})},
+    'firebase/analytics': {
+      isSupported: async () => true,
+      setConsent: () => undefined,
+      initializeAnalytics: () => ({app: {options: {}}}),
+      logEvent: (_analytics, name, params) => sent.push([name, params]),
+    },
+  };
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  globalThis.window = {location: {origin: 'https://yify.expo.app', pathname: '/shows', hostname: 'yify.expo.app'}};
+  globalThis.document = {set cookie(value) {}};
+  try {
+    Object.defineProperty(globalThis, 'navigator', {value: {userAgent: 'Mozilla/5.0', webdriver: false}, configurable: true});
+    const gate = loadTs('src/core/platform/telemetry/analytics.web.ts', mocks);
+    const events = loadTs('src/core/platform/telemetry/events.ts', {'./analytics': gate});
+    gate.applyAnalyticsConsent(false);
+    await flush();
+    for (const event of STAGE_P_EVENTS) events.track(event);
+    assert.deepEqual(sent, []);
+    gate.applyAnalyticsConsent(true);
+    await flush();
+    for (const event of STAGE_P_EVENTS) events.track(event);
+    const page = {page_location: 'https://yify.expo.app/shows', page_referrer: ''};
+    assert.deepEqual(sent, STAGE_P_EVENTS.map((event) => [event.name, {...event.params, ...page}]));
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, 'navigator', descriptor);
+    delete globalThis.window;
+    delete globalThis.document;
+  }
 });
 
 test('no catalog event uses a name or prefix that RNFirebase rejects or GA4 reserves', () => {

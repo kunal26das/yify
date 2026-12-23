@@ -38,20 +38,29 @@ function choose(t, view, row, option) {
   assert.equal(visibleSheets(view).length, 0, row);
 }
 
-function loadScreen({alerts = DEFAULT_ALERT_PREFERENCES, enabled = true, status = 'granted', error = null} = {}) {
+function loadScreen({alerts = DEFAULT_ALERT_PREFERENCES, enabled = true, status = 'granted', error = null, accepted = true} = {}) {
   const kit = createKit();
   if (!enabled) kit.kv.data.set('v2.alerts', JSON.stringify({v: 1, d: {enabled: false}}));
   const toggle = spy(async () => undefined);
-  const setPreference = spy();
+  const savePreference = spy(() => accepted);
+  const track = spy();
   const {AlertsSettingsScreen} = kit.load('src/features/alerts/screens/AlertsSettingsScreen.tsx', {
     '@/features/settings/public/preferences': {
       usePreferences: (select) => select({alerts}),
       getPreferences: () => ({alerts}),
-      setPreference,
+      savePreference,
     },
+    '@/core/platform/telemetry/events': {track, contentId: (type, id) => `${type}:${id}`},
     '../hooks/useAlertPermission': {useAlertPermission: () => ({status, error, toggle})},
   });
-  return {AlertsSettingsScreen, toggle, setPreference};
+  return {AlertsSettingsScreen, toggle, savePreference, track};
+}
+
+function settingChanges(track) {
+  return track.calls.map(([event]) => {
+    assert.equal(event.name, 'setting_change');
+    return [event.params.setting, event.params.value];
+  });
 }
 
 test('the screen carries v1 rows: the switch, daily picks with their time, the filters and quiet hours', () => {
@@ -84,30 +93,82 @@ test('the main switch goes through the permission flow, which asks only when tur
 
 test('switches and choices save the synced alert preferences and keep the other filters', (t) => {
   t.mock.timers.enable({apis: ['setTimeout']});
-  const {AlertsSettingsScreen, setPreference} = loadScreen();
+  const {AlertsSettingsScreen, savePreference} = loadScreen();
   const view = render(React.createElement(AlertsSettingsScreen));
   act(() => switchFor(view, 'Daily picks').props.onPress({}));
-  assert.deepEqual(setPreference.calls.at(-1), ['alerts', {...DEFAULT_ALERT_PREFERENCES, dailyPicks: false}]);
+  assert.deepEqual(savePreference.calls.at(-1), ['alerts', {...DEFAULT_ALERT_PREFERENCES, dailyPicks: false}]);
   choose(t, view, 'Delivery time', '9 PM');
-  assert.deepEqual(setPreference.calls.at(-1), ['alerts', {...DEFAULT_ALERT_PREFERENCES, dailyHour: 21}]);
+  assert.deepEqual(savePreference.calls.at(-1), ['alerts', {...DEFAULT_ALERT_PREFERENCES, dailyHour: 21}]);
   choose(t, view, 'Genre', 'Sci-Fi');
-  assert.deepEqual(setPreference.calls.at(-1), ['alerts', {...DEFAULT_ALERT_PREFERENCES, genre: 'sci-fi'}]);
+  assert.deepEqual(savePreference.calls.at(-1), ['alerts', {...DEFAULT_ALERT_PREFERENCES, genre: 'sci-fi'}]);
   choose(t, view, 'Minimum rating', '7+');
-  assert.deepEqual(setPreference.calls.at(-1), ['alerts', {...DEFAULT_ALERT_PREFERENCES, minimumRating: 7}]);
+  assert.deepEqual(savePreference.calls.at(-1), ['alerts', {...DEFAULT_ALERT_PREFERENCES, minimumRating: 7}]);
   choose(t, view, 'Quality', 'All');
-  assert.deepEqual(setPreference.calls.at(-1), ['alerts', {...DEFAULT_ALERT_PREFERENCES, quality: null}]);
-  assert.equal(setPreference.calls.length, 5);
+  assert.deepEqual(savePreference.calls.at(-1), ['alerts', {...DEFAULT_ALERT_PREFERENCES, quality: null}]);
+  assert.equal(savePreference.calls.length, 5);
   view.unmount();
 });
 
+test('the main switch reports alerts on and off as v1\'s notifications setting, and the permission prompt alone reports nothing', async () => {
+  const on = loadScreen();
+  const view = render(React.createElement(on.AlertsSettingsScreen));
+  await act(async () => switchFor(view, 'Movie notifications').props.onPress({}));
+  assert.deepEqual(settingChanges(on.track), [['notifications', 'off']]);
+  view.unmount();
+  const off = loadScreen({enabled: false});
+  const hidden = render(React.createElement(off.AlertsSettingsScreen));
+  await act(async () => switchFor(hidden, 'Movie notifications').props.onPress({}));
+  assert.deepEqual(settingChanges(off.track), [['notifications', 'on']]);
+  hidden.unmount();
+  const unasked = loadScreen({status: 'undetermined'});
+  const prompt = render(React.createElement(unasked.AlertsSettingsScreen));
+  await act(async () => pressable(prompt.root, 'Allow notifications').props.onPress({}));
+  assert.deepEqual(unasked.track.calls, []);
+  prompt.unmount();
+});
+
+test('every saved alert preference reports v1\'s setting name with a value and no personal data, and a refused save reports nothing', (t) => {
+  t.mock.timers.enable({apis: ['setTimeout']});
+  const {AlertsSettingsScreen, track} = loadScreen();
+  const view = render(React.createElement(AlertsSettingsScreen));
+  act(() => switchFor(view, 'Daily picks').props.onPress({}));
+  choose(t, view, 'Delivery time', '9 PM');
+  choose(t, view, 'Genre', 'Sci-Fi');
+  choose(t, view, 'Minimum rating', '7+');
+  choose(t, view, 'Quality', 'All');
+  act(() => switchFor(view, 'Quiet hours').props.onPress({}));
+  assert.deepEqual(settingChanges(track), [
+    ['notifications_daily_picks', 'off'],
+    ['notifications_daily_hour', '21'],
+    ['notifications_genre', 'sci-fi'],
+    ['notifications_minimum_rating', '7'],
+    ['notifications_quality', 'any'],
+    ['notifications_quiet_hours', 'on'],
+  ]);
+  view.unmount();
+  const quiet = loadScreen({alerts: {...DEFAULT_ALERT_PREFERENCES, dailyPicks: false, quietHours: true}});
+  const hours = render(React.createElement(quiet.AlertsSettingsScreen));
+  choose(t, hours, 'Quiet from', '11 PM');
+  choose(t, hours, 'Quiet until', '7 AM');
+  act(() => switchFor(hours, 'One alert per title').props.onPress({}));
+  assert.deepEqual(settingChanges(quiet.track), [['notifications_quiet_start', '23'], ['notifications_quiet_end', '7'], ['notifications_per_title', 'on']]);
+  hours.unmount();
+  const refused = loadScreen({accepted: false});
+  const same = render(React.createElement(refused.AlertsSettingsScreen));
+  act(() => switchFor(same, 'Daily picks').props.onPress({}));
+  assert.equal(refused.savePreference.calls.length, 1);
+  assert.deepEqual(refused.track.calls, []);
+  same.unmount();
+});
+
 test('arrival mode offers one alert per title and quiet hours reveal their hours', () => {
-  const {AlertsSettingsScreen, setPreference} = loadScreen({alerts: {...DEFAULT_ALERT_PREFERENCES, dailyPicks: false, quietHours: true}});
+  const {AlertsSettingsScreen, savePreference} = loadScreen({alerts: {...DEFAULT_ALERT_PREFERENCES, dailyPicks: false, quietHours: true}});
   const view = render(React.createElement(AlertsSettingsScreen));
   const lines = screenTexts(view);
   for (const line of ['One alert per title', 'Quiet from', '10 PM', 'Quiet until', '8 AM']) assert.ok(lines.includes(line), line);
   assert.equal(lines.includes('Delivery time'), false);
   act(() => switchFor(view, 'One alert per title').props.onPress({}));
-  assert.deepEqual(setPreference.calls.at(-1), ['alerts', {...DEFAULT_ALERT_PREFERENCES, dailyPicks: false, quietHours: true, perTitle: true}]);
+  assert.deepEqual(savePreference.calls.at(-1), ['alerts', {...DEFAULT_ALERT_PREFERENCES, dailyPicks: false, quietHours: true, perTitle: true}]);
   view.unmount();
 });
 

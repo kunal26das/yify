@@ -12,7 +12,8 @@ import {Sheet} from '@/core/ui/components/Sheet';
 import {Text} from '@/core/ui/components/Text';
 import {TopAppBar} from '@/core/ui/components/TopAppBar';
 import {useTheme} from '@/core/ui/theme/useTheme';
-import {getPreferences, setPreference, usePreferences} from '@/features/settings/public/preferences';
+import {getPreferences, savePreference, usePreferences} from '@/features/settings/public/preferences';
+import {trackAlertPreference, trackAlertsSwitch} from '../analytics';
 import type {AlertChoice, AlertChoiceField} from '../copy';
 import {
   ALERT_COPY, CHOICE_FIELDS, choiceLabel, FILTER_FIELDS, GENRE_CHOICES, HOUR_CHOICES, QUALITY_CHOICES, QUIET_FIELDS, RATING_CHOICES,
@@ -29,10 +30,10 @@ function selectEnabled(enabled: boolean): boolean {
   return enabled;
 }
 
-function savePreference<K extends keyof AlertPreferences>(key: K, value: AlertPreferences[K]): void {
+function saveAlertPreference<K extends keyof AlertPreferences>(key: K, value: AlertPreferences[K]): void {
   const next: AlertPreferences = {...getPreferences().alerts};
   next[key] = value;
-  setPreference('alerts', next);
+  if (savePreference('alerts', next)) trackAlertPreference(key, value);
 }
 
 function Choices<T>({options, value, onSelect}: {options: readonly AlertChoice<T>[]; value: T; onSelect: (value: T) => void}) {
@@ -48,15 +49,15 @@ function Choices<T>({options, value, onSelect}: {options: readonly AlertChoice<T
 
 function FieldChoices({field, alerts, onDone}: {field: AlertChoiceField; alerts: AlertPreferences; onDone: () => void}) {
   if (field === 'quality') {
-    return <Choices options={QUALITY_CHOICES} value={alerts.quality} onSelect={(quality) => { onDone(); savePreference('quality', quality); }}/>;
+    return <Choices options={QUALITY_CHOICES} value={alerts.quality} onSelect={(quality) => { onDone(); saveAlertPreference('quality', quality); }}/>;
   }
   if (field === 'genre') {
-    return <Choices options={GENRE_CHOICES} value={alerts.genre} onSelect={(genre) => { onDone(); savePreference('genre', genre); }}/>;
+    return <Choices options={GENRE_CHOICES} value={alerts.genre} onSelect={(genre) => { onDone(); saveAlertPreference('genre', genre); }}/>;
   }
   if (field === 'minimumRating') {
-    return <Choices options={RATING_CHOICES} value={alerts.minimumRating} onSelect={(rating) => { onDone(); savePreference('minimumRating', rating); }}/>;
+    return <Choices options={RATING_CHOICES} value={alerts.minimumRating} onSelect={(rating) => { onDone(); saveAlertPreference('minimumRating', rating); }}/>;
   }
-  return <Choices options={HOUR_CHOICES} value={alerts[field]} onSelect={(hour) => { onDone(); savePreference(field, hour); }}/>;
+  return <Choices options={HOUR_CHOICES} value={alerts[field]} onSelect={(hour) => { onDone(); saveAlertPreference(field, hour); }}/>;
 }
 
 export function AlertsSettingsScreen() {
@@ -83,6 +84,7 @@ export function AlertsSettingsScreen() {
           supporting={ALERT_PLATFORM_COPY.masterNote ?? undefined}
           trailing={{kind: 'switch', value: enabled, onValueChange: (next) => {
             if (!next) close();
+            trackAlertsSwitch(next);
             void permission.toggle(next);
           }}}
         />
@@ -103,7 +105,7 @@ export function AlertsSettingsScreen() {
               supporting={ALERT_COPY.dailyPicksBody}
               trailing={{kind: 'switch', value: alerts.dailyPicks, onValueChange: (next) => {
                 if (!next) close();
-                savePreference('dailyPicks', next);
+                saveAlertPreference('dailyPicks', next);
               }}}
             />
             {alerts.dailyPicks ? choiceRow('dailyHour') : null}
@@ -113,7 +115,7 @@ export function AlertsSettingsScreen() {
               supporting={ALERT_COPY.quietHoursBody}
               trailing={{kind: 'switch', value: alerts.quietHours, onValueChange: (next) => {
                 if (!next) close();
-                savePreference('quietHours', next);
+                saveAlertPreference('quietHours', next);
               }}}
             />
             {alerts.quietHours ? QUIET_FIELDS.map(choiceRow) : null}
@@ -121,7 +123,7 @@ export function AlertsSettingsScreen() {
               <ListItem
                 headline={ALERT_COPY.perTitle}
                 supporting={ALERT_COPY.perTitleBody}
-                trailing={{kind: 'switch', value: alerts.perTitle, onValueChange: (next) => savePreference('perTitle', next)}}
+                trailing={{kind: 'switch', value: alerts.perTitle, onValueChange: (next) => saveAlertPreference('perTitle', next)}}
               />
             ) : null}
           </View>

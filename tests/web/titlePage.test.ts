@@ -124,7 +124,7 @@ test('a movie document with a missing or stale slug gets a relative 301 to the c
   }
 });
 
-test('unknown ids and malformed params answer the static 404 page with the catalog copy and its own security headers', async () => {
+test('unknown ids and malformed params answer the static 404 page with v1 movie copy and title and its own security headers', async () => {
   for (const id of ['999999999', '2147483647', '2147483648-too-big', '12345678901', '0', 'abc', '38698-The-Matrix', '38698_the_matrix', '-38698', '']) {
     const response = await thrown(movieLoader(documentRequest(`/title/movie/${id}`), {id}));
     assert.equal(response.status, 404, id);
@@ -134,12 +134,16 @@ test('unknown ids and malformed params answer the static 404 page with the catal
     assert.equal(response.headers.get('content-security-policy'), ENFORCED_CSP);
     assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
     const html = await response.text();
-    assert.match(html, new RegExp(`<title>Not found · ${APP_NAME}</title>`));
-    assert.match(html, /This movie is no longer available in the catalog\./);
+    assert.match(html, /<title>Yify<\/title>/);
+    assert.match(html, /<h1>Couldn&#39;t load this movie<\/h1>/);
+    assert.match(html, /<p>This movie is no longer available in the catalog\.<\/p>/);
+    assert.ok(html.includes(`<a href="/title/movie/${id}">Try again</a><a href="/">Go to Home</a>`), id);
     assert.match(html, /<meta name="robots" content="noindex">/);
-    assert.match(html, /<a href="\/">/);
+    assert.doesNotMatch(html, /Not found ·|We couldn|Search/);
     assert.doesNotMatch(html, /<script/);
   }
+  const query = await thrown(movieMetadata(documentRequest('/title/movie/999999999?ref=share'), {id: '999999999'}));
+  assert.ok((await query.text()).includes('<a href="/title/movie/999999999?ref=share">Try again</a>'));
   const show = await thrown(showMetadata(documentRequest('/title/tv/abc'), {id: 'abc'}));
   assert.equal(show.status, 404);
   assert.match(await show.text(), /Series not found/);
@@ -154,7 +158,7 @@ test('a show the catalog does not know answers the 404 page with v1 copy and tit
   assert.match(html, /<h1>Series not found<\/h1>/);
   assert.match(html, /<p>This series is not listed in the catalog\. Browse other shows or try again\.<\/p>/);
   assert.match(html, /<a href="\/shows">Browse shows<\/a><a href="\/title\/tv\/69658">Try again<\/a>/);
-  assert.doesNotMatch(html, /Not found ·|We couldn/);
+  assert.doesNotMatch(html, /Not found ·|load this movie|We couldn/);
   assert.ok((await showMetadata(documentRequest('/title/tv/9100002'), {id: '9100002'})).title?.toString().startsWith('The Quiet Orchard (TV series)'));
   delete process.env.YIFY_API_FIXTURES;
   upstreams = stubUpstreams();

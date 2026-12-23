@@ -1517,6 +1517,8 @@ Superseded: search covers movies only, with v1's filters and lookup by IMDb code
 
 Superseded: a movie's details and suggestions come from the YTS adapter (`movie:<YTS id>`). A show's details come from one cached EZTV scan keyed by its IMDb number (`tv:<IMDb number>`), with TMDB's find supplying the show's artwork and title. Crew, collection, tagline, vote counts and TMDB recommendations are dropped. Where to watch comes from `/availability`, so the title request carries no region ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 1; stages S2, S3 and S4).
 
+Stage P: a show answer whose episode pages failed (`releaseStatus: "unavailable"`) keeps the short `lastGood` policy. When the client asks again for a show it last received as partial, it adds `fresh=1`, the only parameter the route accepts and only for shows. A partial answer to that request is `private, no-store`, so Try again always reaches the server, as v1's retry did; a full answer keeps `detail`, and the plain URL keeps its edge caching.
+
 #### A3.4.5 `GET /title/tv/{id}/season/{season}`
 
 Superseded: a season lists v1's release rows from the cached EZTV scan: episode code, release name, size, seeds and peers. Episode names, stills, ratings and overviews are dropped ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 1; stages S3 and S4).
@@ -3312,7 +3314,7 @@ Acceptance: the server HTML for `/`, `/search` and `/title/movie/<id>-<slug>`, l
 
 | Screen | Compact and medium (`TopAppBar`) | Expanded web |
 | --- | --- | --- |
-| Home | `small`: wordmark `{APP_NAME}` (`headlineSmall`). No actions. | WebHeader only |
+| Home | `small`: wordmark `{APP_NAME}` (`headlineSmall`). No actions, except the Anime link below. | WebHeader only |
 | Search | `search`: `SearchField` fills the bar. Trailing `sort` `IconButton` in browse mode (§4.3). | The WebHeader search field is the input. The page shows chips and results. |
 | Library | `small`: "Library". Trailing `search` ("Search your library") toggles an inline filter field. | Page H1 "Library", with the same filter field |
 | You | `small`: "You" | Page H1 "You" |
@@ -3616,9 +3618,11 @@ Icons are **Material Symbols Rounded**: weight 400, grade 0, optical size 24, tw
 - Android uses a subset icon font.
 - Web uses inline SVG, so no icon font loads at all. This matches section C §8.5: at most 3 WOFF2 text faces and SVG icons on web.
 
-Glyph list (`src/core/ui/icons/glyphs.ts`, `export type IconName = ...`). All 54 names were verified in the pinned codepoints file:
+Glyph list (`src/core/ui/icons/glyphs.ts`, `export type IconName = ...`). All 55 names were verified in the pinned codepoints file:
 
-`home search video_library account_circle arrow_back close more_vert share play_arrow bookmark bookmark_add bookmark_added check_circle playlist_add playlist_add_check star star_half arrow_drop_down expand_more expand_less check tune sort history cloud_off error refresh open_in_new delete edit add chevron_right chevron_left public movie tv person lock workspace_premium palette logout info policy calendar_month replay image photo_library schedule trending_up link notes dark_mode light_mode brightness_auto`
+`home search video_library account_circle arrow_back close more_vert share play_arrow bookmark bookmark_add bookmark_added check_circle playlist_add playlist_add_check star star_half arrow_drop_down expand_more expand_less check tune sort history cloud_off error refresh open_in_new delete edit add chevron_right chevron_left public movie tv person lock workspace_premium palette logout info policy calendar_month replay image photo_library schedule trending_up link notes dark_mode light_mode brightness_auto notifications`
+
+Stage P added `notifications`, the bell that leads the Settings › Notifications row. `yarn build:icons --lock` recorded its SVG blob SHA-1 (`59dfa315d7647a73674a33b97e6f31321002360a`) in `scripts/icons/svg-sources.json`; every other entry is unchanged.
 
 Filled variants are used for: `home`, `search`, `video_library`, `account_circle` (selected destination), `bookmark` (on watchlist), `check_circle` (watched), `star` (rating).
 
@@ -4556,6 +4560,8 @@ Behaviour:
   - Enter submits immediately and records a recent search.
 - Root element `role="banner"` containing `<nav aria-label="Main">`.
 
+Stage P: for an account the server allows into Anime, the header's Main navigation adds an "Anime" link to `/anime` after Library, as v1's top bar did. It is the current page on `/anime`, where the tab links drop theirs. `AppTabBar` and the not-found header pass it as `extraLinks` (`features/shell/headerLinks.ts`). On compact and medium widths the Home top app bar carries the same entry as a `tv` icon link labelled "Anime". The row on the You tab stays.
+
 Replaces: the desktop `TopBar` row, which had no Home item and no current-page state (UXL §3.2).
 
 ### B3.23 `AdaptiveNavigation`
@@ -4720,7 +4726,8 @@ Section C §5.5 owns the GA4 catalog (24 events) and `track()`. This section onl
 - `paywall_view`, `purchase_*`, `restore_result`;
 - `play_store_open`;
 - `insights_view`;
-- `setting_change` (region, theme, accent, services, analytics consent, trailer captions);
+- `setting_change` (region, theme, accent, services, analytics consent, trailer captions, and from stage P the Notifications switch and alert preferences);
+- `alert_open`, `release_tap`, `release_notice_dismiss`, `shows_impression` and `shows_unavailable` (stage P, C §5.5);
 - `screen_view` with C's `screen_name` values.
 
 Design-specific events from earlier drafts are dropped (`section_see_all`, `home_type`, `genre_open`, `undo`, `filter_change`), so the catalog stays small (decision 9). Search filter use is captured by C's `search.has_filters`.
@@ -4902,6 +4909,11 @@ One screen for movies and TV: `src/features/title/screens/TitleScreen.tsx`. It r
 - Dropped with the TMDB-only extras: crew ("Director", "Created by"), collection, tagline, vote counts, TMDB recommendations, the TV "Next" episode line, network and creator details, and the "Open on TMDB" overflow item. Cast shows v1's strip of photo, name and character, without person links.
 - Movie pages add v1's "Available qualities" grid (stage S7), rendered only in the browser from `GET /api/v2/title/movie/{id}/releases`. Tapping a quality opens v1's "Downloads aren't available" notice in v2's style. Server-rendered HTML and loader data carry no release values.
 - v1's copy returns (stage S7): the rating as "8.4/10", "More like this" for the catalog's suggestions, and the not-found sentence "This movie is no longer available in the catalog."
+- Stage P restores v1's failure pages and Download pill:
+  - A missing movie and a movie that fails to load are both headed "Couldn't load this movie", under the document title `{APP_NAME}`. The not-found page uses the same words and links as the server 404 page.
+  - A show that fails to load says "Series information couldn’t load" / "We couldn’t check this series right now. Check your connection and try again.", with "Try again" and "Browse shows".
+  - A movie with releases adds a "Download" pill to the action row, which opens the notice for the first release. With no releases there is no pill.
+  - Release type and codec are capitalised in the grid and the notice ("Bluray · X264").
 - Where to watch reads the availability batch instead of the title response (stage S2).
 - TV pages show the show's artwork and title from TMDB's find, and seasons with v1's release rows (§4.5).
 
@@ -5004,8 +5016,8 @@ Content order:
 | --- | --- |
 | Loading with a placeholder (`summaryCache` hit) | Header from the cache, skeleton actions, skeletons for the other sections |
 | Loading cold | A full skeleton with the same geometry, so nothing shifts |
-| Not found (`404 not_found`, including adult titles, A §3.4.4) | `EmptyState` `movie` "Title not found" / "It may have been removed from TMDB." / "Go to Home" |
-| Error | Page `ErrorState` "Couldn't load this title" |
+| Not found (`404 not_found`, including adult titles, A §3.4.4) | Movie: `EmptyState` `movie` "Couldn't load this movie" / "This movie is no longer available in the catalog." / "Try again" and "Go to Home" (only "Go to Home" for a malformed id). TV: `EmptyState` `tv` with "Browse shows" |
+| Error | Movie: page `ErrorState` "Couldn't load this movie" / "Check your connection and try again." / "Try again". TV: page `ErrorState` "Series information couldn’t load" / "We couldn’t check this series right now. Check your connection and try again." / "Try again" and "Browse shows" |
 
 **Copy.**
 
@@ -6819,7 +6831,7 @@ How to get there:
 | Direct per-route imports, no barrels. SDK 58 async routes are on by default on web (`withRouter.d.ts:93-101`). | ≈ −60 KB of screens moved out of `__common` | architecture |
 | AdSense, the anime and subscriber code, the desktop branches and the dead availability code removed | small | this section |
 | Fonts: WOFF2, the three faces of `config/brand.json` (placeholders: two Hanken Grotesk weights plus one Lora weight), `font-display: swap`, served from `public/fonts/` with `@font-face` in the document CSS (Part W, F0.4). No TTF on web. | 502 KB → ≤ 120 KB | F0 |
-| Icons on web: inline SVG paths of Material Symbols Rounded from `src/core/ui/icons/glyphPaths.web.ts` (54 glyphs, Apache-2.0, B2.9). No icon font on web (Ionicons was 205 KB on the wire). Android uses the subset icon font. | −205 KB fonts | F0 |
+| Icons on web: inline SVG paths of Material Symbols Rounded from `src/core/ui/icons/glyphPaths.web.ts` (55 glyphs, Apache-2.0, B2.9). No icon font on web (Ionicons was 205 KB on the wire). Android uses the subset icon font. | −205 KB fonts | F0 |
 | Phase 2 (not gating v2.0): CSS transitions instead of Reanimated and Gesture Handler on web; spike `EXPO_UNSTABLE_TREE_SHAKING=1` with `EXPO_UNSTABLE_METRO_OPTIMIZE_GRAPH=1` | ≤ 450 KB target | later |
 
 Estimate after the phase‑1 levers: ≈ 590 KB brotli for `/`.
@@ -7573,7 +7585,12 @@ Implementation:
 | `ad_shown` | interstitial `OPENED` | `placement` (title_open), `open_ordinal` | |
 | `ad_skipped` | skip with a reason in `LOGGED_SKIP_REASONS`, or `show_timeout` | `reason` | |
 | `insights_view` | insights opened | `plus` (0\|1), `period` (month\|year) | |
-| `setting_change` | region, theme, accent, services or analytics consent changed | `setting`, `value` | |
+| `setting_change` | region, theme, accent, services or analytics consent changed; from stage P also the Notifications switch (`notifications`) and each alert preference (`notifications_daily_picks`, `notifications_daily_hour`, `notifications_quality`, `notifications_minimum_rating`, `notifications_genre`, `notifications_quiet_hours`, `notifications_quiet_start`, `notifications_quiet_end`, `notifications_per_title`), v1's setting names | `setting`, `value` (`on`\|`off`, a number, a quality or genre id, or `any`) | |
+| `alert_open` | a notification tapped (stage P; GA4 and RNFirebase reserve `notification_open`) | `alert_kind` (daily_pick\|new_release\|availability), `content_id` for a single-title alert | |
+| `release_tap` | a movie release card or the Download pill opens the downloads notice (stage P) | `content_id`, `quality`, `release_type`, `size` | |
+| `release_notice_dismiss` | the movie downloads notice closes (stage P) | `content_id` | |
+| `shows_impression` | `/shows` first shows titles on a visit (stage P) | `show_count` | |
+| `shows_unavailable` | a `/shows` load fails with no show on screen (stage P) | none | |
 | `app_update` | store update flow events (§4.5) | `type` (flexible\|immediate), `result` (started\|declined\|installed\|failed) | |
 | `library_migration` | v1 → TMDB migration run (decision 11) | `resolved`, `unresolved`, `result` (ok\|partial\|failed) | |
 

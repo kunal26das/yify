@@ -48,3 +48,21 @@ test('a page error can carry its title as a heading inside the alert, and stays 
   const section = render(React.createElement(ErrorState, {size: 'section', title: "Couldn't load Trending", headingLevel: 2, onRetry: spy()}));
   assert.deepEqual(headings(section.root), [[2, "Couldn't load Trending"]]);
 });
+
+test('a page error can offer a second way out next to Try again, and give Try again a fuller accessible name', () => {
+  const kit = createKit({web: true});
+  const {ErrorState} = kit.load('src/core/ui/components/ErrorState.tsx');
+  const onRetry = spy();
+  const view = render(React.createElement(ErrorState, {
+    title: 'Series information couldn\u2019t load', headingLevel: 1, onRetry, retryLabel: 'Retry series information', secondary: {label: 'Browse shows', href: '/shows'},
+  }));
+  assert.deepEqual(texts(view.root).slice(-2), ['Try again', 'Browse shows']);
+  const [retry] = findByProp(view.root, 'aria-label', 'Retry series information');
+  press(retry);
+  assert.equal(onRetry.calls.length, 1);
+  press(hosts(view.root, 'Pressable').find((node) => texts(node).includes('Browse shows')));
+  assert.deepEqual(kit.router.push.calls, [['/shows']]);
+  const plain = render(React.createElement(ErrorState, {onRetry: spy()}));
+  assert.equal(hosts(plain.root, 'Pressable').length, 1);
+  assert.equal(findByProp(plain.root, 'aria-label', 'Retry series information').length, 0);
+});

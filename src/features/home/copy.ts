@@ -3,7 +3,7 @@ import {APP_NAME} from '@/core/config/app';
 export const HOME_COPY = {
   screenTitle: 'Home',
   hero: 'Featured titles',
-  playTrailer: 'Play trailer',
+  playTrailer: 'Watch trailer',
   moreInfo: 'More info',
   previousTitle: 'Previous featured movie',
   nextTitle: 'Next featured movie',
@@ -21,13 +21,7 @@ export const HOME_COPY = {
   openLibrary: 'Open Library',
   refreshFailed: "Couldn't refresh. Showing saved results.",
   retry: 'Try again',
-  newReleases: 'New releases',
 } as const;
-
-export function episodeCaption(season: number, episode: number): string {
-  if (season <= 0 && episode <= 0) return HOME_COPY.newReleases;
-  return `Latest S${String(season).padStart(2, '0')}E${String(episode).padStart(2, '0')}`;
-}
 
 export function heroSlideLabel(position: number, count: number): string {
   return `${position} of ${count}`;

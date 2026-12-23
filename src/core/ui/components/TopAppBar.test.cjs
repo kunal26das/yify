@@ -61,3 +61,15 @@ test('the Home bar shows the wordmark as its heading', () => {
   const heading = hosts(view.root, 'Text').find((node) => node.props.role === 'heading');
   assert.equal(heading.props.children, APP_NAME);
 });
+
+test('an action can be a link, which the bar renders as an icon button with that destination', () => {
+  const kit = createKit({web: true});
+  const {TopAppBar} = kit.load('src/core/ui/components/TopAppBar.tsx');
+  const view = render(React.createElement(TopAppBar, {variant: 'small', wordmark: true, actions: [{icon: 'tv', label: 'Anime', href: '/anime'}]}));
+  const [link] = findByProp(view.root, 'aria-label', 'Anime').filter((node) => node.type === 'Pressable');
+  assert.equal(link.props.href, '/anime');
+  assert.equal(link.props.role, 'link');
+  assert.deepEqual(hosts(link, 'Glyph').map((node) => node.props.name), ['tv']);
+  press(link);
+  assert.deepEqual(kit.router.push.calls, [['/anime']]);
+});

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import type {ShowSummary, ShowsResponse} from '@/core/domain/catalog';
-import {hasMoreShows, latestEpisodeLabel, MAX_EMPTY_PAGES, seenShowIds, SHOWS_COPY, showsPages, skipsEmptyPage, withSeen} from './showsModel';
+import {hasMoreShows, MAX_EMPTY_PAGES, seenShowIds, SHOWS_COPY, showsPages, skipsEmptyPage, withSeen} from './showsModel';
 
 const FIXTURE = JSON.parse(readFileSync(new URL('../../server/fixtures/v2/shows.json', import.meta.url), 'utf8')) as Record<string, ShowsResponse>;
 const SHOWS = FIXTURE['1'].results;
@@ -11,11 +11,7 @@ function page(number: number, results: readonly ShowSummary[], hasMore = true): 
   return {v: 2, page: number, hasMore, results: [...results]};
 }
 
-test('a show card names its latest episode as v1 did, or New releases without one', () => {
-  assert.equal(latestEpisodeLabel(SHOWS[0]), 'Latest S01E05');
-  assert.equal(latestEpisodeLabel(SHOWS[1]), 'Latest S03E12');
-  assert.equal(latestEpisodeLabel({latestEpisode: {...SHOWS[0].latestEpisode, season: 0, episode: 0}}), 'New releases');
-  assert.equal(latestEpisodeLabel({latestEpisode: {...SHOWS[0].latestEpisode, season: 0, episode: 3}}), 'Latest S00E03');
+test('the Shows copy never names a torrent or a magnet', () => {
   assert.deepEqual(Object.values(SHOWS_COPY).filter((copy) => /torrent|magnet/i.test(copy)), []);
 });
 

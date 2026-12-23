@@ -1,6 +1,6 @@
 import type {JSX} from 'react';
 import {useState} from 'react';
-import {StyleSheet, View} from 'react-native';
+import {BackHandler, StyleSheet, View} from 'react-native';
 import {APP_NAME} from '@/core/config/app';
 import {GUIDE_URL, PRIVACY_URL, TERMS_URL} from '@/core/config/legal';
 import {Button} from '@/core/ui/components/Button';
@@ -32,6 +32,10 @@ function noop(): void {
   return undefined;
 }
 
+function leaveApp(): void {
+  BackHandler.exitApp();
+}
+
 function WelcomeDialog() {
   const theme = useTheme();
   const [adult, setAdult] = useState(false);
@@ -43,6 +47,7 @@ function WelcomeDialog() {
       title={WELCOME_COPY.title}
       presentation="dialog"
       dismissible={false}
+      onBack={leaveApp}
       testID={WELCOME_TEST_ID}
       footer={<Button label={WELCOME_COPY.proceed} variant="filled" disabled={!adult} onPress={() => confirmWelcome(analytics)}/>}
     >

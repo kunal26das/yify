@@ -38,8 +38,9 @@ export const NOTICE_COPY = [
   'Got it',
 ];
 export const NOTICE_TARGETS = [
-  {path: MOVIE_PATH, selector: `[role="button"][aria-label="${releaseCardLabel(FIXTURE_RELEASES[0])}"]`, texts: [FIXTURE_RELEASES[0].quality, releaseLabel(FIXTURE_RELEASES[0])]},
-  {path: SEASON_PATH, selector: `[role="button"][aria-label^="${episodeCode(FIXTURE_SEASON[0])}. "]`, texts: [episodeCode(FIXTURE_SEASON[0]), 'episode']},
+  {path: MOVIE_PATH, selector: `[role="button"][aria-label="${releaseCardLabel(FIXTURE_RELEASES[0])}"]`, texts: [FIXTURE_RELEASES[0].quality, capitalized(releaseLabel(FIXTURE_RELEASES[0]))]},
+  {path: MOVIE_PATH, name: 'download', selector: '[role="button"][aria-label="Download"]', texts: [FIXTURE_RELEASES[0].quality, capitalized(releaseLabel(FIXTURE_RELEASES[0]))]},
+  {path: SEASON_PATH, selector: `[role="button"][aria-label^="${episodeCode(FIXTURE_SEASON[0])}. "]`, texts: [episodeCode(FIXTURE_SEASON[0]), 'Episode']},
 ];
 export const HTML_ROUTES = ['/', '/search', '/library', '/you', '/plus', '/settings/browse', '/anime', MOVIE_PATH, SHOW_PATH, SHOWS_PATH];
 export const CLIENT_MARKERS = ['api.themoviedb.org', 'TMDB_API_KEY', 'YIFY_API_FIXTURES', 'RNGoogleMobileAds'];
@@ -91,7 +92,7 @@ export const STATIC_PAGES = [
   {path: '/', title: `${APP_NAME} — find where to watch movies and TV`, indexable: true},
   {path: '/search', title: `Search | ${APP_NAME}`, indexable: false},
   {path: '/plus', title: `${APP_NAME} Plus | ${APP_NAME}`, indexable: false},
-  {path: '/anime', title: `Anime | ${APP_NAME}`, indexable: false},
+  {path: '/anime', title: `Anime | ${APP_NAME}`, indexable: false, nofollow: true},
   {path: SHOWS_PATH, title: SHOWS_TITLE, indexable: false},
 ];
 export const NOINDEX_PAGES = [
@@ -107,7 +108,7 @@ export const CANONICAL_REDIRECTS = [
   {path: `/title/movie/${FIXTURE_MOVIE.id}-matrix?ref=share`, location: `${MOVIE_PATH}?ref=share`},
 ];
 export const NOT_FOUND_PATHS = [
-  {path: '/title/movie/999999', noindex: true, text: 'This movie is no longer available in the catalog.'},
+  {path: '/title/movie/999999', noindex: true, text: 'This movie is no longer available in the catalog.', title: APP_NAME, heading: "Couldn't load this movie"},
   {path: '/title/tv/abc', noindex: true},
   {path: '/title/tv/9999999', noindex: true, text: 'This series is not listed in the catalog. Browse other shows or try again.', title: `Series — ${APP_NAME}`},
   {path: '/person/6384-keanu-reeves', noindex: false},
@@ -192,6 +193,10 @@ export function releaseLabel(release) {
 
 export function releaseCardLabel(release) {
   return `${release.quality} ${releaseLabel(release)}, ${release.size}`;
+}
+
+export function capitalized(text) {
+  return text.replace(/(^|\s)(\S)/g, (match, space, letter) => `${space}${letter.toUpperCase()}`);
 }
 
 export function latestLabel(show) {
@@ -903,6 +908,7 @@ async function checkHtmlRoutes(context) {
     const html = await response.text();
     if (documentTitle(html) !== page.title) context.failures.push(`${page.path}: <title> is "${documentTitle(html)}", expected "${page.title}" from its synchronous generateMetadata`);
     if (isNoindex(html, response.headers) === page.indexable) context.failures.push(`${page.path}: expected ${page.indexable ? 'an indexable page' : 'robots noindex'}`);
+    if (page.nofollow && !/nofollow/.test(metaContent(html, 'robots') ?? '')) context.failures.push(`${page.path}: expected robots noindex, nofollow on the production host`);
   }
 }
 
@@ -986,7 +992,7 @@ async function checkSsrAccept(context, page, canonical) {
 }
 
 async function checkDocumentErrors(context) {
-  for (const {path, noindex, text, title} of NOT_FOUND_PATHS) {
+  for (const {path, noindex, text, title, heading} of NOT_FOUND_PATHS) {
     for (const accept of [null, API_CLIENT_ACCEPT, LOADER_DATA_ACCEPT]) {
       const label = accept === null ? path : `${path} with Accept: ${accept}`;
       const response = await context.fetchPage(path, accept === null ? {} : {headers: {accept}});
@@ -995,6 +1001,7 @@ async function checkDocumentErrors(context) {
       if (!(response.headers.get('content-type') ?? '').includes('text/html') || !/<html/i.test(html)) context.failures.push(`${label}: the 404 has no HTML body`);
       if (noindex && !isNoindex(html, response.headers)) context.failures.push(`${label}: the 404 is not noindex`);
       if (text !== undefined && !visibleText(html).includes(text)) context.failures.push(`${label}: the 404 does not say "${text}"`);
+      if (heading !== undefined && !visibleText(html).includes(heading)) context.failures.push(`${label}: the 404 heading is not "${heading}"`);
       if (title !== undefined && documentTitle(html) !== title) context.failures.push(`${label}: the 404 <title> is "${documentTitle(html)}", expected "${title}"`);
       checkHeaders(context, label, response);
       context.rows.push({check: 'not found', path: accept === null ? path : `${path} [${accept}]`, status: response.status, detail: documentTitle(html) ?? '(no title)'});
@@ -2145,7 +2152,7 @@ async function browserLegacy(context, devTools, shots) {
 async function browserNotices(context, devTools, shots) {
   for (const width of BROWSER_WIDTHS) {
     for (const target of NOTICE_TARGETS) {
-      const label = `${target.path} notice at ${width} px`;
+      const label = `${target.path}${target.name === undefined ? '' : ` ${target.name}`} notice at ${width} px`;
       const tab = await openTab(devTools, context.origin, {width, height: width < 600 ? 844 : 800});
       try {
         await tab.navigate(target.path);
@@ -2164,7 +2171,7 @@ async function browserNotices(context, devTools, shots) {
           for (const value of [...NOTICE_COPY, ...target.texts]) if (!notice.text.includes(value)) context.failures.push(`${label}: the notice does not show "${value}"`);
           if (/torrent|magnet/i.test(notice.text)) context.failures.push(`${label}: the notice names a torrent or magnet`);
           const settled = await settledNotice(tab);
-          await tab.screenshot(shotPath(shots, `notice-${width}${target.path.replaceAll('/', '-')}`));
+          await tab.screenshot(shotPath(shots, `notice-${width}${target.path.replaceAll('/', '-')}${target.name === undefined ? '' : `-${target.name}`}`));
           if (!settled?.dismiss) context.failures.push(`${label}: the notice has no "Got it" button`);
           else {
             await click(tab, settled.dismiss);

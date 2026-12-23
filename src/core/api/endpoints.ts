@@ -12,6 +12,7 @@ import type {
   ShowSeasonResponse,
   ShowsResponse,
 } from '@/core/domain/catalog';
+import {FRESH_SHOW_PARAM} from '@/core/domain/catalog';
 import type {TitleKey} from '@/core/domain/keys';
 import {parseTitleKey} from '@/core/domain/keys';
 import type {CatalogProvider, Region, RegionAvailability, RegionCode} from '@/core/domain/providers';
@@ -86,10 +87,10 @@ export async function fetchReleases(key: TitleKey, signal?: AbortSignal): Promis
   return apiGet(`/title/movie/${id}/releases`, {}, decodeMovieReleasesResponse, {signal});
 }
 
-export async function fetchShow(key: TitleKey, signal?: AbortSignal): Promise<ShowDetails> {
+export async function fetchShow(key: TitleKey, signal?: AbortSignal, fresh = false): Promise<ShowDetails> {
   const {type, id} = titleParts(key);
   if (type !== 'tv') throw new RangeError(`Not a TV key: ${key}`);
-  return (await apiGet(`/title/tv/${id}`, {}, decodeShowResponse, {signal})).show;
+  return (await apiGet(`/title/tv/${id}`, fresh ? {[FRESH_SHOW_PARAM]: 1} : {}, decodeShowResponse, {signal})).show;
 }
 
 export async function fetchSeason(key: TitleKey, season: number, signal?: AbortSignal): Promise<ShowSeasonResponse> {

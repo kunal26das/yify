@@ -27,6 +27,7 @@ export interface TitleActionsProps {
   onWatchedDetails: () => void;
   onAddToList: () => void;
   onShare: () => void;
+  onDownload: (() => void) | null;
   onMore: () => void;
 }
 
@@ -96,6 +97,7 @@ export function TitleActions(props: TitleActionsProps): JSX.Element {
           <LabelledAction icon="check_circle" label={watchedLabel} pressed={watched} filled={watched} onPress={props.onWatched} onLongPress={props.onWatchedDetails} extraAction={details}/>
           <LabelledAction icon="playlist_add" label={TITLE_COPY.list} onPress={props.onAddToList}/>
           <LabelledAction icon="share" label={TITLE_COPY.share} onPress={props.onShare}/>
+          {props.onDownload === null ? null : <LabelledAction icon="info" label={TITLE_COPY.download} onPress={props.onDownload}/>}
         </View>
       </View>
     );
@@ -107,6 +109,9 @@ export function TitleActions(props: TitleActionsProps): JSX.Element {
       <Button label={watchlistLabel} icon={inWatchlist ? 'bookmark' : 'bookmark_add'} variant="tonal" size="large" pressed={inWatchlist} onPress={props.onToggleWatchlist}/>
       <Button label={watchedLabel} icon="check_circle" variant="tonal" size="large" pressed={watched} onPress={props.onWatched}/>
       <Button label={TITLE_COPY.list} icon="playlist_add" variant="outlined" size="large" onPress={props.onAddToList}/>
+      {props.onDownload === null ? null : (
+        <Button label={TITLE_COPY.download} accessibilityLabel={TITLE_COPY.download} icon="info" variant="outlined" size="large" onPress={props.onDownload}/>
+      )}
       <IconButton icon="share" label={TITLE_COPY.share} variant="outlined" onPress={props.onShare}/>
       {showMore ? <IconButton icon="more_vert" label={TITLE_COPY.moreOptions} variant="outlined" onPress={props.onMore}/> : null}
     </View>

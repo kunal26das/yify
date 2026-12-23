@@ -40,6 +40,20 @@ test('a non-dismissible sheet has no Close button and ignores back', () => {
   assert.equal(onClose.calls.length, 0);
 });
 
+test('a sheet can give back its own meaning, which replaces closing', () => {
+  const kit = createKit();
+  const onClose = spy();
+  const onBack = spy();
+  const locked = render(sheet(kit, {open: true, onClose, dismissible: false, onBack}));
+  act(() => hosts(locked.root, 'Modal')[0].props.onRequestClose());
+  assert.equal(onBack.calls.length, 1);
+  assert.equal(onClose.calls.length, 0);
+  const open = render(sheet(kit, {open: true, onClose, onBack}));
+  act(() => hosts(open.root, 'Modal')[0].props.onRequestClose());
+  assert.equal(onBack.calls.length, 2);
+  assert.equal(onClose.calls.length, 0);
+});
+
 test('the header names its presentation, so desktop rules can clear the window controls in fullscreen only', () => {
   const kit = createKit({web: true});
   kit.rn.setWindowDimensions({width: 1280, height: 800});

@@ -48,8 +48,8 @@ function movie(id: string, query = ''): Promise<Response> {
   return titleRoute(get(`/api/v2/title/movie/${id}${query}`), {type: 'movie', id});
 }
 
-function show(id: string): Promise<Response> {
-  return titleRoute(get(`/api/v2/title/tv/${id}`), {type: 'tv', id});
+function show(id: string, query = ''): Promise<Response> {
+  return titleRoute(get(`/api/v2/title/tv/${id}${query}`), {type: 'tv', id});
 }
 
 function season(id: string, number: string, type = 'tv'): Promise<Response> {
@@ -139,6 +139,31 @@ test('a show whose later episode pages fail answers 200 with its header, release
   const fixed = await show('9100002');
   assert.equal(fixed.headers.get('cache-control'), CACHE_POLICIES.lastGood);
   assert.deepEqual(await readJson(fixed), fixture('title.tv.9100002.json'));
+});
+
+test('Try again after a partial show asks with fresh=1: a partial answer to it is never stored, and full answers keep their policy', async () => {
+  const calls = upstream();
+  const canonical = await show('9100002');
+  assert.equal(canonical.headers.get('cache-control'), CACHE_POLICIES.lastGood);
+  const scans = calls.paths('eztvx.to').length;
+  const retried = await show('9100002', '?fresh=1');
+  assert.equal(retried.status, 200);
+  assert.equal(retried.headers.get('cache-control'), 'private, no-store');
+  assert.deepEqual(await readJson(retried), fixture('title.tv.9100002.json'));
+  assert.ok(calls.paths('eztvx.to').length > scans, 'the retry scans EZTV again');
+  const full = await show('910001', '?fresh=1');
+  assert.equal(full.status, 200);
+  assert.equal(full.headers.get('cache-control'), CACHE_POLICIES.detail);
+  assert.deepEqual(await readJson(full), fixture('title.tv.910001.json'));
+  assert.equal((await show('910001')).headers.get('cache-control'), CACHE_POLICIES.detail);
+  for (const response of [await show('910001', '?fresh=0'), await show('910001', '?fresh=true'), await show('910001', '?fresh=1&fresh=1'), await movie('38698', '?fresh=1')]) {
+    assert.equal(response.status, 400);
+    assert.equal((await response.json() as {error: {code: string}}).error.code, 'invalid_request');
+  }
+  process.env.YIFY_API_FIXTURES = '1';
+  assert.equal((await show('9100002', '?fresh=1')).headers.get('cache-control'), 'private, no-store');
+  assert.equal((await show('9100002')).headers.get('cache-control'), CACHE_POLICIES.lastGood);
+  assert.equal((await show('910001', '?fresh=1')).headers.get('cache-control'), CACHE_POLICIES.detail);
 });
 
 test('unknown movies and shows answer 404 with the not_found envelope and its cache policy', async () => {

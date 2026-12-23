@@ -75,6 +75,11 @@ function createRnMock() {
         }),
     };
 
+    const BackHandler = {
+        exitApp: spy(),
+        addEventListener: spy(() => ({remove: () => undefined})),
+    };
+
     const Linking = {
         openURL: spy(() => Promise.resolve(true)),
         canOpenURL: spy(() => Promise.resolve(true)),
@@ -109,6 +114,7 @@ function createRnMock() {
         },
         AccessibilityInfo,
         AppState,
+        BackHandler,
         Linking,
         useWindowDimensions: () => useSubscribable(dimensions),
         useColorScheme: () => useSubscribable(colorScheme),

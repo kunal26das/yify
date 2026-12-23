@@ -164,6 +164,7 @@ function loadHome(options = {}) {
     },
     '@/features/title/public/useOpenMedia': {useOpenMedia: () => open},
     '@/features/player/public/TrailerFrame': {TrailerFrame: (props) => React.createElement('TrailerFrame', props)},
+    '@/features/anime/public/animeLink': {useAnimeLink: () => options.anime ?? null},
   });
   const {APP_NAME} = kit.load('src/core/config/app.ts');
   return {kit, open, track, toggleWatchlist, appName: APP_NAME, HomeScreen: mod.HomeScreen};
@@ -267,6 +268,26 @@ test('loading: the first load shows the hero and every rail as skeletons under t
   assert.equal(shown.includes("Couldn't load Home"), false);
   assert.equal(shown.includes("You're offline"), false);
   assert.deepEqual(calls, ['/api/v2/home']);
+});
+
+test('for an entitled account the wordmark bar also carries v1\'s Anime entry as a top app bar action, at every width', async () => {
+  for (const width of [390, 700]) {
+    const {kit, HomeScreen} = loadHome({anime: {label: 'Anime', href: '/anime', icon: 'tv'}});
+    kit.rn.setWindowDimensions({width});
+    serve(pending);
+    const view = mount(HomeScreen);
+    await settle();
+    const [action] = findByProp(view.root, 'aria-label', 'Anime').filter((node) => node.type === 'Pressable');
+    assert.ok(action, String(width));
+    assert.deepEqual(hosts(action, 'Glyph').map((node) => node.props.name), ['tv']);
+    press(action);
+    assert.deepEqual(kit.router.push.calls, [['/anime']]);
+  }
+  const {HomeScreen} = loadHome();
+  serve(pending);
+  const view = mount(HomeScreen);
+  await settle();
+  assert.equal(findByProp(view.root, 'aria-label', 'Anime').length, 0);
 });
 
 test('snapshot offline: a cold start without a connection renders the saved Home on the first frame with the offline copy', async () => {
@@ -377,7 +398,7 @@ test('the hero opens its title, plays the trailer only when tapped, and toggles 
   press(button(view, 'More info'));
   assert.equal(open.calls[0][0].title.key, 'movie:171802');
   assert.equal(hosts(view.root, 'TrailerFrame').length, 0);
-  press(button(view, 'Play trailer'));
+  press(button(view, 'Watch trailer'));
   const [frame] = hosts(view.root, 'TrailerFrame');
   assert.equal(frame.props.open, true);
   assert.equal(frame.props.surface, 'home');
@@ -388,6 +409,27 @@ test('the hero opens its title, plays the trailer only when tapped, and toggles 
   press(findByProp(view.root, 'aria-label', 'Add Blade Runner 2099 to Watchlist')[0]);
   assert.equal(toggleWatchlist.calls[0][0], 'movie:171802');
   assert.deepEqual(track.calls.at(-1)[0], {name: 'watchlist_add', params: {content_type: 'movie', content_id: 'movie:171802', surface: 'home'}});
+});
+
+test('the hero shows its genres line and three-line overview at every width, and its button says Watch trailer, as v1\'s HeroBillboard did', async () => {
+  for (const width of [390, 1280]) {
+    const {kit, HomeScreen} = loadHome();
+    kit.rn.setWindowDimensions({width, height: width < 600 ? 844 : 800});
+    seedSnapshot(kit, Date.now());
+    serve(catalog());
+    const view = mount(HomeScreen);
+    await settle();
+    const [slide] = findByProp(view.root, 'role', 'group').filter((node) => /^1 of \d+$/.test(node.props['aria-label']));
+    assert.ok(slide, `${width}px: no first slide`);
+    const genres = hosts(slide, 'Text').find((node) => texts(node).join('') === 'Action / Drama');
+    assert.ok(genres, `${width}px: no genres line`);
+    assert.equal(genres.props.numberOfLines, 1, `${width}px`);
+    const overview = hosts(slide, 'Text').find((node) => texts(node).join('') === 'Blade Runner 2099 overview');
+    assert.ok(overview, `${width}px: no overview`);
+    assert.equal(overview.props.numberOfLines, 3, `${width}px`);
+    assert.ok(button({root: slide}, 'Watch trailer'), `${width}px: no Watch trailer`);
+    assert.equal(texts(slide).includes('Play trailer'), false, `${width}px`);
+  }
 });
 
 test('the active slide reads its title details for the trailer and the first screenshot, and shows the bare score', async () => {
@@ -404,7 +446,7 @@ test('the active slide reads its title details for the trailer and the first scr
   assert.equal(findByProp(view.root, 'aria-label', 'Rated 7.9 out of 10').length, 1);
   const art = heroRegion(view).findAll((node) => node.type === 'ExpoImage').map((node) => node.props.source.uri);
   assert.ok(art.some((uri) => uri.includes('medium-screenshot1.jpg')), art.join('\n'));
-  press(button(view, 'Play trailer'));
+  press(button(view, 'Watch trailer'));
   const [frame] = hosts(view.root, 'TrailerFrame');
   assert.equal(frame.props.video.key, DETAILS_TRAILER.key);
   assert.equal(frame.props.backdropPath, SCREENSHOT);
@@ -437,7 +479,7 @@ test('a slide whose details fail keeps the home trailer and asks once, even when
   await settle();
   assert.deepEqual(calls.filter((path) => path.startsWith('/api/v2/title/')), ['/api/v2/title/movie/171802']);
   assert.deepEqual(selectedSlides(view), ['1 of 2: Blade Runner 2099']);
-  press(button(view, 'Play trailer'));
+  press(button(view, 'Watch trailer'));
   assert.equal(hosts(view.root, 'TrailerFrame')[0].props.video.key, TRAILER.key);
 });
 

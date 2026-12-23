@@ -75,12 +75,23 @@ test('analytics starts from an earlier answer and can be declined', () => {
 });
 
 test('the welcome cannot be dismissed without confirming, and its links open the policy, the terms and the guide', () => {
-  const {WelcomeSheet, openUrl} = loadWelcome();
+  const {WelcomeSheet, openUrl, kit} = loadWelcome();
   const view = render(React.createElement(WelcomeSheet));
+  assert.equal(kit.rn.BackHandler.exitApp.calls.length, 0);
   act(() => hosts(view.root, 'Modal')[0].props.onRequestClose());
   assert.equal(hosts(view.root, 'Modal')[0].props.visible, true);
   for (const label of ['Privacy policy', 'Terms and conditions', `About ${APP_NAME}`]) press(pressable(view.root, label));
   assert.deepEqual(openUrl.calls.map(([url]) => url), [PRIVACY_URL, TERMS_URL, GUIDE_URL]);
+  view.unmount();
+});
+
+test('Android back while the welcome is open leaves the app, as v1\'s 18+ gate did, and never confirms or closes the welcome', () => {
+  const {WelcomeSheet, confirmWelcome, kit} = loadWelcome();
+  const view = render(React.createElement(WelcomeSheet));
+  act(() => hosts(view.root, 'Modal')[0].props.onRequestClose());
+  assert.equal(kit.rn.BackHandler.exitApp.calls.length, 1);
+  assert.equal(hosts(view.root, 'Modal')[0].props.visible, true);
+  assert.deepEqual(confirmWelcome.calls, []);
   view.unmount();
 });
 

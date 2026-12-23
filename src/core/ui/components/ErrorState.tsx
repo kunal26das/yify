@@ -3,6 +3,7 @@ import {AccessibilityInfo, StyleSheet, View} from 'react-native';
 import {IS_WEB} from '../environment';
 import {useTheme} from '../theme/useTheme';
 import {Button} from './Button';
+import type {StateAction} from './EmptyState';
 import {Icon} from './Icon';
 import {Heading, Text} from './Text';
 
@@ -10,6 +11,8 @@ export interface ErrorStateProps {
   title?: string;
   body?: string;
   onRetry: () => void;
+  retryLabel?: string;
+  secondary?: StateAction;
   size?: 'page' | 'section' | 'inline';
   headingLevel?: 1 | 2 | 3;
 }
@@ -20,7 +23,7 @@ export const ERROR_COPY = {
   retry: 'Try again',
 } as const;
 
-export function ErrorState({title = ERROR_COPY.title, body = ERROR_COPY.body, onRetry, size = 'page', headingLevel}: ErrorStateProps) {
+export function ErrorState({title = ERROR_COPY.title, body = ERROR_COPY.body, onRetry, retryLabel, secondary, size = 'page', headingLevel}: ErrorStateProps) {
   const theme = useTheme();
   useEffect(() => {
     if (!IS_WEB) AccessibilityInfo.announceForAccessibility(title);
@@ -32,7 +35,7 @@ export function ErrorState({title = ERROR_COPY.title, body = ERROR_COPY.body, on
         <View role="alert" style={styles.grow}>
           <Text variant="bodyMedium">{title}</Text>
         </View>
-        <Button label={ERROR_COPY.retry} variant="text" onPress={onRetry}/>
+        <Button label={ERROR_COPY.retry} variant="text" onPress={onRetry} accessibilityLabel={retryLabel}/>
       </View>
     );
   }
@@ -47,8 +50,9 @@ export function ErrorState({title = ERROR_COPY.title, body = ERROR_COPY.body, on
           : <Heading level={headingLevel} variant={variant} align="center">{title}</Heading>}
       </View>
       <Text variant={page ? 'bodyLarge' : 'bodyMedium'} color="onSurfaceVariant" align="center" style={styles.body}>{body}</Text>
-      <View style={{marginTop: theme.space.sm}}>
-        <Button label={ERROR_COPY.retry} variant="tonal" icon="refresh" onPress={onRetry}/>
+      <View style={[styles.actions, {gap: theme.space.sm, marginTop: theme.space.sm}]}>
+        <Button label={ERROR_COPY.retry} variant="tonal" icon="refresh" onPress={onRetry} accessibilityLabel={retryLabel}/>
+        {secondary ? <Button label={secondary.label} onPress={secondary.onPress} href={secondary.href} variant="text"/> : null}
       </View>
     </View>
   );
@@ -57,6 +61,7 @@ export function ErrorState({title = ERROR_COPY.title, body = ERROR_COPY.body, on
 const styles = StyleSheet.create({
   column: {alignItems: 'center', alignSelf: 'stretch'},
   body: {maxWidth: 480},
+  actions: {flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center'},
   inline: {flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap'},
   grow: {flexShrink: 1, flexGrow: 1},
 });

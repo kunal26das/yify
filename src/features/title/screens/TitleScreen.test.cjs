@@ -360,8 +360,10 @@ test('loading keeps the bar and shows busy skeletons; not found, error and offli
   assert.equal(findByProp(busy.root, 'aria-label', 'Navigate up').length, 1);
   const missing = setup({view: viewOf(null, {status: 'not_found'})});
   const notFound = render(missing.element());
-  assert.ok(texts(notFound.root).includes("We couldn't find this movie"));
+  assert.ok(texts(notFound.root).includes("Couldn't load this movie"));
   assert.ok(texts(notFound.root).includes('This movie is no longer available in the catalog.'));
+  press(hosts(notFound.root, 'Pressable').find((node) => texts(node).includes('Try again')));
+  assert.equal(missing.state.view.retry.calls.length, 1);
   const home = hosts(notFound.root, 'Pressable').find((node) => texts(node).includes('Go to Home'));
   press(home);
   assert.deepEqual(missing.kit.router.push.calls, [['/']]);
@@ -377,9 +379,22 @@ test('loading keeps the bar and shows busy skeletons; not found, error and offli
   assert.equal(show.state.view.retry.calls.length, 1);
   const failed = setup({view: viewOf(null, {status: 'error'})});
   const error = render(failed.element());
-  assert.ok(texts(error.root).includes("Couldn't load this title"));
+  assert.ok(texts(error.root).includes("Couldn't load this movie"));
+  assert.ok(texts(error.root).includes('Check your connection and try again.'));
+  assert.deepEqual(hosts(error.root, 'title').map((node) => node.props.children), [APP_NAME]);
   press(hosts(error.root, 'Pressable').find((node) => texts(node).includes('Try again')));
   assert.equal(failed.state.view.retry.calls.length, 1);
+  const scan = setup({titleKey: 'tv:910001', view: viewOf(null, {key: 'tv:910001', status: 'error'})});
+  const scanView = render(scan.element());
+  const scanFailed = texts(scanView.root);
+  assert.ok(scanFailed.includes('Series information couldn\u2019t load'));
+  assert.ok(scanFailed.includes('We couldn\u2019t check this series right now. Check your connection and try again.'));
+  assert.equal(scanFailed.includes("Couldn't load this movie"), false);
+  assert.deepEqual(hosts(scanView.root, 'title').map((node) => node.props.children), [`Series — ${APP_NAME}`]);
+  press(byLabel(scanView.root, 'Retry series information'));
+  assert.equal(scan.state.view.retry.calls.length, 1);
+  press(hosts(scanView.root, 'Pressable').find((node) => texts(node).includes('Browse shows')));
+  assert.deepEqual(scan.kit.router.push.calls, [['/shows']]);
   const offline = setup({view: viewOf(null, {status: 'offline'})});
   const away = render(offline.element());
   assert.ok(texts(away.root).includes('Open Library'));
@@ -417,9 +432,23 @@ test('the not-found page says so once, as the single H1, with no repeated title 
   const [bar] = hosts(view.root, 'View').filter((node) => node.props.dataSet?.topAppBar !== undefined);
   assert.ok(bar, 'no top app bar');
   assert.deepEqual(headings(bar), []);
-  assert.deepEqual(headings(view.root, 1), ["We couldn't find this movie"]);
-  assert.equal(texts(view.root).filter((text) => text === "We couldn't find this movie").length, 1);
+  assert.deepEqual(headings(view.root, 1), ["Couldn't load this movie"]);
+  assert.equal(texts(view.root).filter((text) => text === "Couldn't load this movie").length, 1);
   assert.equal(texts(view.root).some((text) => /Title not found/.test(text)), false);
+});
+
+test('a missing movie reads exactly as v1 did, under the title v1 gave it, with the same words as the server 404 page', async () => {
+  const {notFoundHtml} = require('../../../../tests/helpers/loadTs.cjs').loadTs('src/server/seo/notFoundHtml.ts');
+  const missing = setup({web: true, view: viewOf(null, {status: 'not_found'})});
+  const view = render(missing.element());
+  assert.deepEqual(hosts(view.root, 'title').map((node) => node.props.children), [APP_NAME]);
+  const shown = texts(view.root).filter((text) => text !== 'Navigate up');
+  assert.deepEqual(shown.slice(-4), ["Couldn't load this movie", 'This movie is no longer available in the catalog.', 'Try again', 'Go to Home']);
+  const html = notFoundHtml('movie', '/title/movie/999999');
+  const decoded = html.replace(/&#39;/g, "'");
+  assert.ok(decoded.includes(`<title>${APP_NAME}</title>`));
+  assert.ok(decoded.includes("<h1>Couldn't load this movie</h1><p>This movie is no longer available in the catalog.</p>"));
+  assert.ok(decoded.includes('<a href="/title/movie/999999">Try again</a><a href="/">Go to Home</a>'));
 });
 
 test('the error page has one H1 at every width: the bar keeps only Navigate up and the title shows once', () => {
@@ -432,10 +461,11 @@ test('the error page has one H1 at every width: the bar keeps only Navigate up a
       assert.ok(bar, `${label}: no top app bar`);
       assert.deepEqual(headings(bar), [], label);
       assert.equal(findByProp(bar, 'aria-label', 'Navigate up').length, 1, label);
-      assert.deepEqual(headings(view.root, 1), ["Couldn't load this title"], label);
-      assert.equal(texts(view.root).filter((text) => text === "Couldn't load this title").length, 1, label);
+      const heading = key.startsWith('tv:') ? 'Series information couldn\u2019t load' : "Couldn't load this movie";
+      assert.deepEqual(headings(view.root, 1), [heading], label);
+      assert.equal(texts(view.root).filter((text) => text === heading).length, 1, label);
       const [alert] = findByProp(view.root, 'role', 'alert');
-      assert.deepEqual(headings(alert, 1), ["Couldn't load this title"], label);
+      assert.deepEqual(headings(alert, 1), [heading], label);
     }
   }
 });
@@ -544,6 +574,65 @@ test('tapping a quality opens the downloads notice with that release and v1 copy
   assert.ok(shown.includes("This app is a browsing companion for discovering movies — ratings, trailers, cast, and release details. The file listings you see here are shown for information only, and downloading them isn't supported in this app."));
   assert.ok(shown.includes('Many titles are protected by copyright, and we want to keep things safe and legal for everyone. To watch this movie, please check your favorite streaming service, digital store, or local cinema.'));
   assert.equal(JSON.stringify(shown).match(/torrent|magnet/i), null);
+});
+
+function styleOf(node) {
+  return Object.assign({}, ...[].concat(node.props.style).flat(Infinity).filter(Boolean));
+}
+
+function labelText(root, value) {
+  const [node] = hosts(root, 'Text').filter((candidate) => texts(candidate).join('') === value);
+  assert.ok(node, `no text ${value}`);
+  return node;
+}
+
+test('the release type and codec are capitalised in the grid and the notice, as v1 showed them, while names stay as v1 read them', () => {
+  const {element} = setup({releases: RELEASES, view: viewOf(MOVIE)});
+  const view = render(element());
+  const [region] = findByProp(view.root, 'role', 'region').filter((node) => headings(node).includes('Available qualities'));
+  assert.equal(styleOf(labelText(region, 'bluray · x264')).textTransform, 'capitalize');
+  press(byLabel(view.root, '720p bluray · x264, 1.33 GB'));
+  assert.equal(styleOf(labelText(noticeOf(view.root), 'bluray · x264')).textTransform, 'capitalize');
+});
+
+test('v1\'s Download pill opens the downloads notice for the first release at every width, and is absent without releases', () => {
+  for (const size of [{width: 390, height: 844}, {width: 1280, height: 800}]) {
+    const label = `${size.width}px`;
+    const {element} = setup({web: true, size, releases: RELEASES, view: viewOf(MOVIE)});
+    const view = render(element());
+    const pills = findByProp(view.root, 'aria-label', 'Download').filter((node) => node.props.role === 'button');
+    assert.equal(pills.length, 1, label);
+    assert.ok(texts(pills[0]).includes('Download'), label);
+    assert.equal(noticeOf(view.root).props.visible, false, label);
+    press(pills[0]);
+    const sheet = noticeOf(view.root);
+    assert.equal(sheet.props.visible, true, label);
+    const shown = texts(sheet);
+    for (const copy of ['720p', 'bluray · x264', '1.33 GB · 31 seeds · 6 peers']) assert.ok(shown.includes(copy), `${label}: ${copy}`);
+    assert.equal(JSON.stringify(texts(view.root)).match(/torrent|magnet/i), null, label);
+    const bare = setup({web: true, size, view: viewOf(MOVIE)});
+    assert.equal(findByProp(render(bare.element()).root, 'aria-label', 'Download').length, 0, label);
+    const show = setup({web: true, size, releases: RELEASES, view: viewOf(SHOW)});
+    assert.equal(findByProp(render(show.element()).root, 'aria-label', 'Download').length, 0, label);
+  }
+});
+
+test('a release tap from the grid or the Download pill reports release_tap with v1\'s fields, and closing the notice reports release_notice_dismiss once', () => {
+  const {element, calls} = setup({web: true, releases: RELEASES, view: viewOf(MOVIE)});
+  const view = render(element());
+  press(byLabel(view.root, '1080p web · x264, 2.73 GB'));
+  press(hosts(noticeOf(view.root), 'Pressable').find((node) => texts(node).includes('Got it')));
+  act(() => noticeOf(view.root).props.onRequestClose());
+  press(findByProp(view.root, 'aria-label', 'Download').find((node) => node.props.role === 'button'));
+  act(() => noticeOf(view.root).props.onRequestClose());
+  const events = calls.track.calls.map(([event]) => [event.name, event.params]);
+  assert.deepEqual(events, [
+    ['release_tap', {content_id: 'movie:38698', quality: '1080p', release_type: 'web', size: '2.73 GB'}],
+    ['release_notice_dismiss', {content_id: 'movie:38698'}],
+    ['release_tap', {content_id: 'movie:38698', quality: '720p', release_type: 'bluray', size: '1.33 GB'}],
+    ['release_notice_dismiss', {content_id: 'movie:38698'}],
+  ]);
+  assert.equal(JSON.stringify(events).match(/torrent|magnet/i), null);
 });
 
 test('a movie without releases has no Available qualities section, and a show never asks for releases', () => {

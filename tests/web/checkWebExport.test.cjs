@@ -81,7 +81,9 @@ test('the page expectations come from the committed fixtures: a noindex movie pa
     {path: '/title/movie/38698', location: '/title/movie/38698-the-matrix-resurrections'},
     {path: '/title/movie/38698-matrix?ref=share', location: '/title/movie/38698-the-matrix-resurrections?ref=share'},
   ]);
-  assert.equal(NOT_FOUND_PATHS[0].text, 'This movie is no longer available in the catalog.');
+  assert.deepEqual(NOT_FOUND_PATHS[0], {
+    path: '/title/movie/999999', noindex: true, text: 'This movie is no longer available in the catalog.', title: 'Yify', heading: "Couldn't load this movie",
+  });
   assert.deepEqual(NOT_FOUND_PATHS.find((row) => row.path === '/title/tv/9999999'), {
     path: '/title/tv/9999999', noindex: true, text: 'This series is not listed in the catalog. Browse other shows or try again.', title: 'Series — Yify',
   });
@@ -98,15 +100,18 @@ test('the page expectations come from the committed fixtures: a noindex movie pa
   assert.deepEqual(UNTITLED_ROUTE_PATHS, ['/title/tv/910001/season/2', '/movie/abc', '/show/abc', '/no-such-page']);
 });
 
-test('the notice targets tap a movie quality and a season episode, and expect v1 copy with v1 fields', async () => {
-  const {NOTICE_COPY, NOTICE_TARGETS, NOTICE_TITLE, episodeCode, latestLabel, releaseCardLabel, releaseLabel} = await checker;
+test('the notice targets tap a movie quality, the Download pill and a season episode, and expect v1 copy with v1 fields, capitalised as v1 showed them', async () => {
+  const {NOTICE_COPY, NOTICE_TARGETS, NOTICE_TITLE, capitalized, episodeCode, latestLabel, releaseCardLabel, releaseLabel} = await checker;
   assert.equal(NOTICE_TITLE, "Downloads aren't available");
   assert.equal(NOTICE_COPY.at(-1), 'Got it');
   assert.equal(JSON.stringify(NOTICE_COPY).match(/torrent|magnet/i), null);
   assert.deepEqual(NOTICE_TARGETS, [
-    {path: '/title/movie/38698-the-matrix-resurrections', selector: '[role="button"][aria-label="720p bluray · x264, 1.33 GB"]', texts: ['720p', 'bluray · x264']},
-    {path: '/title/tv/910001/season/2', selector: '[role="button"][aria-label^="S02E02. "]', texts: ['S02E02', 'episode']},
+    {path: '/title/movie/38698-the-matrix-resurrections', selector: '[role="button"][aria-label="720p bluray · x264, 1.33 GB"]', texts: ['720p', 'Bluray · X264']},
+    {path: '/title/movie/38698-the-matrix-resurrections', name: 'download', selector: '[role="button"][aria-label="Download"]', texts: ['720p', 'Bluray · X264']},
+    {path: '/title/tv/910001/season/2', selector: '[role="button"][aria-label^="S02E02. "]', texts: ['S02E02', 'Episode']},
   ]);
+  assert.equal(capitalized('web · x265'), 'Web · X265');
+  assert.equal(capitalized('episode'), 'Episode');
   assert.equal(releaseLabel({type: ' ', codec: ''}), 'Release');
   assert.equal(releaseCardLabel({quality: '2160p', type: 'web', codec: 'x265', size: '6.6 GB'}), '2160p web · x265, 6.6 GB');
   assert.equal(episodeCode({season: 0, episode: 0}), 'Release');
@@ -651,7 +656,7 @@ test('a click-through step passes only on its own page: path, visible heading, c
 
 test('the title error page passes with one visible H1 inside the alert, shown once, at every width', async () => {
   const {errorPageVerdict} = await checker;
-  const TITLE = "Couldn't load this title";
+  const TITLE = "Couldn't load this movie";
   const label = 'title error page at 390 px';
   assert.deepEqual(errorPageVerdict(label, {path: '/title/movie/1', headings: [TITLE], inAlert: true, occurrences: 1}), []);
   assert.deepEqual(errorPageVerdict(label, {path: '/title/movie/1', headings: [TITLE, TITLE], inAlert: false, occurrences: 0}), [`${label}: 2 visible level-1 headings ["${TITLE}","${TITLE}"], expected one`]);

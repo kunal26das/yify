@@ -5,10 +5,10 @@ import {StyleSheet, useWindowDimensions, View} from 'react-native';
 import Animated, {useAnimatedScrollHandler, useSharedValue} from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {pageTitle, titleDocumentTitle} from '@/core/config/seo';
-import type {MovieGenre, MovieTitle, ShowSeasonSummary} from '@/core/domain/catalog';
+import type {MovieGenre, MovieTitle, Release, ShowSeasonSummary} from '@/core/domain/catalog';
 import {localToday} from '@/core/domain/dates';
-import type {MediaType, TitleKey} from '@/core/domain/keys';
-import {parseTitleKey} from '@/core/domain/keys';
+import type {TitleKey} from '@/core/domain/keys';
+import {titleKeyId, titleKeyType} from '@/core/domain/keys';
 import type {TitleSummary, Video} from '@/core/domain/title';
 import {shareUrl, titleHref} from '@/core/navigation/hrefs';
 import {shareLink} from '@/core/platform/share';
@@ -33,7 +33,7 @@ import {TrailerFrame} from '@/features/player/public/TrailerFrame';
 import {DetailsList} from '../components/DetailsList';
 import {DownloadsNoticeSheet} from '../components/DownloadsNoticeSheet';
 import {ImageViewer} from '../components/ImageViewer';
-import {ErrorPage, NotFoundPage, OfflinePage, ShowNotFoundPage} from '../components/PageStates';
+import {MovieErrorPage, MovieNotFoundPage, OfflinePage, ShowNotFoundPage, ShowUnavailablePage} from '../components/PageStates';
 import {ReleaseGrid} from '../components/ReleaseGrid';
 import {SeasonRail, SeasonsUnavailable} from '../components/SeasonRail';
 import {SimilarList} from '../components/SimilarList';
@@ -56,6 +56,7 @@ import {
   castItems,
   movieDetailRows,
   movieMeta,
+  movieNotice,
   OVERVIEW_LINES,
   overviewLimit,
   shareMessage,
@@ -125,9 +126,8 @@ function useRefreshFailedSnackbar(failed: boolean): void {
 
 function TitlePage({model}: {model: TitlePageModel}) {
   const {key, header} = model;
-  const parsed = parseTitleKey(key);
-  const type: MediaType = parsed?.type ?? 'movie';
-  const id = parsed?.id ?? 0;
+  const type = titleKeyType(key);
+  const id = titleKeyId(key);
   const theme = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -223,6 +223,17 @@ function TitlePage({model}: {model: TitlePageModel}) {
     showSnackbar({message: TITLE_COPY.linkCopied, duration: 'short'});
   };
 
+  const openRelease = (release: Release) => {
+    track({name: 'release_tap', params: {content_id: contentId(type, id), quality: release.quality, release_type: release.type, size: release.size}});
+    setNotice(movieNotice(release));
+  };
+  const closeNotice = () => {
+    if (notice !== null) track({name: 'release_notice_dismiss', params: {content_id: contentId(type, id)}});
+    setNotice(null);
+  };
+  const firstRelease = type === 'movie' ? releases.at(0) ?? null : null;
+  const onDownload = firstRelease === null ? null : () => openRelease(firstRelease);
+
   const overflow: ActionSheetAction[] = CAN_COPY_LINK ? [{icon: 'link', label: TITLE_COPY.copyLink, onPress: () => void onCopyLink()}] : [];
   const showMore = BAR_HIDDEN_WHEN_EXPANDED && expanded && overflow.length > 0;
 
@@ -240,6 +251,7 @@ function TitlePage({model}: {model: TitlePageModel}) {
       onWatchedDetails={onWatchedDetails}
       onAddToList={() => setListOpen(true)}
       onShare={() => void onShare()}
+      onDownload={onDownload}
       onMore={() => setMenuOpen(true)}
     />
   );
@@ -251,7 +263,7 @@ function TitlePage({model}: {model: TitlePageModel}) {
   const seasons = model.releasesFailed
     ? <SeasonsUnavailable windowClass={windowClass} onRetry={model.retry}/>
     : model.seasons === null ? null : <SeasonRail titleKey={key} seasons={model.seasons} windowClass={windowClass}/>;
-  const qualities = type === 'movie' ? <ReleaseGrid releases={releases} windowClass={windowClass} onOpen={setNotice}/> : null;
+  const qualities = type === 'movie' ? <ReleaseGrid releases={releases} windowClass={windowClass} onOpen={openRelease}/> : null;
   const gallery = images.length > 0 ? (
     <Rail title={TITLE_COPY.images} variant="still" items={stillItems(images)} status="ready" surface="other" onOpenStill={setViewer}/>
   ) : null;
@@ -306,7 +318,7 @@ function TitlePage({model}: {model: TitlePageModel}) {
         <TopAppBar variant="overlay" title={name} back overflow={overflow} scrollY={scrollY} revealAfter={Math.max(0, backdrop - theme.layout.topAppBarHeight)}/>
       </View>
       {showMore ? <ActionSheet open={menuOpen} onClose={() => setMenuOpen(false)} title={name} actions={overflow}/> : null}
-      {type === 'movie' ? <DownloadsNoticeSheet release={notice} onClose={() => setNotice(null)}/> : null}
+      {type === 'movie' ? <DownloadsNoticeSheet release={notice} onClose={closeNotice}/> : null}
       {trailer !== null && header !== null ? (
         <TrailerFrame open={trailerOpen} onClose={() => setTrailerOpen(false)} video={trailer} title={header.title} titleKey={key} surface="title" backdropPath={header.backdropPath}/>
       ) : null}
@@ -350,8 +362,8 @@ export interface MovieScreenProps {
 
 export function MovieScreen({titleKey, initialData}: MovieScreenProps): JSX.Element {
   const view = useMovie(titleKey, initialData);
-  if (view.status === 'not_found') return <NotFoundPage title={TITLE_COPY.movieNotFoundTitle} body={TITLE_COPY.movieNotFoundBody}/>;
-  if (view.status === 'error') return <ErrorPage title={TITLE_COPY.pageError} onRetry={view.retry}/>;
+  if (view.status === 'not_found') return <MovieNotFoundPage onRetry={view.retry}/>;
+  if (view.status === 'error') return <MovieErrorPage onRetry={view.retry}/>;
   if (view.status === 'offline' && view.details === null && view.summary === null) return <OfflinePage/>;
   return <TitlePage model={movieModel(view)}/>;
 }
@@ -361,7 +373,7 @@ export function ShowScreen({titleKey}: {titleKey: TitleKey}): JSX.Element {
   const show = view.details;
   const artworks = useShowArtwork(show === null ? [] : [show.imdbId]);
   if (view.status === 'not_found') return <ShowNotFoundPage onRetry={view.retry}/>;
-  if (view.status === 'error') return <ErrorPage title={TITLE_COPY.pageError} onRetry={view.retry}/>;
+  if (view.status === 'error') return <ShowUnavailablePage onRetry={view.retry}/>;
   if (view.status === 'offline' && show === null && view.summary === null) return <OfflinePage/>;
   const artwork = show === null ? null : artworks.get(show.imdbId) ?? null;
   const header = show === null ? view.summary : showTitleSummary(show, artwork);

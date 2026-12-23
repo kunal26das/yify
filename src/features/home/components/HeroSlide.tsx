@@ -120,6 +120,8 @@ function HeroSlideView({hero, position, count, width, windowClass, selected, nea
           <View style={{gap: theme.space.xs}}>
             {title}
             <MetaRow hero={hero} parts={parts}/>
+            {genres === null ? null : <Text variant="labelLarge" color="primary" numberOfLines={1}>{genres}</Text>}
+            {hero.overview ? <Text variant="bodyMedium" color="onSurfaceVariant" numberOfLines={HERO_OVERVIEW_LINES}>{hero.overview}</Text> : null}
           </View>
         </Touchable>
         {actions}

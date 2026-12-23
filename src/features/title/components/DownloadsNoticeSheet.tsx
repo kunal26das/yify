@@ -21,7 +21,7 @@ function ReleaseLine({release}: {release: NoticeRelease}) {
     <View style={[styles.line, {gap: theme.space.sm, padding: theme.space.md, borderRadius: theme.shape.medium, backgroundColor: theme.colors.surfaceContainerHighest}]}>
       <Tag label={release.quality}/>
       <View style={[styles.grow, {gap: theme.space.xxs}]}>
-        <Text variant="labelLarge" numberOfLines={1}>{release.label}</Text>
+        <Text variant="labelLarge" numberOfLines={1} style={styles.capitalized}>{release.label}</Text>
         <Text variant="bodySmall" color="onSurfaceVariant">{[release.size, swarmLine(release.seeds, release.peers)].filter((part) => part !== '').join(' · ')}</Text>
       </View>
     </View>
@@ -47,4 +47,5 @@ export function DownloadsNoticeSheet({release, onClose}: DownloadsNoticeSheetPro
 const styles = StyleSheet.create({
   line: {flexDirection: 'row', alignItems: 'center'},
   grow: {flex: 1, minWidth: 0},
+  capitalized: {textTransform: 'capitalize'},
 });

@@ -1,11 +1,13 @@
 import {useInfiniteQuery} from '@tanstack/react-query';
-import {useCallback, useEffect, useMemo, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import type {ShowSummary} from '@/core/domain/catalog';
 import type {MediaCardItem} from '@/core/navigation/hrefs';
+import {track} from '@/core/platform/telemetry/events';
 import {showsQueryOptions} from '@/core/query/options';
 import {useHydrated} from '@/core/ui/layout/useWindowClass';
 import {showTitleSummary, useShowArtwork} from '../public/showArtwork';
-import {hasMoreShows, latestEpisodeLabel, seenShowIds, showsPages, skipsEmptyPage, withSeen} from '../showsModel';
+import {latestEpisodeLabel} from '../public/showLabels';
+import {hasMoreShows, seenShowIds, showsPages, skipsEmptyPage, withSeen} from '../showsModel';
 
 export type ShowsStatus = 'loading' | 'ready' | 'empty' | 'unavailable';
 
@@ -29,7 +31,9 @@ const NO_KEYS: ReadonlySet<string> = new Set();
 
 export function useShows(): ShowsView {
   const hydrated = useHydrated();
-  const {data, isError, fetchStatus, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage, refetch} = useInfiniteQuery({...showsQueryOptions(), enabled: hydrated});
+  const {
+    data, isError, errorUpdateCount, fetchStatus, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage, refetch,
+  } = useInfiniteQuery({...showsQueryOptions(), enabled: hydrated});
   const pages = useMemo(() => showsPages(data?.pages), [data]);
   const pageCount = data?.pages.length ?? 0;
   const skipping = skipsEmptyPage(pages, hasNextPage) && !isFetchNextPageError;
@@ -43,6 +47,18 @@ export function useShows(): ShowsView {
   let status: ShowsStatus = 'ready';
   if (data === undefined) status = isError || fetchStatus === 'paused' ? 'unavailable' : 'loading';
   else if (empty) status = skipping || isFetchingNextPage ? 'loading' : isFetchNextPageError ? 'unavailable' : 'empty';
+
+  const shownCount = pages.shows.length;
+  const impressed = useRef(false);
+  useEffect(() => {
+    if (impressed.current || shownCount === 0) return;
+    impressed.current = true;
+    track({name: 'shows_impression', params: {show_count: shownCount}});
+  }, [shownCount]);
+
+  useEffect(() => {
+    if (status === 'unavailable') track({name: 'shows_unavailable', params: {}});
+  }, [status, errorUpdateCount]);
 
   return {
     shows: pages.shows,

@@ -34,10 +34,10 @@ async function loadMovie(id: number, signal: AbortSignal): Promise<MovieTitle | 
 
 export async function movieDocument(request: PageRequest, params: PageParams): Promise<MovieTitle> {
   const parsed = parseIdParam(params);
-  if (parsed === null) throw notFoundResponse('movie');
+  if (parsed === null) throw notFoundResponse('movie', request);
   const signal = signalOf(request);
   const title = await loadForDocument(request, () => loadMovie(parsed.id, signal));
-  if (title === null) throw notFoundResponse('movie');
+  if (title === null) throw notFoundResponse('movie', request);
   const canonical = canonicalMoviePath(title);
   if (`/title/movie/${parsed.raw}` !== canonical) throw redirectResponse(`${canonical}${requestSearch(request)}`);
   return title;
