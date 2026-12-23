@@ -92,7 +92,7 @@ OTA updates can change JavaScript and assets supported by an installed binary. N
 plugin or native code changes require a new binary and a new runtime version. The runtime defaults
 to `package.json`'s `version`; **bump that version whenever native compatibility changes**.
 
-Main is runtime 1.8.34, which no installed app runs, so an OTA built from main reaches no
+Main is runtime 1.8.35, which no installed app runs, so an OTA built from main reaches no
 installed app. An OTA for installed apps needs source on their runtime, limited to changes their
 native modules support, and the owner's explicit approval before it is published. Do not publish
 current code under an older runtime label; backport the change onto that runtime's source instead.

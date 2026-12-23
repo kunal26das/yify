@@ -1,13 +1,17 @@
 # Delivery handoff
 
-Updated 2026-12-22. This is a sanitized evidence snapshot, not an access-control mechanism or authority to publish.
+Updated 2026-12-23. This is a sanitized evidence snapshot, not an access-control mechanism or authority to publish.
 
-## Current snapshot: 22 December 2026
+## Current snapshot: 23 December 2026
 
-- Main runs runtime 1.8.34, code 116. Nothing publishes to a store.
+- Main runs runtime 1.8.35, code 117. Nothing publishes to a store.
 - Both web deployments are verified on `1ab29b3`: main CI 50948453866, Pages run 50948933437 and Hosting run 50948933464 passed. `node scripts/check-web-preview.mjs https://yify.expo.app/` passes, and both sites render at 1280 and 390 px in a headless browser with outside hosts blocked.
 - No Dependabot alerts are open. The three plist alerts for GHSA-rwwr-mcmf-whxp are closed, as the [pin review](../dependency-pin-review.md#16-december-2026-security-and-pin-review) records.
-- Open follow-ups: regenerate the iOS Podfile.lock on macOS and pass iOS simulator builds before any iOS build or update for runtime 1.8.34, and keep React Native Purchases on 11.1.1 until iOS moves to Swift Package Manager.
+- Open follow-ups: regenerate the iOS Podfile.lock on macOS and pass iOS simulator builds before any iOS build or update for runtime 1.8.35; keep React Native Purchases on 11.1.1 until iOS moves to Swift Package Manager; keep Firebase JavaScript on the exact version React Native Firebase declares; and review the root minimatch overrides so that Dependabot's root clean reinstall passes again. The redesign branch plans code 116, below main's 117.
+
+## December 23 dependency integration
+
+The seven late-December Dependabot proposals (#1146–#1152) are integrated as runtime **1.8.35**, code **117**. The pinned GitHub Actions move to the tagged releases #1146 names, each SHA checked against its tag. EAS CLI moves to 28.5.0, whose only breaking change does not touch `scripts/eas.sh` or the Hosting deployment, and every override still has its consumers tested. Expo moves to SDK 58's current recommendations, 58.1.5, instead of the proposed 58.1.4 cohort, so UI, Router, Linking, Splash Screen, SQLite, Background Task, Task Manager and Updates move with it. React Native and its Metro config and polyfills stay 0.88.2, and React Native Web stays 0.21.4, because SDK 58 requires and recommends those versions; Firebase JavaScript stays 13.3.0, the exact version React Native Firebase 27.2.0 declares; and React Native Purchases stays 11.1.1, because 12.x drops CocoaPods and needs a PurchasesHybridCommon release that the CocoaPods trunk does not have. Reanimated 4.8.1 defers an event's layout work to the next draw or frame, so the NodesManager lifecycle patch is rebased and its fixture extended; 9 of the 105 guarded targets changed and were reviewed. Sentry 8.40.1 (Gradle plugin 6.29.0), Gesture Handler 3.5.1, Google Mobile Ads 17.6.1, expo-in-app-updates 0.14.0, RevenueCat web 1.84.1, jose 6.3.1, Babel 8.1.9, Electron 45.8.2, ESLint 10.17.0 and TypeScript 7.1.2 land as proposed. No Dependabot alert was open before, and the branch lockfiles add no vulnerable version. Dependabot's root clean reinstall fails on every root proposal because new minimatch releases conflict with the root minimatch overrides; that is a follow-up. The release build cold-started on API 37 and API 25 emulators with their network blocked. See the [integration change](../../openspec/changes/integrate-late-december-dependencies/evidence.md) and the [pin review](../dependency-pin-review.md#23-december-2026-dependency-integration-review).
 
 ## December 22 release console removal
 
