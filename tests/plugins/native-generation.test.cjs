@@ -68,6 +68,14 @@ test('one verified App Links filter covers the yify.expo.app paths of app.json',
     assert.ok(expected.every((url) => url.startsWith('https://yify.expo.app/')));
 });
 
+test('App Links open titles, search, Plus and the v1 movie and show paths, and no person pages', () => {
+    const [filter] = mainActivity['intent-filter'].filter((entry) => entry.$?.['android:autoVerify'] === 'true');
+    const prefixes = filter.data.map((entry) => entry.$['android:pathPrefix']);
+    assert.deepEqual(prefixes, ['/title', '/search', '/plus', '/movie', '/show']);
+    assert.ok(['/movie/12', '/movies', '/show/tt0944947', '/shows'].every((route) => prefixes.some((prefix) => route.startsWith(prefix))));
+    assert.equal(prefixes.some((prefix) => '/person/1'.startsWith(prefix)), false);
+});
+
 test('release builds minify, shrink and package native libraries uncompressed from min SDK 24', () => {
     assert.equal(properties['android.enableMinifyInReleaseBuilds'], 'true');
     assert.equal(properties['android.enableShrinkResourcesInReleaseBuilds'], 'true');

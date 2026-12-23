@@ -9,9 +9,44 @@ const packageAlias = /^npm:(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*@(.+)
 const manifests = ['package.json', 'tooling/package.json'];
 const firebaseScope = '@react-native-firebase/';
 const firebaseApp = `${firebaseScope}app`;
+export const securityRecord = 'scripts/security-overrides.json';
 
 async function readJson(file) {
     return JSON.parse(await readFile(file, 'utf8'));
+}
+
+function packageSegments(parts) {
+    return parts.length > 1 && parts[parts.length - 2].startsWith('@') ? 2 : 1;
+}
+
+export function overrideTarget(selector) {
+    const parts = selector.split('/');
+    const size = packageSegments(parts);
+    const parentParts = parts.slice(0, -size);
+    const parent = parentParts.slice(-packageSegments(parentParts)).join('/');
+    return {name: parts.slice(-size).join('/'), parent: parent === '' || parent.includes('*') ? null : parent};
+}
+
+export function checkSecurityOverrides(pkg, record, filename = 'package.json') {
+    const resolutions = pkg.resolutions ?? {};
+    const advised = new Set(Object.values(record.advisories).map((advisory) => advisory.package));
+    const recorded = new Set();
+    for (const override of record.overrides) {
+        recorded.add(override.selector);
+        if (resolutions[override.selector] !== override.version) {
+            throw new Error(`${filename}: resolutions["${override.selector}"] must be ${override.version}, as ${securityRecord} records.`);
+        }
+        const unknown = override.advisories.filter((id) => !Object.hasOwn(record.advisories, id));
+        if (override.advisories.length === 0 || unknown.length > 0) {
+            throw new Error(`${securityRecord}: ${override.selector} must cite recorded advisories${unknown.length > 0 ? `, not ${unknown.join(', ')}` : ''}.`);
+        }
+    }
+    for (const selector of Object.keys(resolutions)) {
+        if (advised.has(overrideTarget(selector).name) && !recorded.has(selector)) {
+            throw new Error(`${filename}: resolutions["${selector}"] overrides a package with a recorded advisory; record it in ${securityRecord}.`);
+        }
+    }
+    return record.overrides.length;
 }
 
 export function checkPins(pkg, filename) {
@@ -48,13 +83,14 @@ export async function main({manifestsOnly = false} = {}) {
     for (const filename of manifests) {
         checkPins(await readJson(join(root, filename)), filename);
     }
+    const overrides = checkSecurityOverrides(await readJson(join(root, 'package.json')), await readJson(join(root, securityRecord)));
     if (manifestsOnly) {
-        console.log('Application and tooling dependencies use exact versions.');
+        console.log(`Application and tooling dependencies use exact versions; ${overrides} security overrides are recorded.`);
         return;
     }
     const firebase = await checkFirebaseAlignment(root);
     await applyCompatibility({check: true});
-    console.log(`Application and tooling dependencies use exact versions; ${firebase.modules.length} React Native Firebase modules share ${firebase.version} with firebase ${firebase.firebase}; Expo native patches are applied.`);
+    console.log(`Application and tooling dependencies use exact versions; ${overrides} security overrides are recorded; ${firebase.modules.length} React Native Firebase modules share ${firebase.version} with firebase ${firebase.firebase}; Expo native patches are applied.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

@@ -54,10 +54,25 @@ export function brotliSize(buffer) {
   return brotliCompressSync(buffer, {params: {[constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: buffer.length}}).length;
 }
 
+export async function fetchPages(origin, routes) {
+  const pages = [];
+  for (const route of routes) {
+    const response = await request(origin, route);
+    pages.push({route, status: response.status, html: await response.text()});
+  }
+  return pages;
+}
+
 export async function checkWebBudget(distDirectory) {
   const failures = [];
   const report = [];
   const server = await serveExport(distDirectory);
+  let pages;
+  try {
+    pages = await fetchPages(server.origin, BUDGET_ROUTES);
+  } finally {
+    await server.stop();
+  }
   const client = join(server.dist, 'client');
   const compressed = new Map();
   const sizeOf = (file) => {
@@ -68,45 +83,39 @@ export async function checkWebBudget(distDirectory) {
     const file = clientFile(client, url);
     return file === null ? null : readFileSync(file, 'utf8');
   };
-  try {
-    for (const route of BUDGET_ROUTES) {
-      const response = await request(server.origin, route);
-      const html = await response.text();
-      if (response.status !== 200) {
-        failures.push(`${route}: expected HTTP 200, received ${response.status}`);
+  for (const {route, status, html} of pages) {
+    if (status !== 200) {
+      failures.push(`${route}: expected HTTP 200, received ${status}`);
+      continue;
+    }
+    const scripts = initialScripts(html);
+    if (scripts.length === 0) failures.push(`${route}: the HTML references no initial scripts`);
+    let total = 0;
+    for (const url of scripts) {
+      const file = clientFile(client, url);
+      if (file === null) {
+        failures.push(`${route}: ${url} is not a file in ${distDirectory}/client`);
         continue;
       }
-      const scripts = initialScripts(html);
-      if (scripts.length === 0) failures.push(`${route}: the HTML references no initial scripts`);
-      let total = 0;
-      for (const url of scripts) {
-        const file = clientFile(client, url);
-        if (file === null) {
-          failures.push(`${route}: ${url} is not a file in ${distDirectory}/client`);
-          continue;
-        }
-        const bytes = sizeOf(file);
-        total += bytes;
-        report.push({route, kind: 'script', file: relative(client, file).split(sep).join('/'), brotli: bytes});
-      }
-      report.push({route, kind: 'total', file: `${scripts.length} files`, brotli: total});
-      if (total > ROUTE_BUDGET_BYTES) failures.push(`${route}: initial JavaScript is ${total} bytes brotli, over the ${ROUTE_BUDGET_BYTES} byte budget`);
-      let fonts = 0;
-      for (const url of fontSources(html, readStylesheet)) {
-        const file = clientFile(client, url);
-        if (file === null) {
-          failures.push(`${route}: font ${url} is not a file in ${distDirectory}/client`);
-          continue;
-        }
-        const bytes = readFileSync(file).length;
-        fonts += bytes;
-        report.push({route, kind: 'font', file: relative(client, file).split(sep).join('/'), brotli: bytes});
-      }
-      report.push({route, kind: 'fonts', file: 'preloads and @font-face sources', brotli: fonts});
-      if (fonts > FONT_BUDGET_BYTES) failures.push(`${route}: fonts total ${fonts} bytes, over the ${FONT_BUDGET_BYTES} byte budget`);
+      const bytes = sizeOf(file);
+      total += bytes;
+      report.push({route, kind: 'script', file: relative(client, file).split(sep).join('/'), brotli: bytes});
     }
-  } finally {
-    await server.stop();
+    report.push({route, kind: 'total', file: `${scripts.length} files`, brotli: total});
+    if (total > ROUTE_BUDGET_BYTES) failures.push(`${route}: initial JavaScript is ${total} bytes brotli, over the ${ROUTE_BUDGET_BYTES} byte budget`);
+    let fonts = 0;
+    for (const url of fontSources(html, readStylesheet)) {
+      const file = clientFile(client, url);
+      if (file === null) {
+        failures.push(`${route}: font ${url} is not a file in ${distDirectory}/client`);
+        continue;
+      }
+      const bytes = readFileSync(file).length;
+      fonts += bytes;
+      report.push({route, kind: 'font', file: relative(client, file).split(sep).join('/'), brotli: bytes});
+    }
+    report.push({route, kind: 'fonts', file: 'preloads and @font-face sources', brotli: fonts});
+    if (fonts > FONT_BUDGET_BYTES) failures.push(`${route}: fonts total ${fonts} bytes, over the ${FONT_BUDGET_BYTES} byte budget`);
   }
   return {failures, report};
 }

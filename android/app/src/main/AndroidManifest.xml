@@ -63,7 +63,6 @@
       <intent-filter android:autoVerify="true" data-generated="true">
         <action android:name="android.intent.action.VIEW"/>
         <data android:scheme="https" android:host="yify.expo.app" android:pathPrefix="/title"/>
-        <data android:scheme="https" android:host="yify.expo.app" android:pathPrefix="/person"/>
         <data android:scheme="https" android:host="yify.expo.app" android:pathPrefix="/search"/>
         <data android:scheme="https" android:host="yify.expo.app" android:pathPrefix="/plus"/>
         <data android:scheme="https" android:host="yify.expo.app" android:pathPrefix="/movie"/>
