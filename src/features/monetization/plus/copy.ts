@@ -1,16 +1,10 @@
-import {APP_NAME, PACKAGE_ID, PLAY_STORE_URL, PLUS_NAME} from '@/core/config/app';
+import {APP_NAME, PLUS_NAME} from '@/core/config/app';
 import {LIMITS} from '@/core/domain/library';
 import type {PlusEntitlement} from '../public/types';
 import {FREE_CUSTOM_LIST_LIMIT} from '../public/types';
 import type {PlusFeature} from './benefits';
-import type {PlusMode} from './mode';
 import type {PlusMessage, PlusOffer} from './plusMachine';
 import {entitlementStatusAt} from './plusMachine';
-
-export const PLAY_LISTING_URL = `${PLAY_STORE_URL}&referrer=utm_source%3Dyify_web%26utm_medium%3Dplus`;
-
-const PLAY_SUBSCRIPTIONS_URL = 'https://play.google.com/store/account/subscriptions';
-const PLAY_HOST = 'play.google.com';
 
 export const PLUS_COPY = {
   title: PLUS_NAME,
@@ -36,14 +30,14 @@ export const PLUS_COPY = {
   plansLabel: 'Plans',
   plansUnavailable: "Plans aren't available right now. Try again later.",
   tryAgain: 'Try again',
-  disclosure: 'Renews automatically until you cancel. Cancel anytime in Google Play › Payments & subscriptions. Plus stays active until the end of the paid period.',
+  disclosure: 'Renews automatically until you cancel. Cancel anytime from Manage subscription. Plus stays active until the end of the paid period.',
   restore: 'Restore purchases',
-  restoreSignedIn: "Restoring moves Plus to the account you're signed in with.",
-  restoreSignedOut: 'Restoring moves Plus to this device.',
-  androidSignedOutNote: 'No account needed. Sign in later to use Plus on the web too.',
-  webCtaPlay: `Get ${PLUS_NAME} on Google Play`,
   webSignIn: 'Already a member? Sign in',
-  webRefreshHint: `Bought Plus on Android? Sign in with the same Google account you use in ${APP_NAME}, then refresh.`,
+  checkoutSignIn: 'Continue with Google',
+  checkoutSignInHint: `Sign in to subscribe. Plus belongs to your ${APP_NAME} account, so it works wherever you sign in. Signing in does not start a subscription.`,
+  checkoutLink: 'Get Plus on the website',
+  checkoutHint: `Subscribe on the website with the Google account you use in ${APP_NAME}. Plus unlocks here when you come back.`,
+  checkoutSignedOut: `Plus belongs to your account. Sign in here with the Google account you subscribe with to use it in ${APP_NAME}.`,
   refresh: 'Refresh status',
   manage: 'Manage subscription',
   yourPlan: 'Your plan',
@@ -52,22 +46,21 @@ export const PLUS_COPY = {
   rowAdFree: 'Ad-free with Plus',
   insightsLocked: 'Unlock your year in review with Plus',
   seePlus: 'See Plus',
-  statusBilling: "There's a payment problem with your subscription. Update your payment method in Google Play to keep Plus.",
+  statusBilling: "There's a payment problem with your subscription. Update your payment method to keep Plus.",
   statusActive: 'Plus is active.',
   messages: {
-    pending: "Payment pending. Plus unlocks when Google Play confirms it. You don't need to pay again.",
-    already_owned: 'Google Play says you already own Plus. Tap Restore purchases.',
+    pending: "Payment pending. Plus unlocks when the payment is confirmed. You don't need to pay again.",
+    already_owned: 'This account already has Plus. Tap Restore purchases.',
     not_granted: "Your payment went through but Plus isn't active yet. Refresh in a minute. You don't need to pay again.",
     offer_unavailable: "This plan isn't available right now. Reload and try again.",
-    restore_none: 'No Plus purchase found for this Google Play account.',
+    restore_none: 'No Plus purchase found for this account.',
     restore_failed: "We couldn't restore purchases. Check your connection and try again.",
     purchase_failed: "The payment didn't go through. If you were charged, refresh before trying again.",
-    billing_unavailable: "Google Play billing isn't available on this device.",
     thanks: 'Thank you. Plus is active.',
   } satisfies Record<Exclude<PlusMessage, null>, string>,
 } as const;
 
-const ALERTS: ReadonlySet<PlusMessage> = new Set<PlusMessage>(['offer_unavailable', 'restore_failed', 'purchase_failed', 'billing_unavailable']);
+const ALERTS: ReadonlySet<PlusMessage> = new Set<PlusMessage>(['offer_unavailable', 'restore_failed', 'purchase_failed']);
 
 export function billingPeriodLabel(period?: string | null): string | null {
   const match = /^P(\d+)([DWMY])$/.exec(period ?? '');
@@ -87,28 +80,8 @@ export function safeManagementURL(value: string | null): string | null {
   }
 }
 
-export function isPlayUrl(value: string): boolean {
-  try {
-    return new URL(value).hostname === PLAY_HOST;
-  } catch {
-    return false;
-  }
-}
-
-export function playSubscriptionsUrl(productId: string | null): string {
-  const sku = productId === null ? '' : productId.split(':')[0];
-  const query = sku === '' ? `package=${PACKAGE_ID}` : `sku=${encodeURIComponent(sku)}&package=${PACKAGE_ID}`;
-  return `${PLAY_SUBSCRIPTIONS_URL}?${query}`;
-}
-
-export function manageUrl(entitlement: PlusEntitlement, mode: PlusMode): string | null {
-  const safe = safeManagementURL(entitlement.managementUrl);
-  const fallback = entitlement.store === 'play_store' ? playSubscriptionsUrl(entitlement.productId) : null;
-  if (mode === 'store') {
-    if (entitlement.store !== 'play_store') return null;
-    return safe !== null && isPlayUrl(safe) ? safe : fallback;
-  }
-  return safe ?? fallback;
+export function manageUrl(entitlement: PlusEntitlement): string | null {
+  return safeManagementURL(entitlement.managementUrl);
 }
 
 export function formatDate(iso: string | null, locale?: string): string | null {

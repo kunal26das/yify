@@ -13,7 +13,7 @@ const sentry = require('../../sentry.options.json');
 const {ENFORCED_CSP, pageHeaders} = require('../../config/webHeaders.cjs');
 const raster = import('../../scripts/brand/raster.mjs');
 
-const ENV_KEYS = ['EXPO_UPDATE_CHANNEL', 'EXPO_PUBLIC_WEB_CHECKOUT'];
+const ENV_KEYS = ['EXPO_UPDATE_CHANNEL'];
 const REMOVED_PLUGINS = [
     '@react-native-firebase/crashlytics', './plugins/withCrashlyticsNdk', 'expo-location',
 ];
@@ -121,23 +121,22 @@ test('the notification icon is a white silhouette inside a transparent 2 dp marg
     assert.ok(covered > width * height * 0.2, `${covered} covered pixels`);
 });
 
-test('web headers carry the enforced CSP and a report-only policy for both checkout states', () => {
+test('web headers carry the enforced CSP and a report-only policy that allows the web checkout', () => {
     const reportUri = 'https://o4512058491338752.ingest.us.sentry.io/api/4512058497695744/security/?sentry_key=ab0c10fbe49dc5a4e4f0c9ab3c7a0386';
     assert.match(sentry.dsn, /^https:\/\/ab0c10fbe49dc5a4e4f0c9ab3c7a0386@o4512058491338752\.ingest\.us\.sentry\.io\/4512058497695744$/);
-    for (const webCheckout of [false, true]) {
-        const headers = pluginOptions(loadConfig({EXPO_PUBLIC_WEB_CHECKOUT: webCheckout ? '1' : undefined}), 'expo-router').headers;
-        const policy = headers['Content-Security-Policy-Report-Only'];
-        assert.equal(headers['Content-Security-Policy'], ENFORCED_CSP);
-        assert.equal(headers['X-Content-Type-Options'], 'nosniff');
-        assert.equal(headers['Referrer-Policy'], 'strict-origin-when-cross-origin');
-        assert.equal(headers['Permissions-Policy'].includes('payment=()'), !webCheckout);
-        assert.ok(directive(policy, 'frame-src').split(' ').includes("'self'"));
-        assert.equal(policy.includes('firebaseapp.com'), false);
-        assert.equal(directive(policy, 'script-src').includes('https://js.stripe.com'), webCheckout);
-        assert.equal(directive(policy, 'connect-src').includes('https://api.stripe.com'), webCheckout);
-        assert.equal(directive(policy, 'frame-src').includes('https://js.stripe.com'), webCheckout);
-        assert.equal(directive(policy, 'report-uri'), `report-uri ${reportUri}`);
-    }
+    const headers = pluginOptions(loadConfig(), 'expo-router').headers;
+    const policy = headers['Content-Security-Policy-Report-Only'];
+    assert.equal(headers['Content-Security-Policy'], ENFORCED_CSP);
+    assert.equal(headers['X-Content-Type-Options'], 'nosniff');
+    assert.equal(headers['Referrer-Policy'], 'strict-origin-when-cross-origin');
+    assert.equal(headers['Permissions-Policy'], 'camera=(), microphone=(), geolocation=()');
+    assert.ok(directive(policy, 'frame-src').split(' ').includes("'self'"));
+    assert.equal(policy.includes('firebaseapp.com'), false);
+    assert.ok(directive(policy, 'script-src').split(' ').includes('https://js.stripe.com'));
+    assert.ok(directive(policy, 'connect-src').split(' ').includes('https://api.stripe.com'));
+    assert.ok(directive(policy, 'connect-src').split(' ').includes('https://api.revenuecat.com'));
+    assert.ok(directive(policy, 'frame-src').split(' ').includes('https://js.stripe.com'));
+    assert.equal(directive(policy, 'report-uri'), `report-uri ${reportUri}`);
 });
 
 test('the router serves the legacy redirects and the page headers from config/', () => {

@@ -3,6 +3,8 @@ import {offerId} from '../plus/adapter';
 import type {PlusOffer} from '../plus/plusMachine';
 import {purchaseError} from '../plus/purchaseErrors';
 
+export const OFFERING_PLACEMENT = 'settings_supporter';
+
 const packages = new Map<string, Package>();
 
 export function webOfferOf(offering: Offering, pkg: Package, packageType: PlusOffer['packageType']): PlusOffer {
@@ -19,16 +21,16 @@ export function webOfferOf(offering: Offering, pkg: Package, packageType: PlusOf
 }
 
 export async function loadOffers(instance: Purchases): Promise<PlusOffer[]> {
-  const {current} = await instance.getOfferings();
+  const offering = await instance.getCurrentOfferingForPlacement(OFFERING_PLACEMENT);
   packages.clear();
-  if (current === null) return [];
+  if (offering === null) return [];
   const offers: PlusOffer[] = [];
-  const candidates: [Package | null, PlusOffer['packageType']][] = [[current.monthly, 'monthly'], [current.annual, 'annual']];
+  const candidates: [Package | null, PlusOffer['packageType']][] = [[offering.monthly, 'monthly'], [offering.annual, 'annual']];
   for (const [pkg, packageType] of candidates) {
     if (pkg === null) continue;
     const period = pkg.webBillingProduct.normalPeriodDuration;
     if (period !== null && period !== (packageType === 'annual' ? 'P1Y' : 'P1M')) continue;
-    const offer = webOfferOf(current, pkg, packageType);
+    const offer = webOfferOf(offering, pkg, packageType);
     packages.set(offer.id, pkg);
     offers.push(offer);
   }

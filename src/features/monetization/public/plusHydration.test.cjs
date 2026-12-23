@@ -9,8 +9,8 @@ const STORED_PREFERENCES = {theme: 'dark', accent: 'accent1'};
 const SERVER_PREFERENCES = {theme: 'dark', accent: 'default'};
 const PLUS_CACHE = {
   active: true,
-  productId: 'remove_ads_monthly:p1m',
-  store: 'play_store',
+  productId: 'remove_ads_monthly_web',
+  store: 'rc_billing',
   expiresAt: '2027-01-22T10:00:00.000Z',
   willRenew: true,
   billingIssue: false,
@@ -41,20 +41,14 @@ function webApp(kit, side, options) {
   const sdkCalls = [];
   let uidListener = () => undefined;
   const controller = createPlusController({
-    mode: 'play_link',
+    mode: 'web_checkout',
     adapter: {
-      platform: 'web',
       hasKey: options.hasKey,
-      configure: () => sdkCalls.push('configure') && refuse(),
-      canMakePayments: () => Promise.resolve(true),
       identify: (uid) => sdkCalls.push(`identify:${uid}`) && refuse(),
-      resetIdentity: refuse,
       getCustomer: refuse,
       getOffers: () => Promise.resolve([]),
       purchase: refuse,
       restore: refuse,
-      onCustomerUpdate: () => () => undefined,
-      setAnalyticsInstanceId: () => Promise.resolve(),
     },
     storage,
     now: () => NOW,
@@ -67,13 +61,11 @@ function webApp(kit, side, options) {
       return () => undefined;
     },
     onAccountDeleted: () => () => undefined,
+    subscribeReturn: () => () => undefined,
     isOnline: () => true,
     track: () => undefined,
     reportOperation: () => undefined,
     setPlusProperty: () => undefined,
-    analyticsConsented: () => false,
-    subscribeAnalyticsConsent: () => () => undefined,
-    getAppInstanceId: () => Promise.resolve(null),
     readV1Entitlement: () => null,
   });
   const plus = kit.load('src/features/monetization/public/plus.ts', {'../plus/plusRuntime': {plusController: () => controller}});

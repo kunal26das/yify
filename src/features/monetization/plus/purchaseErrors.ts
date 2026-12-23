@@ -13,21 +13,6 @@ const CODES: ReadonlySet<string> = new Set<PurchaseErrorCode>([
   'cancelled', 'pending', 'already_owned', 'not_allowed', 'product_unavailable', 'network', 'store', 'configuration', 'unknown',
 ]);
 
-const SDK_CODES: Readonly<Record<string, PurchaseErrorCode>> = {
-  '1': 'cancelled',
-  '2': 'store',
-  '3': 'not_allowed',
-  '5': 'product_unavailable',
-  '6': 'already_owned',
-  '7': 'already_owned',
-  '10': 'network',
-  '11': 'configuration',
-  '13': 'already_owned',
-  '20': 'pending',
-  '23': 'configuration',
-  '35': 'network',
-};
-
 const WEB_CODES: Readonly<Record<number, PurchaseErrorCode>> = {
   1: 'cancelled',
   2: 'store',
@@ -66,11 +51,7 @@ export function normalizePurchaseError(error: unknown): PurchaseError {
   if (typeof webCode === 'number' && Number.isInteger(webCode)) {
     return {code: WEB_CODES[webCode] ?? 'unknown', sdkCode: String(webCode)};
   }
-  const sdkCode = field(error, 'code');
-  const code = typeof sdkCode === 'string' && /^\d{1,3}$/.test(sdkCode) ? sdkCode : null;
-  if (field(error, 'userCancelled') === true) return {code: 'cancelled', sdkCode: code};
-  if (code === null) return {code: 'unknown', sdkCode: null};
-  return {code: SDK_CODES[code] ?? 'unknown', sdkCode: code};
+  return {code: 'unknown', sdkCode: null};
 }
 
 export function purchaseOutcome(error: PurchaseError, online: boolean): OperationOutcome {

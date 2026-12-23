@@ -37,7 +37,7 @@ export const ACCOUNT_COPY = {
   deleteAccount: 'Delete account',
   deleteTitle: 'Delete your account?',
   deleteBody: `This permanently deletes your ${APP_NAME} account and the watchlist, diary, lists, history and settings saved to it, on our servers and on this device.`,
-  deletePlus: `If you have ${APP_NAME} Plus, deleting your account does not cancel it. Cancel it in Google Play first.`,
+  deletePlus: `If you have ${APP_NAME} Plus, deleting your account does not cancel it. Cancel your subscription first.`,
   deleting: 'Deleting…',
   deleted: 'Your account was deleted.',
   deleteFailed: "Couldn't delete your account. Try again.",

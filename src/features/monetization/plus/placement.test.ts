@@ -16,19 +16,12 @@ describe('placement (A7.2)', () => {
 });
 
 describe('benefits (B4.12)', () => {
-  it('Android lists the four benefits and the placement leads', () => {
-    assert.deepEqual(orderedFeatures('store', 'plus_route'), ['no_ads', 'unlimited_lists', 'insights', 'accent_themes']);
-    assert.deepEqual(orderedFeatures('store', 'list_limit'), ['unlimited_lists', 'no_ads', 'insights', 'accent_themes']);
-    assert.deepEqual(orderedFeatures('store', 'insights'), ['insights', 'no_ads', 'unlimited_lists', 'accent_themes']);
-    assert.deepEqual(orderedFeatures('store', 'accent_theme'), ['accent_themes', 'no_ads', 'unlimited_lists', 'insights']);
-    assert.deepEqual(orderedFeatures('store', 'ad_free_row'), ['no_ads', 'unlimited_lists', 'insights', 'accent_themes']);
-  });
-
-  it('the web never lists the ad benefit', () => {
-    for (const mode of ['play_link', 'web_checkout'] as const) {
-      assert.deepEqual(orderedFeatures(mode, 'plus_route'), ['unlimited_lists', 'insights', 'accent_themes']);
-      assert.deepEqual(orderedFeatures(mode, 'ad_free_row'), ['unlimited_lists', 'insights', 'accent_themes']);
-      assert.deepEqual(orderedFeatures(mode, 'accent_theme'), ['accent_themes', 'unlimited_lists', 'insights']);
-    }
+  it('every surface lists the four benefits, as v1 did on the website, and the placement leads', () => {
+    assert.deepEqual(orderedFeatures('plus_route'), ['no_ads', 'unlimited_lists', 'insights', 'accent_themes']);
+    assert.deepEqual(orderedFeatures('you_card'), ['no_ads', 'unlimited_lists', 'insights', 'accent_themes']);
+    assert.deepEqual(orderedFeatures('list_limit'), ['unlimited_lists', 'no_ads', 'insights', 'accent_themes']);
+    assert.deepEqual(orderedFeatures('insights'), ['insights', 'no_ads', 'unlimited_lists', 'accent_themes']);
+    assert.deepEqual(orderedFeatures('accent_theme'), ['accent_themes', 'no_ads', 'unlimited_lists', 'insights']);
+    assert.deepEqual(orderedFeatures('ad_free_row'), ['no_ads', 'unlimited_lists', 'insights', 'accent_themes']);
   });
 });

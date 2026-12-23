@@ -7,14 +7,13 @@ const {pageHeaders, webHeaders} = require('./config/webHeaders.cjs');
 
 const projectId = base.expo.extra.eas.projectId;
 const updateChannel = process.env.EXPO_UPDATE_CHANNEL || 'Production';
-const webCheckout = process.env.EXPO_PUBLIC_WEB_CHECKOUT === '1';
 const textFonts = [brand.fonts.display.file, brand.fonts.body.file, brand.fonts.bodyStrong.file];
 
 function withBrand(plugin) {
     if (!Array.isArray(plugin)) return plugin;
     const [name, options] = plugin;
     if (name === 'expo-router') {
-        return [name, {...options, redirects: legacyRedirects, headers: webHeaders({webCheckout, sentryDsn: sentry.dsn}), pageHeaders}];
+        return [name, {...options, redirects: legacyRedirects, headers: webHeaders({sentryDsn: sentry.dsn}), pageHeaders}];
     }
     if (name === 'expo-splash-screen') {
         return [name, {...options, backgroundColor: brand.colors.light.surface, dark: {...options.dark, backgroundColor: brand.colors.dark.surface}}];

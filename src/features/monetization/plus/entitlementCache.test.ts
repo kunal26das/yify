@@ -12,15 +12,15 @@ const NOW = Date.parse('2026-12-01T00:00:00.000Z');
 
 const PLUS: PlusEntitlement = {
   active: true,
-  productId: 'remove_ads_monthly:p1m',
-  store: 'play_store',
+  productId: 'remove_ads_monthly_web',
+  store: 'rc_billing',
   expiresAt: '2099-01-01T00:00:00.000Z',
   willRenew: true,
   billingIssue: false,
-  managementUrl: 'https://play.google.com/store/account/subscriptions',
+  managementUrl: 'https://billing.example.com/manage',
   status: 'plus',
   source: 'store',
-  appUserId: '$RCAnonymousID:device',
+  appUserId: 'uid-a',
   checkedAt: NOW,
 };
 
@@ -42,6 +42,8 @@ describe('entitlement cache (C1.7)', () => {
     }
     assert.equal(decodeEntitlement({...PLUS, status: 'gold'}), null);
     assert.deepEqual(decodeEntitlement(PLUS), PLUS);
+    const earlier: PlusEntitlement = {...PLUS, productId: 'remove_ads_monthly:p1m', store: 'play_store', managementUrl: null};
+    assert.deepEqual(decodeEntitlement(earlier), earlier);
   });
 
   it('boot reads active and unexpired as plus however old, inactive or expired as free, nothing as unknown', () => {

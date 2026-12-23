@@ -81,7 +81,7 @@ function Benefits({paywall}: SectionProps) {
   const member = paywall.status === 'plus';
   return (
     <View role="list">
-      {orderedFeatures(paywall.mode, paywall.placement).map((feature) => (
+      {orderedFeatures(paywall.placement).map((feature) => (
         <View key={feature} role="listitem">
           <ListItem
             headline={PLUS_COPY.benefits[feature].headline}
@@ -109,25 +109,29 @@ function Message({paywall}: SectionProps) {
 }
 
 function Purchase({paywall}: SectionProps) {
-  if (paywall.mode === 'play_link') return <PlayLink paywall={paywall}/>;
-  if (paywall.mode === 'web_checkout' && !paywall.signedIn) return <WebSignIn paywall={paywall}/>;
-  return <StorePlans paywall={paywall}/>;
+  if (paywall.mode === 'web_link') return <WebsiteCheckout paywall={paywall}/>;
+  if (!paywall.signedIn) return <WebSignIn paywall={paywall}/>;
+  return <CheckoutPlans paywall={paywall}/>;
 }
 
-function PlayLink({paywall}: SectionProps) {
+function WebsiteCheckout({paywall}: SectionProps) {
   const theme = useTheme();
   return (
     <View style={{gap: theme.space.md, paddingHorizontal: theme.space.lg}}>
       <Message paywall={paywall}/>
-      <Button variant="filled" size="large" fullWidth label={PLUS_COPY.webCtaPlay} href={paywall.links.playListing} onPress={paywall.openPlay}/>
-      {paywall.signedIn ? (
-        <>
-          <Text variant="bodySmall" color="onSurfaceVariant">{PLUS_COPY.webRefreshHint}</Text>
-          <Button variant="text" label={PLUS_COPY.refresh} onPress={paywall.refresh}/>
-        </>
+      {paywall.links.checkout === null ? (
+        <Text variant="bodyMedium" color="onSurfaceVariant">{PLUS_COPY.plansUnavailable}</Text>
       ) : (
-        <Button variant="text" label={PLUS_COPY.webSignIn} onPress={paywall.signIn}/>
+        <Button variant="filled" size="large" fullWidth label={PLUS_COPY.checkoutLink} trailingIcon="open_in_new" onPress={paywall.openCheckout}/>
       )}
+      <Text variant="bodySmall" color="onSurfaceVariant">{paywall.signedIn ? PLUS_COPY.checkoutHint : PLUS_COPY.checkoutSignedOut}</Text>
+      <View style={styles.start}>
+        {paywall.signedIn ? (
+          <Button variant="text" label={PLUS_COPY.refresh} onPress={paywall.refresh}/>
+        ) : (
+          <Button variant="text" label={PLUS_COPY.webSignIn} onPress={paywall.signIn}/>
+        )}
+      </View>
     </View>
   );
 }
@@ -137,12 +141,13 @@ function WebSignIn({paywall}: SectionProps) {
   return (
     <View style={{gap: theme.space.md, paddingHorizontal: theme.space.lg}}>
       <Message paywall={paywall}/>
-      <Button variant="filled" size="large" fullWidth label={PLUS_COPY.webSignIn} onPress={paywall.signIn}/>
+      <Text variant="bodyMedium" color="onSurfaceVariant">{PLUS_COPY.checkoutSignInHint}</Text>
+      <Button variant="filled" size="large" fullWidth label={PLUS_COPY.checkoutSignIn} onPress={paywall.signIn}/>
     </View>
   );
 }
 
-function StorePlans({paywall}: SectionProps) {
+function CheckoutPlans({paywall}: SectionProps) {
   const theme = useTheme();
   const selected = paywall.offers.find((offer) => offer.id === paywall.selectedOfferId) ?? null;
   const offered = selected !== null && paywall.offersStatus === 'ready' && paywall.billingAvailable;
@@ -162,9 +167,6 @@ function StorePlans({paywall}: SectionProps) {
             onPress={paywall.purchase}
           />
           {paywall.disclosure !== null ? <Text variant="bodySmall" color="onSurfaceVariant">{paywall.disclosure}</Text> : null}
-          {paywall.mode === 'store' && !paywall.signedIn ? (
-            <Text variant="bodySmall" color="onSurfaceVariant">{PLUS_COPY.androidSignedOutNote}</Text>
-          ) : null}
         </>
       ) : null}
     </View>
@@ -254,7 +256,7 @@ function MemberPlan({paywall}: SectionProps) {
       <View style={[styles.start, {gap: theme.space.sm, paddingHorizontal: theme.space.lg}]}>
         <Message paywall={paywall}/>
         {paywall.links.manage === null ? null : <Button variant="text" label={PLUS_COPY.manage} onPress={paywall.openManage}/>}
-        {paywall.mode === 'play_link' ? <Button variant="text" label={PLUS_COPY.refresh} onPress={paywall.refresh}/> : null}
+        {paywall.mode === 'web_link' ? <Button variant="text" label={PLUS_COPY.refresh} onPress={paywall.refresh}/> : null}
       </View>
     </View>
   );
@@ -262,22 +264,17 @@ function MemberPlan({paywall}: SectionProps) {
 
 function Secondary({paywall}: SectionProps) {
   const theme = useTheme();
-  const restorable = paywall.mode === 'store' || (paywall.mode === 'web_checkout' && paywall.signedIn);
+  const restorable = paywall.mode === 'web_checkout' && paywall.signedIn;
   return (
     <View style={[styles.start, {gap: theme.space.sm, paddingHorizontal: theme.space.lg}]}>
       {restorable ? (
-        <View style={[styles.start, {gap: theme.space.xxs}]}>
-          <Button
-            variant="text"
-            label={PLUS_COPY.restore}
-            loading={paywall.busy === 'restoring'}
-            disabled={!paywall.canRestore}
-            onPress={paywall.restore}
-          />
-          {paywall.mode === 'store' ? (
-            <Text variant="bodySmall" color="onSurfaceVariant">{paywall.signedIn ? PLUS_COPY.restoreSignedIn : PLUS_COPY.restoreSignedOut}</Text>
-          ) : null}
-        </View>
+        <Button
+          variant="text"
+          label={PLUS_COPY.restore}
+          loading={paywall.busy === 'restoring'}
+          disabled={!paywall.canRestore}
+          onPress={paywall.restore}
+        />
       ) : null}
       <View style={[styles.links, {gap: theme.space.sm}]}>
         <SmallLink label={PLUS_COPY.terms} url={paywall.links.terms}/>

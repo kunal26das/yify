@@ -7,7 +7,7 @@ export type ContentType = MediaType;
 export type ContentId = `${ContentType}:${number}`;
 export type Flag = 0 | 1;
 export type PaywallPlacementParam = 'you_card' | 'plus_route' | 'list_limit' | 'insights' | 'ad_free_row' | 'accent_theme';
-export type PaywallMode = 'store' | 'play_link' | 'web_checkout';
+export type PaywallMode = 'web_checkout' | 'web_link';
 export type PlusPackage = 'monthly' | 'annual';
 export type ProviderMonetization = 'flatrate' | 'free' | 'ads' | 'rent' | 'buy';
 export type AdSkipReasonParam =
@@ -32,8 +32,8 @@ export type AnalyticsEvent =
   | {name: 'paywall_view'; params: {placement: PaywallPlacementParam; mode: PaywallMode; plus: Flag}}
   | {name: 'purchase_start'; params: {package: PlusPackage; placement: PaywallPlacementParam}}
   | {name: 'purchase_result'; params: {result: 'granted' | 'not_granted' | 'cancelled' | 'pending' | 'already_owned' | 'failed'; package: PlusPackage; error_code: string}}
-  | {name: 'restore_result'; params: {result: 'restored' | 'none' | 'failed'; reason: 'user' | 'post_login_reconcile'}}
-  | {name: 'play_store_open'; params: {placement: PaywallPlacementParam}}
+  | {name: 'restore_result'; params: {result: 'restored' | 'none' | 'failed'; reason: 'user'}}
+  | {name: 'web_checkout_open'; params: {placement: PaywallPlacementParam}}
   | {name: 'ad_shown'; params: {placement: 'title_open'; open_ordinal: number}}
   | {name: 'ad_skipped'; params: {reason: AdSkipReasonParam}}
   | {name: 'insights_view'; params: {plus: Flag; period: 'month' | 'year'}}
@@ -44,7 +44,7 @@ export type AnalyticsEventName = AnalyticsEvent['name'];
 export const ANALYTICS_EVENT_NAMES: readonly AnalyticsEventName[] = [
   'screen_view', 'select_content', 'search', 'trailer_start', 'watchlist_add', 'watchlist_remove', 'watched_add', 'list_create',
   'list_item_add', 'watch_provider_open', 'share', 'login', 'sign_up', 'paywall_view', 'purchase_start', 'purchase_result',
-  'restore_result', 'play_store_open', 'ad_shown', 'ad_skipped', 'insights_view', 'setting_change',
+  'restore_result', 'web_checkout_open', 'ad_shown', 'ad_skipped', 'insights_view', 'setting_change',
 ];
 
 export function contentId(type: ContentType, id: number): ContentId {

@@ -5,8 +5,8 @@ import {describe, it} from 'node:test';
 import {APP_NAME, PLUS_NAME} from '@/core/config/app';
 import type {PlusEntitlement} from '../public/types';
 import {
-  billingPeriodLabel, formatDate, isAlertMessage, isPlayUrl, manageUrl, messageText, offerLabel, PLAY_LISTING_URL, PLUS_COPY,
-  playSubscriptionsUrl, safeManagementURL, savingsText, statusLine, subscribeLabel,
+  billingPeriodLabel, formatDate, isAlertMessage, manageUrl, messageText, offerLabel, PLUS_COPY, safeManagementURL, savingsText, statusLine,
+  subscribeLabel,
 } from './copy';
 import {FREE_ENTITLEMENT} from './entitlementCache';
 import type {PlusOffer} from './plusMachine';
@@ -29,8 +29,8 @@ function plus(overrides: Partial<PlusEntitlement> = {}): PlusEntitlement {
     ...FREE_ENTITLEMENT,
     active: true,
     status: 'plus',
-    productId: 'remove_ads_monthly:p1m',
-    store: 'play_store',
+    productId: 'remove_ads_monthly_web',
+    store: 'rc_billing',
     expiresAt: '2027-01-15T00:00:00.000Z',
     willRenew: true,
     source: 'store',
@@ -62,17 +62,37 @@ describe('Plus copy (C1.9)', () => {
     assert.match(PLUS_COPY.benefits.no_ads.supporting, /YouTube and streaming services may still show their own ads/);
   });
 
-  it('the store disclosure and messages are the spec strings', () => {
+  it('the checkout disclosure and messages are the website strings', () => {
     assert.equal(PLUS_COPY.title, PLUS_NAME);
     assert.equal(PLUS_NAME, `${APP_NAME} Plus`);
-    assert.equal(PLUS_COPY.disclosure, 'Renews automatically until you cancel. Cancel anytime in Google Play › Payments & subscriptions. Plus stays active until the end of the paid period.');
+    assert.equal(PLUS_COPY.disclosure, 'Renews automatically until you cancel. Cancel anytime from Manage subscription. Plus stays active until the end of the paid period.');
     assert.equal(PLUS_COPY.benefits.unlimited_lists.supporting, 'Without Plus you can keep 3 custom lists. Plus lifts the limit (fair use: up to 100 lists).');
-    assert.equal(messageText('pending'), "Payment pending. Plus unlocks when Google Play confirms it. You don't need to pay again.");
+    assert.equal(messageText('pending'), "Payment pending. Plus unlocks when the payment is confirmed. You don't need to pay again.");
+    assert.equal(messageText('restore_none'), 'No Plus purchase found for this account.');
     assert.equal(messageText('thanks'), null);
     assert.equal(messageText(null), null);
     assert.equal(PLUS_COPY.messages.thanks, 'Thank you. Plus is active.');
-    for (const message of ['offer_unavailable', 'restore_failed', 'purchase_failed', 'billing_unavailable'] as const) assert.equal(isAlertMessage(message), true);
+    for (const message of ['offer_unavailable', 'restore_failed', 'purchase_failed'] as const) assert.equal(isAlertMessage(message), true);
     for (const message of ['pending', 'already_owned', 'not_granted', 'restore_none', 'thanks', null] as const) assert.equal(isAlertMessage(message), false);
+  });
+
+  it('the apps point to the website checkout, and signing in on the website starts nothing', () => {
+    assert.equal(PLUS_COPY.checkoutLink, 'Get Plus on the website');
+    assert.equal(PLUS_COPY.checkoutHint, `Subscribe on the website with the Google account you use in ${APP_NAME}. Plus unlocks here when you come back.`);
+    assert.equal(PLUS_COPY.checkoutSignedOut, `Plus belongs to your account. Sign in here with the Google account you subscribe with to use it in ${APP_NAME}.`);
+    assert.equal(PLUS_COPY.checkoutSignIn, 'Continue with Google');
+    assert.match(PLUS_COPY.checkoutSignInHint, /Signing in does not start a subscription\.$/);
+  });
+
+  it('no Plus string names an app store', () => {
+    const strings: string[] = [];
+    const collect = (value: unknown): void => {
+      if (typeof value === 'string') strings.push(value);
+      else if (value !== null && typeof value === 'object') Object.values(value).forEach(collect);
+    };
+    collect(PLUS_COPY);
+    assert.ok(strings.length > 30);
+    assert.deepEqual(strings.filter((text) => /google play|play store|app store|\bstore\b/i.test(text)), []);
   });
 
   it('plan labels, CTA and savings', () => {
@@ -102,23 +122,13 @@ describe('Plus copy (C1.9)', () => {
     assert.equal(formatDate(null), null);
   });
 
-  it('manage links stay on Play in store mode and accept any https link on the web', () => {
-    const play = 'https://play.google.com/store/account/subscriptions?sku=remove_ads_monthly&package=io.github.kunal26das.yify';
-    assert.equal(manageUrl(plus({managementUrl: null}), 'store'), play);
-    assert.equal(manageUrl(plus({managementUrl: 'https://play.google.com/store/account/subscriptions'}), 'store'), 'https://play.google.com/store/account/subscriptions');
-    assert.equal(manageUrl(plus({managementUrl: 'https://billing.example.com/manage'}), 'store'), play);
-    assert.equal(manageUrl(plus({store: 'rc_billing', managementUrl: 'https://billing.example.com/manage'}), 'store'), null);
-    assert.equal(manageUrl(plus({store: 'rc_billing', managementUrl: 'https://billing.example.com/manage'}), 'web_checkout'), 'https://billing.example.com/manage');
-    assert.equal(manageUrl(plus({managementUrl: 'http://play.google.com/x'}), 'play_link'), play);
-    assert.equal(manageUrl(plus({store: 'other', managementUrl: null}), 'play_link'), null);
-    assert.equal(safeManagementURL('https://user:pw@play.google.com/'), null);
+  it('Manage opens the management link RevenueCat reports for the account, only over https', () => {
+    assert.equal(manageUrl(plus({managementUrl: 'https://billing.example.com/manage'})), 'https://billing.example.com/manage');
+    assert.equal(manageUrl(plus({managementUrl: null})), null);
+    assert.equal(manageUrl(plus({managementUrl: 'http://billing.example.com/manage'})), null);
+    assert.equal(safeManagementURL('https://user:pw@billing.example.com/'), null);
     assert.equal(safeManagementURL('javascript:alert(1)'), null);
     assert.equal(safeManagementURL('not a url'), null);
-    assert.equal(isPlayUrl('https://play.google.com.evil.example/'), false);
-    assert.equal(playSubscriptionsUrl(null), 'https://play.google.com/store/account/subscriptions?package=io.github.kunal26das.yify');
-  });
-
-  it('the web Play link carries the campaign referrer', () => {
-    assert.equal(PLAY_LISTING_URL, 'https://play.google.com/store/apps/details?id=io.github.kunal26das.yify&referrer=utm_source%3Dyify_web%26utm_medium%3Dplus');
+    assert.equal(safeManagementURL(''), null);
   });
 });
