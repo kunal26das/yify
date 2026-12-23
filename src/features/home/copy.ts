@@ -3,7 +3,7 @@ import {APP_NAME} from '@/core/config/app';
 export const HOME_COPY = {
   screenTitle: 'Home',
   hero: 'Featured titles',
-  playTrailer: 'Play trailer',
+  playTrailer: 'Watch trailer',
   moreInfo: 'More info',
   previousTitle: 'Previous featured movie',
   nextTitle: 'Next featured movie',

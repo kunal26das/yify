@@ -19,6 +19,10 @@ export function HeroSkeleton({windowClass}: {windowClass: WindowClass | null}) {
     <View style={{gap: theme.space.sm}}>
       <Skeleton shape="text" width="70%" height={28}/>
       <Skeleton shape="text" width="45%"/>
+      <Skeleton shape="text" width="30%"/>
+      <Skeleton shape="text" width="100%"/>
+      <Skeleton shape="text" width="92%"/>
+      <Skeleton shape="text" width="60%"/>
       <View style={[styles.row, {gap: theme.space.sm, paddingTop: theme.space.sm}]}>
         <Skeleton shape="rect" width={136} height={40} radius="full"/>
         <Skeleton shape="rect" width={112} height={40} radius="full"/>
