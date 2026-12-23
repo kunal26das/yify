@@ -6,6 +6,7 @@ const WATCHLIST = 'src/features/library/public/watchlist.ts';
 const DIARY = 'src/features/library/public/diary.ts';
 const LISTS = 'src/features/library/public/lists.ts';
 const RECENT = 'src/features/library/public/recent.ts';
+const BACKFILL = 'src/features/library/public/backfill.ts';
 const STORES = {
   watchlist: 'src/features/library/stores/watchlistStore.ts',
   diary: 'src/features/library/stores/diaryStore.ts',
@@ -295,4 +296,75 @@ test('a store reads its persisted value back on the next start', () => {
   const {listsStore, liveUserLists} = second.load(STORES.lists);
   assert.deepEqual(liveUserLists(listsStore.state()).map((list) => list.name), ['Kept']);
   assert.equal(listsStore.access.read().rev, 1);
+});
+
+const MATRIX_POSTER = 'https://images.filmhost.net/assets/images/movies/the_matrix_1999/medium-cover.jpg';
+const MATRIX_BACKDROP = 'https://images.filmhost.net/assets/images/movies/the_matrix_1999/background.jpg';
+const VIEWED = {title: 'The Matrix', year: 1999, posterPath: MATRIX_POSTER, slug: 'the-matrix', backdropPath: MATRIX_BACKDROP, rating: 8.7, genres: ['Action', 'Sci-Fi']};
+
+function seedEverywhere(kv, saved) {
+  seed(kv, 'v2.library.watchlist', {entries: {'movie:603': {addedAt: 50, snapshot: saved}, 'movie:604': {addedAt: 40, snapshot: snapshot('Other')}}, removed: {}});
+  seed(kv, 'v2.library.lists', {lists: {c_fav: {id: 'c_fav', name: 'Favourites', createdAt: 1, updatedAt: 1, removedAt: 0, items: {
+    'movie:603': {at: 60, value: true, snapshot: saved},
+  }}, c_gone: {id: 'c_gone', name: 'Removed list', createdAt: 1, updatedAt: 2, removedAt: 3, items: {}}}, clearedAt: 0});
+  const entry = {key: 'movie:603', snapshot: saved, watchedOn: '2026-11-20', rating: 9, note: '', rewatch: false, createdAt: 70, updatedAt: 70, deletedAt: 0};
+  seed(kv, 'v2.library.diary', {entries: {
+    d_1: {...entry, id: 'd_1'},
+    d_2: {...entry, id: 'd_2', rewatch: true, createdAt: 80, updatedAt: 80},
+    d_3: {...entry, id: 'd_3', snapshot: {title: 'Removed entry', year: null, posterPath: null, slug: ''}, deletedAt: 90, updatedAt: 90},
+  }, clearedAt: 0});
+  seed(kv, 'v2.library.recent', {entries: {'movie:603': {viewedAt: 100, snapshot: saved}}, removed: {}, clearedAt: 0});
+}
+
+test('viewing a title fills the facts its saved copies lack in every section, without new stamps', () => {
+  const env = libraryMocks();
+  const saved = {title: 'The Matrix', year: 1999, posterPath: null, slug: ''};
+  seedEverywhere(env.kv, saved);
+  env.load(BACKFILL).backfillSnapshot('movie:603', VIEWED);
+  const watchlist = stored(env.kv, 'v2.library.watchlist');
+  assert.equal(watchlist.rev, 2);
+  assert.deepEqual(watchlist.state.entries['movie:603'], {addedAt: 50, snapshot: VIEWED});
+  assert.deepEqual(watchlist.state.entries['movie:604'], {addedAt: 40, snapshot: snapshot('Other')});
+  const lists = stored(env.kv, 'v2.library.lists');
+  assert.deepEqual(lists.state.lists.c_fav.items['movie:603'], {at: 60, value: true, snapshot: VIEWED});
+  assert.deepEqual(lists.state.lists.c_gone.items, {});
+  const diary = stored(env.kv, 'v2.library.diary').state.entries;
+  assert.deepEqual([diary.d_1.snapshot, diary.d_1.updatedAt], [VIEWED, 70]);
+  assert.deepEqual([diary.d_2.snapshot, diary.d_2.updatedAt], [VIEWED, 80]);
+  assert.equal(diary.d_3.snapshot.title, 'Removed entry');
+  assert.deepEqual(stored(env.kv, 'v2.library.recent').state.entries['movie:603'], {viewedAt: 100, snapshot: VIEWED});
+});
+
+test('a fill keeps the values a saved copy already has and writes nothing when there is nothing left to fill', () => {
+  const env = libraryMocks();
+  const saved = {title: 'The Matrix', year: 1999, posterPath: null, slug: 'matrix', rating: 8.1};
+  seedEverywhere(env.kv, saved);
+  const {backfillSnapshot} = env.load(BACKFILL);
+  backfillSnapshot('movie:603', VIEWED);
+  const expected = {...VIEWED, slug: 'matrix', rating: 8.1};
+  assert.deepEqual(stored(env.kv, 'v2.library.watchlist').state.entries['movie:603'].snapshot, expected);
+  const writes = env.kv.writes.length;
+  backfillSnapshot('movie:603', VIEWED);
+  backfillSnapshot('movie:603', {title: 'Another title', year: 2003, posterPath: null, slug: 'another', rating: 2, genres: ['Drama']});
+  backfillSnapshot('movie:999', VIEWED);
+  assert.equal(env.kv.writes.length, writes);
+  assert.deepEqual(stored(env.kv, 'v2.library.watchlist').state.entries['movie:603'].snapshot, expected);
+  assert.equal(stored(env.kv, 'v2.library.watchlist').rev, 2);
+});
+
+test('a fill that would take a section past its byte budget is skipped, and a smaller fill still applies within it', () => {
+  const env = libraryMocks();
+  const {encode} = env.load('src/core/domain/sync/watchlist.ts');
+  const entries = {'movie:603': {addedAt: 1, snapshot: {title: 'Title unavailable', year: null, posterPath: null, slug: ''}}};
+  for (let index = 1; Buffer.byteLength(encode({entries, removed: {}})) < 400_000 - 400; index += 1) {
+    entries[`movie:${10_000 + index}`] = {addedAt: 10 + index, snapshot: {title: 'T'.repeat(290), year: 2020, posterPath: null, slug: ''}};
+  }
+  seed(env.kv, 'v2.library.watchlist', {entries, removed: {}});
+  const {backfillSnapshot} = env.load(BACKFILL);
+  backfillSnapshot('movie:603', {...VIEWED, title: 'M'.repeat(300), slug: 's'.repeat(200)});
+  assert.deepEqual(stored(env.kv, 'v2.library.watchlist').state.entries['movie:603'].snapshot, entries['movie:603'].snapshot);
+  backfillSnapshot('movie:603', {title: 'Title unavailable', year: null, posterPath: null, slug: '', rating: 8.7, genres: ['Action']});
+  const filled = stored(env.kv, 'v2.library.watchlist').state;
+  assert.deepEqual(filled.entries['movie:603'].snapshot, {title: 'Title unavailable', year: null, posterPath: null, slug: '', rating: 8.7, genres: ['Action']});
+  assert.ok(Buffer.byteLength(encode(filled)) <= 400_000);
 });

@@ -60,3 +60,8 @@ export function memoizeByState<S extends object, T>(derive: (state: S) => T): (s
     return value;
   };
 }
+
+export function keepsBudget<S>(next: S, current: S, bytes: (state: S) => number, budgetBytes: number): boolean {
+  const size = bytes(next);
+  return size <= budgetBytes || size <= bytes(current);
+}

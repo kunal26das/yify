@@ -3,11 +3,11 @@ import type {RecentEntry, RecentState, TitleSnapshot} from '@/core/domain/librar
 import {utf8Bytes} from '@/core/domain/sync/canonical';
 import type {KeyedRecentEntry} from '@/core/domain/sync/recent';
 import {clear, empty, encode, latestStamp, liveEntries, prune, record, RECENT_BUDGET_BYTES, remove} from '@/core/domain/sync/recent';
-import {cleanSnapshot} from '@/core/domain/sync/snapshot';
+import {cleanSnapshot, fillSnapshot} from '@/core/domain/sync/snapshot';
 import {nextStamp} from '@/core/domain/sync/stamps';
 import {CODECS, KEYS} from '@/core/storage/keys';
 import {clock} from './clock';
-import {createSectionStore, memoizeByState} from './sectionStore';
+import {createSectionStore, keepsBudget, memoizeByState} from './sectionStore';
 
 export const recentStore = createSectionStore<RecentState>({key: KEYS.recent, codec: CODECS.recent, empty});
 
@@ -77,5 +77,20 @@ export function restoreRecentSnapshot(previous: RecentState): void {
       delete removed[entry.key];
     }
     return trimToBudget({entries, removed, clearedAt: state.clearedAt}, stamp);
+  });
+}
+
+function payloadBytes(state: RecentState): number {
+  return utf8Bytes(encode(state));
+}
+
+export function fillRecentSnapshot(key: EntryKey, fresh: TitleSnapshot): void {
+  recentStore.mutate((state) => {
+    const entry = state.entries[key];
+    if (entry === undefined) return state;
+    const snapshot = fillSnapshot(entry.snapshot, fresh);
+    if (snapshot === entry.snapshot) return state;
+    const next = {entries: {...state.entries, [key]: {viewedAt: entry.viewedAt, snapshot}}, removed: state.removed, clearedAt: state.clearedAt};
+    return keepsBudget(next, state, payloadBytes, RECENT_BUDGET_BYTES) ? next : state;
   });
 }

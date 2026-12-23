@@ -17,11 +17,11 @@ import {
   recordCount,
   REMOVED_LIST_NAME,
 } from '@/core/domain/sync/lists';
-import {cleanSnapshot} from '@/core/domain/sync/snapshot';
+import {cleanSnapshot, fillSnapshot} from '@/core/domain/sync/snapshot';
 import {nextStamp} from '@/core/domain/sync/stamps';
 import {CODECS, KEYS} from '@/core/storage/keys';
 import {clock, newRecordId} from './clock';
-import {createSectionStore, memoizeByState} from './sectionStore';
+import {createSectionStore, keepsBudget, memoizeByState} from './sectionStore';
 
 export type ListFailure = 'empty' | 'duplicate' | 'max';
 export type ListOutcome = {ok: true; list: UserList} | {ok: false; reason: ListFailure};
@@ -153,4 +153,21 @@ export function setUserListItem(id: string, key: EntryKey, snapshot: TitleSnapsh
     return next;
   });
   return outcome;
+}
+
+export function fillListSnapshots(key: EntryKey, fresh: TitleSnapshot): void {
+  listsStore.mutate((state) => {
+    let lists: Record<string, UserList> | null = null;
+    for (const list of liveUserLists(state)) {
+      const item = list.items[key];
+      if (item === undefined || !item.value) continue;
+      const snapshot = fillSnapshot(item.snapshot, fresh);
+      if (snapshot === item.snapshot) continue;
+      lists ??= {...state.lists};
+      lists[list.id] = {...list, items: {...list.items, [key]: {at: item.at, value: true, snapshot}}};
+    }
+    if (lists === null) return state;
+    const next = {lists, clearedAt: state.clearedAt};
+    return keepsBudget(next, state, encodedBytes, LISTS_BUDGET_BYTES) ? next : state;
+  });
 }
