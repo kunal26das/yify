@@ -6801,7 +6801,7 @@ Notes on this policy:
 Today: 1,186,901 bytes brotli‑11 (6.37 MB raw), plus 502 KB of TTF fonts on the wire (`research/web.md` §4).
 
 The budget is enforced by `scripts/check-web-budget.mjs` (new; uses Node `zlib.brotliCompressSync` at quality 11, no new dependency):
-1. Start `npx expo serve dist --port 8791` with `YIFY_API_FIXTURES=1`, so the API routes and the SSR loaders answer from the committed fixtures and the check never calls TMDB (A3.3.1).
+1. Serve the fixture export (`dist-fixtures`, rebuild B) with `npx expo serve` and `YIFY_API_FIXTURES=1`, so the API routes and the SSR loaders answer from the committed fixtures and the check never calls TMDB (A3.3.1). Both exports have the same client tree.
 2. Fetch `/`, `/search` and `/title/movie/603-the-matrix`.
 3. Collect every `<script src>` and `<link rel="modulepreload">` in the HTML.
 4. Brotli-compress each file from `dist/client`, and sum per route.
@@ -6853,7 +6853,7 @@ New: `src/features/player/platform/youtubeIframeApi.web.ts` and `src/features/pl
 
 ### C3.8 Web acceptance (checked by `scripts/check-web-export.mjs`, rewritten, §6.4)
 
-The script serves `dist` with `npx expo serve` and `YIFY_API_FIXTURES=1` (fixture mode: no catalog, TMDB or subscriber request leaves the machine), then checks:
+The script measures and scans `dist`, the production export, which must carry no fixture data, and serves `dist-fixtures`, the fixture export of the same tree (rebuild B), with `npx expo serve` and `YIFY_API_FIXTURES=1` (fixture mode: no catalog, TMDB or subscriber request leaves the machine), then checks:
 
 - [ ] Route manifest: `htmlRoutes` include `/`, `/search`, `/library`, `/you`, `/plus`, `/settings/browse`, `/anime`, `/shows` and the shared `/title/movie/[id]`, `/title/tv/[id]` and `/title/tv/[id]/season/[season]` routes (match on the URL pattern; group segments may appear in the manifest's file names). `apiRoutes` include `/sitemap.xml`, `/sitemaps/[name]`, v1's `/api/catalog/[operation]`, `/api/subscriber-catalog/[operation]`, `/api/native-subscriber-catalog/[operation]` and `/api/availability-alerts/status`, every `/api/v2` route and the Firebase auth proxy. The removed `/person/[id]`, `/api/v2/genres` and `/api/v2/person/[id]` are absent.
 - [ ] `/api/v2/health` answers, and the v1 goldens replay byte for byte (A3.7).
@@ -7757,7 +7757,7 @@ jobs:
 - The pinned action SHAs are the ones v1 already uses (checkout v7.0.1, setup-node v7.1.0), written without trailing version comments because of the no-comments rule; Dependabot updates SHA pins either way.
 - **Required checks.** Branch protection on `main` requires exactly `Typecheck and tests` and `Web exports render and isolate catalog data` (decision 12; the release-console check was already removed on 2026-11-26). `Native crash guards` and `Firestore rules` stay optional because they depend on downloads from Google Maven and npm; the Firestore job must still be green before any rules deploy (Q8).
 - `firebase-tools` 15.36.0 (published 2026-11-11) runs only through `npx` in this job; it is not a project dependency.
-- The `web` job never calls TMDB: `check-web-export.mjs` and `check-web-budget.mjs` serve the export with `YIFY_API_FIXTURES=1` (C3.6, C3.8).
+- The `web` job never calls TMDB: `check-web-export.mjs` and `check-web-budget.mjs` serve the fixture export with `YIFY_API_FIXTURES=1` (C3.6, C3.8).
 
 ### C6.2 `.github/workflows/deploy-web.yml` (not built; the lead deploys)
 
@@ -9189,7 +9189,7 @@ Setup (no production traffic). Fixture mode answers every `/api/v2` and v1 route
 
 ```sh
 yarn export:web
-YIFY_API_FIXTURES=1 npx expo serve dist --port 8790
+YIFY_API_FIXTURES=1 npx expo serve dist-fixtures --port 8790
 node scripts/check-web-preview.mjs http://127.0.0.1:8790
 ```
 

@@ -342,7 +342,7 @@ Everything else restores v1 behaviour. These differ from v1 on purpose:
 
 ### Stages
 
-Each stage merged into `redesign/v2` through its own pull request, in this order within a wave. K2 and D were planned for wave C and landed in wave B; S10 joined K3, and D2 and Q were added in wave C.
+Each stage merged into `redesign/v2` through its own pull request, in this order within a wave. K2 and D were planned for wave C and landed in wave B; S10 joined K3, and D2 and Q were added in wave C. In wave D, D3 landed before K4.
 
 | Wave | Stage | Pull request | Scope |
 | --- | --- | --- | --- |
@@ -366,13 +366,13 @@ Each stage merged into `redesign/v2` through its own pull request, in this order
 | C | N | #1173 (`1ad3592`) | New-movie alerts (decision 2, R7, R10) |
 | C | Q | #1175 (`df8b026`) | Quality pass: browse and search load two pages of 50 per batch, one level-1 heading on the title error page, "Invalid title id", and fixture mode covering a full click-through (60 fixture files) |
 | C | S10 | joined K3 | |
-| D | K4 | #1177 (`836c8bc`) | Kit, the only wave D stage that changes packages: `react-native-purchases` removed with the Billing permission, version code 118, main's December versions of the shared non-Expo packages, main's locked EAS CLI, and main's reviewed Expo doctor rule, under which a patch-only Expo recommendation is reported rather than failed |
-| D | B | | Server bundle budget: no fixture data in production server bundles, client-only SDKs kept out of the server render, and the 5,000,000-byte release gate restored |
-| D | C | | Docs, the legal pages, the licenses page and the store leftovers, rewritten for the original sources (see "Rebuild C" below) |
 | D | D3 | #1176 (`302caee`) | Desktop sign-in through the system browser (decision 8) |
+| D | K4 | #1177 (`836c8bc`) | Kit, the only wave D stage that changes packages: `react-native-purchases` removed with the Billing permission, version code 118, main's December versions of the shared non-Expo packages, main's locked EAS CLI, and main's reviewed Expo doctor rule, under which a patch-only Expo recommendation is reported rather than failed |
+| D | L | #1178 (`04b7b4d`) | Library snapshots keep v1's facts (backdrop, rating and genres), for the landscape watchlist rail and the daily picks |
+| D | P | #1179 (`d3243ff`) | v1 parity: the movie not-found copy, the Download pill, the show scan failure copy, hero details, alert analytics and the Settings bell glyph |
+| D | B | #1180 (`ee6ccd5`) | Server bundle budget: no fixture data in production server bundles, client-only SDKs kept out of the server render, and `check:web` failing above 5,000,000 bytes on every branch (D10) |
+| D | C | #1181 | Docs, the legal pages, the licenses page and the store leftovers, rewritten for the original sources (see "Rebuild C" below) |
 | D | U | | Kit and accessibility fixes, including the focus ring on media and one level-1 heading on error pages |
-| D | P | | v1 parity: the movie not-found copy, the Download pill, the show scan failure copy, hero details, alert analytics and the Settings bell glyph |
-| D | L | | Library snapshots keep v1's facts (backdrop, rating and genres), for the landscape watchlist rail and the daily picks |
 | D | Readiness | | Every gate, a fixture-mode click-through at 1280 and 390 px, the v1 goldens, the tester APK and offline API 37 and API 25 smoke runs, on the integrated branch |
 | D | S9 | | Run by the lead: the preview redeploy, hosted parity and the App Distribution upload (decision 4) |
 
