@@ -4776,9 +4776,9 @@ Upcoming stays out of v2.0 (Part 0, I-14). `src/features/home/homeSections.ts` i
 - A region labelled "Featured titles" holds a horizontal pager of up to 10 slides from `hero[]`; each slide is a group labelled "{n} of {count}", and only the selected slide is exposed to assistive technology and keyboard focus.
 - **Rotation.** Every 6.5 s (`ROTATE_MS`), looping from the last slide back to the first. `heroRotates()` advances only while there is more than one slide, the hero is on screen, the screen has focus, the app is in the foreground, no trailer player is open, reduced motion is off, the visitor has not paused it, and no drag, pointer hover or keyboard focus is holding it. Under reduced motion it never advances.
 - **Controls.** A Pause or Play button ("Pause featured titles" or "Play featured titles"), previous and next buttons ("Previous featured movie", "Next featured movie") and one thumbnail per slide ("Featured: {title}").
-- **Compact slide.** `Artwork kind="backdrop"` (`w780`, the first screenshot when the details have one), full content width, 16:9; the title `headlineSmall` (max 2 lines) and the meta row (the rating, then `featuredMetaParts`: year, runtime and certificate), together one link to the title; then the actions.
+- **Compact slide.** `Artwork kind="backdrop"` (`w780`, the first screenshot when the details have one), full content width, 16:9; the title `headlineSmall` (max 2 lines), the meta row (the rating, then `featuredMetaParts`: year, runtime and certificate), the first two genres in `labelLarge` `primary` and a 3-line `bodyMedium` overview, together one link to the title; then the actions. Stage P shows the genres and the overview at every width, as v1's HeroBillboard did (R55).
 - **Medium and expanded slide.** A row: a text column with the `displaySmall` title (max 3 lines), the meta row, the genres in `labelLarge` `primary` and a 3-line `bodyLarge` overview, then the actions; beside it the image (44 % of the width, at most 520 px), a duplicate link hidden from assistive technology.
-- **Actions.** "Play trailer" (filled, `play_arrow`) only when the title has a trailer, opening it through the agreement panel (B5.2); "More info" (tonal) to the title page; and an outlined bookmark icon button, "Add {title} to Watchlist" or "Remove {title} from Watchlist". The buttons are siblings of the links, never nested inside them.
+- **Actions.** "Watch trailer" (filled, `play_arrow`; v1's label, restored in stage P, R55) only when the title has a trailer, opening it through the agreement panel (B5.2); "More info" (tonal) to the title page; and an outlined bookmark icon button, "Add {title} to Watchlist" or "Remove {title} from Watchlist". The buttons are siblings of the links, never nested inside them.
 - Text never sits on the image (§2.2 rule 2). Trailers start only on a tap; there is no ambient or hidden player.
 
 **Layout targets.**
@@ -5519,7 +5519,7 @@ The footer's former "Get the Android app" link went with Google Play publishing 
 
 ### B5.1 Rules
 
-1. **Tap to play only.** There are two entry points: "Play trailer" on the Title page and on the Home featured card. Nothing autoplays: no hero autoplay, no "autoplay trailers" setting, no hover previews, no "Play trailers" playlist and no up-next queue.
+1. **Tap to play only.** There are two entry points: "Play trailer" on the Title page and "Watch trailer" on the Home hero. Nothing autoplays: no hero autoplay, no "autoplay trailers" setting, no hover previews, no "Play trailers" playlist and no up-next queue.
 2. **Visible and unobscured.**
    - Nothing is drawn over any part of the YouTube iframe or WebView. The Close button and the title sit outside the player's rectangle.
    - This follows YouTube RMF: "You must not display overlays, frames, or other visual elements in front of any part of a YouTube embedded player" and "an API Client must not initiate an automatic playback until the player is visible" (developers.google.com/youtube/terms/required-minimum-functionality, read 2026-11-26).

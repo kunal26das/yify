@@ -260,10 +260,18 @@ test('the account deletion page gives the version 2 path and what deletion leave
 
 test('the guide describes the restored Home shelves, Shows and alerts', () => {
   const text = visibleText(read('guide'));
-  for (const label of ['Play trailer', 'Just Added', 'Just Added Episodes', 'Top 10 of All Time', '4K Ultra HD', 'Critically Acclaimed', 'Loved by Viewers',
-    'Library › Recent', 'On my services', 'Mark watched', 'Add details', 'Library › Watched', 'Movie notifications', 'Daily picks', 'Use device country']) {
-    assert.ok(text.includes(label), `the guide mentions ${label}`);
-  }
+  const {HOME_COPY} = loadTs('src/features/home/copy.ts');
+  const {HOME_SECTIONS} = loadTs('src/features/home/homeSections.ts');
+  const {ALERT_COPY} = loadTs('src/features/alerts/copy.ts');
+  const shelves = HOME_SECTIONS.flatMap((section) => {
+    if (section.kind === 'shelf') return section.shelf.source === 'home' ? [section.shelf.title] : [];
+    return section.kind === 'shows' ? [section.title] : [];
+  });
+  assert.deepEqual(shelves, ['Just Added', 'Just Added Episodes', 'Top 10 of All Time', '4K Ultra HD', 'Critically Acclaimed', 'Loved by Viewers']);
+  const labels = [HOME_COPY.playTrailer, HOME_COPY.moreInfo, ...shelves, ALERT_COPY.master, ALERT_COPY.dailyPicks,
+    'Library › Recent', 'On my services', 'Mark watched', 'Add details', 'Library › Watched', 'Use device country'];
+  for (const label of labels) assert.ok(text.includes(label), `the guide mentions ${label}`);
+  assert.ok(text.includes(`tap ${HOME_COPY.playTrailer} to watch one, or ${HOME_COPY.moreInfo} to open it`), 'the guide names the hero buttons as Home shows them');
 });
 
 test('legal.css uses only the stamped brand colours, the brand faces and no serif', () => {
