@@ -73,3 +73,17 @@ test('an action can be a link, which the bar renders as an icon button with that
   press(link);
   assert.deepEqual(kit.router.push.calls, [['/anime']]);
 });
+
+test('a small bar with no title still pushes its actions to the end', () => {
+  const kit = createKit();
+  const {TopAppBar} = kit.load('src/core/ui/components/TopAppBar.tsx');
+  const view = render(React.createElement(TopAppBar, {variant: 'small', back: true, actions: [{icon: 'share', label: 'Share', onPress: spy()}]}));
+  assert.equal(hosts(view.root, 'Text').filter((node) => node.props.role === 'heading').length, 0);
+  const flat = (node) => Object.assign({}, ...[node.props.style].flat(Infinity).filter(Boolean));
+  const row = hosts(view.root, 'View').find((node) => flat(node).flexDirection === 'row' && flat(node).minHeight !== undefined);
+  const items = row.children.filter((child) => typeof child !== 'string');
+  const spacer = items.findIndex((child) => child.type === 'View' && flat(child).flex === 1);
+  const share = items.findIndex((child) => findByProp(child, 'aria-label', 'Share').length > 0);
+  assert.ok(spacer > 0);
+  assert.ok(share > spacer);
+});
