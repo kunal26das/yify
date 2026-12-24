@@ -31,9 +31,11 @@ test('identical anime requests on one stable fetch share the Nyaa transport and 
   assert.deepEqual(upstream.urls, ['https://nyaa.si/?page=rss&c=1_0']);
 });
 
-test('Nyaa failures map onto the v2 upstream failures and keep the rate limit hint', async () => {
+test('Nyaa failures map onto the v2 upstream failures and keep the whole rate limit hint', async () => {
   assert.deepEqual(failureOf(animeFailure(new NyaaFeedError('rate_limited', 429, 120))), ['rate_limited', 429, 120]);
+  assert.deepEqual(failureOf(animeFailure(new NyaaFeedError('rate_limited', 429, 3600))), ['rate_limited', 429, 3600]);
   assert.deepEqual(failureOf(animeFailure(new NyaaFeedError('rate_limited'))), ['rate_limited', 429, 60]);
+  assert.equal((animeFailure(new NyaaFeedError('rate_limited', 429, 3600)) as UpstreamError).uncappedRetryAfter, true);
   assert.deepEqual(failureOf(animeFailure(new NyaaFeedError('http_error', 503))), ['unavailable', 503, null]);
   assert.deepEqual(failureOf(animeFailure(new NyaaFeedError('invalid_feed'))), ['unavailable', null, null]);
   assert.deepEqual(failureOf(animeFailure(new Error('private detail'))), ['unavailable', null, null]);

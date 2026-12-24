@@ -1021,3 +1021,32 @@ The list, settings, Plus and shows pages went up to `/library`, `/you`, `/you` a
 
 - **SPEC B1.4.3, cold links:** Home's anchor carries none of the link's parameters.
 - **SPEC B1.5, Back:** a page that names its parent dismisses to it.
+
+## Fix (2026-12-24): anime recovers from transient failures
+
+The anime 503 of [the log fix](#fix-2026-12-24-the-api-log-names-each-failure) had four possible causes: a live Nyaa 429, the isolate's Nyaa cooldown after an earlier 429, a failed fetch of Google's signing keys, or a RevenueCat answer other than 200. Its log line predates that fix, so it cannot say which. Each anime route built its own authorizer and so its own cold key cache. A 503 during the Nyaa cooldown said to retry within 60 seconds however long the cooldown had left. The anime hooks retried only network errors and timeouts. A subscriber's anime request now gets through a transient failure, and the server never asks Nyaa sooner than Nyaa asked, nor Google or RevenueCat more often. v1's routes answer byte for byte as before.
+
+### The signing keys
+
+- Google's key set is kept once per isolate, in `getServerState().signingKeys` (`src/server/http/state.ts`), under its URL, so the map holds one entry. Every token check shares it: `/api/v2/anime/access`, `/api/v2/anime`, v1's subscriber and native subscriber routes and the availability check. A list request after the access check no longer starts from a cold cache.
+- The entry is used until `max-age` minus `Age`, at most six hours, as before; a key set without `max-age` is not kept. An expired entry is never used, even when its refresh fails. A token with an unknown `kid` refreshes the set when it is at least 30 seconds old, as before.
+- The routes keep one authorizer each. With the key set shared, a shared authorizer would save nothing more: RevenueCat lookups are never reused, by design. `createSubscriberAuthorizer({keys})` and `createFirebaseTokenVerifier({keys})` take a private map; the tests use one.
+
+### The Nyaa cooldown
+
+- A Nyaa 429 holds back every anime request in the isolate, v1's and v2's, for the whole `Retry-After`, or 60 seconds without a usable one, as before. Keeping Nyaa as a source matters more than recovering sooner: asking again during a back-off Nyaa requested risks the platform's addresses being blocked.
+- `/api/v2/anime`'s 503 `upstream_rate_limited` now gives the time the cooldown has left, in `Retry-After` and `retryAfterSeconds`, without the API's 60 second cap (`UpstreamError`'s `uncappedRetryAfter`). Other routes keep the cap.
+- Only a 429 from Nyaa starts or extends a cooldown. Before, a request that met the cooldown after its spacing wait could re-arm it, up to a second later.
+- Each route bundle registers its modules in Metro's registry on `globalThis`, under ids that are the same in every bundle: two route bundles of an export, loaded in one context, share the Nyaa module. That is how one cooldown reaches v1's native route and `/api/v2/anime`. Keep new server state in `getServerState()` all the same (A1.2).
+
+### The client
+
+- The anime list and the access check retry a server error once, after its `Retry-After` or `retryAfterSeconds`, only when that is 30 seconds or less (`animeRetry` in `src/features/anime/animeQueries.ts`, over the shared `shouldRetry` and `retryDelay` of `src/core/query/retry.ts`). A longer wait, or none given, shows the error at once with its Retry button. A 401, a 403 or a signed-out device is never retried; a network failure or a timeout is retried twice, as before.
+- A short cooldown or an unavailable subscriber check (30 seconds) therefore recovers without a tap; meanwhile the screen shows its loading state, or keeps the last releases on a refresh. The error does not show the wait: the screen's error copy is fixed, and the API client caps hints at 60 seconds, so a longer wait would show wrong.
+
+### Earlier notes this section changes
+
+- **Fix (2026-12-24): the API log names each failure, Reading an anime 503:** during the cooldown, `/api/v2/anime`'s 503 gives the time left, which can be more than 60 seconds.
+- **SPEC A1.2 and A3.8:** `getServerState()` also holds Google's signing keys, with a link here.
+- **SPEC A3.2, error envelope:** `/anime`'s `upstream_rate_limited` gives the cooldown's time left without the 60 second cap, with a link here.
+- **Stage S8:** the anime hooks retry as above.

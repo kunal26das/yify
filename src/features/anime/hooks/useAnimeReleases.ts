@@ -1,7 +1,7 @@
 import {useQuery} from '@tanstack/react-query';
 import type {AnimeQuery} from '@/core/api/endpoints';
 import {useSession} from '@/features/account/public/session';
-import {ANIME_GC_MS, ANIME_RELEASES_STALE_MS, animeKeys, loadAnimeReleases, retryTransient} from '../animeQueries';
+import {ANIME_GC_MS, ANIME_RELEASES_STALE_MS, animeKeys, animeRetry, loadAnimeReleases} from '../animeQueries';
 import {readIdToken} from '../idToken';
 
 export function useAnimeReleases(request: AnimeQuery, enabled: boolean) {
@@ -13,6 +13,6 @@ export function useAnimeReleases(request: AnimeQuery, enabled: boolean) {
     enabled: enabled && uid !== null,
     staleTime: ANIME_RELEASES_STALE_MS,
     gcTime: ANIME_GC_MS,
-    retry: retryTransient,
+    ...animeRetry,
   });
 }

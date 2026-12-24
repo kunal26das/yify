@@ -1,7 +1,8 @@
-import {ApiError, NetworkError, TimeoutError} from '@/core/api/errors';
+import {ApiError} from '@/core/api/errors';
 import type {AnimeQuery} from '@/core/api/endpoints';
 import {fetchAnime, fetchAnimeAccess} from '@/core/api/endpoints';
 import type {AnimeResponse} from '@/core/domain/catalog';
+import {retryDelay, shouldRetry} from '@/core/query/retry';
 
 export type AnimeAccessStatus = 'checking' | 'allowed' | 'denied' | 'unavailable';
 export type AnimeAccessAnswer = 'allowed' | 'denied';
@@ -19,6 +20,7 @@ export interface EntitlementContext {
 export const ANIME_ACCESS_STALE_MS = 5 * 60_000;
 export const ANIME_RELEASES_STALE_MS = 2 * 60_000;
 export const ANIME_GC_MS = 30 * 60_000;
+export const ANIME_AUTO_RETRY_MAX_MS = 30_000;
 
 export class AnimeSignedOutError extends Error {
   constructor() {
@@ -38,9 +40,12 @@ export function isAccessRefusal(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 401 || error.status === 403);
 }
 
-export function retryTransient(failureCount: number, error: unknown): boolean {
-  return (error instanceof NetworkError || error instanceof TimeoutError) && failureCount < 2;
+export function animeShouldRetry(failureCount: number, error: unknown): boolean {
+  if (error instanceof ApiError && (error.retryAfterMs === null || error.retryAfterMs > ANIME_AUTO_RETRY_MAX_MS)) return false;
+  return shouldRetry(failureCount, error);
 }
+
+export const animeRetry = {retry: animeShouldRetry, retryDelay};
 
 export async function checkAnimeAccess(getToken: TokenSource, signal?: AbortSignal): Promise<AnimeAccessAnswer> {
   const token = await getToken();

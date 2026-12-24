@@ -124,9 +124,9 @@ function byteLength(text: string): number {
   return new TextEncoder().encode(text).length;
 }
 
-function clampRetry(seconds: number | null | undefined, fallback: number): number {
+function clampRetry(seconds: number | null | undefined, fallback: number, maximum = 60): number {
   const value = seconds ?? fallback;
-  return Math.min(60, Math.max(1, Math.round(value)));
+  return Math.min(maximum, Math.max(1, Math.round(value)));
 }
 
 export function failureFor(error: unknown): ApiFailure {
@@ -143,7 +143,10 @@ export function failureFor(error: unknown): ApiFailure {
       case 'not_found':
         return {status: 404, code: 'not_found', message: 'The resource was not found.'};
       case 'rate_limited':
-        return {status: 503, code: 'upstream_rate_limited', message: 'The catalog is rate limited.', retryAfterSeconds: clampRetry(error.retryAfterSeconds, 10)};
+        return {
+          status: 503, code: 'upstream_rate_limited', message: 'The catalog is rate limited.',
+          retryAfterSeconds: clampRetry(error.retryAfterSeconds, 10, error.uncappedRetryAfter ? Number.POSITIVE_INFINITY : 60),
+        };
       case 'timeout':
         return {status: 504, code: 'upstream_timeout', message: 'The catalog took too long.', retryAfterSeconds: 10};
       default:

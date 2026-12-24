@@ -294,6 +294,32 @@ test('a source cooldown also prevents already queued paced requests from fetchin
   assert.equal(calls, 1);
 });
 
+test('only a 429 from the feed starts or extends the cooldown: refused requests never move its end, and overlapping 429s keep the later end', async () => {
+  let now = 1000;
+  let calls = 0;
+  const pending = [deferred<Response>(), deferred<Response>()];
+  const transport = createNyaaTransport({spacingMs: 0, now: () => now, fetch: async () => {
+    calls++;
+    return calls <= pending.length ? pending[calls - 1].promise : response();
+  }});
+  const short = assert.rejects(transport.load({query: 'short'}), {code: 'rate_limited', retryAfterSeconds: 10});
+  const long = assert.rejects(transport.load({query: 'long'}), {code: 'rate_limited', retryAfterSeconds: 120});
+  await nextTurn();
+  assert.equal(calls, 2);
+  pending[1].resolve(new Response('slow down', {status: 429, headers: {'Retry-After': '120'}}));
+  await long;
+  pending[0].resolve(new Response('slow down', {status: 429, headers: {'Retry-After': '10'}}));
+  await short;
+  for (const [step, left] of [[500, 120], [30_000, 90], [59_250, 31], [30_249, 1]]) {
+    now += step;
+    await assert.rejects(transport.load({query: 'refused'}), {code: 'rate_limited', retryAfterSeconds: left});
+  }
+  assert.equal(calls, 2);
+  now += 1;
+  await transport.load({query: 'refused'});
+  assert.equal(calls, 3);
+});
+
 test('authorized subscriber API returns safe 429 diagnostics and Retry-After during source cooldown', async () => {
   let calls = 0;
   let authorized = 0;

@@ -437,7 +437,7 @@ Additional rules:
 - No module performs side effects at import time (no listeners, timers or network), except `src/core/platform/telemetry/sentry(.web).ts`, which `entry.ts` imports first, and `src/features/alerts/platform/backgroundTask.ts`, which `entry.ts` imports next because `expo-task-manager` must find the alerts task while the bundle evaluates, including headless launches (stage N, [rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)). Its web twin defines nothing. Everything else starts from `src/features/shell/start.ts` after mount (A4.6). This keeps web server rendering clean.
 - `Alert.alert` and `window.confirm` are banned; confirmations use `useConfirm()` (B3.7).
 - TypeScript is erasable: no `enum`, `namespace`, parameter properties (`constructor(readonly x: T)`) or `import x = require()`, and type-only imports use `import type`. Node's type stripping, which runs every `.test.ts` file, throws `ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX` on the first and fails to link the second (reproduced on Node 24.19.0); A1.3 makes `tsc` reject both.
-- Server code keeps cross-request state (the isolate cache and last-good entries, the TMDB limiter, admission buckets, the health probe, the alert throttle) only in `getServerState()` from `src/server/http/state.ts`, which stores one object at `globalThis.__yifyServer`. The export builds a separate bundle for every API route, every loader, the middleware and the renderer (`node_modules/@expo/cli/build/src/export/exportStaticAsync.js:675-686`), so module-level `let` state is not shared between them.
+- Server code keeps cross-request state (the isolate cache and last-good entries, the TMDB limiter, admission buckets, the health probe, the alert throttle, Google's signing keys since [the anime fix of 2026-12-24](handoff.md#fix-2026-12-24-anime-recovers-from-transient-failures)) only in `getServerState()` from `src/server/http/state.ts`, which stores one object at `globalThis.__yifyServer`. The export builds a separate bundle for every API route, every loader, the middleware and the renderer (`node_modules/@expo/cli/build/src/export/exportStaticAsync.js:675-686`), so module-level `let` state is not shared between them.
 
 ### A1.3 `tsconfig.json`
 
@@ -1307,6 +1307,8 @@ All verified on 2026-11-26.
 | 504 | `upstream_timeout` | handler deadline passed | 10 | `no-store` |
 | 500 | `internal` | unexpected exception (logged) | 30 | `no-store` |
 
+Since [the anime fix of 2026-12-24](handoff.md#fix-2026-12-24-anime-recovers-from-transient-failures), `/anime` answers a Nyaa 429, or the isolate's cooldown after one, with the time the cooldown has left, without the 60 second cap.
+
 `message` is a short English sentence for logs; clients never show it.
 
 **Cache policies** (`src/server/http/cachePolicy.ts`):
@@ -1664,12 +1666,13 @@ export interface ServerState {
   admission: Map<string, unknown>;
   probes: Map<string, {checkedAt: number; ok: boolean}>;
   reported: Map<string, number>;
+  signingKeys: Map<string, unknown>;
 }
 
 export function getServerState(): ServerState;
 ```
 
-`getServerState()` returns `globalThis.__yifyServer`, creating it on first use, so every bundle in one isolate shares one cache, limiter, admission table, probe cache and alert throttle (A1.2). Spike S2 asserts one upstream TMDB call per cold title document, where `generateMetadata` and `loader` run in different bundles.
+`getServerState()` returns `globalThis.__yifyServer`, creating it on first use, so every bundle in one isolate shares one cache, limiter, admission table, probe cache, alert throttle and, since [the anime fix of 2026-12-24](handoff.md#fix-2026-12-24-anime-recovers-from-transient-failures), Google's signing keys (A1.2). Spike S2 asserts one upstream TMDB call per cold title document, where `generateMetadata` and `loader` run in different bundles.
 
 Example adapter, `app/api/v2/title/[type]/[id]+api.ts`:
 

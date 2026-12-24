@@ -1,5 +1,6 @@
 import {createLocalJWKSet, decodeProtectedHeader, errors, jwtVerify} from 'jose';
 import type {JSONWebKeySet} from 'jose';
+import {getServerState} from '@/server/http/state';
 import {SubscriberAccessError} from './errors';
 import {fetchSubscriberJson} from './http';
 
@@ -11,8 +12,22 @@ interface KeyCache {
   fetchedAt: number;
 }
 
-export function createFirebaseTokenVerifier(options: {fetch: typeof fetch; now: () => number; timeoutMs: number}) {
-  let cache: KeyCache | undefined;
+export type SigningKeyStore = Map<string, unknown>;
+
+export interface FirebaseTokenVerifierOptions {
+  fetch: typeof fetch;
+  now: () => number;
+  timeoutMs: number;
+  keys?: SigningKeyStore;
+}
+
+export function createFirebaseTokenVerifier(options: FirebaseTokenVerifierOptions) {
+  const store = (): SigningKeyStore => options.keys ?? getServerState().signingKeys;
+
+  const freshKeys = (): KeyCache | undefined => {
+    const cached = store().get(GOOGLE_KEYS) as KeyCache | undefined;
+    return cached !== undefined && cached.expiresAt > options.now() ? cached : undefined;
+  };
 
   const loadKeys = async (signal: AbortSignal, fetcher: typeof fetch): Promise<KeyCache> => {
     const response = await fetchSubscriberJson(fetcher, GOOGLE_KEYS, {headers: {Accept: 'application/json'}}, signal, options.timeoutMs, 128_000);
@@ -30,7 +45,7 @@ export function createFirebaseTokenVerifier(options: {fetch: typeof fetch; now: 
     const fetchedAt = options.now();
     const next = {resolve: createLocalJWKSet(value), fetchedAt, expiresAt: fetchedAt + ttl};
     if (signal.aborted) throw new SubscriberAccessError(503);
-    cache = next;
+    store().set(GOOGLE_KEYS, next);
     return next;
   };
 
@@ -44,7 +59,7 @@ export function createFirebaseTokenVerifier(options: {fetch: typeof fetch; now: 
     } catch {
       throw new SubscriberAccessError(401);
     }
-    let keys = cache && cache.expiresAt > options.now() ? cache : await loadKeys(signal, fetcher);
+    let keys = freshKeys() ?? await loadKeys(signal, fetcher);
     const verify = () => jwtVerify(token, keys.resolve, {
       algorithms: ['RS256'],
       issuer: `https://securetoken.google.com/${projectId}`,

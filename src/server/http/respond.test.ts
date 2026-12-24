@@ -164,6 +164,8 @@ test('upstream failures map to 404, 502, 503 and 504 with Retry-After', async ()
     [new UpstreamError('not_found', 404, null), 404, 'not_found', null],
     [new UpstreamError('rate_limited', 429, 120), 503, 'upstream_rate_limited', '60'],
     [new UpstreamError('rate_limited', 429, null), 503, 'upstream_rate_limited', '10'],
+    [new UpstreamError('rate_limited', 429, 3600, true), 503, 'upstream_rate_limited', '3600'],
+    [new UpstreamError('rate_limited', 429, 0, true), 503, 'upstream_rate_limited', '1'],
     [new UpstreamError('unavailable', 503, null), 502, 'upstream_unavailable', '30'],
     [new UpstreamError('auth', 401, null), 502, 'upstream_unavailable', '30'],
     [new UpstreamError('invalid', 200, null), 502, 'upstream_unavailable', '30'],
