@@ -217,6 +217,20 @@ test('a CPU-limit response is retried once and reported; a second one fails, cla
   ]);
 });
 
+test('the live checks request no EZTV-backed route, so the cold-cache EZTV 502s the v1 contract retries after a deploy cannot fail them', async (t) => {
+  const {checkLiveWeb} = await checker;
+  const {COLD_UPSTREAM_RETRY} = await import('../../scripts/check-legacy-contract.mjs');
+  const production = await serve(t, liveSite());
+  const preview = await serve(t, liveSite({preview: true}));
+  assert.deepEqual((await checkLiveWeb(production.origin)).failures, []);
+  assert.deepEqual((await checkLiveWeb(preview.origin, {preview: true, counterpart: production.origin})).failures, []);
+  const eztvBacked = new RegExp(`^/api/(?:catalog|subscriber-catalog)/(?:${COLD_UPSTREAM_RETRY.endpoints.join('|')})\\b|^/api/v2/shows\\b|^/api/v2/title/tv/`);
+  const requested = [...production.requests, ...preview.requests];
+  assert.ok(requested.includes('/api/catalog/movies?v=2&page=1') && requested.includes('/title/tv/69658'));
+  assert.ok(['/api/catalog/shows?limit=20', '/api/catalog/episodes?imdbId=tt0944947', '/api/v2/shows?page=2', '/api/v2/title/tv/69658/season/1'].every((path) => eztvBacked.test(path)));
+  assert.deepEqual(requested.filter((path) => eztvBacked.test(path)), []);
+});
+
 test('the cold show load must fit its allowance, which covers the 1.8 to 2.9 s cold loads seen before', async (t) => {
   const {checkLiveWeb, LIVE_SHOW_COLD_ALLOWANCE_MS} = await checker;
   assert.equal(LIVE_SHOW_COLD_ALLOWANCE_MS, 5000);

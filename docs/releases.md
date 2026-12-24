@@ -20,7 +20,7 @@ The workflow "Deploy web to EAS Hosting" (`.github/workflows/deploy-hosting.yml`
 3. checks again that `main` still points at the exported commit (`scripts/main-ci.mjs current`);
 4. uploads the client source maps to Sentry and removes every map from the export (`scripts/web-deploy.mjs upload-maps` and `strip-maps`), so no source map is ever public;
 5. deploys `dist` with `scripts/eas.sh deploy --environment production --prod`, so the server reads the EAS production environment;
-6. waits until `https://yify.expo.app` serves the new entry script on four reads in a row (`scripts/web-deploy.mjs wait`), checks that the entry bundle's map answers 404, and runs `check-live-web.mjs`, `check-legacy-contract.mjs` and `check-live-privacy.mjs` against the site.
+6. waits until `https://yify.expo.app` serves the new entry script on four reads in a row (`scripts/web-deploy.mjs wait`), checks that the entry bundle's map answers 404, and runs `check-live-web.mjs`, `check-legacy-contract.mjs` and `check-live-privacy.mjs` against the site. A new deployment starts with a cold edge cache and its first EZTV reads can fail, so `check-legacy-contract.mjs` retries a 502 from the EZTV-backed `/api/catalog/shows` and `/api/catalog/episodes` routes after 2, 4, 8, 16 and 30 s, waiting at most 60 s in a run, and prints a `RETRY` line for each; any other status, body or header mismatch fails at once. `check-live-web.mjs` requests no EZTV-backed route.
 
 Deploys queue one at a time and never cancel each other. A failed step fails the run and alerts the lead; nothing rolls back on its own.
 
