@@ -370,8 +370,8 @@ test('the browser console summary counts hydration errors and page exceptions ov
 });
 
 test('the preview export is the production export with noindex,nofollow on every page file and route, and nothing else changed', async (t) => {
-  const {previewExportFailures, robotsMetas} = await checker;
-  const {derivePreviewExport} = await import('../../scripts/finalize-web-export.mts');
+  const {namedBuild, previewExportFailures, robotsMetas} = await checker;
+  const {derivePreviewExport, writeBuildFile} = await import('../../scripts/finalize-web-export.mts');
   const directory = scratch(t);
   const dist = join(directory, 'dist');
   const preview = join(directory, 'dist-preview');
@@ -401,10 +401,12 @@ test('the preview export is the production export with noindex,nofollow on every
     ],
   };
   write(join(dist, 'server/_expo/routes.json'), JSON.stringify(manifest));
+  const build = writeBuildFile(dist);
   const derived = derivePreviewExport(dist, preview);
   assert.deepEqual(derived.failures, []);
   assert.deepEqual(derived.rewritten, ['client/guide.html', 'client/guide/index.html', 'server/(tabs)/(home)/index.html', 'server/(tabs)/(home)/shows.html', 'server/+not-found.html', 'server/_expo/routes.json']);
   assert.deepEqual(previewExportFailures(preview, dist), []);
+  assert.equal(namedBuild(preview), build);
   for (const file of ['server/(tabs)/(home)/index.html', 'server/(tabs)/(home)/shows.html', 'client/guide/index.html']) {
     assert.deepEqual(robotsMetas(readFileSync(join(preview, file), 'utf8')), ['noindex, nofollow'], file);
   }
@@ -416,7 +418,10 @@ test('the preview export is the production export with noindex,nofollow on every
   write(join(preview, 'client/terms.html'), page('Terms'));
   write(join(preview, 'client/guide.html'), page('How Yify works', '<meta name="robots" content="noindex, follow">'));
   write(join(preview, 'server/_expo/routes.json'), JSON.stringify({...previewRoutes, headers: {...manifest.headers, 'X-Robots-Tag': 'noindex, nofollow'}}));
+  rmSync(join(preview, 'client/build.json'));
   const failures = previewExportFailures(preview, dist);
+  assert.ok(failures.some((failure) => /dist\/client\/build\.json is missing from /.test(failure)), failures.join('\n'));
+  assert.ok(failures.some((failure) => /dist-preview\/client\/build\.json names no build, so the deploy could not tell when the preview alias serves this export$/.test(failure)), failures.join('\n'));
   assert.ok(failures.some((failure) => /client\/terms\.html is not in /.test(failure)), failures.join('\n'));
   assert.ok(failures.some((failure) => /client\/_expo\/static\/js\/web\/entry\.js differs from .*; only the HTML files and routes\.json may change/.test(failure)), failures.join('\n'));
   assert.ok(failures.some((failure) => /client\/guide\.html is not .*'s page with the preview robots meta/.test(failure)), failures.join('\n'));
@@ -638,7 +643,8 @@ test('a production export with fixture data, or a fixture export missing a fixtu
 });
 
 test('the production checks measure the production export, refuse fixture data and need the fixture export to serve the same client', async (t) => {
-  const {SERVER_BUDGET_BYTES, checkProductionExport, clientDifferences, fixtureFingerprints} = await checker;
+  const {SERVER_BUDGET_BYTES, buildFileFailure, checkProductionExport, clientDifferences, fixtureFingerprints} = await checker;
+  const {writeBuildFile} = await import('../../scripts/finalize-web-export.mts');
   const directory = scratch(t);
   write(join(directory, 'fixtures/title.json'), JSON.stringify({v: 2, title: {id: 1}}));
   write(join(directory, 'fixtures/home.json'), JSON.stringify({v: 2, hero: [1]}));
@@ -656,20 +662,29 @@ test('the production checks measure the production export, refuse fixture data a
     write(join(root, 'client/_expo/static/js/web/entry-0123.js'), 'console.log(1)');
     write(join(root, 'client/favicon.ico'), 'icon');
   }
+  const build = writeBuildFile(production);
+  assert.notEqual(writeBuildFile(fixtures), build);
   const passed = checkProductionExport(production, fixtures, fingerprints);
   assert.deepEqual(passed.failures, []);
-  assert.deepEqual(passed.rows.map((row) => `${row.check}:${row.status}`), ['server bundle:pass', 'production fixtures:none', 'fixture export:complete', 'client identity:identical']);
+  assert.deepEqual(passed.rows.map((row) => `${row.check}:${row.status}`), ['server bundle:pass', 'production fixtures:none', 'fixture export:complete', 'client identity:identical', 'build file:current']);
+  assert.equal(passed.rows.at(-1)!.detail, build);
   assert.match(passed.notes[0], new RegExp(`/server: ${Buffer.byteLength(code) + 2} bytes without source maps, ${SERVER_BUDGET_BYTES - Buffer.byteLength(code) - 2} under the 5000000 byte budget`));
   write(join(production, 'server/_expo/functions/api/v2/home+api.js'), [code, homeModule].join('\n'));
   write(join(fixtures, 'server/_expo/functions/api/v2/home+api.js'), [code, titleModule].join('\n'));
   write(join(fixtures, 'client/_expo/static/js/web/entry-0123.js'), 'console.log(2)');
   write(join(fixtures, 'client/extra.js'), '');
   const failed = checkProductionExport(production, fixtures, fingerprints);
-  assert.equal(failed.failures.length, 3);
+  assert.equal(failed.failures.length, 4);
   assert.match(failed.failures[0], /\/dist\/server: carries fixture data from .*fixtures\/home\.json \(\d+ bytes in 1 bundles\)/);
   assert.match(failed.failures[1], /\/dist-fixtures\/server: lacks 1 of the 2 fixtures .*fixtures\/home\.json$/);
   assert.match(failed.failures[2], /\/dist-fixtures\/client differs from .*\/dist\/client in 2 files \(_expo\/static\/js\/web\/entry-0123\.js differs; extra\.js is only in the fixture export\)/);
+  assert.match(failed.failures[3], new RegExp(`/dist/client/build\\.json names build ${build}, but the export's client and server files hash to [0-9a-f]{64}, so the deploy could not tell this export from the one it replaces\\. Run node scripts/finalize-web-export\\.mts \\S+/dist after the last change to the export$`));
+  assert.equal(failed.rows.at(-1)!.status, 'fail');
   assert.deepEqual(clientDifferences(fixtures, production), ['_expo/static/js/web/entry-0123.js differs', 'extra.js is only in the production export']);
+  rmSync(join(production, 'client/build.json'));
+  assert.match(buildFileFailure(production, 'dist')!, /^dist\/client\/build\.json names no build, but the export's client and server files hash to [0-9a-f]{64}, /);
+  writeBuildFile(production);
+  assert.equal(buildFileFailure(production), null);
   write(join(production, 'server/_expo/functions/api/v2/home+api.js'), code);
   write(join(production, 'server/_expo/functions/padding.js'), 'x'.repeat(SERVER_BUDGET_BYTES - Buffer.byteLength(code) - 2));
   assert.equal(checkProductionExport(production, production, fingerprints).rows[0].status, 'pass');

@@ -5,6 +5,7 @@ import {createRequire} from 'node:module';
 import {dirname, join, resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {BUILD_PATH, buildIdentifier} from './finalize-web-export.mts';
 type Environment = Record<string, string | undefined>;
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -217,21 +218,26 @@ async function read(fetchImpl: FetchLike, url: string): Promise<ReadResult> {
   }
 }
 
-export async function waitForSite(target: SiteTarget, {fetchImpl = fetch, sleep = delay, log = console.log, reads = MAX_READS, intervalMs = READ_INTERVAL_MS}: WaitOptions = {}): Promise<{entry: string; reads: number}> {
+export async function waitForSite(target: SiteTarget, {fetchImpl = fetch, sleep = delay, log = console.log, reads = MAX_READS, intervalMs = READ_INTERVAL_MS}: WaitOptions = {}): Promise<{entry: string; build: string; reads: number}> {
   const home = await read(fetchImpl, `${target.deployment}/`);
   const expected = home.status === 200 ? entryScript(home.text) : null;
   if (expected === null) throw new Error(`${target.deployment}/ answered ${home.status} with no entry script.`);
-  log(`${target.deployment} serves ${expected}.`);
+  const identity = await read(fetchImpl, `${target.deployment}${BUILD_PATH}`);
+  const build = identity.status === 200 ? buildIdentifier(identity.text) : null;
+  if (build === null) throw new Error(`${target.deployment}${BUILD_PATH} answered ${identity.status} with no build identifier.`);
+  log(`${target.deployment} serves ${expected} and build ${build}.`);
   let streak = 0;
   for (let attempt = 1; attempt <= reads; attempt += 1) {
     const served = await read(fetchImpl, `${target.origin}/`);
     const entry = served.status === 200 ? entryScript(served.text) : null;
-    streak = entry === expected ? streak + 1 : 0;
-    log(`${target.origin}/ read ${attempt}: ${served.status} ${entry ?? 'no entry script'} (${streak}/${MATCHING_READS} in a row)`);
-    if (streak === MATCHING_READS) return {entry: expected, reads: attempt};
+    const answered = await read(fetchImpl, `${target.origin}${BUILD_PATH}`);
+    const named = answered.status === 200 ? buildIdentifier(answered.text) : null;
+    streak = entry === expected && named === build ? streak + 1 : 0;
+    log(`${target.origin} read ${attempt}: / ${served.status} ${entry ?? 'no entry script'}, ${BUILD_PATH} ${answered.status} ${named ?? 'no build identifier'} (${streak}/${MATCHING_READS} in a row)`);
+    if (streak === MATCHING_READS) return {entry: expected, build, reads: attempt};
     if (attempt < reads) await sleep(intervalMs);
   }
-  throw new Error(`${target.origin} did not serve ${expected} for ${MATCHING_READS} reads in a row within ${reads} reads.`);
+  throw new Error(`${target.origin} did not serve ${expected} and build ${build} for ${MATCHING_READS} reads in a row within ${reads} reads.`);
 }
 
 export async function sourceMapFailures(target: SiteTarget, entry: string, {fetchImpl = fetch}: {fetchImpl?: FetchLike} = {}): Promise<string[]> {
@@ -261,14 +267,14 @@ export async function main(args: readonly string[] = process.argv.slice(2), {log
       if (env.GITHUB_STEP_SUMMARY) {
         appendFileSync(env.GITHUB_STEP_SUMMARY, `## EAS Hosting deployment\n\nDeployment \`${target.identifier}\` at ${target.deployment}, assigned to ${target.origin}.\n`);
       }
-      const {entry, reads} = await waitForSite(target, {fetchImpl, sleep, log});
+      const {entry, build, reads} = await waitForSite(target, {fetchImpl, sleep, log});
       const failures = await sourceMapFailures(target, entry, {fetchImpl});
       for (const failure of failures) error(`FAIL ${failure}`);
       if (env.GITHUB_STEP_SUMMARY) {
-        appendFileSync(env.GITHUB_STEP_SUMMARY, `\n${target.origin} served \`${entry}\` on ${MATCHING_READS} reads in a row after ${reads} reads. Public source maps: ${failures.length === 0 ? 'none' : failures.join('; ')}.\n`);
+        appendFileSync(env.GITHUB_STEP_SUMMARY, `\n${target.origin} served \`${entry}\` and build \`${build}\` on ${MATCHING_READS} reads in a row after ${reads} reads. Public source maps: ${failures.length === 0 ? 'none' : failures.join('; ')}.\n`);
       }
       if (failures.length > 0) return 1;
-      log(`${target.origin} serves deployment ${target.identifier} (${entry}) with no public source map.`);
+      log(`${target.origin} serves deployment ${target.identifier} (${entry}, build ${build}) with no public source map.`);
       return 0;
     }
   } catch (failure) {

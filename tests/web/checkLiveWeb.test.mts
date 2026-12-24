@@ -83,6 +83,7 @@ function liveSite({preview = false, ...overrides}: SiteOptions = {}): Routes {
     '/robots.txt': () => ({type: 'text/plain', body: 'User-agent: *\nAllow: /\nDisallow: /api/\n'}),
     '/app-ads.txt': () => ({type: 'text/plain', body: 'google.com, pub-2292299294214510, DIRECT, f08c47fec0942fa0\n'}),
     '/.well-known/assetlinks.json': () => ({type: 'application/json', body: '[]'}),
+    '/build.json': () => ({type: 'application/json', body: `${JSON.stringify({build: '0123456789abcdef'.repeat(4)})}\n`}),
     '/privacy.html': legal,
     '/terms.html': legal,
     '/delete-account.html': legal,
@@ -135,7 +136,7 @@ test('a healthy production origin passes every live assertion, with Home indexab
   assert.equal(result.counterpart, null);
   assert.ok(result.passed.length >= 40);
   assert.ok(result.passed.some((line) => line.endsWith('/ is indexable in production: no noindex in the robots meta or the X-Robots-Tag header, and the canonical https://yify.expo.app/')));
-  for (const path of ['/movies?genre=action&quality=2160p&minimum_rating=7&sort_by=like_count&order_by=asc', '/api/catalog/movies?v=2&page=1', '/api/catalog/movie?id=8462&v=2', '/api/subscriber-catalog/movies?v=2', '/privacy/', '/licenses.html', '/title/movie/8462']) {
+  for (const path of ['/movies?genre=action&quality=2160p&minimum_rating=7&sort_by=like_count&order_by=asc', '/api/catalog/movies?v=2&page=1', '/api/catalog/movie?id=8462&v=2', '/api/subscriber-catalog/movies?v=2', '/build.json', '/privacy/', '/licenses.html', '/title/movie/8462']) {
     assert.ok(site.requests.includes(path), path);
   }
   assert.equal(site.requests.some((path) => path.startsWith('/?host-probe=')), false);
@@ -295,6 +296,7 @@ test('each failure names the URL, the status and the failed assertion', async (t
     '/api/catalog/movie': () => ({type: 'application/json', body: JSON.stringify({id: 8462, torrents: []}), headers: CATALOG_HEADERS}),
     '/api/subscriber-catalog/movies': () => ({status: 404, type: 'text/plain', body: 'Not Found'}),
     '/app-ads.txt': () => ({type: 'text/plain', body: 'google.com, pub-1, DIRECT\n'}),
+    '/build.json': () => ({status: 404, type: 'text/html', body: page('Yify')}),
     '/terms/': () => ({status: 301, headers: {location: '/terms/index/'}}),
   }));
   const {failures} = await checkLiveWeb(site.origin);
@@ -310,6 +312,7 @@ test('each failure names the URL, the status and the failed assertion', async (t
     '/api/catalog/movie?id=8462&v=2 200: is 200 with the v1 torrent metadata',
     '/api/subscriber-catalog/movies?v=2 404: is the v1 sign-in 401 with the Cache-Control directives private, no-store',
     '/app-ads.txt 200: contains pub-2292299294214510',
+    '/build.json 404: is 200 with the build identifier the deploy waits for',
     '/terms/index/ 404: reaches a 200 page from /terms/ in at most one redirect',
     '/movie/8462 301: Location https://yify--v2.expo.app/title/movie/8462-avengers-infinity-war starts with / or https://yify.expo.app/',
   ]);

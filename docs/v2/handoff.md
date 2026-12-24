@@ -1050,3 +1050,20 @@ The anime 503 of [the log fix](#fix-2026-12-24-the-api-log-names-each-failure) h
 - **SPEC A1.2 and A3.8:** `getServerState()` also holds Google's signing keys, with a link here.
 - **SPEC A3.2, error envelope:** `/anime`'s `upstream_rate_limited` gives the cooldown's time left without the 60 second cap, with a link here.
 - **Stage S8:** the anime hooks retry as above.
+
+## Fix (2026-12-24): the deploy waits for the new server too
+
+The deploy of #1199, which changed only server code, checked the old worker. The wait compared the entry script that `/` names on the deployment URL and on `https://yify.expo.app`, and a server-only change leaves the entry script as it was, so the wait passed on its first four reads while the production alias still routed to the previous deployment. The v1 contract step then ran against that deployment and failed with six 502s; a probe a few minutes later passed. The alias can take about 5.5 minutes to switch after promotion, and EAS Hosting adds no header that names the deployment behind a response, so the same gap could also have let a broken server change pass its checks against the old worker.
+
+### The change
+
+- `scripts/finalize-web-export.mts` writes `client/build.json`, served at `/build.json`: `{"build":"<sha-256>"}`, a hash of the path and bytes of every file under `client/` and `server/` apart from the source maps, which the deploy removes before it uploads, and the build file itself. Any change to the client or server output names a new build, and an export with the same bytes names the same one. The file holds nothing secret. A deployment's assets and its worker switch together with the alias, so the build file the alias serves names the deployment that answered.
+- `scripts/web-deploy.mts wait` reads the deployment URL's `/build.json` as well as its entry script, then needs four reads in a row on which the site serves both. A deployment URL with no build identifier fails the wait. Its log and the step summary name the build. Deployments made before this change answer `/build.json` with the not-found page, which names no build, so the first deploy with it also waits for the switch.
+- `check-web-export.mts` fails `dist` when `dist/client/build.json` does not name the hash of `dist` as it stands, so no export the wait cannot identify is promoted. The fixture export names its own build, because its server carries the fixtures, so the client identity check leaves `client/build.json` out. The preview export copies `dist`'s build file, and the `--preview-of` check requires one; the preview is derived from `dist` alone, so `dist`'s build names it too.
+- `check-live-web.mts` checks that `/build.json` answers 200 with a build identifier.
+
+### Earlier notes this section changes
+
+- **Cutover X, "X: workflows":** the deploy waits for the site to serve the new entry script and the new build identifier on four reads in a row.
+- **docs/releases.md, deploy step 6:** amended as above, with a link here.
+- **SPEC C6.2, `check-live-web.mts`:** it also checks `/build.json`.

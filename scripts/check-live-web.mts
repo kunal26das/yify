@@ -1,6 +1,7 @@
 import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
 import {isCpuLimit} from './check-hosted-cpu.mts';
+import {BUILD_PATH, buildIdentifier} from './finalize-web-export.mts';
 import {
   API_CLIENT_ACCEPT, documentTitle, isAllowedLocation, isNoindex, jsonLdBlocks, linkHrefs, LOADER_DATA_ACCEPT, metaContent, robotsMetas, sameCacheControl, SHARE_CARD, SITE_ORIGIN,
 } from './check-web-export.mts';
@@ -249,6 +250,8 @@ export async function checkLiveWeb(origin: string, {preview = false, counterpart
   expect(appAds, appAds.status === 200 && appAds.text.includes(ADS_PUBLISHER_ID), `contains ${ADS_PUBLISHER_ID}`);
   const assetLinks = await load('/.well-known/assetlinks.json');
   expect(assetLinks, assetLinks.status === 200, 'is 200');
+  const build = await load(BUILD_PATH);
+  expect(build, build.status === 200 && buildIdentifier(build.text) !== null, 'is 200 with the build identifier the deploy waits for');
 
   for (const path of LIVE_LEGAL_FILES) {
     const page = await load(path);
