@@ -81,6 +81,23 @@ updates:
       security-updates:
         applies-to: security-updates
         patterns: ["*"]
+    ignore:
+      - dependency-name: "expo"
+        versions: [">=59.0.0"]
+      - dependency-name: "expo-*"
+        versions: [">=59.0.0"]
+      - dependency-name: "@expo/*"
+        versions: [">=59.0.0"]
+      - dependency-name: "eslint-config-expo"
+        versions: [">=59.0.0"]
+      - dependency-name: "react-native"
+        versions: [">=0.89.0"]
+      - dependency-name: "@react-native/*"
+        versions: [">=0.89.0"]
+      - dependency-name: "react-native-web"
+        versions: [">=0.22.0"]
+      - dependency-name: "react-native-webview"
+        versions: [">=15.0.0"]
   - package-ecosystem: "npm"
     directory: "/tools/eas-cli"
     schedule:
