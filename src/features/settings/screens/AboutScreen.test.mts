@@ -35,7 +35,7 @@ test('About carries the B4.14 attributions with the TMDB logo and notice', () =>
   const lines = texts(view.root);
   for (const line of [
     APP_NAME,
-    'Version 2.0.1 (116)',
+    'Version 2.0.2 (116)',
     'Data sources',
     'This product uses the TMDB API but is not endorsed or certified by TMDB.',
     'Streaming availability data by JustWatch.',
@@ -88,8 +88,8 @@ test('on the web the guide, policy and terms rows are links to their static page
 test('seven taps on the version reveal the diagnostics only in diagnostic builds', () => {
   const {AboutScreen, triggerDiagnostic} = loadAbout({diagnostics: true});
   const view = render(React.createElement(AboutScreen));
-  const version = pressable(view.root, 'Version 2.0.1 (116)');
-  for (let tap = 0; tap < 6; tap += 1) act(() => pressable(view.root, 'Version 2.0.1 (116)')!.props.onPress({}));
+  const version = pressable(view.root, 'Version 2.0.2 (116)');
+  for (let tap = 0; tap < 6; tap += 1) act(() => pressable(view.root, 'Version 2.0.2 (116)')!.props.onPress({}));
   assert.equal(pressable(view.root, 'JS crash'), undefined);
   act(() => version!.props.onPress({}));
   for (const label of ['JS crash', 'Native crash', 'NDK crash']) act(() => pressable(view.root, label)!.props.onPress({}));
@@ -97,6 +97,6 @@ test('seven taps on the version reveal the diagnostics only in diagnostic builds
   view.unmount();
   const release = loadAbout();
   const plain = render(React.createElement(release.AboutScreen));
-  assert.equal(pressable(plain.root, 'Version 2.0.1 (116)'), undefined);
+  assert.equal(pressable(plain.root, 'Version 2.0.2 (116)'), undefined);
   plain.unmount();
 });
