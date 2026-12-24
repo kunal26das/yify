@@ -1,4 +1,5 @@
 import type {ApiErrorCode, AvailabilityRequest} from '@/core/domain/api';
+import {MAX_FIND_IDS} from '@/core/domain/api';
 import type {CatalogQuery} from '@/core/domain/catalog';
 import {DEFAULT_CATALOG_QUERY, isCatalogGenre, isCatalogOrder, isCatalogQuality, isCatalogSort} from '@/core/domain/catalog';
 import type {MediaType, TitleKey} from '@/core/domain/keys';
@@ -102,6 +103,18 @@ export function searchQueryParam(value: string | undefined): string {
 export function imdbIdParam(value: string | undefined): string {
   if (value === undefined || !IMDB_ID.test(value)) throw invalidRequest('imdbId must look like tt0133093.');
   return value;
+}
+
+export function imdbIdsParam(value: string | undefined): string[] {
+  if (value === undefined || value === '') throw invalidRequest('ids must list at least one IMDb id.');
+  if (value.length > MAX_FIND_IDS * 13) throw invalidRequest(`At most ${MAX_FIND_IDS} ids are allowed.`);
+  const ids = value.split(',');
+  if (ids.length > MAX_FIND_IDS) throw invalidRequest(`At most ${MAX_FIND_IDS} ids are allowed.`);
+  for (let index = 0; index < ids.length; index += 1) {
+    if (!IMDB_ID.test(ids[index])) throw invalidRequest('ids must be IMDb ids like tt0133093, separated by commas.');
+    if (index > 0 && ids[index - 1] >= ids[index]) throw invalidRequest('ids must be distinct and in sorted order.');
+  }
+  return ids;
 }
 
 export function imageSizeParam(value: string | undefined): ImageSizeParam {

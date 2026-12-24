@@ -16,6 +16,14 @@ export interface TitleArtwork {
 }
 
 export interface FindResponse { v: 2; imdbId: string; artwork: TitleArtwork }
+export interface FindBatchResponse { v: 2; items: Partial<Record<string, TitleArtwork | null>>; failed: string[] }
+
+export const FIND_IDS_PARAM = 'ids';
+export const MAX_FIND_IDS = 40;
+
+export function canonicalImdbIds(imdbIds: readonly string[]): string[] {
+  return [...new Set(imdbIds)].sort();
+}
 
 export interface GeoResponse { v: 2; country: RegionCode | null }
 export interface HealthResponse { v: 2; ok: true; upstream: 'ok' }

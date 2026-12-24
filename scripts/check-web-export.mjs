@@ -70,6 +70,7 @@ export const MANIFEST_API_ROUTES = [
   '/api/v2/title/[type]/[id]/releases',
   '/api/v2/title/[type]/[id]/season/[season]',
   '/api/v2/availability',
+  '/api/v2/find',
   '/api/v2/find/[imdbId]',
   '/api/v2/img/[size]/[file]',
   '/api/v2/anime',
@@ -1877,8 +1878,10 @@ function noticeState(title) {
 
 export function findRequestKeys(urls) {
   return [...new Set(urls.flatMap((url) => {
-    const match = /^\/api\/v2\/find\/tt(\d{7,8})$/.exec(new URL(url).pathname);
-    return match === null ? [] : [`tv:${Number(match[1])}`];
+    const {pathname, searchParams} = new URL(url);
+    const single = /^\/api\/v2\/find\/(tt\d{7,8})$/.exec(pathname);
+    const ids = single !== null ? [single[1]] : pathname === '/api/v2/find' ? (searchParams.get('ids') ?? '').split(',') : [];
+    return ids.filter((id) => /^tt\d{7,8}$/.test(id)).map((id) => `tv:${Number(id.slice(2))}`);
   }))];
 }
 

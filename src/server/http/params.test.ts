@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {MAX_FIND_IDS} from '@/core/domain/api';
 import {MAX_TITLE_ID} from '@/core/domain/keys';
 import {
   availabilityRequest,
@@ -8,6 +9,7 @@ import {
   imageFileParam,
   imageSizeParam,
   imdbIdParam,
+  imdbIdsParam,
   MAX_BODY_BYTES,
   minimumRatingParam,
   pageParam,
@@ -53,6 +55,18 @@ test('path and query values follow the validation table', () => {
   rejects(() => imageSizeParam('original'), 400);
   assert.equal(imageFileParam('abcdef.jpg'), 'abcdef.jpg');
   rejects(() => imageFileParam('logo.svg'), 400);
+});
+
+test('an IMDb id list takes 1 to MAX_FIND_IDS distinct ids in sorted order, so every set has one URL', () => {
+  assert.deepEqual(imdbIdsParam('tt0133093'), ['tt0133093']);
+  assert.deepEqual(imdbIdsParam('tt0133093,tt0944947,tt10838180'), ['tt0133093', 'tt0944947', 'tt10838180']);
+  const widest = Array.from({length: MAX_FIND_IDS}, (_, index) => `tt${String(1_000_000_000 + index)}`);
+  assert.deepEqual(imdbIdsParam(widest.join(',')), widest);
+  const most = Array.from({length: MAX_FIND_IDS + 1}, (_, index) => `tt${String(1_000_000 + index)}`);
+  for (const value of [undefined, '', most.join(','), `${widest.join(',')},`, 'tt0944947,tt0133093', 'tt0133093,tt0133093', 'tt0133093,', ',tt0133093',
+    'tt0133093,,tt0944947', 'tt0133093,nm0000206', 'tt12', 'tt0133093;tt0944947', 'tt0133093, tt0944947', 'TT0133093', 'x'.repeat(10_000)]) {
+    assert.throws(() => imdbIdsParam(value), (error: unknown) => error instanceof RequestError && error.status === 400 && error.code === 'invalid_request', String(value).slice(0, 60));
+  }
 });
 
 test('ids outside 1 to MAX_TITLE_ID are refused as an invalid title id', () => {

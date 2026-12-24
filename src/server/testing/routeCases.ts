@@ -1,6 +1,6 @@
 export type RouteResponse =
   | 'home' | 'list' | 'search' | 'title' | 'releases' | 'show' | 'season' | 'shows' | 'regions' | 'providers'
-  | 'availability' | 'find' | 'geo' | 'health';
+  | 'availability' | 'find' | 'findBatch' | 'geo' | 'health';
 
 export interface RouteCase {
   name: string;
@@ -43,6 +43,7 @@ export const ROUTE_CASES: readonly RouteCase[] = [
   {name: 'availability IN', adapter: 'availability+api.ts', method: 'POST', path: '/api/v2/availability', params: {}, body: {region: 'IN', keys: AVAILABILITY_KEYS}, response: 'availability'},
   {name: 'find movie', adapter: 'find/[imdbId]+api.ts', method: 'GET', path: '/api/v2/find/tt0133093', params: {imdbId: 'tt0133093'}, response: 'find'},
   {name: 'find tv', adapter: 'find/[imdbId]+api.ts', method: 'GET', path: '/api/v2/find/tt0944947', params: {imdbId: 'tt0944947'}, response: 'find'},
+  {name: 'find batch', adapter: 'find+api.ts', method: 'GET', path: '/api/v2/find?ids=tt0133093,tt0944947', params: {}, response: 'findBatch'},
   {name: 'geo', adapter: 'geo+api.ts', method: 'GET', path: '/api/v2/geo', params: {}, headers: {'eas-ip-country': 'IN'}, response: 'geo'},
   {name: 'health', adapter: 'health+api.ts', method: 'GET', path: '/api/v2/health', params: {}, response: 'health'},
 ];

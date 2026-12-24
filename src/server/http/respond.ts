@@ -15,7 +15,7 @@ import type {FetchBudget} from './upstream';
 import {createFetchBudget, UpstreamError} from './upstream';
 
 export type RouteName = 'home' | 'list' | 'search' | 'title' | 'releases' | 'season' | 'shows' | 'regions'
-  | 'providers' | 'availability' | 'find' | 'geo' | 'health' | 'img' | 'anime' | 'anime-access';
+  | 'providers' | 'availability' | 'find' | 'find-batch' | 'geo' | 'health' | 'img' | 'anime' | 'anime-access';
 
 export type Visibility = 'public' | 'private';
 

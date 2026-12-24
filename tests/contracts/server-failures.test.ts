@@ -47,7 +47,7 @@ const TIMEOUT: Expected = {status: 504, code: 'upstream_timeout', retryAfter: 10
 const YTS_ROUTES: ReadonlySet<RouteResponse> = new Set(['list', 'search', 'title', 'releases']);
 const EZTV_ROUTES: ReadonlySet<RouteResponse> = new Set(['show', 'season', 'shows']);
 const TMDB_ROUTES: ReadonlySet<RouteResponse> = new Set(['find', 'regions', 'providers']);
-const FAN_OUT: ReadonlySet<RouteResponse> = new Set(['availability']);
+const FAN_OUT: ReadonlySet<RouteResponse> = new Set(['availability', 'findBatch']);
 const OTHER: ReadonlySet<RouteResponse> = new Set(['home', 'health', 'geo']);
 
 function json(body: unknown, status: number, headers: Record<string, string> = {}): Response {
@@ -106,6 +106,10 @@ function region(routeCase: RouteCase): string {
   return (routeCase.body as {region: string}).region;
 }
 
+function batchIds(routeCase: RouteCase): string[] {
+  return new URL(routeCase.path, ORIGIN).searchParams.get('ids')?.split(',') ?? [];
+}
+
 async function assertOutcome(response: Response, expected: Outcome, label: string): Promise<void> {
   if (expected === 'not_found') {
     assert.equal(response.status, 404, label);
@@ -136,7 +140,7 @@ async function assertCatalogFailure(routeCase: RouteCase, mode: Mode, response: 
   const kind = routeCase.response;
   if (YTS_ROUTES.has(kind)) return assertOutcome(response, mode.yts, label);
   if (EZTV_ROUTES.has(kind)) return assertOutcome(response, mode.eztv, label);
-  if (TMDB_ROUTES.has(kind) || kind === 'geo') return assertHealthy(response, label);
+  if (TMDB_ROUTES.has(kind) || kind === 'findBatch' || kind === 'geo') return assertHealthy(response, label);
   if (kind === 'home') return assertOutcome(response, mode.home, label);
   if (kind === 'health') return assertOutcome(response, UNAVAILABLE, label);
   assert.equal(kind, 'availability', label);
@@ -158,9 +162,20 @@ async function assertCatalogFailure(routeCase: RouteCase, mode: Mode, response: 
 async function assertTmdbFailure(routeCase: RouteCase, mode: Mode, response: Response, label: string): Promise<void> {
   const kind = routeCase.response;
   if (TMDB_ROUTES.has(kind)) return assertOutcome(response, mode.tmdb, label);
-  if (kind !== 'availability') return assertHealthy(response, label);
+  if (!FAN_OUT.has(kind)) return assertHealthy(response, label);
   assert.equal(response.status, 200, label);
   const body = await response.json() as Record<string, any>;
+  if (kind === 'findBatch') {
+    const ids = batchIds(routeCase);
+    if (mode.tmdb === 'not_found') {
+      assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.mappingMiss, label);
+      assert.deepEqual(body, {v: 2, items: Object.fromEntries(ids.map((imdbId) => [imdbId, null])), failed: []}, label);
+      return;
+    }
+    assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.lastGood, label);
+    assert.deepEqual({...body, failed: [...body.failed].sort()}, {v: 2, items: {}, failed: ids}, label);
+    return;
+  }
   if (mode.tmdb === 'not_found') {
     assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.availability, label);
     assert.deepEqual(body, {v: 2, region: region(routeCase), items: {'movie:38698': null, 'tv:944947': null}, failed: []}, label);

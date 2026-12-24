@@ -68,6 +68,7 @@ test('only the API endpoints, the legacy redirects and the fixtures import the v
     'src/server/endpoints/availability.ts',
     'src/server/endpoints/catalogList.ts',
     'src/server/endpoints/find.ts',
+    'src/server/endpoints/findBatch.ts',
     'src/server/endpoints/home.ts',
     'src/server/endpoints/releases.ts',
     'src/server/endpoints/search.ts',

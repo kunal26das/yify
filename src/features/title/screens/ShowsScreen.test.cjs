@@ -43,6 +43,10 @@ function setup({pages, failPages = [], finds = {}}) {
     }
     const find = /^\/api\/v2\/find\/(tt\d+)$/.exec(url.pathname);
     if (find !== null && finds[find[1]] !== undefined) return json({v: 2, imdbId: find[1], artwork: finds[find[1]]});
+    if (url.pathname === '/api/v2/find') {
+      const ids = url.searchParams.get('ids').split(',');
+      return json({v: 2, items: Object.fromEntries(ids.map((imdbId) => [imdbId, finds[imdbId] ?? null])), failed: []});
+    }
     return json({error: {code: 'not_found', message: 'Not found.'}}, 404);
   };
   const kit = createKit();
@@ -74,8 +78,15 @@ function cards(view) {
   return hosts(view.root, 'Pressable').filter((node) => typeof node.props['aria-label'] === 'string' && node.props['aria-label'].includes('TV show'));
 }
 
+function findRequests(requests) {
+  return requests.filter((path) => /^\/api\/v2\/find[/?]/.test(path)).map((path) => {
+    const url = new URL(path, 'http://127.0.0.1');
+    return url.pathname === '/api/v2/find' ? url.searchParams.get('ids').split(',') : [url.pathname.slice('/api/v2/find/'.length)];
+  });
+}
+
 function finds(requests) {
-  return requests.filter((path) => path.startsWith('/api/v2/find/')).map((path) => path.slice('/api/v2/find/'.length));
+  return findRequests(requests).flat();
 }
 
 async function see(view, items) {
@@ -107,7 +118,8 @@ test('only shows reported on screen are looked up, and their find title and post
   await settle();
   const items = grid(view).props.data;
   await see(view, [items[1], items[2]]);
-  assert.deepEqual(finds(requests), [SHOWS[1].imdbId, SHOWS[2].imdbId]);
+  assert.deepEqual(findRequests(requests), [[SHOWS[1].imdbId, SHOWS[2].imdbId]]);
+  assert.ok(requests.includes(`/api/v2/find?ids=${SHOWS[1].imdbId},${SHOWS[2].imdbId}`));
   const decorated = grid(view).props.data;
   assert.equal(decorated[1].title.title, 'The Quiet Orchard (2024)');
   assert.equal(decorated[1].title.posterPath, '/thequietorchardposter.jpg');
@@ -117,6 +129,7 @@ test('only shows reported on screen are looked up, and their find title and post
   assert.deepEqual(finds(requests), [SHOWS[1].imdbId, SHOWS[2].imdbId]);
   await see(view, [decorated[0]]);
   assert.deepEqual(finds(requests), [SHOWS[1].imdbId, SHOWS[2].imdbId, SHOWS[0].imdbId]);
+  assert.ok(requests.includes(`/api/v2/find/${SHOWS[0].imdbId}`));
 });
 
 test('reaching the end pages through the feed, drops shows already listed and decorates the new page only when seen', async () => {
