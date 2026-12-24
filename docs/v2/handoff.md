@@ -914,3 +914,36 @@ Web events had no release. Sentry's Metro plugin defines `SENTRY_RELEASE = {name
 
 - **K4, packages, "Not moved":** react-native-worklets is 0.14.2.
 - **SPEC A0 (A7), A4.2, B2.9 and C6.6:** `@tanstack/react-query` is 5.108.9, subset-font 2.10.0 and react-native-worklets 0.14.2.
+
+## Fix (2026-12-24): EZTV answers US colos again
+
+Every EZTV-backed request served from a US colo failed: `/api/catalog/shows` and `/api/catalog/episodes` answered 502 `{"error":"Catalog is temporarily unavailable"}`, `/api/v2/shows` answered 502 `upstream_unavailable`, and the log line showed EZTV refusing the server within milliseconds (`"upstream":[{"host":"shows","status":403,"ms":2}]` in PDX). Requests served from BOM got 200. v1's server sent the same request, without a User-Agent, from the same platform, so the switch to v2 did not cause it. It is also why the deploy workflow's v1 contract step, which runs on GitHub's US runners, failed with 502s from the shows and episodes checks: they were not a cold cache, and #1192's retry cannot help.
+
+### The cause
+
+On 2026-12-24 GitHub's US runners (colos IAD, ORD, CMH and PDX) asked EZTV's `/api/get-torrents` directly, a few requests per host:
+
+| Request | eztvx.to, eztv1.xyz, eztv.yt | eztv.wf, eztv.tf | eztv.re |
+| --- | --- | --- | --- |
+| no User-Agent, with or without `Accept: application/json` | 403 challenge | 200 JSON | 403 challenge |
+| curl's User-Agent | 403 challenge | 200 JSON | 403 challenge |
+| a descriptive User-Agent (`YifyCatalog/2.0 (+https://yify.expo.app)`), with or without `Accept: application/json`, over HTTP/2 or HTTP/1.1 | 200 JSON | 200 JSON | 301 to eztvx.to |
+
+A challenge is Cloudflare's managed challenge: 403, `cf-mitigated: challenge` and an HTML page, in 20 to 110 ms. The server's `fetch` sent no User-Agent, so US colos got the challenge. EZTV does not refuse the US; it challenges anonymous clients there. The adapter's new request as built at version 2.0.0, `User-Agent: Yify/2.0.0 (+https://yify.expo.app)` with `Accept: application/json`, got 200 from eztvx.to in PDX for a list page and for an IMDb page, while the site's own shows routes still answered 502 in PDX. The User-Agent follows `APP_VERSION`.
+
+EZTV's status page, eztvstatus.org, names eztvx.to as the primary domain and eztv1.xyz, eztv.wf, eztv.tf and eztv.yt as its mirrors. eztvx.to, eztv.wf and eztv.tf answered the same list page and the same IMDb page with identical JSON within seconds of each other, so they serve one API. eztv1.xyz and eztv.yt challenge like eztvx.to, and eztv.re redirects to it.
+
+### The change
+
+- Every EZTV request sends `Accept: application/json` and `User-Agent: <APP_NAME>/<APP_VERSION> (+<SITE_ORIGIN>)` (`EZTV_REQUEST_HEADERS` in `src/server/sources/eztv/dataSource.ts`). EZTV stays the source and eztvx.to the host.
+- If eztvx.to still answers with a challenge (a 403 with `cf-mitigated: challenge`, or an HTML page with a success status), the adapter repeats the same path and query once on eztv.wf and, if that challenges too, once on eztv.tf. The rest of the same request starts at the host that answered, so a request spends at most two more of its 40 upstream fetches.
+- Every other answer stays on eztvx.to exactly as before: a block without a challenge, a 404, a 429, a 5xx with its one retry, a timeout or an invalid body never moves to another host. When every host challenges, the routes fail as before. The v1 bodies and headers are byte-identical in every case, and the response cache keys the request, whichever host answered it.
+
+### The log line
+
+`upstream` names the EZTV host of each call: `shows` for eztvx.to, `shows-wf` for eztv.wf and `shows-tf` for eztv.tf. A request that needed the fallback logs `{"host":"shows","status":403,…},{"host":"shows-wf","status":200,…}`. The labels are fixed: no URL is logged.
+
+### Earlier notes this section changes
+
+- **SPEC A3.2, Logging:** amended with the EZTV host labels, with a link here.
+- **docs/releases.md, deploy step 6:** the 502s it put down to a cold edge cache were EZTV's challenge to US requests. The retry stays.

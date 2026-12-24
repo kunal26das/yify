@@ -1352,7 +1352,7 @@ Cost: 1 per GET; `availability` `ceil(keys / 10)`; `resolve` `ceil(ids / 10)`. A
 {"t":"api","route":"title","status":200,"ms":412,"source":"upstream","colo":"bom","upstream":[{"host":"tmdb","status":200,"ms":380}]}
 ```
 
-Since [the log fix of 2026-12-24](handoff.md#fix-2026-12-24-the-api-log-names-each-failure), a failure adds its error `code`, a request its caller closed logs `499`, and the anime routes list their `firebase`, `revenuecat` and `anime` calls.
+Since [the log fix of 2026-12-24](handoff.md#fix-2026-12-24-the-api-log-names-each-failure), a failure adds its error `code`, a request its caller closed logs `499`, and the anime routes list their `firebase`, `revenuecat` and `anime` calls. Since [the EZTV fix of 2026-12-24](handoff.md#fix-2026-12-24-eztv-answers-us-colos-again), a show call names the EZTV host that served it: `shows` for eztvx.to, `shows-wf` or `shows-tf` for a fallback host.
 
 Never log query strings that contain the TMDB key, IP addresses, Firebase tokens or request bodies.
 

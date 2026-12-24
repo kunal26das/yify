@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {catalogRecording, recordingResponse} from '@/server/sources/fixtures/fixtureFetch';
 import * as requests from '@/server/sources/http/jsonRequest';
 import {parseYtsResponse} from '@/server/sources/yts/dataSource';
+import {createLoaderFetch} from '@/server/testing/loaderRecordings';
 import {createCatalogHandler} from './handler';
 import {safeImageUrl} from './projections';
 import {createCatalogRepositories} from './repositories';
@@ -432,4 +434,45 @@ test('real server repositories consume upstream torrent data but the public endp
   assertNoRestrictedFields(shows);
   assert.equal(urls.length, 2);
   assert.ok(urls.every(url => url.startsWith('https://movies-api.accel.li/api/v2/') || url.startsWith('https://eztvx.to/api/')));
+});
+
+const EZTV_PRIMARY = 'https://eztvx.to/api/';
+const EZTV_FALLBACK = 'https://eztv.wf/api/';
+
+function eztvChallenge(): Response {
+  return new Response('<!DOCTYPE html><title>Just a moment...</title>', {status: 403, headers: {'Content-Type': 'text/html; charset=UTF-8', 'cf-mitigated': 'challenge'}});
+}
+
+function eztvHandler(answer?: (url: string) => Response | null) {
+  const upstream = createLoaderFetch(answer);
+  return {upstream, handler: createCatalogHandler((signal) => createCatalogRepositories({}, {signal, fetch: upstream.fetch}))};
+}
+
+async function snapshot(response: Response) {
+  return {status: response.status, headers: [...response.headers], body: await response.text()};
+}
+
+test('the v1 shows and episodes routes answer byte for byte as before when eztvx.to challenges and eztv.wf serves the API, and with the same 502 when every host refuses', async () => {
+  const direct = eztvHandler();
+  const mirrored = eztvHandler((url) => {
+    if (url.startsWith(EZTV_PRIMARY)) return eztvChallenge();
+    const recording = url.startsWith(EZTV_FALLBACK) ? catalogRecording(`${EZTV_PRIMARY}${url.slice(EZTV_FALLBACK.length)}`) : undefined;
+    return recording ? recordingResponse(recording) : null;
+  });
+  const challenged = eztvHandler(() => eztvChallenge());
+  const blocked = eztvHandler(() => new Response('<html>Sorry, you have been blocked</html>', {status: 403, headers: {'Content-Type': 'text/html'}}));
+  for (const [operation, query] of [['shows', 'limit=10&v=2'], ['shows', 'limit=10'], ['episodes', 'imdbId=tt9100001&v=2'], ['episodes', 'imdbId=tt9100001']]) {
+    const label = `${operation}?${query}`;
+    const expected = await snapshot(await direct.handler(request(operation, query), operation));
+    assert.equal(expected.status, 200, label);
+    assert.deepEqual(await snapshot(await mirrored.handler(request(operation, query), operation)), expected, label);
+    const refused = await snapshot(await blocked.handler(request(operation, query), operation));
+    assert.deepEqual(refused, {status: 502, headers: refused.headers, body: '{"error":"Catalog is temporarily unavailable"}'}, label);
+    assert.deepEqual(await snapshot(await challenged.handler(request(operation, query), operation)), refused, label);
+  }
+  assert.ok(direct.upstream.urls.every((url) => url.startsWith(EZTV_PRIMARY)));
+  assert.deepEqual([...new Set(mirrored.upstream.urls.map((url) => new URL(url).hostname))], ['eztvx.to', 'eztv.wf']);
+  assert.deepEqual(mirrored.upstream.missing, []);
+  assert.ok(blocked.upstream.urls.every((url) => url.startsWith(EZTV_PRIMARY)));
+  assert.deepEqual([...new Set(challenged.upstream.urls.map((url) => new URL(url).hostname))], ['eztvx.to', 'eztv.wf', 'eztv.tf']);
 });
