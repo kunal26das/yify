@@ -98,6 +98,12 @@ updates:
         versions: [">=0.22.0"]
       - dependency-name: "react-native-webview"
         versions: [">=15.0.0"]
+      - dependency-name: "firebase"
+        versions: [">13.3.0"]
+      - dependency-name: "@sentry/browser"
+        versions: [">=11.0.0"]
+      - dependency-name: "@types/node"
+        versions: [">=25.0.0"]
   - package-ecosystem: "npm"
     directory: "/tools/eas-cli"
     schedule:
