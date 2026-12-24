@@ -59,7 +59,7 @@ const MODULES = walk(HERE).filter((path) => path.endsWith('.ts') && !TEST_FILE.t
 
 test('only the API endpoints, the legacy redirects and the fixtures import the v2 catalog loaders', () => {
   const importers = [...walk('app'), ...walk('src')]
-    .filter((path) => /\.(?:ts|tsx|js|cjs|mjs)$/.test(path) && !TEST_FILE.test(path) && !path.startsWith(`${HERE}/`) && !path.includes('/testing/'))
+    .filter((path) => /\.(?:ts|tsx|cts|mts|js|cjs|mjs)$/.test(path) && !TEST_FILE.test(path) && !path.startsWith(`${HERE}/`) && !path.includes('/testing/'))
     .filter((path) => /v2catalog/.test(readFileSync(join(ROOT, path), 'utf8')))
     .sort();
   assert.deepEqual(importers.filter((path) => !path.startsWith('src/server/')), []);

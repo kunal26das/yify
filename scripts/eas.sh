@@ -16,7 +16,7 @@ if [ -z "${EXPO_TOKEN:-}" ] && [ -f "$HOME/.yify-release.json" ]; then
   export EXPO_TOKEN
 fi
 node --input-type=module -e "
-import {checkLivePrivacy, requiresLivePrivacyCheck} from './scripts/check-live-privacy.mjs';
+import {checkLivePrivacy, requiresLivePrivacyCheck} from './scripts/check-live-privacy.mts';
 if (requiresLivePrivacyCheck(process.argv.slice(1))) {
   await checkLivePrivacy();
   console.log('Live privacy policy links passed.');
@@ -25,7 +25,7 @@ if (requiresLivePrivacyCheck(process.argv.slice(1))) {
 if [ "${1:-}" = "update" ]; then
   case " $* " in
     *" --help "* | *" -h "*) ;;
-    *) node scripts/check-ota-compat.mjs ;;
+    *) node scripts/check-ota-compat.mts ;;
   esac
 fi
 exec "$EAS_BIN" "$@"

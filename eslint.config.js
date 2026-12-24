@@ -1,6 +1,6 @@
 const path = require('path');
 const {defineConfig} = require('eslint/config');
-const expoConfig = require('./tooling/eslint.cjs');
+const expoConfig = require('./tooling/eslint.cts');
 
 const FEATURES = ['shell', 'home', 'search', 'title', 'person', 'player', 'library', 'sync', 'account', 'settings', 'you', 'monetization', 'alerts', 'legacy', 'anime'];
 
@@ -100,6 +100,30 @@ const zones = [
     message: 'Only +api.ts and +middleware.ts may use server code; pages are prerendered at export time.'},
 ];
 
+const NODE_TYPESCRIPT = ['**/*.cts', '**/*.mts'];
+const ESM_ONLY_GLOBALS = ['require', 'module', 'exports', '__dirname', '__filename'].map((name) => ({
+  name,
+  message: 'An .mts file is an ES module: use import, import.meta.dirname, import.meta.filename or createRequire(import.meta.url).',
+}));
+const withNodeTypeScript = (list) => [...new Set([...list, '.cts', '.mts'])];
+const nodeTypeScriptConfigs = expoConfig
+  .filter((config) => config.files?.includes('**/*.ts'))
+  .map((config) => ({
+    ...config,
+    files: NODE_TYPESCRIPT,
+    settings: {
+      ...config.settings,
+      'import/extensions': withNodeTypeScript(config.settings['import/extensions']),
+      'import/parsers': {'@typescript-eslint/parser': withNodeTypeScript(config.settings['import/parsers']['@typescript-eslint/parser'])},
+      'import/resolver': {
+        node: {extensions: withNodeTypeScript(config.settings['import/resolver'].node.extensions)},
+        typescript: {project: path.join(__dirname, 'tsconfig.tools.json'), alwaysTryTypes: true},
+      },
+    },
+  }));
+
+const TEST_RUNNER_GLOBS = require('./package.json').scripts.test.match(/'[^']+'/g).map((glob) => glob.slice(1, -1));
+
 const CLIENT = ['src/core/**/*.{ts,tsx}', 'src/features/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}'];
 const ALLOWED_TWINS = [
   'src/core/platform/**',
@@ -112,6 +136,7 @@ const ALLOWED_TWINS = [
 
 module.exports = defineConfig([
   expoConfig,
+  ...nodeTypeScriptConfigs,
   {
     ignores: [
       'android/**', 'ios/**', 'dist/**', 'dist-fixtures/**', 'dist-preview/**', 'dist-hosting/**', 'dist-desktop/**', 'public/**', 'assets/**', '**/node_modules/**',
@@ -119,18 +144,22 @@ module.exports = defineConfig([
     ],
   },
   {
-    files: ['**/*.{js,cjs,mjs,ts,tsx}'],
+    files: ['**/*.{js,cjs,mjs,ts,tsx,cts,mts}'],
     plugins: {yify},
     rules: {'yify/no-comments': 'error'},
   },
   {
-    files: ['**/*.cjs', 'plugins/**/*.js', 'tooling/**/*.js', 'desktop/**/*.js', '*.config.js'],
-    languageOptions: {sourceType: 'commonjs', globals: NODE_GLOBALS},
+    files: ['**/*.cjs', '**/*.cts', 'desktop/**/*.js', '*.config.js'],
+    languageOptions: {sourceType: 'commonjs', globals: NODE_GLOBALS, parserOptions: {ecmaFeatures: {globalReturn: true}}},
     rules: {'@typescript-eslint/no-require-imports': 'off'},
   },
   {
-    files: ['**/*.mjs'],
+    files: ['**/*.mjs', '**/*.mts'],
     languageOptions: {sourceType: 'module', globals: NODE_GLOBALS},
+  },
+  {
+    files: ['**/*.mts'],
+    rules: {'no-restricted-globals': ['error', ...ESM_ONLY_GLOBALS]},
   },
   {
     files: ['**/*.{ts,tsx}'],
@@ -175,6 +204,11 @@ module.exports = defineConfig([
   {
     files: ['src/**/index.{ts,tsx}'],
     rules: {'no-restricted-syntax': ['error', wholeFile('No barrels. Import the module file directly.')]},
+  },
+  {
+    files: ['**/*.test.{js,jsx,cjs,mjs,ts,tsx,cts,mts}'],
+    ignores: [...TEST_RUNNER_GLOBS, 'tools/**'],
+    rules: {'no-restricted-syntax': ['error', wholeFile(`yarn test runs only ${TEST_RUNNER_GLOBS.join(', ')}: rename this test to match, or it never runs.`)]},
   },
   {
     files: ['src/core/domain/**/*.ts', 'src/core/config/**/*.ts'],

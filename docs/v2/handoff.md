@@ -949,3 +949,40 @@ EZTV's status page, eztvstatus.org, names eztvx.to as the primary domain and ezt
 
 - **SPEC A3.2, Logging:** amended with the EZTV host labels, with a link here.
 - **docs/releases.md, deploy step 6:** the 502s it put down to a cold edge cache were EZTV's challenge to US requests. The retry stays.
+
+## Tooling TS (2026-12-24): tests, scripts and tooling in TypeScript
+
+Nothing users see changes. Every test, test helper and Node script moves from JavaScript to TypeScript that `tsc` checks, and so do the Expo config plugins, the desktop main process, the Metro config, the electron-builder config and the tooling adapters. The production web export is unchanged and `yarn test` runs the same tests under the same names. Apart from the files listed under "What stays JavaScript", no JavaScript remains outside `node_modules`.
+
+### TS: file kinds and checks
+
+- Tests, test helpers, Node scripts and config plugins are ES modules in `.mts`. `.cts` is only for a file that a tool loads with `require()` alone: the desktop main process (`desktop/*.cts`), `metro.config.cts` and the tooling adapters (`tooling/*.cts`). `electron-builder.ts` keeps `.ts`, because electron-builder 26 would read an `.mts` or `.cts` file as YAML. Pure tests stay `*.test.ts`. Node 24 strips the types, so nothing is built first.
+- `yarn test` runs `*.test.ts` and `*.test.mts` under `src/` and `tests/`, and `*.test.mts` under `desktop/` (main ran only `*.test.cjs` there). The `.cjs` and `.mjs` test globs are gone, because no such test remains, and `yarn lint` now fails on any test file that these globs miss outside `tools/` (`tools/eas-cli` keeps its own `*.test.mjs` runner), so a test left in the old format, or one restored by a branch cut before this change, fails CI instead of silently not running. The ESLint config reads the globs from the `test` script, so the two cannot drift.
+- `tsconfig.tools.json` extends `tsconfig.json`, adds Node's types (the `@types/node` that #1198 pinned) and allows `.mts` and `.ts` extensions in import paths. `yarn typecheck` runs it after the app's own check, so CI checks it. Tests type app modules with `import type` and `loadTs<typeof import('@/…')>(…)`, so a test stops type-checking when a module it loads changes shape. `loadTs`, `kit.load` and the library harness's `load` default to `unknown`, so a load without the module's type cannot be used without a cast, and a test that passes invalid or partial input on purpose casts it at that call. The pure `*.test.ts` files stay outside both programs, as before.
+- `yarn lint` lints `.mts` and `.cts` files with the TypeScript rules and the no-comments rule. In an `.mts` file, `require`, `module`, `exports`, `__dirname` and `__filename` are errors: use `createRequire(import.meta.url)` and `import.meta.dirname`. The CommonJS block sets `globalReturn`, so each `.cts` file has a module scope.
+- The scans that pick files by extension include `.mts` and `.cts`: architecture tests 7, 8, 9 and 11, the v2 catalog boundaries test, the TMDB key test, the Plus copy test, the brand test and `yarn check:release`'s banned-colour scan.
+- Each tool loads its TypeScript file itself:
+  - Expo's plugin resolver tries `.cts` and `.mts` for the extensionless `./plugins/withX` entries in `app.json`, and `expo config` and `yarn prebuild` give byte-identical output, so the runtime does not change.
+  - Expo CLI and Metro find `metro.config.cts`.
+  - Electron 45 runs Node 24 with type stripping. A packaged build and `yarn desktop:dev` load `desktop/main.cts`, which electron-builder sets as the package's `main`.
+  - ESLint, Babel and the patched Worklets plugin require `tooling/*.cts`.
+
+### TS: what stays JavaScript
+
+| File | Why |
+| --- | --- |
+| `app.config.js` | Expo's config entry and a native input. The OTA guard lists it in `NATIVE_PATHS` and its config probe requires it by this name. |
+| `babel.config.js` | Expo CLI's dev server watches `babel.config.js`, `.json` and the `.babelrc` names, and warns that a changed Babel config needs `--clear`. Under another name that warning would stop. |
+| `eslint.config.js` | ESLint 10 loads a TypeScript config only through `jiti`, which no manifest lists, or behind its `unstable_native_nodejs_ts_config` flag. |
+| `config/webHeaders.cjs` | `app.config.js` requires it, so a rename would edit that native input too. The desktop package also ships it to the main process. |
+| `desktop/preload.js` | The window runs it sandboxed. Electron compiles a sandboxed preload itself, so Node's loaders and their type stripping never see it. |
+| `scripts/dev/tmdb-fixture-server.mjs` | The app's type program, which has no Node types, imports it from `src/server/testing/upstreams.ts` and `fixtureGenerator.ts`. As JavaScript it is typed there by inference. As TypeScript, its `node:http` and `node:fs` code would be checked against types that program leaves out. |
+| `tools/eas-cli/*.test.mjs` | The locked EAS CLI is its own package, with its own lockfile, `yarn --cwd tools/eas-cli test` and the "Test locked EAS CLI" job that the deploy requires. `scripts/security-overrides.json` names its tests by file. `tsconfig.tools.json` leaves `tools/` out. |
+
+### Earlier notes this section changes
+
+- **The specification and the earlier sections of this file:** a test, test helper, script, plugin or desktop file that they name with `.cjs`, `.mjs` or `.js` may now end in `.mts`, `.cts` or `.ts`; the rest of its path is unchanged. Two test names keep their old wording so that the suite keeps its names: "metro.config.js applies the server bundle rules…" and "node scripts/check-live-privacy.mjs --url passes…".
+
+### Notes for later stages
+
+- A new test is `*.test.ts` for pure logic or `*.test.mts` otherwise, and a new script or helper is `.mts`. Name relative imports with their extension. Use `.cts` only for a file that a tool loads with `require()` alone.

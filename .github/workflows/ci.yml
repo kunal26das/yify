@@ -90,7 +90,7 @@ jobs:
           BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
           if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
             echo "run=true" >> "$GITHUB_OUTPUT"
-          elif git diff --quiet "$BASE" HEAD -- package.json yarn.lock patches plugins scripts/check-reanimated-lifecycle.mjs scripts/check-ump-metrics.mjs tests/fixtures/reanimated-lifecycle; then
+          elif git diff --quiet "$BASE" HEAD -- package.json yarn.lock patches plugins scripts/check-reanimated-lifecycle.mts scripts/check-ump-metrics.mts tests/fixtures/reanimated-lifecycle; then
             echo "run=false" >> "$GITHUB_OUTPUT"
           else
             echo "run=true" >> "$GITHUB_OUTPUT"
@@ -107,7 +107,7 @@ jobs:
         if: steps.changes.outputs.run == 'true'
         run: |
           export JAVA_HOME="${JAVA_HOME_17_X64:-$JAVA_HOME}"
-          node scripts/check-reanimated-lifecycle.mjs --output "$RUNNER_TEMP/reanimated-lifecycle"
+          node scripts/check-reanimated-lifecycle.mts --output "$RUNNER_TEMP/reanimated-lifecycle"
       - name: UMP consent SDK bytecode guard
         if: steps.changes.outputs.run == 'true'
         run: |
@@ -117,7 +117,7 @@ jobs:
           curl --fail --silent --show-error --retry 3 --max-time 120 https://dl.google.com/dl/android/maven2/com/google/android/ump/user-messaging-platform/4.0.0/user-messaging-platform-4.0.0.aar --output "$UMP_TEST_DIR/ump.aar"
           curl --fail --silent --show-error --retry 3 --max-time 120 https://repo.maven.apache.org/maven2/org/ow2/asm/asm/9.9/asm-9.9.jar --output "$UMP_TEST_DIR/asm.jar"
           curl --fail --silent --show-error --retry 3 --max-time 120 https://repo.maven.apache.org/maven2/org/ow2/asm/asm-tree/9.9/asm-tree-9.9.jar --output "$UMP_TEST_DIR/asm-tree.jar"
-          node scripts/check-ump-metrics.mjs "$UMP_TEST_DIR/ump.aar" "$UMP_ANDROID_JAR" "$UMP_TEST_DIR/asm.jar" "$UMP_TEST_DIR/asm-tree.jar"
+          node scripts/check-ump-metrics.mts "$UMP_TEST_DIR/ump.aar" "$UMP_ANDROID_JAR" "$UMP_TEST_DIR/asm.jar" "$UMP_TEST_DIR/asm-tree.jar"
 
   firestore-rules:
     name: Firestore rules
@@ -151,4 +151,4 @@ jobs:
         run: |
           export JAVA_HOME="${JAVA_HOME_21_X64:-$JAVA_HOME}"
           export PATH="$JAVA_HOME/bin:$PATH"
-          npx --yes firebase-tools@15.36.0 emulators:exec --only firestore --project demo-yify-rules "node --test tests/firestore/rules.integration.cjs"
+          npx --yes firebase-tools@15.36.0 emulators:exec --only firestore --project demo-yify-rules "node --test tests/firestore/rules.integration.mts"

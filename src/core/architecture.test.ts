@@ -3,7 +3,7 @@ import {existsSync, readdirSync, readFileSync} from 'node:fs';
 import {dirname, join, posix, relative, sep} from 'node:path';
 import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
-import policy from '../../tests/policy/bannedStrings.cjs';
+import * as policy from '../../tests/policy/bannedStrings.mts';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const SHARED = 'app/(tabs)/(home,search,library,you)';
@@ -73,8 +73,8 @@ const APP_FILES = [
 const ALLOWED_TWIN_PREFIXES = ['src/core/platform/', 'src/core/ui/'];
 const ALLOWED_TWIN_FILES = ['src/core/api/baseUrl.web.ts', 'src/core/query/lifecycle.web.ts', 'src/core/storage/kv.web.ts'];
 const FEATURE_PLATFORM = /^src\/features\/[^/]+\/platform\//;
-const SOURCE_FILE = /\.(?:ts|tsx|js|cjs|mjs)$/;
-const TEXT_FILE = /\.(?:ts|tsx|js|cjs|mjs|json|css|html|md|txt|svg|xml)$/;
+const SOURCE_FILE = /\.(?:ts|tsx|cts|mts|js|cjs|mjs)$/;
+const TEXT_FILE = /\.(?:ts|tsx|cts|mts|js|cjs|mjs|json|css|html|md|txt|svg|xml)$/;
 const TEST_FILE = /\.test\.[cm]?[jt]sx?$|\/testing\//;
 const BANNED_STRING_EXEMPT = ['src/server/sources/', 'src/server/catalog/', 'src/server/v2catalog/', 'src/server/fixtures/'];
 const V1_ENV_NAMES = ['YIFY_CATALOG_EZTV_BASE_URL'];

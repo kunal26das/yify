@@ -29,9 +29,9 @@ Project `yify` in the organization `kudos-labs`; the DSN is public and lives in 
 
 **Android**
 - Native initialisation from `sentry.options.json` (the Expo plugin's `useNativeInit`) runs in `MainApplication` before React Native loads, so crashes before JavaScript, such as native library loading failures, are captured. NDK crash handling and tombstones are on; screenshots, view hierarchy, threads, sessions, client reports and logs are off.
-- `plugins/withSentryInstallSource.js` tags every event, native ones included, with `installer` (the installing package, or `none` when the system recorded none, as after `adb install`) and `split_count` (the number of split APKs).
+- `plugins/withSentryInstallSource.mts` tags every event, native ones included, with `installer` (the installing package, or `none` when the system recorded none, as after `adb install`) and `split_count` (the number of split APKs).
 - JavaScript (`src/core/platform/telemetry/sentry.ts`, release builds only): the default global handlers; `sampleRate: 1`; traces at 10 % only with consent; 50 breadcrumbs, none from the console; `sendDefaultPii: false`; at most 25 error events per session.
-- The feedback integration stays registered, but no screen opens it: Report a problem in About opens an email. A form report would reach Sentry, which neither the privacy policy nor the [processing register](privacy-processing-register.md) mentions, so update both before any screen shows the form; `tests/scripts/legal-pages.test.cjs` fails until they do.
+- The feedback integration stays registered, but no screen opens it: Report a problem in About opens an email. A form report would reach Sentry, which neither the privacy policy nor the [processing register](privacy-processing-register.md) mentions, so update both before any screen shows the form; `tests/scripts/legal-pages.test.mts` fails until they do.
 - The per-session cap covers JavaScript errors only, so spike protection stays on in Sentry for native events.
 
 **Website and desktop app**

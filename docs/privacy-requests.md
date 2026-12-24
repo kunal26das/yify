@@ -7,8 +7,8 @@ Requests arrive by email at the support address: the app's **Request a copy of y
 The local operator tool collects a Firebase account export and prepares an erasure review. It does not erase data, send email, cancel subscriptions, change permissions or claim to complete a GDPR or DPDP response. Its default mode is an offline simulation that uses no credentials and makes no network request.
 
 ```sh
-node scripts/privacy/run.mjs
-node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/setup/register.mjs --test tests/scripts/privacy-request-workflow.test.cjs
+node scripts/privacy/run.mts
+node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/setup/register.mts --test tests/scripts/privacy-request-workflow.test.mts
 ```
 
 ## Receiving and verifying a request
@@ -40,7 +40,7 @@ Replace the sample identity and dates from the restricted register. Supported ri
 Supply `GOOGLE_ACCESS_TOKEN` through an approved secret mechanism and set `GOOGLE_CLOUD_PROJECT` to the project recorded in the request. Use an absolute output path outside every Git checkout and every directory that a web server serves or a cloud service synchronises. The tool rejects relative output paths and any destination with a `.git` file or directory among its ancestors, including linked worktrees and ignored folders inside a repository. It cannot discover every web-server or sync configuration, so the operator verifies those separately. The output's parent directory must exist, resolve without symlinks and be under the operator's control, and the output directory must not exist yet. These checks run before any live read and again before writing.
 
 ```sh
-node scripts/privacy/run.mjs --live-read --request-file /private/request.json --out /private/request-export
+node scripts/privacy/run.mts --live-read --request-file /private/request.json --out /private/request-export
 ```
 
 The command creates a new `0700` directory with two `0600` files. `account-export.json` holds personal data, provenance and an erasure review manifest. `receipt.json` records counts, a SHA-256 digest, the collection time and a seven-day review date for purging the temporary export. Standard output contains only operational counts. Neither file belongs in source control, a pull request, analytics or a public support log. The tool does not encrypt the export, so keep it on encrypted storage with restricted access. The purge date is a reminder, not an automatic deletion job or an approved retention policy.

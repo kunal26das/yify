@@ -157,7 +157,7 @@ test('the public TMDB key is written only under src/server/tmdb/', () => {
     return statSync(join(ROOT, path)).isDirectory() ? walk(path) : [path];
   }) : []);
   const files = ['app', 'src', 'scripts', 'config', 'tests', 'plugins', 'desktop', 'docs', 'public', 'crashreporting', 'tooling'].flatMap(walk)
-    .filter((path) => /\.(?:ts|tsx|js|cjs|mjs|json|md|html|txt|yml|yaml)$/.test(path));
+    .filter((path) => /\.(?:ts|tsx|cts|mts|js|cjs|mjs|json|md|html|txt|yml|yaml)$/.test(path));
   assert.ok(files.length > 500);
   const holders = files.filter((path) => readFileSync(join(ROOT, path), 'utf8').includes(TMDB_PUBLIC_KEY));
   assert.deepEqual(holders.filter((path) => !path.startsWith('src/server/tmdb/')), []);

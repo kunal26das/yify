@@ -17,7 +17,7 @@ test, not a full Android process or proof of causation for historical telemetry.
 The source generator never patches NodesManager. Run it after the repository's
 ordinary dependency installation and native source patch guard:
 
-    node prepare.mjs --repo <repository> --output <private source directory>
+    node prepare.mts --repo <repository> --output <private source directory>
 
 Compile that output with the portable pinned Kotlin/JDK17/JNI runner and these
 23 modes, requiring a successful exit, no DEADLOCK marker, and the expected
@@ -43,7 +43,7 @@ native operation delegates and NativeProxy rendering during background ReactHost
 module teardown. Other NativeProxy consumers and synchronous same-thread
 teardown from inside an active callback are outside this fixture's proven scope.
 
-Run `node scripts/check-reanimated-lifecycle.mjs` from the repository root with
+Run `node scripts/check-reanimated-lifecycle.mts` from the repository root with
 JDK 17 and Clang available. The runner verifies SHA-256-pinned Kotlin compiler
 artifacts before use, caches them, then checks all 23 installed-source cases and
 ten upstream controls. Pass `--output <directory>` to retain receipts and logs.

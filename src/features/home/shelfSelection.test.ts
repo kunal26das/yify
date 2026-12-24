@@ -5,7 +5,7 @@ import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 import type {CatalogHomeResponse, MovieSummary} from '@/core/domain/catalog';
 import {MAX_SHELF_PAGES, MIN_SHELF_MOVIES} from '@/core/domain/catalog';
-import {SELECTION_CASES} from '../../../tests/contracts/v1-home/cases.mjs';
+import {SELECTION_CASES} from '../../../tests/contracts/v1-home/cases.mts';
 import type {HomeShelf, ShelfId} from './homeSections';
 import {HOME_SHELVES} from './homeSections';
 import type {PageRequest, PageResult, ShelfState} from './shelfSelection';

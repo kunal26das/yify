@@ -3,7 +3,7 @@ import {readdirSync, statSync} from 'node:fs';
 import {join, relative} from 'node:path';
 import {after, before, test} from 'node:test';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {probeRequests} from '../../scripts/check-hosted-cpu.mjs';
+import {probeRequests} from '../../scripts/check-hosted-cpu.mts';
 import {parseCatalogRequest} from '@/server/catalog/parameters';
 import {resetServerState, stubFetch} from '@/server/testing/fetchStub';
 import type {FetchStub} from '@/server/testing/fetchStub';

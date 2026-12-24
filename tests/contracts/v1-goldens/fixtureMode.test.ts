@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {test} from 'node:test';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {CASES, ROUTES, installClock, runCases} from './harness.mjs';
+import {CASES, ROUTES, installClock, runCases} from './harness.mts';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const goldens: {cases: {name: string; response?: {status: number}}[]} = JSON.parse(readFileSync(join(ROOT, 'tests/contracts/v1-goldens/goldens.json'), 'utf8'));

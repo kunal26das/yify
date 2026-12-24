@@ -3,8 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "exports": {
-    "./babel": "./babel-core.cjs",
-    "./typescript": "./typescript.cjs"
+    "./babel": "./babel-core.cts",
+    "./typescript": "./typescript.cts"
   },
   "workspaces": {
     "nohoist": [
