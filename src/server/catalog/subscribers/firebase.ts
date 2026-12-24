@@ -14,8 +14,8 @@ interface KeyCache {
 export function createFirebaseTokenVerifier(options: {fetch: typeof fetch; now: () => number; timeoutMs: number}) {
   let cache: KeyCache | undefined;
 
-  const loadKeys = async (signal: AbortSignal): Promise<KeyCache> => {
-    const response = await fetchSubscriberJson(options.fetch, GOOGLE_KEYS, {headers: {Accept: 'application/json'}}, signal, options.timeoutMs, 128_000);
+  const loadKeys = async (signal: AbortSignal, fetcher: typeof fetch): Promise<KeyCache> => {
+    const response = await fetchSubscriberJson(fetcher, GOOGLE_KEYS, {headers: {Accept: 'application/json'}}, signal, options.timeoutMs, 128_000);
     const value = response.value as JSONWebKeySet | undefined;
     if (response.status !== 200 || !value || !Array.isArray(value.keys) || value.keys.length < 1 || value.keys.length > 20) {
       throw new SubscriberAccessError(503);
@@ -34,7 +34,7 @@ export function createFirebaseTokenVerifier(options: {fetch: typeof fetch; now: 
     return next;
   };
 
-  return async (token: string, projectId: string, signal: AbortSignal): Promise<string> => {
+  return async (token: string, projectId: string, signal: AbortSignal, fetcher: typeof fetch = options.fetch): Promise<string> => {
     if (signal.aborted) throw new SubscriberAccessError(503);
     try {
       const header = decodeProtectedHeader(token);
@@ -44,7 +44,7 @@ export function createFirebaseTokenVerifier(options: {fetch: typeof fetch; now: 
     } catch {
       throw new SubscriberAccessError(401);
     }
-    let keys = cache && cache.expiresAt > options.now() ? cache : await loadKeys(signal);
+    let keys = cache && cache.expiresAt > options.now() ? cache : await loadKeys(signal, fetcher);
     const verify = () => jwtVerify(token, keys.resolve, {
       algorithms: ['RS256'],
       issuer: `https://securetoken.google.com/${projectId}`,
@@ -59,7 +59,7 @@ export function createFirebaseTokenVerifier(options: {fetch: typeof fetch; now: 
         verified = await verify();
       } catch (error) {
         if (!(error instanceof errors.JWKSNoMatchingKey) || options.now() - keys.fetchedAt < 30_000) throw error;
-        keys = await loadKeys(signal);
+        keys = await loadKeys(signal, fetcher);
         verified = await verify();
       }
       const payload = verified.payload;

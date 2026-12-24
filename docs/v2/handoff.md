@@ -864,3 +864,24 @@ Calibration against S9's hosted outcomes:
 - Deploy previews only from `dist-preview`. A preview deployed from `dist` would be indexable on `/`.
 - Static files in `dist/client` carry no route headers, as before W, so the CSP and nosniff headers do not reach them.
 - `yarn measure:web-cpu` numbers depend on the machine and its load: compare a base and a head from the same run, not across runs.
+
+## Fix (2026-12-24): the API log names each failure
+
+A `/api/v2/anime` request on production deployment `m16lwus982` answered 503 after 711 ms, 10 seconds after `/api/v2/anime/access` had allowed the same account. Its log line could not say why: the line carried no error code, the anime routes recorded none of their upstream calls, so `"upstream":[]` held for every anime request, and a caller that closed its request logged the same 504 `upstream_timeout` as a deadline that passed. The log line now tells these cases apart. No response changes.
+
+### The log line
+
+- A failure adds `code`, the code of the error envelope it answers with: `"status":503,"code":"upstream_rate_limited"` for a Nyaa rate limit, `"status":503,"code":"verification_unavailable"` for a failed subscriber check.
+- A request whose caller closes it before the answer logs `"status":499` and no code. The handler still answers 504, which the caller never receives. This depends on the runtime aborting `request.signal` when the client disconnects; where it does not, the request runs to its own outcome and logs that.
+- `upstream` lists the anime routes' calls under three hosts: `firebase` for the Firebase token key set, `revenuecat` for the subscription lookup and `anime` for the Nyaa feed. A Nyaa call is recorded by the request that started it; a request that joins a fetch in flight or meets the cooldown records none. The hosts are fixed labels: no URL, account, token or IP address is logged.
+
+### Reading an anime 503
+
+- `upstream_rate_limited` with an `anime` call of status 429: Nyaa refused that request.
+- `upstream_rate_limited` without an `anime` call: the isolate's Nyaa cooldown after an earlier 429. v1's adapter waits out Nyaa's full `Retry-After`, and the v1 native subscriber route shares the cooldown.
+- `verification_unavailable` with a `firebase` or `revenuecat` call whose status is not 200, or null when the fetch failed: Google's key set or RevenueCat failed. When every recorded call answered 200, the subscriber configuration is invalid, RevenueCat's answer was malformed or the token check failed unexpectedly.
+- A successful check with no `revenuecat` call is the owner's account, which skips the subscription lookup.
+
+### Earlier notes this section changes
+
+- **SPEC A3.2, Logging:** amended as above, with a link here.

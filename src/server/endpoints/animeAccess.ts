@@ -6,10 +6,11 @@ import {AccessError} from '@/server/http/access';
 import {queryParams} from '@/server/http/params';
 import type {ApiContext, ApiHandler} from '@/server/http/respond';
 import {KB, withApi} from '@/server/http/respond';
+import {recordUpstream} from '@/server/http/upstream';
 
-export async function authorizeSubscriber(authorize: SubscriberAuthorizer, {request, signal}: ApiContext): Promise<void> {
+export async function authorizeSubscriber(authorize: SubscriberAuthorizer, {request, signal, budget}: ApiContext): Promise<void> {
   try {
-    await authorize(request, signal);
+    await authorize(request, signal, (call) => recordUpstream(budget, call));
   } catch (error) {
     if (error instanceof SubscriberAccessError) throw new AccessError(error.status);
     throw error;

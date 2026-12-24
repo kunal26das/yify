@@ -3,7 +3,7 @@ import {afterEach, beforeEach, test} from 'node:test';
 import type {FakeClock} from '@/server/testing/fakeClock';
 import {installFakeClock} from '@/server/testing/fakeClock';
 import type {LogCapture} from '@/server/testing/capture';
-import {captureLogs} from '@/server/testing/capture';
+import {apiLines, captureLogs} from '@/server/testing/capture';
 import type {FetchStub} from '@/server/testing/fetchStub';
 import {resetServerState, stubFetch} from '@/server/testing/fetchStub';
 import {assertActive, DeadlineError, linkSignals, startDeadline, withSignal} from './deadline';
@@ -135,6 +135,64 @@ test('simultaneous requests do not share another caller’s cancellable upstream
   const response = await second;
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {title: 'A film'});
+});
+
+test('the log line tells a caller that closed the request from a deadline that passed, while both answer 504', async () => {
+  const route = withApi('anime', {deadlineMs: 50, maxBytes: KB, visibility: 'private'}, async ({signal}) => {
+    await new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), {once: true}));
+    return {body: {}, policy: 'private'};
+  });
+  const caller = new AbortController();
+  const closed = route(request('/api/v2/anime', {signal: caller.signal}), {});
+  await fake.advance(10);
+  caller.abort();
+  const closedResponse = await closed;
+  assert.equal(closedResponse.status, 504);
+  assert.equal((await closedResponse.json()).error.code, 'upstream_timeout');
+  const expired = route(request('/api/v2/anime'), {});
+  await fake.advance(50);
+  assert.equal((await expired).status, 504);
+  const late = new AbortController();
+  const timedOut = route(request('/api/v2/anime', {signal: late.signal}), {});
+  await fake.advance(50);
+  late.abort();
+  assert.equal((await timedOut).status, 504);
+  const before = new AbortController();
+  before.abort();
+  assert.equal((await route(request('/api/v2/anime', {signal: before.signal}), {})).status, 504);
+  const lines = apiLines(logs);
+  assert.deepEqual(lines.map(({route: name, status, code}) => [name, status, code ?? null]), [
+    ['anime', 499, null],
+    ['anime', 504, 'upstream_timeout'],
+    ['anime', 504, 'upstream_timeout'],
+    ['anime', 499, null],
+  ]);
+  assert.equal(lines.filter((line) => 'code' in line).length, 2);
+});
+
+test('the deadline records whether its caller closed it before the timer expired', async () => {
+  const caller = new AbortController();
+  const closed = startDeadline(10, caller.signal);
+  caller.abort();
+  assert.equal(closed.isExpired(), true);
+  assert.equal(closed.closedByCaller(), true);
+  closed.dispose();
+  const late = new AbortController();
+  const timedOut = startDeadline(10, late.signal);
+  await fake.advance(10);
+  late.abort();
+  assert.equal(timedOut.isExpired(), true);
+  assert.equal(timedOut.closedByCaller(), false);
+  timedOut.dispose();
+  const gone = new AbortController();
+  gone.abort();
+  const already = startDeadline(10, gone.signal);
+  assert.equal(already.closedByCaller(), true);
+  already.dispose();
+  const alone = startDeadline(10);
+  await fake.advance(10);
+  assert.equal(alone.closedByCaller(), false);
+  alone.dispose();
 });
 
 test('linked signals keep each existing timeout as well as the overall deadline', () => {

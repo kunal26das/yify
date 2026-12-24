@@ -1352,6 +1352,8 @@ Cost: 1 per GET; `availability` `ceil(keys / 10)`; `resolve` `ceil(ids / 10)`. A
 {"t":"api","route":"title","status":200,"ms":412,"source":"upstream","colo":"bom","upstream":[{"host":"tmdb","status":200,"ms":380}]}
 ```
 
+Since [the log fix of 2026-12-24](handoff.md#fix-2026-12-24-the-api-log-names-each-failure), a failure adds its error `code`, a request its caller closed logs `499`, and the anime routes list their `firebase`, `revenuecat` and `anime` calls.
+
 Never log query strings that contain the TMDB key, IP addresses, Firebase tokens or request bodies.
 
 **Alerts to Sentry** (`src/server/http/report.ts`, no dependency). For `500 internal` and for `tmdb_auth` (A3.3.2), `reportServerEvent(kind, {route, colo})` posts one Sentry envelope to `SENTRY_ENVELOPE_URL` (`src/core/config/telemetry.ts`, derived from the public DSN; a test asserts it matches `sentry.options.json`):

@@ -58,6 +58,8 @@ export type ApiHandler = (request: Request, params: Record<string, string>) => P
 
 export const KB = 1024;
 
+const CLIENT_CLOSED_STATUS = 499;
+
 const JSON_TYPE = 'application/json; charset=utf-8';
 
 const CORS_HEADERS: Readonly<Record<string, string>> = {
@@ -235,6 +237,12 @@ async function admitted<T>(request: Request, context: ApiContext, options: ApiOp
   }
 }
 
+function loggedOutcome(response: Response, failure: ApiFailure | null, closedByCaller: boolean): {status: number; code?: ApiErrorCode} {
+  if (failure === null) return {status: response.status};
+  if (closedByCaller) return {status: CLIENT_CLOSED_STATUS};
+  return {status: response.status, code: failure.code};
+}
+
 function serve<T>(route: RouteName, options: ApiOptions, handler: (context: ApiContext) => Promise<T>,
   render: (result: T) => Rendered): ApiHandler {
   return async (request, params) => {
@@ -276,7 +284,7 @@ function serve<T>(route: RouteName, options: ApiOptions, handler: (context: ApiC
     if (failure?.code === 'internal') reports.push(reportServerEvent('internal', {route, colo, forwardedHost}));
     if (budget.authFailed) reports.push(reportServerEvent('tmdb_auth', {route, colo, forwardedHost}));
     await Promise.all(reports);
-    logLine({t: 'api', route, status: response.status, ms: clock().now() - started, source, colo, upstream: budget.calls});
+    logLine({t: 'api', route, ...loggedOutcome(response, failure, deadline.closedByCaller()), ms: clock().now() - started, source, colo, upstream: budget.calls});
     return response;
   };
 }
