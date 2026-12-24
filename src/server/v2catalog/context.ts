@@ -5,6 +5,7 @@ import type {Cached, CachedSource} from '@/server/http/lastGood';
 import {cached} from '@/server/http/lastGood';
 import type {FetchBudget, UpstreamHost} from '@/server/http/upstream';
 import {budgetSpent, hasBudget, recordUpstream, spend, UpstreamError} from '@/server/http/upstream';
+import {eztvHostLabel} from '@/server/sources/eztv/dataSource';
 import {HttpResponseError, InvalidResponseError, MovieNotFoundError, RequestTimeoutError} from '@/server/sources/http/jsonRequest';
 import {acquireUpstream} from '@/server/tmdb/limiter';
 
@@ -52,6 +53,11 @@ interface Spending {
   exhausted: boolean;
 }
 
+function upstreamLabel(host: UpstreamHost, input: RequestInfo | URL): UpstreamHost {
+  if (host !== 'shows') return host;
+  return eztvHostLabel(input instanceof Request ? input.url : input instanceof URL ? input.href : input);
+}
+
 function countedFetch(context: CatalogContext, host: UpstreamHost, spending: Spending): typeof fetch {
   const base = context.fetch;
   return async (input, init) => {
@@ -61,6 +67,7 @@ function countedFetch(context: CatalogContext, host: UpstreamHost, spending: Spe
       spending.exhausted = true;
       throw error;
     }
+    const label = upstreamLabel(host, input);
     const started = clock().now();
     let status: number | null = null;
     try {
@@ -68,7 +75,7 @@ function countedFetch(context: CatalogContext, host: UpstreamHost, spending: Spe
       status = response.status;
       return response;
     } finally {
-      recordUpstream(context.budget, {host, status, ms: clock().now() - started});
+      recordUpstream(context.budget, {host: label, status, ms: clock().now() - started});
     }
   };
 }

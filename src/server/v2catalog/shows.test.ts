@@ -185,3 +185,42 @@ test('a scan runs under one overall deadline: past it, a known show keeps its he
   await clock.advance(SCAN_DEADLINE_MS);
   await settled;
 });
+
+const FALLBACK_BASE = 'https://eztv.wf/api/';
+
+function challenge(): Response {
+  return new Response('<!DOCTYPE html><title>Just a moment...</title>', {status: 403, headers: {'Content-Type': 'text/html; charset=UTF-8', 'cf-mitigated': 'challenge'}});
+}
+
+function mirrored(url: string): Response | null {
+  if (url.startsWith(SHOWS_BASE)) return challenge();
+  return url.startsWith(FALLBACK_BASE) ? recorded(`${SHOWS_BASE}${url.slice(FALLBACK_BASE.length)}`) : null;
+}
+
+test('when eztvx.to challenges, eztv.wf answers the same list and scan, later pages of the scan go straight to it and the log names each host', async () => {
+  const direct = createLoaderFetch();
+  const list = await loadShows(1, context(direct));
+  const show = await loadShow(910001, context(direct));
+  resetServerState();
+  const budget = createFetchBudget();
+  const upstream = createLoaderFetch(mirrored);
+  assert.deepEqual((await loadShows(1, context(upstream, budget))).body, list.body);
+  assert.deepEqual((await loadShow(910001, context(upstream, budget))).body, show.body);
+  assert.deepEqual(upstream.urls, [
+    `${SHOWS_BASE}get-torrents?page=1&limit=50`,
+    `${FALLBACK_BASE}get-torrents?page=1&limit=50`,
+    PAGE_ONE,
+    `${FALLBACK_BASE}get-torrents?page=1&limit=50&imdb_id=0910001`,
+    `${FALLBACK_BASE}get-torrents?page=2&limit=50&imdb_id=0910001`,
+  ]);
+  assert.deepEqual(budget.calls.map((call) => [call.host, call.status]), [['shows', 403], ['shows-wf', 200], ['shows', 403], ['shows-wf', 200], ['shows-wf', 200]]);
+  assert.equal(budget.remaining, 35);
+});
+
+test('when every EZTV host challenges, the list fails as unavailable after one attempt on each host', async () => {
+  const budget = createFetchBudget();
+  const upstream = createLoaderFetch(() => challenge());
+  await assert.rejects(loadShows(1, context(upstream, budget)), unavailable);
+  assert.deepEqual(budget.calls.map((call) => [call.host, call.status]), [['shows', 403], ['shows-wf', 403], ['shows-tf', 403]]);
+  assert.deepEqual(upstream.urls.map((url) => new URL(url).hostname), ['eztvx.to', 'eztv.wf', 'eztv.tf']);
+});
