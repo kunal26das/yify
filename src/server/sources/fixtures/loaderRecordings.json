@@ -1,0 +1,523 @@
+{
+  "origin": "composed 2026-12-22 for the v2 catalog loader tests and extended 2026-12-23 for fixture mode: each movie list reuses the movie objects recorded in recordings.json under an envelope chosen to drive the loader rules, because live YTS is not fetched; each composed movie detail is the recorded list object of that movie without its list-only fields, with the list summary as its intro and no cast, screenshots or like count, and its suggestions name other recorded movies, so every movie Home links to opens in fixture mode; the show pages extend the synthetic EZTV pages in recordings.json, because eztvx.to does not resolve from the recording network, and give every show on the first shows page its own episode pages; the failed show page answers 502 so a scan of 9100002 keeps its first page and loses the rest, the partial failure stage S7 shows as Episode releases unavailable",
+  "movieLists": [
+    {
+      "query": "page=1&limit=10&minimum_rating=6&sort_by=date_added&order_by=desc",
+      "movieCount": 4,
+      "movies": [
+        80691,
+        59406,
+        40617,
+        39166
+      ]
+    },
+    {
+      "query": "page=1&limit=50&sort_by=date_added&order_by=desc",
+      "movieCount": 6,
+      "movies": [
+        80691,
+        80689,
+        80688,
+        80687,
+        59406,
+        38130
+      ]
+    },
+    {
+      "query": "page=1&limit=50&sort_by=download_count&order_by=desc",
+      "movieCount": 51,
+      "movies": [
+        40617,
+        24,
+        28
+      ]
+    },
+    {
+      "query": "page=2&limit=50&sort_by=download_count&order_by=desc",
+      "movieCount": 51,
+      "movies": [
+        39166
+      ]
+    },
+    {
+      "query": "page=1&limit=50&quality=2160p&sort_by=download_count&order_by=desc",
+      "movieCount": 7,
+      "movies": [
+        40617,
+        24,
+        38698,
+        29,
+        38746,
+        38982,
+        39166
+      ]
+    },
+    {
+      "query": "page=1&limit=50&minimum_rating=7&sort_by=rating&order_by=desc",
+      "movieCount": 8,
+      "movies": [
+        24,
+        80691,
+        40617,
+        28,
+        23,
+        29,
+        38746,
+        38982
+      ]
+    },
+    {
+      "query": "page=1&limit=50&sort_by=like_count&order_by=desc",
+      "movieCount": 16,
+      "movies": [
+        40617,
+        38698,
+        24,
+        39166,
+        38982,
+        38746,
+        29,
+        28,
+        59406,
+        23,
+        38130,
+        26977,
+        80691,
+        80689,
+        80688,
+        80687
+      ]
+    },
+    {
+      "query": "page=1&limit=50&genre=sci-fi&sort_by=download_count&order_by=desc",
+      "movieCount": 6,
+      "movies": [
+        40617,
+        24,
+        38698,
+        38746,
+        38982,
+        39166
+      ]
+    },
+    {
+      "query": "page=2&limit=50&quality=1080p&minimum_rating=7&genre=action&sort_by=seeds&order_by=asc",
+      "movieCount": 51,
+      "movies": [
+        29
+      ]
+    },
+    {
+      "query": "page=1&limit=50&query_term=matrix&sort_by=date_added&order_by=desc",
+      "movieCount": 4,
+      "movies": [
+        59406,
+        38698,
+        38130,
+        26977
+      ]
+    },
+    {
+      "query": "page=1&limit=50&query_term=tt10838180&sort_by=date_added&order_by=desc",
+      "movieCount": 1,
+      "movies": [
+        38698
+      ]
+    },
+    {
+      "query": "page=1&limit=50&query_term=zxqvbnmlkjhg&sort_by=date_added&order_by=desc",
+      "movieCount": 0,
+      "movies": []
+    },
+    {
+      "query": "page=1&limit=1",
+      "movieCount": 6,
+      "movies": [
+        80691
+      ]
+    }
+  ],
+  "movieDetails": [
+    {
+      "id": 59406,
+      "suggestions": [
+        38698,
+        38130,
+        26977,
+        24
+      ]
+    },
+    {
+      "id": 38130,
+      "suggestions": [
+        38698,
+        59406,
+        26977,
+        23
+      ]
+    },
+    {
+      "id": 26977,
+      "suggestions": [
+        38698,
+        59406,
+        38130,
+        23
+      ]
+    },
+    {
+      "id": 80691,
+      "suggestions": [
+        80689,
+        80688,
+        80687,
+        59406
+      ]
+    },
+    {
+      "id": 80689,
+      "suggestions": [
+        80691,
+        80688,
+        80687,
+        28
+      ]
+    },
+    {
+      "id": 80688,
+      "suggestions": [
+        80691,
+        80689,
+        80687,
+        39166
+      ]
+    },
+    {
+      "id": 80687,
+      "suggestions": [
+        80691,
+        80689,
+        80688,
+        24
+      ]
+    },
+    {
+      "id": 23,
+      "suggestions": [
+        38130,
+        28,
+        26977,
+        24
+      ]
+    },
+    {
+      "id": 24,
+      "suggestions": [
+        38698,
+        38746,
+        39166,
+        40617
+      ]
+    },
+    {
+      "id": 28,
+      "suggestions": [
+        29,
+        23,
+        80689,
+        38746
+      ]
+    },
+    {
+      "id": 29,
+      "suggestions": [
+        38746,
+        38982,
+        28,
+        40617
+      ]
+    },
+    {
+      "id": 38746,
+      "suggestions": [
+        38982,
+        39166,
+        40617,
+        29
+      ]
+    },
+    {
+      "id": 38982,
+      "suggestions": [
+        38746,
+        39166,
+        40617,
+        29
+      ]
+    },
+    {
+      "id": 39166,
+      "suggestions": [
+        40617,
+        38982,
+        38746,
+        24
+      ]
+    },
+    {
+      "id": 40617,
+      "suggestions": [
+        39166,
+        38982,
+        38746,
+        38698
+      ]
+    }
+  ],
+  "showPages": [
+    {
+      "query": "page=1&limit=50",
+      "torrentsCount": 24,
+      "torrents": [
+        2600110,
+        2600109,
+        2600108,
+        2600107,
+        2600106,
+        2600105,
+        2600104,
+        2600103,
+        2600102,
+        2600101,
+        2600100,
+        2600099,
+        2600098,
+        2600097,
+        2600096,
+        2600095,
+        2600094,
+        2600093,
+        2600092,
+        2600091,
+        2600090,
+        2600089,
+        2600088,
+        2600087
+      ]
+    },
+    {
+      "query": "page=2&limit=50",
+      "torrentsCount": 24,
+      "torrents": []
+    },
+    {
+      "query": "page=1&limit=50&imdb_id=0910001",
+      "imdbId": "0910001",
+      "torrentsCount": 6,
+      "torrents": [
+        2600090,
+        2600089,
+        2600088,
+        2600087,
+        2600086,
+        2600085
+      ]
+    },
+    {
+      "query": "page=2&limit=50&imdb_id=0910001",
+      "imdbId": "0910001",
+      "torrentsCount": 6,
+      "torrents": []
+    },
+    {
+      "query": "page=1&limit=50&imdb_id=9100002",
+      "imdbId": "9100002",
+      "torrentsCount": 53,
+      "torrents": [
+        2600108,
+        2600105,
+        2600096
+      ]
+    },
+    {
+      "query": "page=1&limit=50&imdb_id=9100003",
+      "imdbId": "9100003",
+      "torrentsCount": 4,
+      "torrents": [
+        2600107,
+        2600103,
+        2600097,
+        2600091
+      ]
+    },
+    {
+      "query": "page=2&limit=50&imdb_id=9100003",
+      "imdbId": "9100003",
+      "torrentsCount": 4,
+      "torrents": []
+    },
+    {
+      "query": "page=1&limit=50&imdb_id=9100004",
+      "imdbId": "9100004",
+      "torrentsCount": 3,
+      "torrents": [
+        2600104,
+        2600099,
+        2600093
+      ]
+    },
+    {
+      "query": "page=2&limit=50&imdb_id=9100004",
+      "imdbId": "9100004",
+      "torrentsCount": 3,
+      "torrents": []
+    },
+    {
+      "query": "page=1&limit=50&imdb_id=9100005",
+      "imdbId": "9100005",
+      "torrentsCount": 3,
+      "torrents": [
+        2600101,
+        2600100,
+        2600094
+      ]
+    },
+    {
+      "query": "page=2&limit=50&imdb_id=9100005",
+      "imdbId": "9100005",
+      "torrentsCount": 3,
+      "torrents": []
+    },
+    {
+      "query": "page=1&limit=50&imdb_id=9100006",
+      "imdbId": "9100006",
+      "torrentsCount": 2,
+      "torrents": [
+        2600098,
+        2600092
+      ]
+    },
+    {
+      "query": "page=2&limit=50&imdb_id=9100006",
+      "imdbId": "9100006",
+      "torrentsCount": 2,
+      "torrents": []
+    }
+  ],
+  "failedShowPages": [
+    {
+      "query": "page=2&limit=50&imdb_id=9100002",
+      "status": 502
+    }
+  ],
+  "torrents": [
+    {
+      "id": 2600090,
+      "hash": "0000000000000000000000000000000000000000",
+      "filename": "Lantern.Street.S02E02.1080p.WEB.h264-EXAMPLE[EZTVx.to].mkv",
+      "episode_url": "https://eztvx.to/ep/2600090/lantern-street-s02e02-1080p/",
+      "torrent_url": "https://example.invalid/t.torrent",
+      "magnet_url": "https://example.invalid/m",
+      "title": "Lantern Street S02E02 1080p WEB h264-EXAMPLE EZTV",
+      "imdb_id": "0910001",
+      "season": "2",
+      "episode": "2",
+      "small_screenshot": "//artwork.example.org/eztv/lantern-street-s02e02-1080p.jpg",
+      "large_screenshot": "//artwork.example.org/eztv/lantern-street-s02e02-1080p-large.jpg",
+      "seeds": 210,
+      "peers": 34,
+      "date_released_unix": 1766378400,
+      "size_bytes": "1879048192"
+    },
+    {
+      "id": 2600089,
+      "hash": "0000000000000000000000000000000000000000",
+      "filename": "Lantern.Street.S02E01.1080p.WEB.h264-EXAMPLE[EZTVx.to].mkv",
+      "episode_url": "https://eztvx.to/ep/2600089/lantern-street-s02e01-1080p/",
+      "torrent_url": "https://example.invalid/t.torrent",
+      "magnet_url": "https://example.invalid/m",
+      "title": "Lantern Street S02E01 1080p WEB h264-EXAMPLE EZTV",
+      "imdb_id": "0910001",
+      "season": "2",
+      "episode": "1",
+      "small_screenshot": "//artwork.example.org/eztv/lantern-street-s02e01-1080p.jpg",
+      "large_screenshot": "//artwork.example.org/eztv/lantern-street-s02e01-1080p-large.jpg",
+      "seeds": 180,
+      "peers": 22,
+      "date_released_unix": 1765773600,
+      "size_bytes": "1825361100"
+    },
+    {
+      "id": 2600088,
+      "hash": "0000000000000000000000000000000000000000",
+      "filename": "Lantern.Street.S02E01.720p.WEB.h264-EXAMPLE[EZTVx.to].mkv",
+      "episode_url": "https://eztvx.to/ep/2600088/lantern-street-s02e01-720p/",
+      "torrent_url": "https://example.invalid/t.torrent",
+      "magnet_url": "https://example.invalid/m",
+      "title": "Lantern Street S02E01 720p WEB h264-EXAMPLE EZTV",
+      "imdb_id": "0910001",
+      "season": "2",
+      "episode": "1",
+      "small_screenshot": "//artwork.example.org/eztv/lantern-street-s02e01-720p.jpg",
+      "large_screenshot": "//artwork.example.org/eztv/lantern-street-s02e01-720p-large.jpg",
+      "seeds": 95,
+      "peers": 12,
+      "date_released_unix": 1765773000,
+      "size_bytes": "943718400"
+    },
+    {
+      "id": 2600087,
+      "hash": "0000000000000000000000000000000000000000",
+      "filename": "Lantern.Street.S01E02.720p.WEB.h264-EXAMPLE[EZTVx.to].mkv",
+      "episode_url": "https://eztvx.to/ep/2600087/lantern-street-s01e02-720p/",
+      "torrent_url": "https://example.invalid/t.torrent",
+      "magnet_url": "https://example.invalid/m",
+      "title": "Lantern Street S01E02 720p WEB h264-EXAMPLE EZTV",
+      "imdb_id": "0910001",
+      "season": "1",
+      "episode": "2",
+      "small_screenshot": "//artwork.example.org/eztv/lantern-street-s01e02-720p.jpg",
+      "large_screenshot": "//artwork.example.org/eztv/lantern-street-s01e02-720p-large.jpg",
+      "seeds": 40,
+      "peers": 6,
+      "date_released_unix": 1734318000,
+      "size_bytes": "891289600"
+    },
+    {
+      "id": 2600086,
+      "hash": "0000000000000000000000000000000000000000",
+      "filename": "Lantern.Street.S01E01.1080p.WEB.h264-EXAMPLE[EZTVx.to].mkv",
+      "episode_url": "https://eztvx.to/ep/2600086/lantern-street-s01e01-1080p/",
+      "torrent_url": "https://example.invalid/t.torrent",
+      "magnet_url": "https://example.invalid/m",
+      "title": "Lantern Street S01E01 1080p WEB h264-EXAMPLE EZTV",
+      "imdb_id": "0910001",
+      "season": "1",
+      "episode": "1",
+      "small_screenshot": "//artwork.example.org/eztv/lantern-street-s01e01-1080p.jpg",
+      "large_screenshot": "//artwork.example.org/eztv/lantern-street-s01e01-1080p-large.jpg",
+      "seeds": 66,
+      "peers": 9,
+      "date_released_unix": 1733713200,
+      "size_bytes": "1717986918"
+    },
+    {
+      "id": 2600085,
+      "hash": "0000000000000000000000000000000000000000",
+      "filename": "Lantern.Street.S00E00.1080p.WEB.h264-EXAMPLE[EZTVx.to].mkv",
+      "episode_url": "https://eztvx.to/ep/2600085/lantern-street-s00e00-1080p/",
+      "torrent_url": "https://example.invalid/t.torrent",
+      "magnet_url": "https://example.invalid/m",
+      "title": "Lantern Street S00E00 1080p WEB h264-EXAMPLE EZTV",
+      "imdb_id": "0910001",
+      "season": "0",
+      "episode": "0",
+      "small_screenshot": "//artwork.example.org/eztv/lantern-street-s00e00-1080p.jpg",
+      "large_screenshot": "//artwork.example.org/eztv/lantern-street-s00e00-1080p-large.jpg",
+      "seeds": 14,
+      "peers": 3,
+      "date_released_unix": 1733700000,
+      "size_bytes": "524288000"
+    }
+  ]
+}

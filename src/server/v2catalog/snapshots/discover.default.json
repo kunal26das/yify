@@ -1,0 +1,165 @@
+{
+  "v": 2,
+  "page": 1,
+  "totalPages": 1,
+  "totalResults": 6,
+  "hasMore": false,
+  "results": [
+    {
+      "key": "movie:80691",
+      "type": "movie",
+      "id": 80691,
+      "slug": "club-kid",
+      "title": "Club Kid",
+      "originalTitle": "Club Kid",
+      "year": 2026,
+      "releaseDate": null,
+      "overview": "A hard-partying New York City club promoter sees his whirlwind lifestyle upended by the arrival of the 10-year-old son he never knew he had.",
+      "posterPath": "https://yts.pw/assets/images/movies/club_kid_2026/medium-cover.jpg",
+      "backdropPath": "https://yts.pw/assets/images/movies/club_kid_2026/background.jpg",
+      "rating": 8.1,
+      "voteCount": null,
+      "genres": [
+        {
+          "name": "Comedy",
+          "slug": "comedy"
+        },
+        {
+          "name": "Drama",
+          "slug": "drama"
+        }
+      ],
+      "originalLanguage": "en"
+    },
+    {
+      "key": "movie:80689",
+      "type": "movie",
+      "id": 80689,
+      "slug": "dias-de-agosto",
+      "title": "Días de agosto",
+      "originalTitle": "Días de agosto",
+      "year": 2026,
+      "releaseDate": null,
+      "overview": "A young couple's seaside summer getaway is thrown into turmoil by the sudden arrival of his father and her young partner, unleashing hidden desires and tensions that lead to life-altering choices.",
+      "posterPath": "https://yts.pw/assets/images/movies/dias_de_agosto_2026/medium-cover.jpg",
+      "backdropPath": "https://yts.pw/assets/images/movies/dias_de_agosto_2026/background.jpg",
+      "rating": 5.7,
+      "voteCount": null,
+      "genres": [
+        {
+          "name": "Drama",
+          "slug": "drama"
+        },
+        {
+          "name": "Romance",
+          "slug": "romance"
+        },
+        {
+          "name": "Thriller",
+          "slug": "thriller"
+        }
+      ],
+      "originalLanguage": "es"
+    },
+    {
+      "key": "movie:80688",
+      "type": "movie",
+      "id": 80688,
+      "slug": "blades-in-the-darkness",
+      "title": "Blades in the Darkness",
+      "originalTitle": "Blades in the Darkness",
+      "year": 2022,
+      "releaseDate": null,
+      "overview": "The horror is never ending..",
+      "posterPath": "https://yts.pw/assets/images/movies/blades_in_the_darkness_2022/medium-cover.jpg",
+      "backdropPath": "https://yts.pw/assets/images/movies/blades_in_the_darkness_2022/background.jpg",
+      "rating": 4.8,
+      "voteCount": null,
+      "genres": [
+        {
+          "name": "Horror",
+          "slug": "horror"
+        }
+      ],
+      "originalLanguage": "it"
+    },
+    {
+      "key": "movie:80687",
+      "type": "movie",
+      "id": 80687,
+      "slug": "rassvet",
+      "title": "Rassvet",
+      "originalTitle": "Rassvet",
+      "year": 2019,
+      "releaseDate": null,
+      "overview": "Svetlana begins to have realistic nightmares following her brother's death, so she goes to an institute of Somnology for help. Placed into a collective lucid dream, she and other patients wake up in a different, more terrifying reality.",
+      "posterPath": "https://yts.pw/assets/images/movies/rassvet_2019/medium-cover.jpg",
+      "backdropPath": "https://yts.pw/assets/images/movies/rassvet_2019/background.jpg",
+      "rating": 4.4,
+      "voteCount": null,
+      "genres": [
+        {
+          "name": "Horror",
+          "slug": "horror"
+        },
+        {
+          "name": "Thriller",
+          "slug": "thriller"
+        }
+      ],
+      "originalLanguage": "ru"
+    },
+    {
+      "key": "movie:59406",
+      "type": "movie",
+      "id": 59406,
+      "slug": "matrix-generation",
+      "title": "Matrix: Generation",
+      "originalTitle": "Matrix: Generation",
+      "year": 2024,
+      "releaseDate": null,
+      "overview": "After the 1999 premiere of the first Matrix movie, it became a pop culture phenomenon. A special documentary about the Matrix saga and its prophetic aspects.",
+      "posterPath": "https://yts.pw/assets/images/movies/matrix_generation_2023/medium-cover.jpg",
+      "backdropPath": "https://yts.pw/assets/images/movies/matrix_generation_2023/background.jpg",
+      "rating": 6.3,
+      "voteCount": null,
+      "genres": [
+        {
+          "name": "Action",
+          "slug": "action"
+        },
+        {
+          "name": "Documentary",
+          "slug": "documentary"
+        }
+      ],
+      "originalLanguage": "fr"
+    },
+    {
+      "key": "movie:38130",
+      "type": "movie",
+      "id": 38130,
+      "slug": "the-living-matrix",
+      "title": "The Living Matrix",
+      "originalTitle": "The Living Matrix",
+      "year": 2009,
+      "releaseDate": null,
+      "overview": "Our film, The Living Matrix - The Science of Healing, uncovers new ideas about the intricate web of factors that determine our health. We talk with a group of dedicated scientists, psychologists, bioenergetic researchers and holistic practitioners who are finding healing potential in new places.…",
+      "posterPath": "https://yts.pw/assets/images/movies/the_living_matrix_2009/medium-cover.jpg",
+      "backdropPath": "https://yts.pw/assets/images/movies/the_living_matrix_2009/background.jpg",
+      "rating": 6.5,
+      "voteCount": null,
+      "genres": [
+        {
+          "name": "Action",
+          "slug": "action"
+        },
+        {
+          "name": "Documentary",
+          "slug": "documentary"
+        }
+      ],
+      "originalLanguage": "de"
+    }
+  ]
+}

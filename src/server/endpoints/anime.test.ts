@@ -1,0 +1,236 @@
+import assert from 'node:assert/strict';
+import {join} from 'node:path';
+import {afterEach, beforeEach, test} from 'node:test';
+import {fileURLToPath, pathToFileURL} from 'node:url';
+import {exportJWK, generateKeyPair, SignJWT} from 'jose';
+import {createSubscriberAuthorizer} from '@/server/catalog/subscribers/authorizer';
+import {createLoaderFetch} from '@/server/testing/loaderRecordings';
+import {metadataViolations} from '@/server/testing/metadataOnly';
+import {resetServerState, stubFetch} from '@/server/testing/fetchStub';
+import {animeParams, createAnimeRoutes} from './anime';
+
+const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+const ORIGIN = 'https://yify.expo.app';
+const NOW = Date.UTC(2026, 11, 22, 12);
+const PROJECT = 'demo-yify';
+const UID = 'anime-subscriber';
+const PRODUCT = 'prodanimemonthly';
+const API_KEY = 'sk_animeroutetestcredential00000';
+const GOOGLE_KEYS = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
+const SUBSCRIPTIONS = `https://api.revenuecat.com/v2/projects/8b6ff243/customers/${UID}/subscriptions`;
+const ENV = {
+  YIFY_SUBSCRIBER_FIREBASE_PROJECT_ID: PROJECT,
+  YIFY_SUBSCRIBER_REVENUECAT_API_KEY: API_KEY,
+  YIFY_SUBSCRIBER_REVENUECAT_PRODUCT_IDS: PRODUCT,
+};
+const PRIVATE_HEADERS = {
+  'cache-control': 'private, no-store',
+  'cdn-cache-control': 'no-store',
+  'vary': 'Authorization',
+  'access-control-allow-origin': '*',
+  'access-control-expose-headers': 'Retry-After',
+};
+
+type Mode = 'active' | 'none' | 'outage';
+type Handler = (request: Request, params?: Record<string, string>) => Promise<Response>;
+
+const keys = await generateKeyPair('RS256');
+const jwk = {...await exportJWK(keys.publicKey), kid: 'anime-key', alg: 'RS256', use: 'sig'};
+const SIGNED_AT = Math.floor(Date.now() / 1000);
+const ISSUED_AT = Math.min(NOW / 1000, SIGNED_AT);
+const EXPIRES_AT = Math.max(NOW / 1000, SIGNED_AT) + 86_400;
+const token = await new SignJWT({sub: UID, aud: PROJECT, iss: `https://securetoken.google.com/${PROJECT}`, iat: ISSUED_AT - 60, auth_time: ISSUED_AT - 120, exp: EXPIRES_AT})
+  .setProtectedHeader({alg: 'RS256', kid: jwk.kid}).sign(keys.privateKey);
+
+const originalLog = console.log;
+const originalNow = Date.now;
+
+beforeEach(() => {
+  console.log = () => undefined;
+  Date.now = () => NOW;
+  resetServerState();
+});
+
+afterEach(() => {
+  console.log = originalLog;
+  Date.now = originalNow;
+});
+
+function subscription(projectId = 'proj8b6ff243') {
+  return {
+    object: 'subscription', id: 'sub1ab2c3d4e5', customer_id: UID, original_customer_id: UID, product_id: PRODUCT,
+    starts_at: NOW - 20 * 86_400_000, current_period_starts_at: NOW - 86_400_000, current_period_ends_at: NOW + 29 * 86_400_000,
+    ends_at: NOW + 29 * 86_400_000, gives_access: true, pending_payment: false, auto_renewal_status: 'will_renew', status: 'active',
+    entitlements: {object: 'list', items: [{object: 'entitlement', project_id: projectId, id: 'entl2b0b9c6396', lookup_key: 'remove_ads', display_name: 'Supporter', state: 'active'}], next_page: null},
+    environment: 'production', store: 'play_store', ownership: 'purchased', country: 'IN',
+  };
+}
+
+function identityResponse(url: string, mode: Mode): Response | null {
+  if (url === GOOGLE_KEYS) return Response.json({keys: [jwk]}, {headers: {'Cache-Control': 'public, max-age=60'}});
+  if (url.startsWith(SUBSCRIPTIONS)) {
+    if (mode === 'outage') return Response.json({type: 'server_error'}, {status: 500});
+    return Response.json({object: 'list', items: mode === 'active' ? [subscription()] : [], next_page: null});
+  }
+  return null;
+}
+
+function authorizer(mode: Mode, options: {firebaseProjectId?: string} = {}) {
+  const urls: string[] = [];
+  const authorize = createSubscriberAuthorizer({
+    firebaseProjectId: options.firebaseProjectId ?? PROJECT, ownerUid: '', revenueCatApiKey: API_KEY, revenueCatProductIds: [PRODUCT], now: () => NOW,
+    fetch: (async (input: string | URL | Request) => {
+      const url = String(input);
+      urls.push(url);
+      const response = identityResponse(url, mode);
+      if (response === null) throw new TypeError('fetch failed');
+      return response;
+    }) as typeof fetch,
+  });
+  return {authorize, urls};
+}
+
+function routes(mode: Mode, options: {firebaseProjectId?: string} = {}) {
+  const upstream = createLoaderFetch();
+  const identity = authorizer(mode, options);
+  return {...createAnimeRoutes({authorize: identity.authorize, fetch: () => upstream.fetch}), upstream, identity};
+}
+
+function get(path: string, headers: Record<string, string> = {}): Request {
+  return new Request(`${ORIGIN}/api/v2${path}`, {headers: {Accept: 'application/json', ...headers}});
+}
+
+function signedIn(path: string): Request {
+  return get(path, {Authorization: `Bearer ${token}`});
+}
+
+function assertPrivate(response: Response, label: string) {
+  for (const [name, value] of Object.entries(PRIVATE_HEADERS)) assert.equal(response.headers.get(name), value, `${label} ${name}`);
+}
+
+test('both anime routes answer 401 without a valid token, 403 without a qualifying subscription and 503 without configuration, all private and no-store', async () => {
+  for (const path of ['/anime', '/anime/access']) {
+    const pick = (handlers: {list: Handler; access: Handler}) => path === '/anime' ? handlers.list : handlers.access;
+    const missing = routes('active');
+    const unsigned = await pick(missing)(get(path));
+    assert.equal(unsigned.status, 401, path);
+    assert.deepEqual(await unsigned.json(), {error: {code: 'unauthorized', message: 'Sign in to continue.'}});
+    assertPrivate(unsigned, `${path} 401`);
+    const malformed = await pick(missing)(get(path, {Authorization: 'Bearer not-a-token'}));
+    assert.equal(malformed.status, 401, path);
+    assertPrivate(malformed, `${path} malformed 401`);
+    const forged = await pick(missing)(get(path, {Authorization: `Bearer ${token.slice(0, -4)}AAAA`}));
+    assert.equal(forged.status, 401, path);
+    assert.deepEqual(missing.identity.urls, [GOOGLE_KEYS], path);
+    assert.deepEqual(missing.upstream.urls, [], path);
+
+    const unsubscribed = routes('none');
+    const refused = await pick(unsubscribed)(signedIn(path));
+    assert.equal(refused.status, 403, path);
+    assert.deepEqual(await refused.json(), {error: {code: 'subscription_required', message: 'An active subscription is required.'}});
+    assertPrivate(refused, `${path} 403`);
+    assert.deepEqual(unsubscribed.upstream.urls, [], path);
+
+    const unconfigured = routes('active', {firebaseProjectId: ''});
+    const unavailable = await pick(unconfigured)(signedIn(path));
+    assert.equal(unavailable.status, 503, path);
+    assert.equal(unavailable.headers.get('retry-after'), '30');
+    assert.deepEqual(await unavailable.json(), {error: {code: 'verification_unavailable', message: 'Subscription verification is temporarily unavailable.', retryAfterSeconds: 30}});
+    assertPrivate(unavailable, `${path} 503`);
+    assert.deepEqual(unconfigured.identity.urls, [], path);
+
+    const outage = routes('outage');
+    assert.equal((await pick(outage)(signedIn(path))).status, 503, path);
+  }
+});
+
+test('a paying subscriber gets the access answer and metadata-only anime releases, private and no-store', async () => {
+  const {list, access, upstream, identity} = routes('active');
+  const allowed = await access(signedIn('/anime/access'));
+  assert.equal(allowed.status, 200);
+  assertPrivate(allowed, 'access 200');
+  assert.deepEqual(await allowed.json(), {v: 2, allowed: true});
+  assert.deepEqual(identity.urls.map((url) => new URL(url).pathname), [new URL(GOOGLE_KEYS).pathname, new URL(SUBSCRIPTIONS).pathname]);
+  const response = await list(signedIn('/anime?category=english'));
+  assert.equal(response.status, 200);
+  assertPrivate(response, 'anime 200');
+  const body = await response.json();
+  assert.equal(body.v, 2);
+  assert.ok(body.releases.length > 0);
+  assert.ok(body.releases.every((release: {id: number; category: string}) => Number.isSafeInteger(release.id) && release.category === 'english'));
+  assert.deepEqual(Object.keys(body.releases[0]).sort(), ['category', 'downloadCount', 'id', 'peers', 'seeds', 'size', 'title', 'uploadedAt']);
+  assert.deepEqual(metadataViolations(body), []);
+  assert.deepEqual(upstream.urls, ['https://nyaa.si/?page=rss&c=1_2']);
+});
+
+test('anime parameters are validated before authorization or any upstream request', async () => {
+  const {list, access, upstream, identity} = routes('active');
+  for (const path of ['/anime?category=all', '/anime?category=movies', `/anime?query=${'a'.repeat(201)}`, '/anime?query=a%00b', '/anime?page=2', '/anime?query=a&query=b']) {
+    const response = await list(signedIn(path));
+    assert.equal(response.status, 400, path);
+    assert.equal((await response.json()).error.code, 'invalid_request', path);
+    assertPrivate(response, path);
+  }
+  const extra = await access(signedIn('/anime/access?uid=other'));
+  assert.equal(extra.status, 400);
+  assertPrivate(extra, 'access 400');
+  assert.deepEqual(identity.urls, []);
+  assert.deepEqual(upstream.urls, []);
+  assert.deepEqual(animeParams(new URL(`${ORIGIN}/api/v2/anime`)), {});
+  assert.deepEqual(animeParams(new URL(`${ORIGIN}/api/v2/anime?category=raw&query=%20moonlight%20`)), {category: 'raw', query: 'moonlight'});
+  assert.deepEqual(animeParams(new URL(`${ORIGIN}/api/v2/anime?query=%20%20`)), {});
+});
+
+test('an upstream rate limit answers 503 with Retry-After and a failed feed 502, both private', async () => {
+  const limited = createLoaderFetch(() => new Response('slow down', {status: 429, headers: {'Retry-After': '45'}}));
+  const {list} = createAnimeRoutes({authorize: authorizer('active').authorize, fetch: () => limited.fetch});
+  const response = await list(signedIn('/anime'));
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.get('retry-after'), '45');
+  assert.equal((await response.json()).error.code, 'upstream_rate_limited');
+  assertPrivate(response, 'anime 503');
+  const broken = createLoaderFetch(() => new Response('<html></html>', {status: 200, headers: {'Content-Type': 'text/html'}}));
+  const failed = await createAnimeRoutes({authorize: authorizer('active').authorize, fetch: () => broken.fetch}).list(signedIn('/anime?category=raw'));
+  assert.equal(failed.status, 502);
+  assert.equal((await failed.json()).error.code, 'upstream_unavailable');
+  assertPrivate(failed, 'anime 502');
+});
+
+test('with the default stable fetch, the v2 anime route and the v1 native subscriber route share one feed request', async () => {
+  for (const [key, value] of Object.entries(ENV)) process.env[key] = value;
+  const recorded = createLoaderFetch();
+  let subscriptionLookups = 0;
+  let bothAuthorized: () => void = () => undefined;
+  const authorized = new Promise<void>((resolve) => {
+    bothAuthorized = resolve;
+  });
+  const stub = stubFetch(async (request) => {
+    const identity = identityResponse(request.url, 'active');
+    if (identity !== null) {
+      if (request.url.startsWith(SUBSCRIPTIONS) && ++subscriptionLookups === 2) setTimeout(bothAuthorized, 100);
+      return identity;
+    }
+    await authorized;
+    return recorded.fetch(request.url);
+  });
+  try {
+    const v2 = await import(pathToFileURL(join(ROOT, 'app/api/v2/anime+api.ts')).href) as {GET: Handler};
+    const v1 = await import(pathToFileURL(join(ROOT, 'app/api/native-subscriber-catalog/[operation]+api.ts')).href) as {GET: Handler};
+    const [modern, native] = await Promise.all([
+      v2.GET(signedIn('/anime?category=music-video'), {}),
+      v1.GET(new Request(`${ORIGIN}/api/native-subscriber-catalog/anime?category=music-video&v=2`, {headers: {Authorization: `Bearer ${token}`}}), {operation: 'anime'}),
+    ]);
+    assert.equal(modern.status, 200);
+    assert.equal(native.status, 200);
+    assertPrivate(modern, 'v2 anime');
+    const modernBody = await modern.json();
+    const nativeBody = await native.json();
+    assert.equal(modernBody.releases.length, nativeBody.metadata.releases.length);
+    assert.ok(modernBody.releases.length > 0);
+    assert.deepEqual(stub.urls.filter((url) => url.startsWith('https://nyaa.si/')), ['https://nyaa.si/?page=rss&c=1_1']);
+    assert.equal(subscriptionLookups, 2);
+  } finally {
+    stub.restore();
+    for (const key of Object.keys(ENV)) Reflect.deleteProperty(process.env, key);
+  }
+});

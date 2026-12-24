@@ -4,57 +4,47 @@
     "expo": {
       "version": "58.1.5",
       "expected": "~58.1.5",
-      "reason": "Expo 58.1.5 coordinates reviewed modules core 58.2.4, autolinking 58.1.1, JSI 58.0.24, CLI 58.1.27, Metro 58.1.1 and Metro config 58.0.29 on Metro 0.88.2, Babel preset 58.0.32, config 58.0.14, config plugins 58.0.15, prebuild config 58.0.22, Router 58.1.2 with router server 58.0.28, UI 58.2.1, assets 58.0.21 and filesystem 58.0.18 with React Native 0.88.2. All 105 native-source guards were checked against the published tarballs. Runtime 1.8.35 regenerates native projects while preserving lifecycle, consent and crash-reporting guards; validate native compilation before merging and startup before release."
+      "reason": "Expo 58.1.5 is the reviewed SDK 58 patch set: its coordinated resolutions are pinned, the expo-router loader-key patch and the Reanimated lifecycle patch match the published tarballs, and a fresh prebuild, a release build and offline emulator launches were verified. A newer SDK 58 patch recommendation is reported for a coordinated update; a new minor or major fails until it is reviewed."
     },
     "@sentry/react-native": {
       "version": "8.40.1",
       "expected": "~8.28.1",
-      "reason": "Sentry 8.40.1 advances Android 8.66.0 to 8.69.0, Cocoa 9.36.0 to 9.37.0, JavaScript SDK 10.78.0 to 10.78.2 and the Android Gradle plugin 6.27.0 to 6.29.0, and keeps CLI 3.8.2; Android auto-installation stays disabled, so one Android SDK version resolves. The optional CLI v4 package is used only with SENTRY_CLI_V4, which the build never sets. Long-task warning events stay off without captureThresholdMs, and JS hang tracking, stall tracking, replay, profiling and default PII remain disabled. Runtime 1.8.35 regenerates the Android project; validate native builds and startup."
-    },
-    "react-native-gesture-handler": {
-      "version": "3.5.1",
-      "expected": "~3.3.0",
-      "reason": "Gesture Handler 3.5.1 fixes iOS callbacks from detached and Fabric-recycled recognizers, worklet callbacks after enabled turns off mid-gesture, the Android keyboard after a dropped held press and several web pointer cases, and declares sideEffects, while retaining the app's Pan, Pinch, Tap and composed gesture API. Expo 58.1.5 bundles 3.3.0; validate Android and iOS native builds plus watch-screen drag and screenshot-lightbox gestures in runtime 1.8.35."
-    },
-    "react-native-worklets": {
-      "version": "0.14.2",
-      "expected": "0.13.3",
-      "reason": "Reanimated 4.8 requires the Worklets 0.14 line, so the app stays on it instead of Expo's 0.13 recommendation. Every change Worklets shipped in 0.13.1 to 0.13.3 is already in 0.14.0 or was cherry-picked into 0.14.1 and 0.14.2, so 0.14.2 carries the same native fixes: UI scheduler ordering and draining, Event Loop tasks through the Worklet Runtime, timer polyfills after a throwing callback, and errors of synchronous calls and scheduled worklets reported on the right runtime. The Android frame queue source is byte-identical to 0.14.0, and the reviewed Babel 7 adapter replaces the six Babel core imports of its plugin. Runtime 1.8.34 rebuilds the native module so the JavaScript and native versions match."
-    },
-    "react-native-web": {
-      "version": "0.21.4",
-      "expected": "^0.21.4",
-      "reason": "React Native Web 0.21.4 adds public AssetRegistry entry points shared by CJS and ESM. Expo CLI 58.1.11 retains the reviewed legacy registry fallback through the public React Native and React Native Web registries; verify Pages and Hosting exports before delivery."
-    },
-    "@babel/core": {
-      "version": "8.1.9",
-      "expected": "^7.29.7",
-      "reason": "Babel 8.1.9 is the current Babel 8 patch for the mocked TypeScript and JSX test fixtures, with its presets and module, dynamic-import and React transforms moving together. Expo and Worklets retain the separately pinned Babel 7 adapter because their transforms still require Babel 7 APIs. Preserve the reviewed adapter source hashes and verify both web exports."
-    },
-    "typescript": {
-      "version": "7.1.2",
-      "expected": "~6.0.3",
-      "reason": "TypeScript 7.1.2 checks the app and crash-reporting workspace, and the tooling workspace retains the same compiler as its typescript7 alias. ESLint uses the official TypeScript 6 compatibility package for its compiler API."
-    },
-    "react-native-reanimated": {
-      "version": "4.8.1",
-      "expected": "4.7.1",
-      "reason": "Reanimated 4.8.1 supports React Native 0.88 with Worklets 0.14 and fixes Android crashes and freezes when views change inside an event, a UI/JS thread race and worklet event-handler registration. It moves an event's layout work to just before the next draw or the next frame, but NodesManager still keeps callbacks and can re-arm the draw observer across teardown, so runtime 1.8.35 rebases the callback-cleanup patch onto it and verifies it with the lifecycle fixture and Android builds."
-    },
-    "react-native": {
-      "version": "0.88.2",
-      "expected": "0.88.2",
-      "reason": "React Native 0.88.2 retains the three guarded choreographer and setup sources byte-for-byte and changes only package metadata in its Metro config, JS polyfills, asset utilities, codegen, dev middleware and color packages, which are pinned together under runtime 1.8.34."
+      "reason": "Sentry React Native 8.40.1 is main's reviewed release. It brings the JavaScript SDK 10.78.2, which @sentry/browser matches on the web, and Android Gradle plugin 6.29.0, whose auto-installation stays off. Native init and the install-source plugin are tested against it, and default PII, logs and session tracking stay disabled. Expo 58.1.5 bundles 8.28.1."
     },
     "react": {
       "version": "19.3.1",
       "expected": "19.3.0",
-      "reason": "Keep React, React DOM and test renderer aligned at 19.3.1. The upstream patch changes Flight transport/server streams without native/client reconciler implementation changes, and React Native 0.88.0 accepts peer React ^19.3.0. Preserve renderer checks and validate native launch/render behavior under runtime 1.8.26."
+      "reason": "React, React DOM and React Test Renderer stay aligned at 19.3.1, which React Native 0.88.2 accepts through its React ^19.3.0 peer range."
     },
     "react-dom": {
       "version": "19.3.1",
       "expected": "19.3.0",
-      "reason": "Keep React, React DOM and test renderer aligned at 19.3.1. The upstream patch changes Flight transport/server streams without native/client reconciler implementation changes, and React Native 0.88.0 accepts peer React ^19.3.0. Preserve renderer checks and validate native launch/render behavior under runtime 1.8.26."
+      "reason": "React, React DOM and React Test Renderer stay aligned at 19.3.1, which React Native 0.88.2 accepts through its React ^19.3.0 peer range."
+    },
+    "react-native-gesture-handler": {
+      "version": "3.5.1",
+      "expected": "~3.3.0",
+      "reason": "Gesture Handler 3.5.1 is main's reviewed release. It accepts any React and React Native version, and the Android release build and offline emulator launches were verified with it. Expo 58.1.5 bundles 3.3.0."
+    },
+    "react-native-reanimated": {
+      "version": "4.8.1",
+      "expected": "4.7.1",
+      "reason": "Reanimated 4.8.1 is main's reviewed release; its compatibility table supports React Native 0.88 with Worklets 0.14. The NodesManager lifecycle patch is rebased onto it, matches the published tarball, and is verified by the lifecycle fixture in the Native crash guards job."
+    },
+    "react-native-worklets": {
+      "version": "0.14.0",
+      "expected": "0.13.3",
+      "reason": "Reanimated 4.8 accepts only Worklets 0.14.x, so the app stays on that line instead of Expo's 0.13 recommendation. The tooling workspace's reviewed Babel 7 adapter replaces the Babel core imports of its plugin."
+    },
+    "@babel/core": {
+      "version": "8.1.9",
+      "expected": "^7.29.7",
+      "reason": "Babel 8 compiles only the mocked test fixtures, and 8.1.9 moves with its presets and transforms. Expo and Worklets use the pinned Babel 7 compatibility alias in the tooling workspace, whose adapter sources are hash-checked."
+    },
+    "typescript": {
+      "version": "7.1.2",
+      "expected": "~6.0.3",
+      "reason": "TypeScript 7.1.2 checks the app, and the tooling workspace keeps the same compiler as its typescript7 alias. ESLint uses the TypeScript 6 compatibility package for its compiler API."
     }
   }
 }

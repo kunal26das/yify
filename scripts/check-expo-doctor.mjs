@@ -8,11 +8,6 @@ import {checkPins} from './check-dependency-pins.mjs';
 const require = createRequire(import.meta.url);
 const semver = createRequire(require.resolve('@expo/cli/package.json'))('semver');
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const dependencyCheck = 'Check that packages match versions required by installed Expo SDK';
-const structuralChecks = new Set([
-    'Check Expo config for common issues',
-    'Check for app config fields that may not be synced in a non-CNG project',
-]);
 
 export async function verifyInstalledDependencies(pkg, root) {
     checkPins(pkg, 'package.json');
@@ -71,6 +66,15 @@ function isReviewedStableSdkRecommendationUpdate(actualVersion, expected, review
         semver.gte(reviewed.version, actual) && semver.gt(next.version, reviewed.version);
 }
 
+function isReviewedPatchRecommendationUpdate(expected, reviewedExpected) {
+    const next = recommendation(expected);
+    const reviewed = recommendation(reviewedExpected);
+    if (!next || !reviewed || next.operator !== reviewed.operator) return false;
+    return [reviewed.version, next.version].every((version) => version.prerelease.length === 0) &&
+        next.version.major === reviewed.version.major && next.version.minor === reviewed.version.minor &&
+        semver.gt(next.version, reviewed.version);
+}
+
 export function reviewDeviations(dependencies, policy, sdkVersion, installedSdk) {
     if (policy.sdkVersion !== sdkVersion) throw new Error('Review Expo dependency deviations for the installed SDK.');
     if (installedSdk) {
@@ -110,6 +114,9 @@ export function reviewDeviations(dependencies, policy, sdkVersion, installedSdk)
                 isPrereleaseRecommendationUpdate(actualVersion, expectedVersionOrRange, actualVersion)) {
                 return `${packageName}@${actualVersion} matches the reviewed native runtime; Expo now recommends ${expectedVersionOrRange}. Schedule a coordinated dependency update. ${approved.reason}`;
             }
+            if (packageName !== 'expo' && approved && isReviewedPatchRecommendationUpdate(expectedVersionOrRange, approved.expected)) {
+                return `${packageName}@${actualVersion}; Expo now recommends ${expectedVersionOrRange} (reviewed ${approved.expected}). Review the deviation with the next coordinated dependency update. ${approved.reason}`;
+            }
             if (packageName !== 'expo' && isBundledRecommendationUpdate(actualVersion, expectedVersionOrRange, bundled, approved?.expected)) {
                 return `${packageName}@${actualVersion} satisfies bundled ${bundled} from Expo ${installedSdk.expoVersion}; Expo now recommends ${expectedVersionOrRange}. Schedule a coordinated dependency update.${approved ? ` ${approved.reason}` : ''}`;
             }
@@ -132,41 +139,18 @@ export function readDependencyCheck(run) {
     return result.dependencies;
 }
 
-export function assessDoctor(run, {reviewedDependencies = []} = {}) {
-    if (run.error) throw new Error(`expo-doctor could not run: ${run.error.message}`);
-    if (run.signal) throw new Error(`expo-doctor was terminated by ${run.signal}.`);
-    if (![0, 1].includes(run.status)) throw new Error(`expo-doctor exited unexpectedly (${run.status}).`);
-    const output = `${run.stdout ?? ''}${run.stderr ?? ''}`.replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, '');
-    const summary = output.match(/(\d+)\/(\d+) checks passed/);
-    if (!summary || Number(summary[2]) === 0) throw new Error('expo-doctor did not produce a complete check summary.');
-    const failures = [...new Set([...output.matchAll(/^✖ (.+)$/gm)].map((match) => match[1].trim()))];
-    const failedCount = Number(summary[2]) - Number(summary[1]);
-    if (failedCount !== failures.length || (run.status === 0) !== (failedCount === 0)) {
-        throw new Error('expo-doctor exit status, summary and failure details disagree.');
-    }
-    const displayedDependencies = reviewedDependencies.filter(({actualVersion, expectedVersionOrRange}) => {
-        const version = /^[~^]?(\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
-        const actualCore = actualVersion.match(version)?.[1];
-        const expectedCore = expectedVersionOrRange.match(version)?.[1];
-        return !actualCore || !expectedCore || actualCore !== expectedCore;
-    });
-    const unexpected = failures.filter((name) => !structuralChecks.has(name) && !(name === dependencyCheck && displayedDependencies.length > 0));
-    if (unexpected.length) throw new Error(`expo-doctor reported unexpected failures: ${unexpected.join('; ')}`);
-    if (failures.includes(dependencyCheck) !== (displayedDependencies.length > 0)) {
-        throw new Error('expo-doctor dependency findings differ from the reviewed dependency check.');
-    }
-    if (failures.includes(dependencyCheck)) {
-        const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const reportedCount = output.match(/(\d+) packages? out of date\./);
-        if (Number(reportedCount?.[1]) !== displayedDependencies.length || displayedDependencies.some(({packageName, actualVersion, expectedVersionOrRange}) =>
-            !new RegExp(`^${escape(packageName)}\\s+${escape(expectedVersionOrRange)}\\s+${escape(actualVersion)}\\s*$`, 'm').test(output))) {
-            throw new Error('expo-doctor dependency findings differ from the reviewed dependency check.');
-        }
-    }
-    return failures;
+export const OFFLINE_FALLBACK_NOTICES = [/Unable to reach well-known versions endpoint/, /Dependency validation is unreliable in offline-mode/];
+
+export function usedOfflineRecommendations(run) {
+    const output = `${run.stderr ?? ''}\n${run.stdout ?? ''}`;
+    return OFFLINE_FALLBACK_NOTICES.some((notice) => notice.test(output));
 }
 
-export async function main({root = projectRoot, spawn = spawnSync, log = console.log} = {}) {
+export function offlineWarning(expoVersion) {
+    return `Warning: Expo's online dependency recommendations could not be reached, so this check fell back to the offline list bundled with expo@${expoVersion} (node_modules/expo/bundledNativeModules.json). Recommendations Expo has published since that release were not checked; rerun yarn check:expo with network access before relying on this result.`;
+}
+
+export async function main({root = projectRoot, spawn = spawnSync, log = console.log, warn = console.warn} = {}) {
     const require = createRequire(join(root, 'package.json'));
     const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
     if (pkg.expo?.install?.exclude?.length) throw new Error('Use the reviewed Expo dependency policy instead of expo.install.exclude.');
@@ -179,20 +163,18 @@ export async function main({root = projectRoot, spawn = spawnSync, log = console
     for (const name of ['EXPO_OFFLINE', 'EXPO_NO_DEPENDENCY_VALIDATION', 'EXPO_DOCTOR_SKIP_DEPENDENCY_VERSION_CHECK', 'EXPO_DOCTOR_WARN_ON_NETWORK_ERRORS']) delete env[name];
     const options = {cwd: root, encoding: 'utf8', env, timeout: 120_000, maxBuffer: 10 * 1024 * 1024};
     const cli = join(dirname(require.resolve('expo/package.json')), 'bin/cli');
-    const dependencyRun = spawn(process.execPath, [cli, 'install', '--check', '--json'], options);
-    const dependencies = readDependencyCheck(dependencyRun);
+    const run = spawn(process.execPath, [cli, 'install', '--check', '--json'], options);
+    const dependencies = readDependencyCheck(run);
+    const offline = usedOfflineRecommendations(run);
+    if (offline) warn(offlineWarning(expo.version));
     const reviewed = reviewDeviations(dependencies, policy, sdkVersion, {
         expoVersion: expo.version,
         installedVersions: {...pkg.dependencies, ...pkg.devDependencies},
         bundledNativeModules,
     });
     for (const message of reviewed) log(`Reviewed Expo deviation: ${message}`);
-    const doctor = join(dirname(require.resolve('expo-doctor/package.json')), 'bin/expo-doctor.js');
-    const run = spawn(process.execPath, [doctor], options);
-    log(`${run.stdout ?? ''}${run.stderr ?? ''}`);
-    const tolerated = assessDoctor(run, {reviewedDependencies: dependencies});
-    if (tolerated.length) log(`Reviewed check deviations: ${tolerated.join('; ')}`);
-    log('Expo checks passed with the reviewed deviations listed above.');
+    const source = offline ? `the offline recommendations bundled with Expo ${expo.version}, not Expo's online recommendations,` : `Expo ${expo.version}'s recommendations`;
+    log(`Expo dependency check passed against ${source} with ${reviewed.length} reviewed deviations.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

@@ -1,0 +1,32 @@
+{
+  "v": 2,
+  "region": "IN",
+  "items": {
+    "tv:944947": {
+      "region": "IN",
+      "offers": {
+        "stream": [
+          {
+            "id": 2336,
+            "name": "JioHotstar",
+            "logoPath": "/ledoS6EgdjTNq8F1e6wubUQer18.png",
+            "priority": 6
+          },
+          {
+            "id": 614,
+            "name": "VI movies and tv",
+            "logoPath": "/9SVVjJ89csOM0xoeVVK8BryUf9a.png",
+            "priority": 37
+          }
+        ],
+        "free": [],
+        "ads": [],
+        "rent": [],
+        "buy": []
+      },
+      "link": "https://www.themoviedb.org/tv/1399-game-of-thrones/watch?locale=IN",
+      "attribution": "JustWatch"
+    }
+  },
+  "failed": []
+}

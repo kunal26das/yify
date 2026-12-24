@@ -1,10 +1,10 @@
 {
-  "name": "Yify — Movie Discovery",
+  "name": "Yify",
   "short_name": "Yify",
-  "description": "Discover movies and shows, watch trailers, and keep a personal watchlist.",
+  "description": "Watch trailers, see where movies and TV shows are streaming in your country, and keep a watch diary.",
   "id": "/",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "display_override": [
     "standalone",
@@ -17,23 +17,23 @@
     "entertainment",
     "movies"
   ],
-  "background_color": "#F3F0E9",
-  "theme_color": "#9C452B",
+  "background_color": "#0B0D13",
+  "theme_color": "#0B0D13",
   "icons": [
     {
-      "src": "./icons/icon-192.png",
+      "src": "/icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icons/icon-512.png",
+      "src": "/icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icons/icon-512-maskable.png",
+      "src": "/icons/icon-512-maskable.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
@@ -41,31 +41,21 @@
   ],
   "shortcuts": [
     {
-      "name": "Browse movies",
-      "url": "./movies",
+      "name": "Search",
+      "url": "/search",
       "icons": [
         {
-          "src": "./icons/icon-192.png",
+          "src": "/icons/icon-192.png",
           "sizes": "192x192"
         }
       ]
     },
     {
-      "name": "Watchlist",
-      "url": "./watchlist",
+      "name": "Library",
+      "url": "/library",
       "icons": [
         {
-          "src": "./icons/icon-192.png",
-          "sizes": "192x192"
-        }
-      ]
-    },
-    {
-      "name": "History",
-      "url": "./history",
-      "icons": [
-        {
-          "src": "./icons/icon-192.png",
+          "src": "/icons/icon-192.png",
           "sizes": "192x192"
         }
       ]

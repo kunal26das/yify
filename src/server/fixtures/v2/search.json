@@ -1,0 +1,161 @@
+{
+  "page=1&limit=50&query_term=matrix&sort_by=date_added&order_by=desc": {
+    "v": 2,
+    "q": "matrix",
+    "page": 1,
+    "totalPages": 1,
+    "totalResults": 4,
+    "hasMore": false,
+    "results": [
+      {
+        "key": "movie:59406",
+        "type": "movie",
+        "id": 59406,
+        "slug": "matrix-generation",
+        "title": "Matrix: Generation",
+        "originalTitle": "Matrix: Generation",
+        "year": 2024,
+        "releaseDate": null,
+        "overview": "After the 1999 premiere of the first Matrix movie, it became a pop culture phenomenon. A special documentary about the Matrix saga and its prophetic aspects.",
+        "posterPath": "https://yts.pw/assets/images/movies/matrix_generation_2023/medium-cover.jpg",
+        "backdropPath": "https://yts.pw/assets/images/movies/matrix_generation_2023/background.jpg",
+        "rating": 6.3,
+        "voteCount": null,
+        "genres": [
+          {
+            "name": "Action",
+            "slug": "action"
+          },
+          {
+            "name": "Documentary",
+            "slug": "documentary"
+          }
+        ],
+        "originalLanguage": "fr"
+      },
+      {
+        "key": "movie:38698",
+        "type": "movie",
+        "id": 38698,
+        "slug": "the-matrix-resurrections",
+        "title": "The Matrix Resurrections",
+        "originalTitle": "The Matrix Resurrections",
+        "year": 2021,
+        "releaseDate": null,
+        "overview": "Return to a world of two realities: one, everyday life; the other, what lies behind it. To find out if his reality is a construct, to truly know himself, Mr. Anderson will have to choose to follow the white rabbit once more.",
+        "posterPath": "https://yts.pw/assets/images/movies/the_matrix_resurrections_2021/medium-cover.jpg",
+        "backdropPath": "https://yts.pw/assets/images/movies/the_matrix_resurrections_2021/background.jpg",
+        "rating": 5.6,
+        "voteCount": null,
+        "genres": [
+          {
+            "name": "Action",
+            "slug": "action"
+          },
+          {
+            "name": "Sci-Fi",
+            "slug": "sci-fi"
+          }
+        ],
+        "originalLanguage": "en"
+      },
+      {
+        "key": "movie:38130",
+        "type": "movie",
+        "id": 38130,
+        "slug": "the-living-matrix",
+        "title": "The Living Matrix",
+        "originalTitle": "The Living Matrix",
+        "year": 2009,
+        "releaseDate": null,
+        "overview": "Our film, The Living Matrix - The Science of Healing, uncovers new ideas about the intricate web of factors that determine our health. We talk with a group of dedicated scientists, psychologists, bioenergetic researchers and holistic practitioners who are finding healing potential in new places.…",
+        "posterPath": "https://yts.pw/assets/images/movies/the_living_matrix_2009/medium-cover.jpg",
+        "backdropPath": "https://yts.pw/assets/images/movies/the_living_matrix_2009/background.jpg",
+        "rating": 6.5,
+        "voteCount": null,
+        "genres": [
+          {
+            "name": "Action",
+            "slug": "action"
+          },
+          {
+            "name": "Documentary",
+            "slug": "documentary"
+          }
+        ],
+        "originalLanguage": "de"
+      },
+      {
+        "key": "movie:26977",
+        "type": "movie",
+        "id": 26977,
+        "slug": "a-glitch-in-the-matrix",
+        "title": "A Glitch in the Matrix",
+        "originalTitle": "A Glitch in the Matrix",
+        "year": 2021,
+        "releaseDate": null,
+        "overview": "Documentary filmmaker Rodney Ascher tackles the question \"are we living in a simulation?\" with testimony, philosophical evidence and scientific explanation in his quest for the answer.",
+        "posterPath": "https://yts.pw/assets/images/movies/a_glitch_in_the_matrix_2021/medium-cover.jpg",
+        "backdropPath": "https://yts.pw/assets/images/movies/a_glitch_in_the_matrix_2021/background.jpg",
+        "rating": 5.3,
+        "voteCount": null,
+        "genres": [
+          {
+            "name": "Action",
+            "slug": "action"
+          },
+          {
+            "name": "Documentary",
+            "slug": "documentary"
+          }
+        ],
+        "originalLanguage": "en"
+      }
+    ]
+  },
+  "page=1&limit=50&query_term=tt10838180&sort_by=date_added&order_by=desc": {
+    "v": 2,
+    "q": "tt10838180",
+    "page": 1,
+    "totalPages": 1,
+    "totalResults": 1,
+    "hasMore": false,
+    "results": [
+      {
+        "key": "movie:38698",
+        "type": "movie",
+        "id": 38698,
+        "slug": "the-matrix-resurrections",
+        "title": "The Matrix Resurrections",
+        "originalTitle": "The Matrix Resurrections",
+        "year": 2021,
+        "releaseDate": null,
+        "overview": "Return to a world of two realities: one, everyday life; the other, what lies behind it. To find out if his reality is a construct, to truly know himself, Mr. Anderson will have to choose to follow the white rabbit once more.",
+        "posterPath": "https://yts.pw/assets/images/movies/the_matrix_resurrections_2021/medium-cover.jpg",
+        "backdropPath": "https://yts.pw/assets/images/movies/the_matrix_resurrections_2021/background.jpg",
+        "rating": 5.6,
+        "voteCount": null,
+        "genres": [
+          {
+            "name": "Action",
+            "slug": "action"
+          },
+          {
+            "name": "Sci-Fi",
+            "slug": "sci-fi"
+          }
+        ],
+        "originalLanguage": "en"
+      }
+    ]
+  },
+  "page=1&limit=50&query_term=zxqvbnmlkjhg&sort_by=date_added&order_by=desc": {
+    "v": 2,
+    "q": "zxqvbnmlkjhg",
+    "page": 1,
+    "totalPages": 0,
+    "totalResults": 0,
+    "hasMore": false,
+    "results": []
+  }
+}

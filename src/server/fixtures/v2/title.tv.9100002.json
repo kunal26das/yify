@@ -1,0 +1,26 @@
+{
+  "v": 2,
+  "show": {
+    "key": "tv:9100002",
+    "type": "tv",
+    "id": 9100002,
+    "imdbId": "tt9100002",
+    "slug": "the-quiet-orchard",
+    "title": "The Quiet Orchard",
+    "thumbnailPath": "https://artwork.example.org/eztv/the-quiet-orchard-s03e12-1080p-large.jpg",
+    "updatedAt": "2025-12-22T09:40:00.000Z",
+    "latestEpisode": {
+      "id": 2600108,
+      "season": 3,
+      "episode": 12,
+      "name": "The Quiet Orchard S03E12 1080p WEB h264-EXAMPLE EZTV",
+      "sizeBytes": 2147483648,
+      "seeds": 87,
+      "peers": 9,
+      "releasedAt": "2025-12-22T09:40:00.000Z"
+    },
+    "releaseStatus": "unavailable",
+    "releaseCount": 0,
+    "seasons": []
+  }
+}

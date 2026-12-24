@@ -1,0 +1,1 @@
+export const HERO_IS_PAGE_HEADING_WHEN_EXPANDED = false;

@@ -1,0 +1,169 @@
+{
+  "status": "final",
+  "appName": "Yify",
+  "colors": {
+    "light": {
+      "surface": "#F5F6F9",
+      "surfaceContainerLowest": "#FFFFFF",
+      "surfaceContainerLow": "#EEF0F4",
+      "surfaceContainer": "#E8EBF0",
+      "surfaceContainerHigh": "#E1E5EB",
+      "surfaceContainerHighest": "#DADFE6",
+      "onSurface": "#0E1117",
+      "onSurfaceVariant": "#465061",
+      "outline": "#646D7C",
+      "outlineVariant": "#CDD2DA",
+      "primary": "#0F131A",
+      "onPrimary": "#C8F03C",
+      "primaryContainer": "#C8F03C",
+      "onPrimaryContainer": "#0F131A",
+      "secondaryContainer": "#DCE2EC",
+      "onSecondaryContainer": "#121826",
+      "error": "#A91D3A",
+      "onError": "#FFFFFF",
+      "errorContainer": "#FFD9DF",
+      "onErrorContainer": "#40071A",
+      "inverseSurface": "#171A22",
+      "inverseOnSurface": "#EEF1F6",
+      "inversePrimary": "#C8F03C",
+      "ratingStar": "#0E1117",
+      "scrim": "rgba(0, 0, 0, 0.5)",
+      "mediaScrim": "rgba(0, 0, 0, 0.6)",
+      "onMedia": "#FFFFFF",
+      "focusRing": "#0F131A"
+    },
+    "dark": {
+      "surface": "#0B0D13",
+      "surfaceContainerLowest": "#07080C",
+      "surfaceContainerLow": "#12141C",
+      "surfaceContainer": "#171A22",
+      "surfaceContainerHigh": "#1F222C",
+      "surfaceContainerHighest": "#292D39",
+      "onSurface": "#EEF1F6",
+      "onSurfaceVariant": "#ACB5C3",
+      "outline": "#8690A2",
+      "outlineVariant": "#2B303C",
+      "primary": "#C8F03C",
+      "onPrimary": "#0B0D13",
+      "primaryContainer": "#C8F03C",
+      "onPrimaryContainer": "#0B0D13",
+      "secondaryContainer": "#262C3A",
+      "onSecondaryContainer": "#E4E9F2",
+      "error": "#FF97A6",
+      "onError": "#3E0A16",
+      "errorContainer": "#5C1427",
+      "onErrorContainer": "#FFD9DF",
+      "inverseSurface": "#E8EBF0",
+      "inverseOnSurface": "#171A22",
+      "inversePrimary": "#0F131A",
+      "ratingStar": "#EEF1F6",
+      "scrim": "rgba(0, 0, 0, 0.6)",
+      "mediaScrim": "rgba(0, 0, 0, 0.6)",
+      "onMedia": "#FFFFFF",
+      "focusRing": "#EEF1F6"
+    }
+  },
+  "accents": [
+    {
+      "id": "default",
+      "name": "Lime",
+      "light": {
+        "primary": "#0F131A",
+        "onPrimary": "#C8F03C",
+        "primaryContainer": "#C8F03C",
+        "onPrimaryContainer": "#0F131A",
+        "inversePrimary": "#C8F03C",
+        "focusRing": "#0F131A"
+      },
+      "dark": {
+        "primary": "#C8F03C",
+        "onPrimary": "#0B0D13",
+        "primaryContainer": "#C8F03C",
+        "onPrimaryContainer": "#0B0D13",
+        "inversePrimary": "#0F131A",
+        "focusRing": "#EEF1F6"
+      }
+    },
+    {
+      "id": "accent1",
+      "name": "Ice",
+      "light": {
+        "primary": "#0F131A",
+        "onPrimary": "#6BE4F2",
+        "primaryContainer": "#6BE4F2",
+        "onPrimaryContainer": "#0F131A",
+        "inversePrimary": "#6BE4F2",
+        "focusRing": "#0F131A"
+      },
+      "dark": {
+        "primary": "#6BE4F2",
+        "onPrimary": "#0B0D13",
+        "primaryContainer": "#6BE4F2",
+        "onPrimaryContainer": "#0B0D13",
+        "inversePrimary": "#0F131A",
+        "focusRing": "#EEF1F6"
+      }
+    },
+    {
+      "id": "accent2",
+      "name": "Orchid",
+      "light": {
+        "primary": "#0F131A",
+        "onPrimary": "#E29AFF",
+        "primaryContainer": "#E29AFF",
+        "onPrimaryContainer": "#0F131A",
+        "inversePrimary": "#E29AFF",
+        "focusRing": "#0F131A"
+      },
+      "dark": {
+        "primary": "#E29AFF",
+        "onPrimary": "#0B0D13",
+        "primaryContainer": "#E29AFF",
+        "onPrimaryContainer": "#0B0D13",
+        "inversePrimary": "#0F131A",
+        "focusRing": "#EEF1F6"
+      }
+    },
+    {
+      "id": "accent3",
+      "name": "Mono",
+      "light": {
+        "primary": "#0F131A",
+        "onPrimary": "#FFFFFF",
+        "primaryContainer": "#0F131A",
+        "onPrimaryContainer": "#FFFFFF",
+        "inversePrimary": "#FFFFFF",
+        "focusRing": "#0F131A"
+      },
+      "dark": {
+        "primary": "#F2F4F8",
+        "onPrimary": "#0B0D13",
+        "primaryContainer": "#F2F4F8",
+        "onPrimaryContainer": "#0B0D13",
+        "inversePrimary": "#0F131A",
+        "focusRing": "#EEF1F6"
+      }
+    }
+  ],
+  "fonts": {
+    "display": {
+      "family": "Archivo_800ExtraBold",
+      "file": "./node_modules/@expo-google-fonts/archivo/800ExtraBold/Archivo_800ExtraBold.ttf",
+      "web": "Archivo-800.woff2",
+      "weight": 800
+    },
+    "body": {
+      "family": "Archivo_400Regular",
+      "file": "./node_modules/@expo-google-fonts/archivo/400Regular/Archivo_400Regular.ttf",
+      "web": "Archivo-400.woff2",
+      "weight": 400
+    },
+    "bodyStrong": {
+      "family": "Archivo_600SemiBold",
+      "file": "./node_modules/@expo-google-fonts/archivo/600SemiBold/Archivo_600SemiBold.ttf",
+      "web": "Archivo-600.woff2",
+      "weight": 600
+    }
+  },
+  "androidIconBackground": "#C8F03C"
+}

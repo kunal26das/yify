@@ -1,0 +1,26 @@
+{
+  "v": 2,
+  "key": "movie:80689",
+  "releases": [
+    {
+      "quality": "720p",
+      "type": "web",
+      "codec": "x264",
+      "bitDepth": "8",
+      "audioChannels": "2.0",
+      "size": "882.06 MB",
+      "seeds": 0,
+      "peers": 0
+    },
+    {
+      "quality": "1080p",
+      "type": "web",
+      "codec": "x264",
+      "bitDepth": "8",
+      "audioChannels": "2.0",
+      "size": "1.6 GB",
+      "seeds": 0,
+      "peers": 0
+    }
+  ]
+}

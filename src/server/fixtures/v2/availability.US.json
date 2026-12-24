@@ -1,0 +1,57 @@
+{
+  "v": 2,
+  "region": "US",
+  "items": {
+    "tv:944947": {
+      "region": "US",
+      "offers": {
+        "stream": [
+          {
+            "id": 1825,
+            "name": "HBO Max Amazon Channel",
+            "logoPath": "/64fLWeSyZ1KQZhIdvTdy4QHeWty.png",
+            "priority": 16
+          },
+          {
+            "id": 1899,
+            "name": "HBO Max",
+            "logoPath": "/skypuy7SXuugIQeYg0IglmzoKaS.png",
+            "priority": 156
+          }
+        ],
+        "free": [],
+        "ads": [],
+        "rent": [],
+        "buy": [
+          {
+            "id": 10,
+            "name": "Amazon Video",
+            "logoPath": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png",
+            "priority": 12
+          },
+          {
+            "id": 2,
+            "name": "Apple TV Store",
+            "logoPath": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png",
+            "priority": 13
+          },
+          {
+            "id": 3,
+            "name": "Google Play Movies",
+            "logoPath": "/aZRENwYILujqs0RVOZutTh0BVGV.png",
+            "priority": 26
+          },
+          {
+            "id": 7,
+            "name": "Fandango At Home",
+            "logoPath": "/wpOt6x0dRxTrIzuBosto4LGd7E9.png",
+            "priority": 43
+          }
+        ]
+      },
+      "link": "https://www.themoviedb.org/tv/1399-game-of-thrones/watch?locale=US",
+      "attribution": "JustWatch"
+    }
+  },
+  "failed": []
+}

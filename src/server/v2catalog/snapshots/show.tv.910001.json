@@ -1,0 +1,39 @@
+{
+  "v": 2,
+  "show": {
+    "key": "tv:910001",
+    "type": "tv",
+    "id": 910001,
+    "imdbId": "tt0910001",
+    "slug": "lantern-street",
+    "title": "Lantern Street",
+    "thumbnailPath": "https://artwork.example.org/eztv/lantern-street-s02e02-1080p-large.jpg",
+    "updatedAt": "2025-12-22T04:40:00.000Z",
+    "latestEpisode": {
+      "id": 2600090,
+      "season": 2,
+      "episode": 2,
+      "name": "Lantern Street S02E02 1080p WEB h264-EXAMPLE EZTV",
+      "sizeBytes": 1879048192,
+      "seeds": 210,
+      "peers": 34,
+      "releasedAt": "2025-12-22T04:40:00.000Z"
+    },
+    "releaseStatus": "available",
+    "releaseCount": 5,
+    "seasons": [
+      {
+        "season": 2,
+        "releaseCount": 2
+      },
+      {
+        "season": 1,
+        "releaseCount": 2
+      },
+      {
+        "season": 0,
+        "releaseCount": 1
+      }
+    ]
+  }
+}

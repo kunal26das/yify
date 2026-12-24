@@ -37,6 +37,7 @@ updates:
           - "expo-network"
           - "expo-notifications"
           - "expo-router"
+          - "expo-server"
           - "expo-splash-screen"
           - "expo-sqlite"
           - "expo-status-bar"
@@ -65,17 +66,15 @@ updates:
       native-sdks:
         patterns:
           - "@sentry/*"
-          - "react-native-purchases"
           - "@revenuecat/*"
           - "react-native-google-mobile-ads"
           - "@react-native-google-signin/*"
           - "@gorhom/*"
           - "react-native-youtube-iframe"
           - "react-native-web-webview"
-          - "expo-in-app-updates"
           - "expo-device-corner-radius"
       tooling:
-        patterns: ["typescript", "eslint*", "@eslint/*", "@typescript-eslint/*", "@babel/*", "expo-doctor", "electron", "electron-builder"]
+        patterns: ["typescript", "eslint*", "@eslint/*", "@typescript-eslint/*", "@babel/*", "electron", "electron-builder"]
       everything-else:
         patterns: ["*"]
         update-types: ["minor", "patch"]

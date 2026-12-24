@@ -1,0 +1,154 @@
+{
+  "v": 2,
+  "page": 1,
+  "hasMore": true,
+  "results": [
+    {
+      "key": "tv:9100001",
+      "type": "tv",
+      "id": 9100001,
+      "imdbId": "tt9100001",
+      "slug": "harbor-lights",
+      "title": "Harbor Lights",
+      "episodeCount": 4,
+      "latestEpisode": {
+        "id": 2600110,
+        "season": 1,
+        "episode": 5,
+        "name": "Harbor Lights S01E05 1080p WEB h264-EXAMPLE EZTV",
+        "sizeBytes": 1610612736,
+        "seeds": 412,
+        "peers": 61,
+        "releasedAt": "2025-12-22T10:00:00.000Z"
+      },
+      "updatedAt": "2025-12-22T10:00:00.000Z",
+      "thumbnailPath": "https://artwork.example.org/eztv/harbor-lights-s01e05-1080p-large.jpg"
+    },
+    {
+      "key": "tv:9100002",
+      "type": "tv",
+      "id": 9100002,
+      "imdbId": "tt9100002",
+      "slug": "the-quiet-orchard",
+      "title": "The Quiet Orchard",
+      "episodeCount": 3,
+      "latestEpisode": {
+        "id": 2600108,
+        "season": 3,
+        "episode": 12,
+        "name": "The Quiet Orchard S03E12 1080p WEB h264-EXAMPLE EZTV",
+        "sizeBytes": 2147483648,
+        "seeds": 87,
+        "peers": 9,
+        "releasedAt": "2025-12-22T09:40:00.000Z"
+      },
+      "updatedAt": "2025-12-22T09:40:00.000Z",
+      "thumbnailPath": "https://artwork.example.org/eztv/the-quiet-orchard-s03e12-1080p-large.jpg"
+    },
+    {
+      "key": "tv:9100003",
+      "type": "tv",
+      "id": 9100003,
+      "imdbId": "tt9100003",
+      "slug": "signal-coast",
+      "title": "Signal Coast",
+      "episodeCount": 4,
+      "latestEpisode": {
+        "id": 2600107,
+        "season": 2,
+        "episode": 1,
+        "name": "Signal Coast S02E01 2160p WEB h264-EXAMPLE EZTV",
+        "sizeBytes": 4294967296,
+        "seeds": 45,
+        "peers": 30,
+        "releasedAt": "2025-12-22T09:30:00.000Z"
+      },
+      "updatedAt": "2025-12-22T09:30:00.000Z",
+      "thumbnailPath": "https://artwork.example.org/eztv/signal-coast-s02e01-2160p-large.jpg"
+    },
+    {
+      "key": "tv:9100004",
+      "type": "tv",
+      "id": 9100004,
+      "imdbId": "tt9100004",
+      "slug": "paper-moons",
+      "title": "Paper Moons",
+      "episodeCount": 3,
+      "latestEpisode": {
+        "id": 2600104,
+        "season": 1,
+        "episode": 8,
+        "name": "Paper Moons S01E08 720p WEB h264-EXAMPLE EZTV",
+        "sizeBytes": 734003200,
+        "seeds": 0,
+        "peers": 0,
+        "releasedAt": "2025-12-22T08:50:00.000Z"
+      },
+      "updatedAt": "2025-12-22T08:50:00.000Z",
+      "thumbnailPath": null
+    },
+    {
+      "key": "tv:9100005",
+      "type": "tv",
+      "id": 9100005,
+      "imdbId": "tt9100005",
+      "slug": "northbound",
+      "title": "Northbound",
+      "episodeCount": 3,
+      "latestEpisode": {
+        "id": 2600101,
+        "season": 4,
+        "episode": 2,
+        "name": "Northbound S04E02 1080p WEB h264-EXAMPLE EZTV",
+        "sizeBytes": 1932735283,
+        "seeds": 77,
+        "peers": 8,
+        "releasedAt": "2025-12-22T08:20:00.000Z"
+      },
+      "updatedAt": "2025-12-22T08:20:00.000Z",
+      "thumbnailPath": "https://artwork.example.org/eztv/northbound-s04e02-1080p-large.jpg"
+    },
+    {
+      "key": "tv:9100006",
+      "type": "tv",
+      "id": 9100006,
+      "imdbId": "tt9100006",
+      "slug": "glass-harbor-files",
+      "title": "Glass Harbor Files",
+      "episodeCount": 2,
+      "latestEpisode": {
+        "id": 2600098,
+        "season": 1,
+        "episode": 1,
+        "name": "Glass Harbor Files S01E01 1080p WEB h264-EXAMPLE EZTV",
+        "sizeBytes": 1288490188,
+        "seeds": 23,
+        "peers": 2,
+        "releasedAt": "2025-12-22T06:53:20.000Z"
+      },
+      "updatedAt": "2025-12-22T06:53:20.000Z",
+      "thumbnailPath": "https://artwork.example.org/eztv/glass-harbor-files-s01e01-1080p-large.jpg"
+    },
+    {
+      "key": "tv:910001",
+      "type": "tv",
+      "id": 910001,
+      "imdbId": "tt0910001",
+      "slug": "lantern-street",
+      "title": "Lantern Street",
+      "episodeCount": 4,
+      "latestEpisode": {
+        "id": 2600090,
+        "season": 2,
+        "episode": 2,
+        "name": "Lantern Street S02E02 1080p WEB h264-EXAMPLE EZTV",
+        "sizeBytes": 1879048192,
+        "seeds": 210,
+        "peers": 34,
+        "releasedAt": "2025-12-22T04:40:00.000Z"
+      },
+      "updatedAt": "2025-12-22T04:40:00.000Z",
+      "thumbnailPath": "https://artwork.example.org/eztv/lantern-street-s02e02-1080p-large.jpg"
+    }
+  ]
+}

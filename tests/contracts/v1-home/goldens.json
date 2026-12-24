@@ -1,0 +1,917 @@
+{
+ "source": "v1-baseline 3c6d6c17f786",
+ "files": [
+  "presentation/movies/constants/homeShelves.ts",
+  "presentation/movies/homeShelfSelection.ts"
+ ],
+ "heroQuery": {
+  "sort_by": "date_added",
+  "order_by": "desc",
+  "minimum_rating": 6
+ },
+ "heroLimit": 10,
+ "apiMaxLimit": 50,
+ "minShelfMovies": 5,
+ "shelves": [
+  {
+   "key": "just-added",
+   "title": "Just Added",
+   "subtitle": "Fresh from the catalog",
+   "variant": "landscape",
+   "limit": 20,
+   "query": {
+    "sort_by": "date_added",
+    "order_by": "desc"
+   },
+   "markNew": true
+  },
+  {
+   "key": "top-10",
+   "title": "Top 10 of All Time",
+   "variant": "ranked",
+   "limit": 10,
+   "query": {
+    "sort_by": "download_count",
+    "order_by": "desc"
+   }
+  },
+  {
+   "key": "uhd",
+   "title": "4K Ultra HD",
+   "subtitle": "Pristine 2160p transfers",
+   "variant": "standard",
+   "limit": 20,
+   "query": {
+    "quality": "2160p",
+    "sort_by": "download_count",
+    "order_by": "desc"
+   }
+  },
+  {
+   "key": "top-rated",
+   "title": "Critically Acclaimed",
+   "subtitle": "The highest-rated titles in the catalog",
+   "variant": "standard",
+   "limit": 20,
+   "query": {
+    "sort_by": "rating",
+    "order_by": "desc",
+    "minimum_rating": 7
+   }
+  },
+  {
+   "key": "loved",
+   "title": "Loved by Viewers",
+   "variant": "standard",
+   "limit": 20,
+   "query": {
+    "sort_by": "like_count",
+    "order_by": "desc"
+   }
+  },
+  {
+   "key": "genre-action",
+   "title": "Action",
+   "variant": "standard",
+   "limit": 20,
+   "query": {
+    "genre": "action",
+    "sort_by": "download_count",
+    "order_by": "desc"
+   }
+  },
+  {
+   "key": "genre-adventure",
+   "title": "Adventure",
+   "variant": "standard",
+   "limit": 20,
+   "query": {
+    "genre": "adventure",
+    "sort_by": "download_count",
+    "order_by": "desc"
+   }
+  },
+  {
+   "key": "genre-animation",
+   "title": "Animation",
+   "variant": "standard",
+   "limit": 20,
+   "query": {
+    "genre": "animation",
+    "sort_by": "download_count",
+    "order_by": "desc"
+   }
+  },
+  {
+   "key": "genre-comedy",
+   "title": "Comedy",
+   "variant": "standard",
+   "limit": 20,
+   "query": {
+    "genre": "comedy",
+    "sort_by": "download_count",
+    "order_by": "desc"
+   }
+  },
+  {
+   "key": "genre-crime",
+   "title": "Crime",
+   "variant": "standard",
+   "limit": 20,
+   "query": {
+    "genre": "crime",
+    "sort_by": "download_count",
+    "order_by": "desc"
+   }
+  },
+  {
+   "key": "genre-documentary",
+   "title": "Documentary",
+   "variant": "standard",
+   "limit": 20,
+   "query": {
+    "genre": "documentary",
+    "sort_by": "download_count",
+    "order_by": "desc"
+   }
+  },
+  {
+   "key": "genre-drama",
+   "title": "Drama",
+   "variant": "standard",
+   "limit": 20,
+   "query": {
+    "genre": "drama",
+    "sort_by": "download_count",
+    "order_by": "desc"
+   }
+  },
+  {
+   "key": "genre-fantasy",
+   "title": "Fantasy",
+   "variant": "standard",
+   "limit": 20,
+   "query": {
+    "genre": "fantasy",
+    "sort_by": "download_count",
+    "order_by": "desc"
+   }
+  },
+  {
+   "key": "genre-horror",
+   "title": "Horror",
+   "variant": "standard",
+   "limit": 20,
+   "query": {
+    "genre": "horror",
+    "sort_by": "download_count",
+    "order_by": "desc"
+   }
+  },
+  {
+   "key": "genre-mystery",
+   "title": "Mystery",
+   "variant": "standard",
+   "limit": 20,
+   "query": {
+    "genre": "mystery",
+    "sort_by": "download_count",
+    "order_by": "desc"
+   }
+  },
+  {
+   "key": "genre-romance",
+   "title": "Romance",
+   "variant": "standard",
+   "limit": 20,
+   "query": {
+    "genre": "romance",
+    "sort_by": "download_count",
+    "order_by": "desc"
+   }
+  },
+  {
+   "key": "genre-sci-fi",
+   "title": "Sci-Fi",
+   "variant": "standard",
+   "limit": 20,
+   "query": {
+    "genre": "sci-fi",
+    "sort_by": "download_count",
+    "order_by": "desc"
+   }
+  },
+  {
+   "key": "genre-thriller",
+   "title": "Thriller",
+   "variant": "standard",
+   "limit": 20,
+   "query": {
+    "genre": "thriller",
+    "sort_by": "download_count",
+    "order_by": "desc"
+   }
+  },
+  {
+   "key": "genre-war",
+   "title": "War",
+   "variant": "standard",
+   "limit": 20,
+   "query": {
+    "genre": "war",
+    "sort_by": "download_count",
+    "order_by": "desc"
+   }
+  },
+  {
+   "key": "genre-western",
+   "title": "Western",
+   "variant": "standard",
+   "limit": 20,
+   "query": {
+    "genre": "western",
+    "sort_by": "download_count",
+    "order_by": "desc"
+   }
+  }
+ ],
+ "selection": [
+  {
+   "name": "every shelf skips the hero titles and the titles shown above it",
+   "steps": [
+    {
+     "shelves": [
+      {
+       "key": "just-added",
+       "ids": [
+        3,
+        4,
+        5
+       ],
+       "status": "loaded",
+       "needsRequest": false
+      },
+      {
+       "key": "top-10",
+       "ids": [
+        6,
+        7,
+        8
+       ],
+       "status": "loaded",
+       "needsRequest": false
+      },
+      {
+       "key": "uhd",
+       "ids": [
+        9,
+        10,
+        11,
+        12
+       ],
+       "status": "loaded",
+       "needsRequest": false
+      }
+     ],
+     "needsMore": []
+    }
+   ]
+  },
+  {
+   "name": "a thin shelf asks for its next page and shows loading until it fills",
+   "steps": [
+    {
+     "shelves": [
+      {
+       "key": "loved",
+       "ids": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+       ],
+       "status": "loaded",
+       "needsRequest": false
+      },
+      {
+       "key": "genre-action",
+       "ids": [
+        31,
+        32,
+        33
+       ],
+       "status": "loading",
+       "needsRequest": false
+      }
+     ],
+     "needsMore": [
+      {
+       "key": "genre-action",
+       "next": 2
+      }
+     ]
+    },
+    {
+     "shelves": [
+      {
+       "key": "loved",
+       "ids": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+       ],
+       "status": "loaded",
+       "needsRequest": false
+      },
+      {
+       "key": "genre-action",
+       "ids": [
+        31,
+        32,
+        33
+       ],
+       "status": "loading",
+       "needsRequest": false
+      }
+     ],
+     "needsMore": []
+    },
+    {
+     "shelves": [
+      {
+       "key": "loved",
+       "ids": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+       ],
+       "status": "loaded",
+       "needsRequest": false
+      },
+      {
+       "key": "genre-action",
+       "ids": [
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45
+       ],
+       "status": "loaded",
+       "needsRequest": false
+      }
+     ],
+     "needsMore": []
+    }
+   ]
+  },
+  {
+   "name": "a thin shelf stops asking after five pages or when the catalog runs out",
+   "steps": [
+    {
+     "shelves": [
+      {
+       "key": "top-rated",
+       "ids": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+       ],
+       "status": "loaded",
+       "needsRequest": false
+      },
+      {
+       "key": "genre-war",
+       "ids": [
+        41,
+        42
+       ],
+       "status": "loaded",
+       "needsRequest": false
+      }
+     ],
+     "needsMore": []
+    },
+    {
+     "shelves": [
+      {
+       "key": "top-rated",
+       "ids": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+       ],
+       "status": "loaded",
+       "needsRequest": false
+      },
+      {
+       "key": "genre-war",
+       "ids": [
+        41,
+        42
+       ],
+       "status": "loaded",
+       "needsRequest": false
+      }
+     ],
+     "needsMore": []
+    }
+   ]
+  },
+  {
+   "name": "a shelf left with nothing new is empty",
+   "steps": [
+    {
+     "shelves": [
+      {
+       "key": "uhd",
+       "ids": [
+        9
+       ],
+       "status": "loaded",
+       "needsRequest": false
+      },
+      {
+       "key": "genre-drama",
+       "ids": [],
+       "status": "empty",
+       "needsRequest": false
+      }
+     ],
+     "needsMore": []
+    }
+   ]
+  },
+  {
+   "name": "shelves below an unsettled shelf wait, and errors settle like loads",
+   "steps": [
+    {
+     "shelves": [
+      {
+       "key": "just-added",
+       "ids": [],
+       "status": "loading",
+       "needsRequest": false
+      },
+      {
+       "key": "top-10",
+       "ids": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+       ],
+       "status": "loading",
+       "needsRequest": false
+      },
+      {
+       "key": "uhd",
+       "ids": [],
+       "status": "loading",
+       "needsRequest": true
+      }
+     ],
+     "needsMore": []
+    },
+    {
+     "shelves": [
+      {
+       "key": "just-added",
+       "ids": [],
+       "status": "error",
+       "needsRequest": false
+      },
+      {
+       "key": "top-10",
+       "ids": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+       ],
+       "status": "loaded",
+       "needsRequest": false
+      },
+      {
+       "key": "uhd",
+       "ids": [],
+       "status": "idle",
+       "needsRequest": true
+      }
+     ],
+     "needsMore": []
+    },
+    {
+     "shelves": [
+      {
+       "key": "just-added",
+       "ids": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+       ],
+       "status": "loaded",
+       "needsRequest": false
+      },
+      {
+       "key": "top-10",
+       "ids": [],
+       "status": "empty",
+       "needsRequest": false
+      },
+      {
+       "key": "uhd",
+       "ids": [
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40
+       ],
+       "status": "loaded",
+       "needsRequest": false
+      }
+     ],
+     "needsMore": []
+    }
+   ]
+  },
+  {
+   "name": "several thin shelves ask in shelf order and a shelf without movies on page zero asks for nothing",
+   "steps": [
+    {
+     "shelves": [
+      {
+       "key": "just-added",
+       "ids": [
+        11,
+        12
+       ],
+       "status": "loading",
+       "needsRequest": false
+      },
+      {
+       "key": "top-10",
+       "ids": [
+        13,
+        14
+       ],
+       "status": "loading",
+       "needsRequest": false
+      },
+      {
+       "key": "genre-action",
+       "ids": [],
+       "status": "loading",
+       "needsRequest": false
+      },
+      {
+       "key": "genre-adventure",
+       "ids": [
+        15,
+        16
+       ],
+       "status": "loading",
+       "needsRequest": false
+      }
+     ],
+     "needsMore": [
+      {
+       "key": "just-added",
+       "next": 2
+      },
+      {
+       "key": "top-10",
+       "next": 2
+      },
+      {
+       "key": "genre-adventure",
+       "next": 4
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a full Home de-duplicates the hero, the first shelves and the genre rails together",
+   "steps": [
+    {
+     "shelves": [
+      {
+       "key": "just-added",
+       "ids": [
+        201,
+        202,
+        203,
+        204,
+        205,
+        206,
+        207,
+        208,
+        209,
+        210,
+        211,
+        212,
+        213,
+        214,
+        215,
+        216,
+        217,
+        218,
+        219,
+        220
+       ],
+       "status": "loaded",
+       "needsRequest": false
+      },
+      {
+       "key": "top-10",
+       "ids": [
+        301,
+        302,
+        303,
+        304,
+        305,
+        306,
+        307,
+        308,
+        309,
+        310
+       ],
+       "status": "loaded",
+       "needsRequest": false
+      },
+      {
+       "key": "uhd",
+       "ids": [
+        401,
+        402,
+        403,
+        404,
+        405,
+        406,
+        407,
+        408,
+        409,
+        410,
+        411,
+        412,
+        413,
+        414,
+        415,
+        416,
+        417,
+        418,
+        419,
+        420
+       ],
+       "status": "loaded",
+       "needsRequest": false
+      },
+      {
+       "key": "top-rated",
+       "ids": [
+        501,
+        502,
+        503,
+        504,
+        505,
+        506,
+        507,
+        508,
+        509,
+        510,
+        511,
+        512,
+        513,
+        514,
+        515,
+        516,
+        517,
+        518,
+        519,
+        520
+       ],
+       "status": "loaded",
+       "needsRequest": false
+      },
+      {
+       "key": "loved",
+       "ids": [
+        601,
+        602,
+        603,
+        604,
+        605,
+        606,
+        607,
+        608,
+        609,
+        610,
+        611,
+        612,
+        613,
+        614,
+        615,
+        616,
+        617,
+        618,
+        619,
+        620
+       ],
+       "status": "loaded",
+       "needsRequest": false
+      },
+      {
+       "key": "genre-action",
+       "ids": [
+        701,
+        702,
+        703,
+        704,
+        705,
+        706,
+        707,
+        708,
+        709,
+        710,
+        711,
+        712,
+        713,
+        714,
+        715,
+        716,
+        717,
+        718,
+        719,
+        720
+       ],
+       "status": "loaded",
+       "needsRequest": false
+      },
+      {
+       "key": "genre-adventure",
+       "ids": [
+        801,
+        802,
+        803
+       ],
+       "status": "loading",
+       "needsRequest": false
+      },
+      {
+       "key": "genre-animation",
+       "ids": [],
+       "status": "loading",
+       "needsRequest": true
+      }
+     ],
+     "needsMore": [
+      {
+       "key": "genre-adventure",
+       "next": 2
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
