@@ -10,7 +10,9 @@ import {createContext as createSandbox, runInContext} from 'node:vm';
 import type {FindResponse} from '@/core/domain/api';
 import type {CatalogHomeResponse, EpisodeRelease, MovieReleasesResponse, MovieSummary, MovieTitleResponse, Release, ShowResponse, ShowSeasonResponse, ShowsResponse, ShowSummary} from '@/core/domain/catalog';
 import {CASES} from '../tests/contracts/v1-goldens/harness.mts';
-import {exportFiles, groupFreePage, htmlFiles, hydratedCopies, MANIFEST_FILE, perRequestRenderFailures, PREVIEW_ROBOTS, previewHtml, previewManifest, previewRewrites} from './finalize-web-export.mts';
+import {
+  BUILD_FILE, buildIdentifier, exportFiles, exportIdentifier, groupFreePage, htmlFiles, hydratedCopies, MANIFEST_FILE, perRequestRenderFailures, PREVIEW_ROBOTS, previewHtml, previewManifest, previewRewrites,
+} from './finalize-web-export.mts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const {bannedMatches}: typeof import('../tests/policy/bannedStrings.mts') = createRequire(import.meta.url)('../tests/policy/bannedStrings.mts');
@@ -597,6 +599,7 @@ export function previewExportFailures(preview: string, dist: string): string[] {
     const metas = robotsMetas(html);
     if (metas.length !== 1 || metas[0] !== PREVIEW_ROBOTS) failures.push(`${label}/${file}: robots meta ${JSON.stringify(metas)}, expected exactly ["${PREVIEW_ROBOTS}"]`);
   }
+  if (namedBuild(preview) === null) failures.push(`${label}/${BUILD_FILE} names no build, so the deploy could not tell when the preview alias serves this export`);
   const manifest: RoutesManifest & Record<string, unknown> = JSON.parse(readFileSync(join(preview, MANIFEST_FILE), 'utf8'));
   const original: RoutesManifest & Record<string, unknown> = JSON.parse(readFileSync(join(dist, MANIFEST_FILE), 'utf8'));
   if (JSON.stringify(manifest.headers) !== JSON.stringify(original.headers)) failures.push(`${label}: the global headers differ from ${distLabel}, so API responses would change`);
@@ -799,8 +802,20 @@ export function fixtureExportFailure(size: Pick<ServerBundleSize, 'fixtures'>, e
   return `${label}: lacks ${missing.length} of the ${expected.length} fixtures the page checks and the click-through read: ${missing.join(', ')}`;
 }
 
+export function namedBuild(dist: string): string | null {
+  const file = join(dist, BUILD_FILE);
+  return existsSync(file) ? buildIdentifier(readFileSync(file, 'utf8')) : null;
+}
+
+export function buildFileFailure(dist: string, label = displayDirectory(dist)): string | null {
+  const named = namedBuild(dist);
+  const expected = exportIdentifier(dist);
+  if (named === expected) return null;
+  return `${label}/${BUILD_FILE} ${named === null ? 'names no build' : `names build ${named}`}, but the export's client and server files hash to ${expected}, so the deploy could not tell this export from the one it replaces. Run node scripts/finalize-web-export.mts ${label} after the last change to the export`;
+}
+
 export function clientDifferences(dist: string, fixtureDist: string): string[] {
-  const listing = (root: string) => new Map(filesUnder(join(root, 'client')).map((file): [string, string] => [relative(join(root, 'client'), file).split(sep).join('/'), file]));
+  const listing = (root: string) => new Map(filesUnder(join(root, 'client')).map((file): [string, string] => [relative(join(root, 'client'), file).split(sep).join('/'), file]).filter(([path]) => `client/${path}` !== BUILD_FILE));
   const production = listing(dist);
   const fixtures = listing(fixtureDist);
   const differences: string[] = [];
@@ -1719,7 +1734,10 @@ export function checkProductionExport(dist: string, fixtureDist: string, fingerp
   rows.push({check: 'fixture export', path: `${fixtureLabel}/server`, status: incomplete === null ? 'complete' : 'fail', detail: `${fixtureSize.fixtures.length} fixture files, ${fixtureSize.fixtureBytes} bytes in ${fixtureSize.fixtureBundles} bundles`});
   const differences = clientDifferences(dist, fixtureDist);
   if (differences.length > 0) failures.push(`${fixtureLabel}/client differs from ${label}/client in ${differences.length} files (${differences.slice(0, 3).join('; ')}), so the page checks would not test the client that ships. Export both from one tree with yarn export:web`);
-  rows.push({check: 'client identity', path: `${label}/client`, status: differences.length === 0 ? 'identical' : 'fail', detail: `against ${fixtureLabel}/client`});
+  rows.push({check: 'client identity', path: `${label}/client`, status: differences.length === 0 ? 'identical' : 'fail', detail: `against ${fixtureLabel}/client, apart from ${BUILD_FILE}, which names each export's own build`});
+  const stale = buildFileFailure(dist, label);
+  if (stale !== null) failures.push(stale);
+  rows.push({check: 'build file', path: `${label}/${BUILD_FILE}`, status: stale === null ? 'current' : 'fail', detail: namedBuild(dist) ?? 'no build'});
   return {failures, notes, rows, size};
 }
 

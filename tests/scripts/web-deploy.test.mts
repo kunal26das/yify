@@ -14,6 +14,8 @@ import type {MainOptions} from '../../scripts/web-deploy.mts';
 const DEBUG_ID = '5c1e7d2a-9b4f-4c3e-8a1d-2f6b0e9c7a41';
 const OLD_ENTRY = 'entry-57f7936afad88fe123e32aa6fa6b2610.js';
 const NEW_ENTRY = 'entry-0123456789abcdef0123456789abcdef.js';
+const OLD_BUILD = 'a'.repeat(64);
+const NEW_BUILD = '0123456789abcdef'.repeat(4);
 const DEPLOYMENT = 'https://yify--abc123def4.expo.app';
 
 interface ExportFixtureOptions {
@@ -51,6 +53,10 @@ function exportFixture(t: TestContext, {debugId = DEBUG_ID, bundleId = DEBUG_ID,
 
 function html(entry: string): string {
   return `<!DOCTYPE html><html><head><script src="/_expo/static/js/web/${entry}" defer></script></head></html>`;
+}
+
+function buildFile(build: string): string {
+  return `${JSON.stringify({build})}\n`;
 }
 
 function site(routes: (url: string, count: number) => Route | Error) {
@@ -140,6 +146,7 @@ test('the site counts as switched only after four reads in a row serve the deplo
   const target = {deployment: DEPLOYMENT, origin: PRODUCTION_ORIGIN};
   const sequence = [OLD_ENTRY, NEW_ENTRY, NEW_ENTRY, 'error', NEW_ENTRY, OLD_ENTRY, NEW_ENTRY, NEW_ENTRY, NEW_ENTRY, NEW_ENTRY];
   const {fetchImpl} = site((url, count) => {
+    if (url.endsWith('/build.json')) return {body: buildFile(NEW_BUILD)};
     if (url === `${DEPLOYMENT}/`) return {body: html(NEW_ENTRY)};
     const entry = sequence[count - 1];
     return entry === 'error' ? new TypeError('fetch failed') : {body: html(entry)};
@@ -147,19 +154,52 @@ test('the site counts as switched only after four reads in a row serve the deplo
   const sleeps: number[] = [];
   const lines: string[] = [];
   const result = await waitForSite(target, {fetchImpl, sleep: async (ms) => sleeps.push(ms), log: (line) => lines.push(line), intervalMs: 5});
-  assert.deepEqual(result, {entry: NEW_ENTRY, reads: 10});
+  assert.deepEqual(result, {entry: NEW_ENTRY, build: NEW_BUILD, reads: 10});
   assert.equal(sleeps.length, 9);
-  assert.match(lines.at(-1)!, new RegExp(`read 10: 200 ${NEW_ENTRY} \\(${MATCHING_READS}/${MATCHING_READS} in a row\\)`));
-  assert.match(lines.find((line) => line.includes('read 4:'))!, /network error no entry script \(0\/4 in a row\)/);
+  assert.equal(lines[0], `${DEPLOYMENT} serves ${NEW_ENTRY} and build ${NEW_BUILD}.`);
+  assert.equal(lines.at(-1), `${PRODUCTION_ORIGIN} read 10: / 200 ${NEW_ENTRY}, /build.json 200 ${NEW_BUILD} (${MATCHING_READS}/${MATCHING_READS} in a row)`);
+  assert.match(lines.find((line) => line.includes('read 4:'))!, /: \/ network error no entry script, \/build\.json 200 0123456789abcdef.* \(0\/4 in a row\)$/);
 });
 
-test('waiting gives up after its read budget and when the deployment itself serves no entry script', async () => {
+test('a server-only redeploy keeps the entry script, so the wait reads on until the site serves the deployment\'s build identifier', async () => {
+  const target = {deployment: DEPLOYMENT, origin: PRODUCTION_ORIGIN};
+  const builds: Route[] = [{body: buildFile(OLD_BUILD)}, {status: 404, body: html(OLD_ENTRY)}, {body: buildFile(NEW_BUILD)}, {body: buildFile(OLD_BUILD)}, {body: '{"build":"not-a-build"}'}, ...Array<Route>(4).fill({body: buildFile(NEW_BUILD)})];
+  const {fetchImpl, requests} = site((url, count) => {
+    if (url === `${DEPLOYMENT}/build.json`) return {body: buildFile(NEW_BUILD)};
+    if (url === `${PRODUCTION_ORIGIN}/build.json`) return builds[count - 1];
+    return {body: html(OLD_ENTRY)};
+  });
+  const lines: string[] = [];
+  const result = await waitForSite(target, {fetchImpl, sleep: async () => {}, log: (line) => lines.push(line)});
+  assert.deepEqual(result, {entry: OLD_ENTRY, build: NEW_BUILD, reads: 9});
+  assert.deepEqual(requests.slice(0, 4), [`${DEPLOYMENT}/`, `${DEPLOYMENT}/build.json`, `${PRODUCTION_ORIGIN}/`, `${PRODUCTION_ORIGIN}/build.json`]);
+  assert.equal(requests.length, 2 + 9 * 2);
+  const reads = lines.slice(1).map((line) => line.replace(`${PRODUCTION_ORIGIN} read `, '').replace(`/ 200 ${OLD_ENTRY}, `, ''));
+  assert.deepEqual(reads, [
+    `1: /build.json 200 ${OLD_BUILD} (0/4 in a row)`,
+    '2: /build.json 404 no build identifier (0/4 in a row)',
+    `3: /build.json 200 ${NEW_BUILD} (1/4 in a row)`,
+    `4: /build.json 200 ${OLD_BUILD} (0/4 in a row)`,
+    '5: /build.json 200 no build identifier (0/4 in a row)',
+    ...[1, 2, 3, 4].map((streak) => `${5 + streak}: /build.json 200 ${NEW_BUILD} (${streak}/4 in a row)`),
+  ]);
+  const stale = site((url) => (url.endsWith('/build.json') ? {body: buildFile(url.startsWith(DEPLOYMENT) ? NEW_BUILD : OLD_BUILD)} : {body: html(OLD_ENTRY)}));
+  await assert.rejects(waitForSite(target, {fetchImpl: stale.fetchImpl, sleep: async () => {}, log: () => {}, reads: 6}), new RegExp(`did not serve ${OLD_ENTRY} and build ${NEW_BUILD} for 4 reads in a row within 6 reads`));
+});
+
+test('waiting gives up after its read budget and when the deployment itself serves no entry script or build identifier', async () => {
   const target = {deployment: DEPLOYMENT, origin: PREVIEW_ORIGIN};
-  const stale = site((url) => ({body: html(url === `${DEPLOYMENT}/` ? NEW_ENTRY : OLD_ENTRY)}));
+  const stale = site((url) => (url.endsWith('/build.json') ? {body: buildFile(NEW_BUILD)} : {body: html(url === `${DEPLOYMENT}/` ? NEW_ENTRY : OLD_ENTRY)}));
   await assert.rejects(waitForSite(target, {fetchImpl: stale.fetchImpl, sleep: async () => {}, log: () => {}, reads: 6}), /did not serve .* for 4 reads in a row within 6 reads/);
-  assert.equal(stale.requests.length, 7);
+  assert.equal(stale.requests.length, 2 + 6 * 2);
   const broken = site(() => ({status: 504, body: ''}));
   await assert.rejects(waitForSite(target, {fetchImpl: broken.fetchImpl, sleep: async () => {}, log: () => {}}), /answered 504 with no entry script/);
+  const answers: (Route | Error)[] = [{status: 404, body: html(NEW_ENTRY)}, {body: '{"build":"0123"}'}, new TypeError('fetch failed')];
+  for (const answer of answers) {
+    const unnamed = site((url) => (url.endsWith('/build.json') ? answer : {body: html(NEW_ENTRY)}));
+    await assert.rejects(waitForSite(target, {fetchImpl: unnamed.fetchImpl, sleep: async () => {}, log: () => {}}), new RegExp(`^Error: ${DEPLOYMENT}/build\\.json answered (?:404|200|network error) with no build identifier\\.$`));
+    assert.equal(unnamed.requests.length, 2);
+  }
 });
 
 test('the entry bundle is public and its source map is not, on the deployment and on the site', async () => {
@@ -183,14 +223,14 @@ test('the CLI waits, checks the maps and reports each result with its exit code'
   const lines: string[] = [];
   const errors: string[] = [];
   const io: MainOptions = {log: (line) => lines.push(line), error: (line) => errors.push(line), sleep: async () => {}, env: {}};
-  const healthy = site((url) => (url.endsWith('.map') ? {status: 404} : {body: html(NEW_ENTRY)}));
+  const healthy = site((url) => (url.endsWith('.map') ? {status: 404} : {body: url.endsWith('/build.json') ? buildFile(NEW_BUILD) : html(NEW_ENTRY)}));
   const summary = join(directory, 'summary.md');
   assert.equal(await main(['wait', output, PREVIEW_ORIGIN], {...io, fetchImpl: healthy.fetchImpl, env: {GITHUB_STEP_SUMMARY: summary}}), 0);
-  assert.match(lines.at(-1)!, /serves deployment abc123def4 .* with no public source map/);
+  assert.equal(lines.at(-1), `${PREVIEW_ORIGIN} serves deployment abc123def4 (${NEW_ENTRY}, build ${NEW_BUILD}) with no public source map.`);
   const recorded = readFileSync(summary, 'utf8');
   assert.match(recorded, /Deployment `abc123def4` at https:\/\/yify--abc123def4\.expo\.app, assigned to https:\/\/yify--v2\.expo\.app\./);
-  assert.match(recorded, new RegExp(`served \`${NEW_ENTRY}\` on 4 reads in a row after 4 reads\. Public source maps: none\.`));
-  const leaking = site(() => ({body: html(NEW_ENTRY)}));
+  assert.match(recorded, new RegExp(`served \`${NEW_ENTRY}\` and build \`${NEW_BUILD}\` on 4 reads in a row after 4 reads\. Public source maps: none\.`));
+  const leaking = site((url) => ({body: url.endsWith('/build.json') ? buildFile(NEW_BUILD) : html(NEW_ENTRY)}));
   assert.equal(await main(['wait', output, PREVIEW_ORIGIN], {...io, fetchImpl: leaking.fetchImpl}), 1);
   assert.match(errors.join('\n'), /\.map answered 200, expected 404/);
   assert.equal(await main(['wait', output, PRODUCTION_ORIGIN], {...io, fetchImpl: healthy.fetchImpl}), 1);

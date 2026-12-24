@@ -7,7 +7,10 @@ import {test} from 'node:test';
 import type {TestContext} from 'node:test';
 import {fileURLToPath} from 'node:url';
 import type {RawManifest} from 'expo-server/private';
-import {derivePreviewExport, EVERY_PATH, finalizeWebExport, groupFreePage, hydratedCopies, parseFinalizeArguments, perRequestRenderFailures, prerenderedFile, PREVIEW_ROBOTS, previewHtml, previewManifest} from '../../scripts/finalize-web-export.mts';
+import {
+  BUILD_FILE, buildIdentifier, derivePreviewExport, EVERY_PATH, exportIdentifier, finalizeWebExport, groupFreePage, hydratedCopies, parseFinalizeArguments, perRequestRenderFailures, prerenderedFile,
+  PREVIEW_ROBOTS, previewHtml, previewManifest,
+} from '../../scripts/finalize-web-export.mts';
 import type {ManifestRoute} from '../../scripts/finalize-web-export.mts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -39,6 +42,11 @@ const COPIES_AS_EXPORTED = [
   route(SHOWS, '/(tabs)/(library)/shows'),
   route(SHOWS, '/(tabs)/(home)/shows'),
 ];
+
+function put(file: string, contents: string): void {
+  mkdirSync(dirname(file), {recursive: true});
+  writeFileSync(file, contents);
+}
 
 function exportFixture(t: TestContext, {htmlRoutes, notFoundRoutes = [route('./+not-found.tsx', '/+not-found')], files, extra = {}}: ExportFixtureOptions): ExportFixture {
   const dist = mkdtempSync(join(tmpdir(), 'finalize-web-export-'));
@@ -102,15 +110,51 @@ test('finalizing keeps the hydrated copy in routes.json and deletes the HTML no 
   assert.deepEqual(manifest().htmlRoutes.map((entry) => entry.page), ['/(tabs)/(home)/shows', '/movies']);
   assert.deepEqual(manifest().middleware, {file: '_expo/functions/+middleware.js'});
   for (const file of ['(tabs)/(home)/shows.html', '+not-found.html', 'movies.html']) assert.equal(existsSync(join(server, file)), true, file);
-  assert.deepEqual(finalizeWebExport(dist), {failures: [], dropped: [], removed: []});
+  assert.equal(buildIdentifier(readFileSync(join(dist, BUILD_FILE), 'utf8')), result.build);
+  assert.deepEqual(finalizeWebExport(dist), {failures: [], dropped: [], removed: [], build: result.build});
+});
+
+test('finalizing names the build in client/build.json, a hash of every client and server file but the source maps, so a server-only change names a new build', (t) => {
+  const files = [...COPY_FILES, '+not-found.html'];
+  const [first, second] = [0, 1].map(() => exportFixture(t, {htmlRoutes: COPIES_AS_EXPORTED, files}));
+  for (const {dist} of [first, second]) {
+    put(join(dist, 'client/_expo/static/js/web/entry-0123.js'), 'console.log(1);');
+    put(join(dist, 'client/_expo/static/js/web/entry-0123.js.map'), '{}');
+    put(join(dist, 'server/_expo/functions/api/v2/health+api.js'), 'module.exports = 1;');
+  }
+  const {build} = finalizeWebExport(first.dist);
+  assert.match(build!, /^[0-9a-f]{64}$/);
+  assert.equal(readFileSync(join(first.dist, BUILD_FILE), 'utf8'), `{"build":"${build}"}\n`);
+  assert.equal(exportIdentifier(first.dist), build);
+  assert.equal(finalizeWebExport(second.dist).build, build);
+  put(join(second.dist, 'client/_expo/static/js/web/entry-0123.js.map'), '{"version":3}');
+  put(join(second.dist, 'server/_expo/functions/api/v2/health+api.js.map'), '{}');
+  put(join(second.dist, 'metadata.json'), '{}');
+  assert.equal(exportIdentifier(second.dist), build);
+  put(join(second.dist, 'server/_expo/functions/api/v2/health+api.js'), 'module.exports = 2;');
+  const redeployed = finalizeWebExport(second.dist).build;
+  assert.notEqual(redeployed, build);
+  assert.equal(readFileSync(join(second.dist, 'client/_expo/static/js/web/entry-0123.js'), 'utf8'), readFileSync(join(first.dist, 'client/_expo/static/js/web/entry-0123.js'), 'utf8'));
+  put(join(first.dist, 'client/_expo/static/js/web/entry-0123.js'), 'console.log(2);');
+  assert.notEqual(exportIdentifier(first.dist), build);
+  assert.equal(buildIdentifier(readFileSync(join(first.dist, BUILD_FILE), 'utf8')), build);
+});
+
+test('only a JSON object naming a 64-digit lowercase hex build is a build file', () => {
+  const build = 'f'.repeat(64);
+  assert.equal(buildIdentifier(`{"build":"${build}"}\n`), build);
+  for (const text of ['', 'null', '[]', `"${build}"`, '<!DOCTYPE html><html></html>', `{"build":"${build.toUpperCase()}"}`, `{"build":"${build}0"}`, '{"build":"0123"}', '{"build":7}', '{}']) {
+    assert.equal(buildIdentifier(text), null, text);
+  }
 });
 
 test('a guarded export is reported and left untouched', (t) => {
   const files = [...COPY_FILES, '+not-found.html'];
   const {dist, server, manifest} = exportFixture(t, {htmlRoutes: COPIES_AS_EXPORTED, files, extra: {rendering: {mode: 'ssr', file: '_expo/server/render.js'}}});
   const before = readFileSync(join(server, '_expo/routes.json'), 'utf8');
-  assert.deepEqual(finalizeWebExport(dist), {failures: ['routes.json renders pages per request (rendering mode ssr)'], dropped: [], removed: []});
+  assert.deepEqual(finalizeWebExport(dist), {failures: ['routes.json renders pages per request (rendering mode ssr)'], dropped: [], removed: [], build: null});
   assert.equal(readFileSync(join(server, '_expo/routes.json'), 'utf8'), before);
+  assert.equal(existsSync(join(dist, BUILD_FILE)), false);
   assert.equal(existsSync(join(server, '(tabs)/(you)/shows.html')), true);
   assert.equal(manifest().htmlRoutes.length, 4);
 });
@@ -120,7 +164,7 @@ test('the command fails the export on a per-request page and rejects a missing d
   const good = exportFixture(t, {htmlRoutes: COPIES_AS_EXPORTED, files});
   const passed = spawnSync(process.execPath, [SCRIPT, good.dist], {encoding: 'utf8'});
   assert.equal(passed.status, 0, passed.stderr);
-  assert.match(passed.stdout, /every page is prerendered; dropped 3 grouped copies the client never hydrates and 3 unserved HTML files/);
+  assert.match(passed.stdout, /every page is prerendered; dropped 3 grouped copies the client never hydrates and 3 unserved HTML files\. client\/build\.json names build [0-9a-f]{64}\.$/m);
   const bad = exportFixture(t, {htmlRoutes: [{...COPIES_AS_EXPORTED[3], loader: '_expo/loaders/shows.js'}], files});
   const failed = spawnSync(process.execPath, [SCRIPT, bad.dist], {encoding: 'utf8'});
   assert.equal(failed.status, 1);
@@ -175,6 +219,7 @@ test('the preview is derived only from a finalized export, into a directory of i
   const derived = derivePreviewExport(unfinalized.dist, target);
   assert.deepEqual(derived.failures, []);
   assert.deepEqual(derived.rewritten, ['server/(tabs)/(home)/shows.html', 'server/+not-found.html', 'server/_expo/routes.json']);
+  assert.equal(readFileSync(join(target, BUILD_FILE), 'utf8'), readFileSync(join(unfinalized.dist, BUILD_FILE), 'utf8'));
   assert.match(readFileSync(join(target, 'server/+not-found.html'), 'utf8'), /<meta name="robots" content="noindex, nofollow"><\/head>/);
   assert.doesNotMatch(readFileSync(join(unfinalized.dist, 'server/+not-found.html'), 'utf8'), /robots/);
   const again = derivePreviewExport(unfinalized.dist, target);
