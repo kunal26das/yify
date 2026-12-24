@@ -1,0 +1,31 @@
+{
+  "v": 2,
+  "show": {
+    "key": "tv:9100004",
+    "type": "tv",
+    "id": 9100004,
+    "imdbId": "tt9100004",
+    "slug": "paper-moons",
+    "title": "Paper Moons",
+    "thumbnailPath": null,
+    "updatedAt": "2025-12-22T08:50:00.000Z",
+    "latestEpisode": {
+      "id": 2600104,
+      "season": 1,
+      "episode": 8,
+      "name": "Paper Moons S01E08 720p WEB h264-EXAMPLE EZTV",
+      "sizeBytes": 734003200,
+      "seeds": 0,
+      "peers": 0,
+      "releasedAt": "2025-12-22T08:50:00.000Z"
+    },
+    "releaseStatus": "available",
+    "releaseCount": 3,
+    "seasons": [
+      {
+        "season": 1,
+        "releaseCount": 3
+      }
+    ]
+  }
+}

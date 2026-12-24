@@ -6,7 +6,10 @@ node_modules/
 # Expo
 .expo/
 dist/
+dist-fixtures/
+dist-preview/
 dist-hosting/
+dist-desktop/
 desktop-dist/
 web-build/
 expo-env.d.ts
@@ -37,6 +40,7 @@ yarn-error.*
 .env
 .env*.local
 .env.sentry-build-plugin
+/desktop/google-sign-in.json
 
 # typescript
 *.tsbuildinfo

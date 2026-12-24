@@ -1,0 +1,56 @@
+{
+  "v": 2,
+  "key": "movie:38698",
+  "releases": [
+    {
+      "quality": "720p",
+      "type": "bluray",
+      "codec": "x264",
+      "bitDepth": "8",
+      "audioChannels": "2.0",
+      "size": "1.33 GB",
+      "seeds": 31,
+      "peers": 6
+    },
+    {
+      "quality": "1080p",
+      "type": "bluray",
+      "codec": "x264",
+      "bitDepth": "8",
+      "audioChannels": "5.1",
+      "size": "2.73 GB",
+      "seeds": 100,
+      "peers": 7
+    },
+    {
+      "quality": "720p",
+      "type": "web",
+      "codec": "x264",
+      "bitDepth": "8",
+      "audioChannels": "2.0",
+      "size": "1.33 GB",
+      "seeds": 40,
+      "peers": 5
+    },
+    {
+      "quality": "1080p",
+      "type": "web",
+      "codec": "x264",
+      "bitDepth": "8",
+      "audioChannels": "5.1",
+      "size": "2.73 GB",
+      "seeds": 100,
+      "peers": 19
+    },
+    {
+      "quality": "2160p",
+      "type": "web",
+      "codec": "x265",
+      "bitDepth": "10",
+      "audioChannels": "5.1",
+      "size": "6.6 GB",
+      "seeds": 81,
+      "peers": 9
+    }
+  ]
+}

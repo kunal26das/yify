@@ -1,0 +1,17 @@
+{
+  "v": 2,
+  "key": "tv:9100003",
+  "season": 2,
+  "episodes": [
+    {
+      "id": 2600107,
+      "season": 2,
+      "episode": 1,
+      "name": "Signal Coast S02E01 2160p WEB h264-EXAMPLE EZTV",
+      "sizeBytes": 4294967296,
+      "seeds": 45,
+      "peers": 30,
+      "releasedAt": "2025-12-22T09:30:00.000Z"
+    }
+  ]
+}

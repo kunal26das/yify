@@ -2,160 +2,67 @@
 
 [Back to README](../README.md)
 
-Google Play publishing has ended, so there is no store publishing. The web ships by pushing to
-`main`. Installed Android apps keep reading catalog data from EAS Hosting, and an over-the-air
-update reaches them only when it is built from source on their runtime.
+Google Play publishing has ended. Yify ships web first: the website and its API on EAS Hosting, the desktop app, and an Android build for testers. Every merge into `main` deploys production, so merges into `main`, deployments, alias switches and uploads need the owner's go-ahead. Agents never deploy.
 
-## Web
+## Versions
 
-A push to `main` deploys the canonical site at [yify.expo.app](https://yify.expo.app/) on EAS
-Hosting and the [GitHub Pages mirror](https://kunal26das.github.io/yify/) once CI passes on that
-commit. Their workflows check the exported pages with `scripts/check-web-export.mjs` before
-deployment. To deploy the Hosting site manually, run `yarn deploy:hosting:prod`.
+- `package.json` `version` is also the native runtime (`runtimeVersion`), and `versionCode` is the Android version code. Bump both whenever native code changes: dependencies, `app.json`, `app.config.js`, `plugins/`, `patches/` or `android/`.
+- Version 2 is 2.0.0 with runtime exactly `2.0.0` and version code 118. By owner decision, no update from this tree is published onto a 1.8.x runtime. Version 1's procedure for an update to installed 1.8.x apps, which needs source on their runtime and the owner's explicit approval, is in `git show v1-final:docs/releases.md`.
 
-| Command | Result |
-| --- | --- |
-| `yarn export:hosting` | Export the root-path site to `dist-hosting/` |
-| `yarn deploy:hosting` | Export and create an EAS Hosting deployment |
-| `yarn deploy:hosting:prod` | Export and deploy to the production alias |
-| `yarn export:web` | Export the `/yify` mirror to `dist/` |
+## Web and API deploys
 
-EAS commands run through the [EAS wrapper](../scripts/eas.sh), which uses the EAS CLI locked in
-`tools/eas-cli`. Install it once with `yarn --cwd tools/eas-cli install --frozen-lockfile`. The
-wrapper takes `EXPO_TOKEN` from the environment, or the `token` saved in `~/.yify-release.json`.
-The Hosting workflow installs EAS CLI from the same lockfile.
+The workflow "Deploy web to EAS Hosting" (`.github/workflows/deploy-hosting.yml`) is the only way the website and its API reach production.
 
-For manual deployments, check the export with `node scripts/check-web-export.mjs dist-hosting --server`.
-New web origins also need Firebase Auth and Google OAuth configuration for sign-in.
+**Production.** Every push to `main` runs CI (`.github/workflows/ci.yml`). When that run succeeds, the deploy:
 
-The web catalog API projects public metadata before responding. Browser exports must pass the
-provider-data check; never promote or restore a deployment built before that boundary was added.
-Old EAS deployments retain public URLs until deleted, even after production moves to a newer build.
+1. verifies the exact CI run attempt with `scripts/main-ci.mjs validate`: a push or dispatch on `main` in this repository, successful, with "Typecheck and tests", "Web exports render and isolate catalog data" and "Test locked EAS CLI" each passed exactly once. A run that `main` has since moved past is skipped, because the newer commit's own run deploys;
+2. runs `yarn check:release`, exports with `yarn export:web` and runs `yarn check:web`;
+3. checks again that `main` still points at the exported commit (`scripts/main-ci.mjs current`);
+4. uploads the client source maps to Sentry and removes every map from the export (`scripts/web-deploy.mjs upload-maps` and `strip-maps`), so no source map is ever public;
+5. deploys `dist` with `scripts/eas.sh deploy --environment production --prod`, so the server reads the EAS production environment;
+6. waits until `https://yify.expo.app` serves the new entry script on four reads in a row (`scripts/web-deploy.mjs wait`), checks that the entry bundle's map answers 404, and runs `check-live-web.mjs`, `check-legacy-contract.mjs` and `check-live-privacy.mjs` against the site.
 
-Current clients request `v=2`, which includes the torrent list, format, size, seeds and peers for
-everyone. The existing torrent panels and notice remain available without sign-in. Public JSON
-omits hashes, torrent URLs and magnets; those remain in the verified subscriber's `raw.responses`.
-Requests without `v` retain the earlier response shape for already-open clients. Deploy the API
-with `v=2` support before publishing an updated Pages client.
+Deploys queue one at a time and never cancel each other. A failed step fails the run and alerts the lead; nothing rolls back on its own.
 
-Signed-in accounts use `/api/subscriber-catalog/[operation]`. Every request verifies the Firebase
-ID token, then requires either the configured owner's exact UID or a RevenueCat-verified current
-production monthly subscription before fetching the catalog. Its response contains `metadata`
-for the UI and `raw.responses` with the original upstream JSON, visible in the browser's Network
-panel. Raw responses are never cached, saved in app storage,
-or included in diagnostics. Subscribers can still copy or share data they receive.
+**Preview.** Running the workflow by hand with `production` off deploys the chosen branch's noindex preview build (`yarn export:web:preview` into `dist-preview`, checked against `dist`) to the alias `v2`, `https://yify--v2.expo.app`, and runs `check-live-web.mjs --preview`, `check-web-preview.mjs` and `check-legacy-contract.mjs` there. Only the lead runs it: any branch can be deployed this way, and each run replaces what the alias served. `yarn deploy:web:preview` deploys the same alias from a local checkout, without the Sentry upload. With `production` ticked, the workflow refuses to run anywhere but current `main`.
 
-Set these **sensitive**, server-only variables in the EAS `production` environment before deploying:
-`YIFY_SUBSCRIBER_FIREBASE_PROJECT_ID`, `YIFY_SUBSCRIBER_REVENUECAT_API_KEY`, and
-`YIFY_SUBSCRIBER_REVENUECAT_PRODUCT_IDS`. The key requires only
-`customer_information:subscriptions:read`; `.env.example` lists the project and approved product IDs.
-Do not prefix these with `EXPO_PUBLIC_`. Missing configuration fails closed and the browser falls
-back to public metadata. Both API bundles are required by the Hosting export check and excluded
-from Pages assets. See [Expo's Hosting environment-variable rules](https://docs.expo.dev/eas/environment-variables/usage/#using-environment-variables-with-eas-hosting).
+**GitHub Pages** keeps its last version 1 deployment. No workflow deploys it.
 
-Set the optional sensitive `YIFY_SUBSCRIBER_OWNER_UID` to the owner's Firebase UID to grant that
-account access without a subscription. Leave it blank to disable the exception. This value stays
-on the server; email addresses, browser flags and RevenueCat test purchases do not grant owner access.
+## Production configuration
 
-Legacy lifetime, promotional and sandbox access does not qualify for this endpoint. Canceled
-subscriptions retain access through their paid period; RevenueCat-approved grace periods also
-qualify. Subscription checks are not cached. JWT verification caches only Google's public signing
-keys and does not perform Firebase token-revocation checks; a revoked ID token can remain valid
-until its normal expiry. Signing out stops further subscriber requests in that browser, but cannot
-erase responses already received or invalidate a copied token immediately.
+The website is exported with the repository secrets below, and the server reads the EAS production environment through `--environment production`. Nothing else is set for a deploy.
 
-Open the browser Network panel before reloading, enable Keep log, and filter by `catalog`
-to see both public and subscriber requests. Select a fetch request and its Response tab.
-A `403` means the account is neither the configured owner nor a qualifying subscriber. The app's “supporter access”
-message also covers legacy lifetime and sandbox purchases, so it does not confirm eligibility
-for raw responses. Inspect the customer's production subscriptions in RevenueCat before changing access.
+| Variable | Read by | Source for production |
+| --- | --- | --- |
+| `EXPO_PUBLIC_FIREBASE_API_KEY`, `EXPO_PUBLIC_FIREBASE_PROJECT_ID`, `EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET`, `EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `EXPO_PUBLIC_FIREBASE_APP_ID`, `EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID` | the web Firebase app, analytics | repository secrets, at export; each has a built-in fallback |
+| `EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN` | the web Firebase app, off its own hosts only | not passed: on `yify.expo.app` and `yify--v2.expo.app` the app uses its own host, which proxies `/__/auth` and `/__/firebase` |
+| `EXPO_PUBLIC_REVENUECAT_WEB_KEY` | web checkout | repository secret, the live Web Billing key; checkout runs only on the production host |
+| `EXPO_PUBLIC_REVENUECAT_WEB_SANDBOX_KEY`, `EXPO_PUBLIC_DIAGNOSTICS`, `EXPO_PUBLIC_FIREBASE_AUTH_EMULATOR_URL` | test builds | never set for a deploy |
+| `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY`, `EXPO_PUBLIC_ADMOB_MODE`, `EXPO_PUBLIC_ADMOB_TEST_DEVICES`, `EXPO_PUBLIC_API_ORIGIN` | Android and desktop builds | not used by the website, which calls its own origin |
+| `YIFY_SUBSCRIBER_FIREBASE_PROJECT_ID`, `YIFY_SUBSCRIBER_REVENUECAT_API_KEY`, `YIFY_SUBSCRIBER_REVENUECAT_PRODUCT_IDS`, `YIFY_SUBSCRIBER_OWNER_UID` | the subscriber routes, v1's and `/api/v2/anime` | EAS production environment |
+| `YIFY_API_FIXTURES`, `YIFY_EXPORT_FIXTURES` | fixture mode | never set for a deploy |
+| `YIFY_CATALOG_YTS_BASE_URL`, `YIFY_CATALOG_EZTV_BASE_URL`, `TMDB_API_BASE_URL`, `FIREBASE_AUTH_HOST` | the server's source adapters and auth proxy | unset: the defaults are v1's hosts and `yify-2da67.firebaseapp.com` |
+| `AVAILABILITY_ALERTS_PILOT_ENABLED`, `TMDB_COMMERCIAL_LICENSE_CONFIRMED`, `AVAILABILITY_ALERTS_PILOT_UIDS` | v1's availability alerts status route | unset, so it answers `enabled: false` |
+| `EXPO_TOKEN`, `SENTRY_AUTH_TOKEN` | the deploy and the source-map upload | repository secrets, given only to those steps |
 
-Catalog requests have a 25-second deadline that cancels upstream fetches and further pagination.
-For each API, a worker limits upstream work to 60 units per client per minute and 240 units overall, with bursts
-of the same size and at most 24/48 concurrent units. An episode request reserves six units for its
-possible six upstream pages; other operations reserve one. Excess requests receive uncached `429`
-responses with `Retry-After`. Client identity uses EAS Hosting's `X-Real-IP`; absent or invalid values
-share one fallback bucket. The bounded, transient client table is not persisted or logged.
+## Order
 
-These counters protect each warm worker independently. They reset on worker replacement and are
-not a distributed quota across regions or deployments. A strict service-wide quota requires a
-shared rate-limit store or an edge gateway; never expose such a store's credential in the web bundle.
-
-## Installed Android apps
-
-Installed Android apps run runtime 1.8.33 or older. They keep reading catalog data from EAS
-Hosting, so every Hosting deployment must keep answering the catalog requests those versions make.
+1. **Gates** pass on the final commit: `yarn check:pins`, `yarn typecheck`, `yarn lint`, `yarn test`, `yarn check:expo`, `yarn check:release`, `yarn export:web && yarn check:web`, and the browser checks.
+2. **Firestore rules** deploy first when a release changes sync. The rules stay additive over v1's: every v1 path is unchanged. A deploy never ships the rules.
+3. **Web and API:** the pull request merges into `main` once every check on it has passed, and the deploy above publishes it. The deployment is loaded in a browser before it is called live.
+4. **Android tester build:** a release APK sent to the Firebase App Distribution group by the lead (decision 4 in the handoff's "Rebuild on the original sources"). Its signature differs from the Google Play builds of v1, so testers uninstall v1 first; data that was not synced to an account stays on the old install.
 
 ## Over-the-air updates
 
-OTA updates can change JavaScript and assets supported by an installed binary. Native dependency,
-plugin or native code changes require a new binary and a new runtime version. The runtime defaults
-to `package.json`'s `version`; **bump that version whenever native compatibility changes**.
+`yarn update:android` publishes to binaries of the same runtime only. `scripts/eas.sh` runs `scripts/check-ota-compat.mjs` first and refuses when native inputs changed since the binary was built.
 
-Main is runtime 1.8.35, which no installed app runs, so an OTA built from main reaches no
-installed app. An OTA for installed apps needs source on their runtime, limited to changes their
-native modules support, and the owner's explicit approval before it is published. Do not publish
-current code under an older runtime label; backport the change onto that runtime's source instead.
+## Checks built into `scripts/eas.sh`
 
-The Android consent SDK crash guard requires **1.8.9 (91)**. Earlier native dependencies
-shipped in **1.8.8 (90)**, but OTA updates cannot add the guard to that binary.
+`scripts/eas.sh` runs the EAS CLI locked in `tools/eas-cli` (install it once with `yarn --cwd tools/eas-cli install --frozen-lockfile`) and takes `EXPO_TOKEN` from the environment or from `~/.yify-release.json`.
 
-`EXPO_UPDATE_CHANNEL` sets the binary's channel (`Production` or `Staging`). With the owner's
-approval, publish an Android production update from the tested source revision for that runtime:
+Production Android builds and submissions first check that the privacy policy and its folder twin are publicly reachable (`scripts/check-live-privacy.mjs`). `node scripts/check-live-privacy.mjs --url <URL>` checks any deployed privacy page the same way.
 
-```bash
-EXPO_RUNTIME_VERSION="<INSTALLED_RUNTIME>" EXPO_UPDATE_CHANNEL=Production \
-  yarn eas update --channel Production --platform android \
-  --environment production --message "Describe the update" --clear-cache
-```
+## Rollback
 
-For a Staging binary, use its runtime, set both channel values to `Staging`, and use the `preview`
-environment. Overriding the runtime does not make an incompatible bundle safe. Verify the published
-update's platform, channel and runtime; the app checks on launch/foreground and prompts for restart.
-
-## Native builds
-
-Native builds remain available for development and testing; nothing submits them to a store.
-
-| Command | Result |
-| --- | --- |
-| `yarn android:debug` / `yarn android:release` | Local scripted Android builds |
-| `yarn build:preview:android` | Internal APK on the `Staging` update channel |
-| `yarn build:production:android` | Production AAB on the `Production` update channel |
-
-EAS Android production builds use the existing upload keystore stored in Expo. Check it with
-`yarn eas credentials --platform android`, and do not generate a replacement upload key. Before a
-production Android build, the EAS wrapper checks that both live privacy URLs return the policy.
-
-Explicit local signing remains supported. Set `build.production.android.credentialsSource`
-to `local` in [eas.json](../eas.json) to use `~/.config/yify/signing.env` (override with
-`YIFY_SIGNING_ENV`). [setup-eas-credentials.sh](../scripts/setup-eas-credentials.sh) validates
-that upload key and generates the gitignored `credentials.json`. Keep local credentials outside
-source control.
-
-## Android native crash symbols
-
-React Native Firebase includes Crashlytics NDK capture by default. The
-`withCrashlyticsNdk` Expo plugin enables Firebase symbol generation and makes both
-`assembleRelease` and `bundleRelease` depend on `uploadCrashlyticsSymbolFileRelease`.
-This covers local, preview and production builds; an upload failure fails the build.
-Debug builds do not trigger this upload, and requesting both release tasks uploads once.
-
-Crashlytics reads Gradle's merged native-library artifact, including app and dependency
-libraries, before packaging strips it. Sentry's native symbol upload remains separate.
-Function and source-line coverage depends on the symbols each library provides; already
-stripped third-party libraries may need matching unstripped symbols from their publisher.
-
-After a failed Firebase upload, retry `./gradlew :app:uploadCrashlyticsSymbolFileRelease`
-from `android/` with the same build inputs. For a shipped build, recover its original
-symbols and verify their GNU build IDs against that exact APK/AAB before uploading;
-matching version names alone are insufficient. OTA updates do not replace native libraries
-or supply their symbols. See [Firebase's NDK guidance](https://firebase.google.com/docs/crashlytics/ndk-reports).
-
-## Dependabot updates
-
-[Dependency automation](dependency-automation.md) covers monthly app, EAS CLI and GitHub Actions updates, including major releases. The Expo SDK, other native SDKs and tooling each update as one group, and security updates still arrive when alerts are raised; exact version pins and Expo compatibility checks remain required.
-
-Root and EAS CLI PRs receive separate clean reinstalls. A trusted job commits only the corresponding regenerated lockfile after validating its source commit and successful checks, then reruns CI on the committed result. Verified EAS CLI updates and the narrowly reviewed same-major ESLint/RevenueCat web updates can merge automatically after their required checks pass. Other app and Actions updates require review; see the exact eligibility and lockfile restrictions in the dependency automation guide. Like any other push to `main`, a merged EAS CLI update deploys the site again once CI passes, using the updated tool.
-
-Native dependency updates require a compatible new binary and runtime version. The weekly dependency report tracks exact resolution pins and the metadata verifier that Dependabot cannot reliably update.
+- **Website and API:** point production back at the previous deployment with `yarn eas deploy:alias --prod --id=<deploymentId>`. Run it from a checkout with the root dependencies installed: the command loads the Expo config. Then open a pull request whose tree equals the last good commit (`git commit-tree <good commit>^{tree} -p origin/main`), so its merge deploys that tree again, and merge it only once every check has passed. After a revert, `firestore.rules` on `main` can lag the live rules: never deploy the rules from a reverted tree.
+- **Updates:** `yarn eas update:rollback`.

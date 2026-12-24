@@ -1,0 +1,696 @@
+{
+  "v": 2,
+  "generatedAt": "2026-12-22T12:00:00.000Z",
+  "hero": [
+    {
+      "key": "movie:80691",
+      "type": "movie",
+      "id": 80691,
+      "slug": "club-kid",
+      "title": "Club Kid",
+      "originalTitle": "Club Kid",
+      "year": 2026,
+      "releaseDate": null,
+      "overview": "A hard-partying New York City club promoter sees his whirlwind lifestyle upended by the arrival of the 10-year-old son he never knew he had.",
+      "posterPath": "https://yts.pw/assets/images/movies/club_kid_2026/medium-cover.jpg",
+      "backdropPath": "https://yts.pw/assets/images/movies/club_kid_2026/background.jpg",
+      "rating": 8.1,
+      "voteCount": null,
+      "genres": [
+        {
+          "name": "Comedy",
+          "slug": "comedy"
+        },
+        {
+          "name": "Drama",
+          "slug": "drama"
+        }
+      ],
+      "originalLanguage": "en",
+      "trailer": {
+        "key": "guKEdb_iRXw",
+        "type": "Trailer",
+        "name": "Trailer",
+        "official": false,
+        "language": null,
+        "publishedAt": null
+      }
+    },
+    {
+      "key": "movie:59406",
+      "type": "movie",
+      "id": 59406,
+      "slug": "matrix-generation",
+      "title": "Matrix: Generation",
+      "originalTitle": "Matrix: Generation",
+      "year": 2024,
+      "releaseDate": null,
+      "overview": "After the 1999 premiere of the first Matrix movie, it became a pop culture phenomenon. A special documentary about the Matrix saga and its prophetic aspects.",
+      "posterPath": "https://yts.pw/assets/images/movies/matrix_generation_2023/medium-cover.jpg",
+      "backdropPath": "https://yts.pw/assets/images/movies/matrix_generation_2023/background.jpg",
+      "rating": 6.3,
+      "voteCount": null,
+      "genres": [
+        {
+          "name": "Action",
+          "slug": "action"
+        },
+        {
+          "name": "Documentary",
+          "slug": "documentary"
+        }
+      ],
+      "originalLanguage": "fr",
+      "trailer": null
+    },
+    {
+      "key": "movie:40617",
+      "type": "movie",
+      "id": 40617,
+      "slug": "spider-man-no-way-home",
+      "title": "Spider-Man: No Way Home",
+      "originalTitle": "Spider-Man: No Way Home",
+      "year": 2021,
+      "releaseDate": null,
+      "overview": "Peter Parker turns to Doctor Strange after his identity destroys the life he knows, but a magical mistake draws powerful outsiders into his world and forces him to confront what being Spider Man really means.",
+      "posterPath": "https://yts.pw/assets/images/movies/spider_man_no_way_home_2021/medium-cover.jpg",
+      "backdropPath": "https://yts.pw/assets/images/movies/spider_man_no_way_home_2021/background.jpg",
+      "rating": 8.1,
+      "voteCount": null,
+      "genres": [
+        {
+          "name": "Action",
+          "slug": "action"
+        },
+        {
+          "name": "Adventure",
+          "slug": "adventure"
+        },
+        {
+          "name": "Fantasy",
+          "slug": "fantasy"
+        },
+        {
+          "name": "Sci-Fi",
+          "slug": "sci-fi"
+        }
+      ],
+      "originalLanguage": "en",
+      "trailer": {
+        "key": "1mTjfMFyPi8",
+        "type": "Trailer",
+        "name": "Trailer",
+        "official": false,
+        "language": null,
+        "publishedAt": null
+      }
+    },
+    {
+      "key": "movie:39166",
+      "type": "movie",
+      "id": 39166,
+      "slug": "eternals",
+      "title": "Eternals",
+      "originalTitle": "Eternals",
+      "year": 2021,
+      "releaseDate": null,
+      "overview": "The saga of the Eternals, a race of immortal beings who lived on Earth and shaped its history and civilizations.",
+      "posterPath": "https://yts.pw/assets/images/movies/eternals_2021/medium-cover.jpg",
+      "backdropPath": "https://yts.pw/assets/images/movies/eternals_2021/background.jpg",
+      "rating": 6.2,
+      "voteCount": null,
+      "genres": [
+        {
+          "name": "Action",
+          "slug": "action"
+        },
+        {
+          "name": "Adventure",
+          "slug": "adventure"
+        },
+        {
+          "name": "Fantasy",
+          "slug": "fantasy"
+        },
+        {
+          "name": "Sci-Fi",
+          "slug": "sci-fi"
+        }
+      ],
+      "originalLanguage": "en",
+      "trailer": {
+        "key": "x_me3xsvDgk",
+        "type": "Trailer",
+        "name": "Trailer",
+        "official": false,
+        "language": null,
+        "publishedAt": null
+      }
+    }
+  ],
+  "rails": [
+    {
+      "id": "just-added",
+      "kind": "landscape",
+      "items": [
+        {
+          "key": "movie:80689",
+          "type": "movie",
+          "id": 80689,
+          "slug": "dias-de-agosto",
+          "title": "Días de agosto",
+          "originalTitle": "Días de agosto",
+          "year": 2026,
+          "releaseDate": null,
+          "overview": "A young couple's seaside summer getaway is thrown into turmoil by the sudden arrival of his father and her young partner, unleashing hidden desires and tensions that lead to life-altering choices.",
+          "posterPath": "https://yts.pw/assets/images/movies/dias_de_agosto_2026/medium-cover.jpg",
+          "backdropPath": "https://yts.pw/assets/images/movies/dias_de_agosto_2026/background.jpg",
+          "rating": 5.7,
+          "voteCount": null,
+          "genres": [
+            {
+              "name": "Drama",
+              "slug": "drama"
+            },
+            {
+              "name": "Romance",
+              "slug": "romance"
+            },
+            {
+              "name": "Thriller",
+              "slug": "thriller"
+            }
+          ],
+          "originalLanguage": "es"
+        },
+        {
+          "key": "movie:80688",
+          "type": "movie",
+          "id": 80688,
+          "slug": "blades-in-the-darkness",
+          "title": "Blades in the Darkness",
+          "originalTitle": "Blades in the Darkness",
+          "year": 2022,
+          "releaseDate": null,
+          "overview": "The horror is never ending..",
+          "posterPath": "https://yts.pw/assets/images/movies/blades_in_the_darkness_2022/medium-cover.jpg",
+          "backdropPath": "https://yts.pw/assets/images/movies/blades_in_the_darkness_2022/background.jpg",
+          "rating": 4.8,
+          "voteCount": null,
+          "genres": [
+            {
+              "name": "Horror",
+              "slug": "horror"
+            }
+          ],
+          "originalLanguage": "it"
+        },
+        {
+          "key": "movie:80687",
+          "type": "movie",
+          "id": 80687,
+          "slug": "rassvet",
+          "title": "Rassvet",
+          "originalTitle": "Rassvet",
+          "year": 2019,
+          "releaseDate": null,
+          "overview": "Svetlana begins to have realistic nightmares following her brother's death, so she goes to an institute of Somnology for help. Placed into a collective lucid dream, she and other patients wake up in a different, more terrifying reality.",
+          "posterPath": "https://yts.pw/assets/images/movies/rassvet_2019/medium-cover.jpg",
+          "backdropPath": "https://yts.pw/assets/images/movies/rassvet_2019/background.jpg",
+          "rating": 4.4,
+          "voteCount": null,
+          "genres": [
+            {
+              "name": "Horror",
+              "slug": "horror"
+            },
+            {
+              "name": "Thriller",
+              "slug": "thriller"
+            }
+          ],
+          "originalLanguage": "ru"
+        },
+        {
+          "key": "movie:38130",
+          "type": "movie",
+          "id": 38130,
+          "slug": "the-living-matrix",
+          "title": "The Living Matrix",
+          "originalTitle": "The Living Matrix",
+          "year": 2009,
+          "releaseDate": null,
+          "overview": "Our film, The Living Matrix - The Science of Healing, uncovers new ideas about the intricate web of factors that determine our health. We talk with a group of dedicated scientists, psychologists, bioenergetic researchers and holistic practitioners who are finding healing potential in new places.…",
+          "posterPath": "https://yts.pw/assets/images/movies/the_living_matrix_2009/medium-cover.jpg",
+          "backdropPath": "https://yts.pw/assets/images/movies/the_living_matrix_2009/background.jpg",
+          "rating": 6.5,
+          "voteCount": null,
+          "genres": [
+            {
+              "name": "Action",
+              "slug": "action"
+            },
+            {
+              "name": "Documentary",
+              "slug": "documentary"
+            }
+          ],
+          "originalLanguage": "de"
+        }
+      ]
+    },
+    {
+      "id": "latest-episodes",
+      "kind": "shows",
+      "items": [
+        {
+          "key": "tv:9100001",
+          "type": "tv",
+          "id": 9100001,
+          "imdbId": "tt9100001",
+          "slug": "harbor-lights",
+          "title": "Harbor Lights",
+          "episodeCount": 4,
+          "latestEpisode": {
+            "id": 2600110,
+            "season": 1,
+            "episode": 5,
+            "name": "Harbor Lights S01E05 1080p WEB h264-EXAMPLE EZTV",
+            "sizeBytes": 1610612736,
+            "seeds": 412,
+            "peers": 61,
+            "releasedAt": "2025-12-22T10:00:00.000Z"
+          },
+          "updatedAt": "2025-12-22T10:00:00.000Z",
+          "thumbnailPath": "https://artwork.example.org/eztv/harbor-lights-s01e05-1080p-large.jpg"
+        },
+        {
+          "key": "tv:9100002",
+          "type": "tv",
+          "id": 9100002,
+          "imdbId": "tt9100002",
+          "slug": "the-quiet-orchard",
+          "title": "The Quiet Orchard",
+          "episodeCount": 3,
+          "latestEpisode": {
+            "id": 2600108,
+            "season": 3,
+            "episode": 12,
+            "name": "The Quiet Orchard S03E12 1080p WEB h264-EXAMPLE EZTV",
+            "sizeBytes": 2147483648,
+            "seeds": 87,
+            "peers": 9,
+            "releasedAt": "2025-12-22T09:40:00.000Z"
+          },
+          "updatedAt": "2025-12-22T09:40:00.000Z",
+          "thumbnailPath": "https://artwork.example.org/eztv/the-quiet-orchard-s03e12-1080p-large.jpg"
+        },
+        {
+          "key": "tv:9100003",
+          "type": "tv",
+          "id": 9100003,
+          "imdbId": "tt9100003",
+          "slug": "signal-coast",
+          "title": "Signal Coast",
+          "episodeCount": 4,
+          "latestEpisode": {
+            "id": 2600107,
+            "season": 2,
+            "episode": 1,
+            "name": "Signal Coast S02E01 2160p WEB h264-EXAMPLE EZTV",
+            "sizeBytes": 4294967296,
+            "seeds": 45,
+            "peers": 30,
+            "releasedAt": "2025-12-22T09:30:00.000Z"
+          },
+          "updatedAt": "2025-12-22T09:30:00.000Z",
+          "thumbnailPath": "https://artwork.example.org/eztv/signal-coast-s02e01-2160p-large.jpg"
+        },
+        {
+          "key": "tv:9100004",
+          "type": "tv",
+          "id": 9100004,
+          "imdbId": "tt9100004",
+          "slug": "paper-moons",
+          "title": "Paper Moons",
+          "episodeCount": 3,
+          "latestEpisode": {
+            "id": 2600104,
+            "season": 1,
+            "episode": 8,
+            "name": "Paper Moons S01E08 720p WEB h264-EXAMPLE EZTV",
+            "sizeBytes": 734003200,
+            "seeds": 0,
+            "peers": 0,
+            "releasedAt": "2025-12-22T08:50:00.000Z"
+          },
+          "updatedAt": "2025-12-22T08:50:00.000Z",
+          "thumbnailPath": null
+        },
+        {
+          "key": "tv:9100005",
+          "type": "tv",
+          "id": 9100005,
+          "imdbId": "tt9100005",
+          "slug": "northbound",
+          "title": "Northbound",
+          "episodeCount": 3,
+          "latestEpisode": {
+            "id": 2600101,
+            "season": 4,
+            "episode": 2,
+            "name": "Northbound S04E02 1080p WEB h264-EXAMPLE EZTV",
+            "sizeBytes": 1932735283,
+            "seeds": 77,
+            "peers": 8,
+            "releasedAt": "2025-12-22T08:20:00.000Z"
+          },
+          "updatedAt": "2025-12-22T08:20:00.000Z",
+          "thumbnailPath": "https://artwork.example.org/eztv/northbound-s04e02-1080p-large.jpg"
+        },
+        {
+          "key": "tv:9100006",
+          "type": "tv",
+          "id": 9100006,
+          "imdbId": "tt9100006",
+          "slug": "glass-harbor-files",
+          "title": "Glass Harbor Files",
+          "episodeCount": 2,
+          "latestEpisode": {
+            "id": 2600098,
+            "season": 1,
+            "episode": 1,
+            "name": "Glass Harbor Files S01E01 1080p WEB h264-EXAMPLE EZTV",
+            "sizeBytes": 1288490188,
+            "seeds": 23,
+            "peers": 2,
+            "releasedAt": "2025-12-22T06:53:20.000Z"
+          },
+          "updatedAt": "2025-12-22T06:53:20.000Z",
+          "thumbnailPath": "https://artwork.example.org/eztv/glass-harbor-files-s01e01-1080p-large.jpg"
+        },
+        {
+          "key": "tv:910001",
+          "type": "tv",
+          "id": 910001,
+          "imdbId": "tt0910001",
+          "slug": "lantern-street",
+          "title": "Lantern Street",
+          "episodeCount": 4,
+          "latestEpisode": {
+            "id": 2600090,
+            "season": 2,
+            "episode": 2,
+            "name": "Lantern Street S02E02 1080p WEB h264-EXAMPLE EZTV",
+            "sizeBytes": 1879048192,
+            "seeds": 210,
+            "peers": 34,
+            "releasedAt": "2025-12-22T04:40:00.000Z"
+          },
+          "updatedAt": "2025-12-22T04:40:00.000Z",
+          "thumbnailPath": "/fixtureLanternStreetPoster.jpg"
+        }
+      ]
+    },
+    {
+      "id": "top-10",
+      "kind": "ranked",
+      "items": [
+        {
+          "key": "movie:24",
+          "type": "movie",
+          "id": 24,
+          "slug": "2001-a-space-odyssey",
+          "title": "2001: A Space Odyssey",
+          "originalTitle": "2001: A Space Odyssey",
+          "year": 1968,
+          "releaseDate": null,
+          "overview": "When a mysterious artifact is uncovered on the Moon, a spacecraft manned by two scientists and one supercomputer is dispatched to Jupiter to find its origins.",
+          "posterPath": "https://yts.pw/assets/images/movies/2001_A_Space_Odyssey_1968/medium-cover.jpg",
+          "backdropPath": "https://yts.pw/assets/images/movies/2001_A_Space_Odyssey_1968/background.jpg",
+          "rating": 8.3,
+          "voteCount": null,
+          "genres": [
+            {
+              "name": "Action",
+              "slug": "action"
+            },
+            {
+              "name": "Adventure",
+              "slug": "adventure"
+            },
+            {
+              "name": "Mystery",
+              "slug": "mystery"
+            },
+            {
+              "name": "Sci-Fi",
+              "slug": "sci-fi"
+            }
+          ],
+          "originalLanguage": "en"
+        },
+        {
+          "key": "movie:28",
+          "type": "movie",
+          "id": 28,
+          "slug": "21-grams",
+          "title": "21 Grams",
+          "originalTitle": "21 Grams",
+          "year": 2003,
+          "releaseDate": null,
+          "overview": "A freak accident brings together a critically ill mathematician, a grieving mother, and a born-again ex-con.",
+          "posterPath": "https://yts.pw/assets/images/movies/21_Grams_2003/medium-cover.jpg",
+          "backdropPath": "https://yts.pw/assets/images/movies/21_Grams_2003/background.jpg",
+          "rating": 7.6,
+          "voteCount": null,
+          "genres": [
+            {
+              "name": "Action",
+              "slug": "action"
+            },
+            {
+              "name": "Crime",
+              "slug": "crime"
+            },
+            {
+              "name": "Drama",
+              "slug": "drama"
+            },
+            {
+              "name": "Thriller",
+              "slug": "thriller"
+            }
+          ],
+          "originalLanguage": "en"
+        }
+      ]
+    },
+    {
+      "id": "uhd",
+      "kind": "posters",
+      "items": [
+        {
+          "key": "movie:38698",
+          "type": "movie",
+          "id": 38698,
+          "slug": "the-matrix-resurrections",
+          "title": "The Matrix Resurrections",
+          "originalTitle": "The Matrix Resurrections",
+          "year": 2021,
+          "releaseDate": null,
+          "overview": "Return to a world of two realities: one, everyday life; the other, what lies behind it. To find out if his reality is a construct, to truly know himself, Mr. Anderson will have to choose to follow the white rabbit once more.",
+          "posterPath": "https://yts.pw/assets/images/movies/the_matrix_resurrections_2021/medium-cover.jpg",
+          "backdropPath": "https://yts.pw/assets/images/movies/the_matrix_resurrections_2021/background.jpg",
+          "rating": 5.6,
+          "voteCount": null,
+          "genres": [
+            {
+              "name": "Action",
+              "slug": "action"
+            },
+            {
+              "name": "Sci-Fi",
+              "slug": "sci-fi"
+            }
+          ],
+          "originalLanguage": "en"
+        },
+        {
+          "key": "movie:29",
+          "type": "movie",
+          "id": 29,
+          "slug": "21-jump-street",
+          "title": "21 Jump Street",
+          "originalTitle": "21 Jump Street",
+          "year": 2012,
+          "releaseDate": null,
+          "overview": "A pair of underachieving cops are sent back to a local high school to blend in and bring down a synthetic drug ring.",
+          "posterPath": "https://yts.pw/assets/images/movies/21_Jump_Street_2012/medium-cover.jpg",
+          "backdropPath": "https://yts.pw/assets/images/movies/21_Jump_Street_2012/background.jpg",
+          "rating": 7.2,
+          "voteCount": null,
+          "genres": [
+            {
+              "name": "Action",
+              "slug": "action"
+            },
+            {
+              "name": "Comedy",
+              "slug": "comedy"
+            },
+            {
+              "name": "Crime",
+              "slug": "crime"
+            }
+          ],
+          "originalLanguage": "en"
+        },
+        {
+          "key": "movie:38746",
+          "type": "movie",
+          "id": 38746,
+          "slug": "dont-look-up",
+          "title": "Don't Look Up",
+          "originalTitle": "Don't Look Up",
+          "year": 2021,
+          "releaseDate": null,
+          "overview": "Two low-level astronomers must go on a giant media tour to warn humankind of an approaching comet that will destroy planet Earth.",
+          "posterPath": "https://yts.pw/assets/images/movies/dont_look_up_2021/medium-cover.jpg",
+          "backdropPath": "https://yts.pw/assets/images/movies/dont_look_up_2021/background.jpg",
+          "rating": 7.1,
+          "voteCount": null,
+          "genres": [
+            {
+              "name": "Action",
+              "slug": "action"
+            },
+            {
+              "name": "Comedy",
+              "slug": "comedy"
+            },
+            {
+              "name": "Drama",
+              "slug": "drama"
+            },
+            {
+              "name": "Sci-Fi",
+              "slug": "sci-fi"
+            }
+          ],
+          "originalLanguage": "en"
+        },
+        {
+          "key": "movie:38982",
+          "type": "movie",
+          "id": 38982,
+          "slug": "ghostbusters-afterlife",
+          "title": "Ghostbusters: Afterlife",
+          "originalTitle": "Ghostbusters: Afterlife",
+          "year": 2021,
+          "releaseDate": null,
+          "overview": "When a single mom and her two kids arrive in a small town, they begin to discover their connection to the original Ghostbusters and the secret legacy their grandfather left behind.",
+          "posterPath": "https://yts.pw/assets/images/movies/ghostbusters_afterlife_2021/medium-cover.jpg",
+          "backdropPath": "https://yts.pw/assets/images/movies/ghostbusters_afterlife_2021/background.jpg",
+          "rating": 7,
+          "voteCount": null,
+          "genres": [
+            {
+              "name": "Action",
+              "slug": "action"
+            },
+            {
+              "name": "Adventure",
+              "slug": "adventure"
+            },
+            {
+              "name": "Comedy",
+              "slug": "comedy"
+            },
+            {
+              "name": "Fantasy",
+              "slug": "fantasy"
+            },
+            {
+              "name": "Sci-Fi",
+              "slug": "sci-fi"
+            }
+          ],
+          "originalLanguage": "en"
+        }
+      ]
+    },
+    {
+      "id": "top-rated",
+      "kind": "posters",
+      "items": [
+        {
+          "key": "movie:23",
+          "type": "movie",
+          "id": 23,
+          "slug": "20-000-days-on-earth",
+          "title": "20,000 Days on Earth",
+          "originalTitle": "20,000 Days on Earth",
+          "year": 2014,
+          "releaseDate": null,
+          "overview": "Writer and musician Nick Cave marks his 20,000th day on the planet Earth.",
+          "posterPath": "https://yts.pw/assets/images/movies/20_000_Days_on_Earth_2014/medium-cover.jpg",
+          "backdropPath": "https://yts.pw/assets/images/movies/20_000_Days_on_Earth_2014/background.jpg",
+          "rating": 7.4,
+          "voteCount": null,
+          "genres": [
+            {
+              "name": "Action",
+              "slug": "action"
+            },
+            {
+              "name": "Documentary",
+              "slug": "documentary"
+            },
+            {
+              "name": "Drama",
+              "slug": "drama"
+            },
+            {
+              "name": "Music",
+              "slug": null
+            }
+          ],
+          "originalLanguage": "en"
+        }
+      ]
+    },
+    {
+      "id": "loved",
+      "kind": "posters",
+      "items": [
+        {
+          "key": "movie:26977",
+          "type": "movie",
+          "id": 26977,
+          "slug": "a-glitch-in-the-matrix",
+          "title": "A Glitch in the Matrix",
+          "originalTitle": "A Glitch in the Matrix",
+          "year": 2021,
+          "releaseDate": null,
+          "overview": "Documentary filmmaker Rodney Ascher tackles the question \"are we living in a simulation?\" with testimony, philosophical evidence and scientific explanation in his quest for the answer.",
+          "posterPath": "https://yts.pw/assets/images/movies/a_glitch_in_the_matrix_2021/medium-cover.jpg",
+          "backdropPath": "https://yts.pw/assets/images/movies/a_glitch_in_the_matrix_2021/background.jpg",
+          "rating": 5.3,
+          "voteCount": null,
+          "genres": [
+            {
+              "name": "Action",
+              "slug": "action"
+            },
+            {
+              "name": "Documentary",
+              "slug": "documentary"
+            }
+          ],
+          "originalLanguage": "en"
+        }
+      ]
+    }
+  ]
+}

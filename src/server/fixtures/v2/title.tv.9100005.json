@@ -1,0 +1,35 @@
+{
+  "v": 2,
+  "show": {
+    "key": "tv:9100005",
+    "type": "tv",
+    "id": 9100005,
+    "imdbId": "tt9100005",
+    "slug": "northbound",
+    "title": "Northbound",
+    "thumbnailPath": "https://artwork.example.org/eztv/northbound-s04e02-1080p-large.jpg",
+    "updatedAt": "2025-12-22T08:20:00.000Z",
+    "latestEpisode": {
+      "id": 2600101,
+      "season": 4,
+      "episode": 2,
+      "name": "Northbound S04E02 1080p WEB h264-EXAMPLE EZTV",
+      "sizeBytes": 1932735283,
+      "seeds": 77,
+      "peers": 8,
+      "releasedAt": "2025-12-22T08:20:00.000Z"
+    },
+    "releaseStatus": "available",
+    "releaseCount": 3,
+    "seasons": [
+      {
+        "season": 4,
+        "releaseCount": 2
+      },
+      {
+        "season": 3,
+        "releaseCount": 1
+      }
+    ]
+  }
+}

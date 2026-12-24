@@ -1,4 +1,4 @@
 import '@expo/metro-runtime';
-import './instrumentation/crashlytics';
-import './instrumentation/sentry';
+import './src/core/platform/telemetry/sentry';
+import './src/features/alerts/platform/backgroundTask';
 import 'expo-router/entry';

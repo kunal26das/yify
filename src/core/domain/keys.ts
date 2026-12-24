@@ -1,0 +1,36 @@
+export type MediaType = 'movie' | 'tv';
+export type TitleKey = `movie:${number}` | `tv:${number}`;
+export type EntryKey = TitleKey;
+
+export const TITLE_KEY_PATTERN = /^(movie|tv):([1-9]\d{0,9})$/;
+export const MAX_TITLE_ID = 2147483647;
+
+function assertId(id: number): void {
+  if (!Number.isSafeInteger(id) || id < 1 || id > MAX_TITLE_ID) throw new RangeError(`Invalid title id: ${id}`);
+}
+
+export function titleKey(type: MediaType, id: number): TitleKey {
+  assertId(id);
+  return `${type}:${id}`;
+}
+
+export function parseTitleKey(value: string): {type: MediaType; id: number; key: TitleKey} | null {
+  const match = TITLE_KEY_PATTERN.exec(value);
+  if (!match) return null;
+  const type = match[1] === 'tv' ? 'tv' : 'movie';
+  const id = Number(match[2]);
+  if (id > MAX_TITLE_ID) return null;
+  return {type, id, key: `${type}:${id}`};
+}
+
+export function titleKeyType(key: TitleKey): MediaType {
+  return key.startsWith('tv:') ? 'tv' : 'movie';
+}
+
+export function titleKeyId(key: TitleKey): number {
+  return Number(key.slice(key.indexOf(':') + 1));
+}
+
+export function isEntryKey(value: string): value is EntryKey {
+  return parseTitleKey(value) !== null;
+}

@@ -1,8 +1,8 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const {ENFORCED_CSP} = require('../config/webHeaders.cjs');
 
-// The renderer's origin includes this port. Changing it hides its localStorage.
 const DESKTOP_PORT = 41783;
 
 const MIME = {
@@ -11,6 +11,7 @@ const MIME = {
     '.mjs': 'text/javascript; charset=utf-8',
     '.css': 'text/css; charset=utf-8',
     '.json': 'application/json; charset=utf-8',
+    '.txt': 'text/plain; charset=utf-8',
     '.png': 'image/png',
     '.jpg': 'image/jpeg',
     '.jpeg': 'image/jpeg',
@@ -24,46 +25,69 @@ const MIME = {
     '.map': 'application/json; charset=utf-8',
 };
 
-function send(res, status, body, type) {
-    res.writeHead(status, {'Content-Type': type || 'text/plain; charset=utf-8'});
+const BASE_HEADERS = {
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Content-Security-Policy': ENFORCED_CSP,
+};
+
+function send(res, status, body, extra = {}) {
+    res.writeHead(status, {...BASE_HEADERS, 'Content-Type': 'text/plain; charset=utf-8', ...extra});
     res.end(body);
+}
+
+function isFile(file) {
+    try {
+        return fs.statSync(file).isFile();
+    } catch {
+        return false;
+    }
+}
+
+function insideRoot(rootDir, file) {
+    const relative = path.relative(rootDir, file);
+    return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
+}
+
+function resolveRequestPath(rootDir, urlPath) {
+    if (urlPath.includes('\0')) return {status: 400};
+    const root = path.resolve(rootDir);
+    const resolved = path.resolve(path.join(root, urlPath));
+    if (resolved !== root && !insideRoot(root, resolved)) return {status: 403};
+    const index = path.join(root, 'index.html');
+    const candidates = [];
+    if (urlPath === '/' || urlPath.endsWith('/')) {
+        candidates.push(path.join(resolved, 'index.html'));
+    } else {
+        candidates.push(resolved);
+        if (!path.extname(resolved)) candidates.push(`${resolved}.html`);
+    }
+    const asset = Object.hasOwn(MIME, path.extname(resolved).toLowerCase()) && path.extname(resolved).toLowerCase() !== '.html';
+    if (!asset) candidates.push(index);
+    const file = candidates.find((candidate) => (candidate === index || insideRoot(root, candidate)) && isFile(candidate));
+    return file === undefined ? {status: 404} : {status: 200, file};
 }
 
 function startStaticServer(rootDir, port = DESKTOP_PORT) {
     return new Promise((resolve, reject) => {
         const server = http.createServer((req, res) => {
+            if (req.method !== 'GET' && req.method !== 'HEAD') {
+                return send(res, 405, 'Method not allowed', {Allow: 'GET, HEAD'});
+            }
             let urlPath;
             try {
                 urlPath = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
             } catch {
                 return send(res, 400, 'Bad request');
             }
-
-            const resolved = path.normalize(path.join(rootDir, urlPath));
-            if (!resolved.startsWith(rootDir)) {
-                return send(res, 403, 'Forbidden');
-            }
-
-            const tryFiles = [];
-            if (urlPath === '/' || urlPath.endsWith('/')) {
-                tryFiles.push(path.join(resolved, 'index.html'));
-            } else {
-                tryFiles.push(resolved);
-                if (!path.extname(resolved)) {
-                    tryFiles.push(resolved + '.html');
-                }
-            }
-            tryFiles.push(path.join(rootDir, 'index.html'));
-
-            for (const file of tryFiles) {
-                if (fs.existsSync(file) && fs.statSync(file).isFile()) {
-                    const type = MIME[path.extname(file).toLowerCase()] || 'application/octet-stream';
-                    res.writeHead(200, {'Content-Type': type});
-                    fs.createReadStream(file).pipe(res);
-                    return;
-                }
-            }
-            send(res, 404, 'Not found');
+            const result = resolveRequestPath(rootDir, urlPath);
+            if (result.status === 400) return send(res, 400, 'Bad request');
+            if (result.status === 403) return send(res, 403, 'Forbidden');
+            if (result.status === 404) return send(res, 404, 'Not found');
+            const type = MIME[path.extname(result.file).toLowerCase()] || 'application/octet-stream';
+            res.writeHead(200, {...BASE_HEADERS, 'Content-Type': type, 'Cache-Control': 'no-cache'});
+            if (req.method === 'HEAD') return res.end();
+            fs.createReadStream(result.file).pipe(res);
         });
 
         server.on('error', reject);
@@ -74,4 +98,4 @@ function startStaticServer(rootDir, port = DESKTOP_PORT) {
     });
 }
 
-module.exports = {startStaticServer, DESKTOP_PORT};
+module.exports = {startStaticServer, resolveRequestPath, DESKTOP_PORT, MIME};

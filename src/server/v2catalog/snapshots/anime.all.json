@@ -1,0 +1,65 @@
+{
+  "v": 2,
+  "releases": [
+    {
+      "id": 1900106,
+      "title": "[Example] Moonlight Bakery - 12 (1080p) [0A1B2C3D].mkv",
+      "category": "english",
+      "uploadedAt": "2026-12-22T09:41:07.000Z",
+      "size": "1.4 GiB",
+      "seeds": 812,
+      "peers": 64,
+      "downloadCount": 2210
+    },
+    {
+      "id": 1900105,
+      "title": "[Example] Lantern Street Detectives - 07 [720p]",
+      "category": "english",
+      "uploadedAt": "2026-12-22T08:12:55.000Z",
+      "size": "702.3 MiB",
+      "seeds": 301,
+      "peers": 18,
+      "downloadCount": 990
+    },
+    {
+      "id": 1900104,
+      "title": "[Beispiel] Moonlight Bakery - 12 (1080p) [German]",
+      "category": "non-english",
+      "uploadedAt": "2026-12-22T07:30:00.000Z",
+      "size": "1.4 GiB",
+      "seeds": 44,
+      "peers": 6,
+      "downloadCount": 120
+    },
+    {
+      "id": 1900103,
+      "title": "Moonlight Bakery - 12 (BS11 1920x1080 x264 AAC).mkv",
+      "category": "raw",
+      "uploadedAt": "2026-12-22T06:58:41.000Z",
+      "size": "2.9 GiB",
+      "seeds": 120,
+      "peers": 15,
+      "downloadCount": 400
+    },
+    {
+      "id": 1900102,
+      "title": "[Example] Paper Kite Opening Theme (AMV) [1080p]",
+      "category": "music-video",
+      "uploadedAt": "2026-12-21T23:15:09.000Z",
+      "size": "96.4 MiB",
+      "seeds": 9,
+      "peers": 1,
+      "downloadCount": 35
+    },
+    {
+      "id": 1900101,
+      "title": "[Example] Lantern Street Detectives - 06 [720p]",
+      "category": "english",
+      "uploadedAt": "2026-12-21T20:02:33.000Z",
+      "size": "698.9 MiB",
+      "seeds": 455,
+      "peers": 12,
+      "downloadCount": 3120
+    }
+  ]
+}

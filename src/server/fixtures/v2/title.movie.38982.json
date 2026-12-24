@@ -1,0 +1,190 @@
+{
+  "v": 2,
+  "title": {
+    "key": "movie:38982",
+    "type": "movie",
+    "id": 38982,
+    "slug": "ghostbusters-afterlife",
+    "title": "Ghostbusters: Afterlife",
+    "originalTitle": "Ghostbusters: Afterlife",
+    "year": 2021,
+    "releaseDate": null,
+    "overview": "When a single mom and her two kids arrive in a small town, they begin to discover their connection to the original Ghostbusters and the secret legacy their grandfather left behind.",
+    "posterPath": "https://yts.pw/assets/images/movies/ghostbusters_afterlife_2021/medium-cover.jpg",
+    "backdropPath": "https://yts.pw/assets/images/movies/ghostbusters_afterlife_2021/background.jpg",
+    "rating": 7,
+    "voteCount": null,
+    "genres": [
+      {
+        "name": "Action",
+        "slug": "action"
+      },
+      {
+        "name": "Adventure",
+        "slug": "adventure"
+      },
+      {
+        "name": "Comedy",
+        "slug": "comedy"
+      },
+      {
+        "name": "Fantasy",
+        "slug": "fantasy"
+      },
+      {
+        "name": "Sci-Fi",
+        "slug": "sci-fi"
+      }
+    ],
+    "originalLanguage": "en",
+    "posterLargePath": "https://yts.pw/assets/images/movies/ghostbusters_afterlife_2021/medium-cover.jpg",
+    "runtimeMinutes": 124,
+    "certification": "PG-13",
+    "imdbId": "tt4513678",
+    "downloadCount": null,
+    "trailer": {
+      "key": "G_ua10EMbSg",
+      "type": "Trailer",
+      "name": "Trailer",
+      "official": false,
+      "language": null,
+      "publishedAt": null
+    },
+    "screenshots": [],
+    "cast": [],
+    "recommendations": [
+      {
+        "key": "movie:38746",
+        "type": "movie",
+        "id": 38746,
+        "slug": "dont-look-up",
+        "title": "Don't Look Up",
+        "originalTitle": "Don't Look Up",
+        "year": 2021,
+        "releaseDate": null,
+        "overview": "Two low-level astronomers must go on a giant media tour to warn humankind of an approaching comet that will destroy planet Earth.",
+        "posterPath": "https://yts.pw/assets/images/movies/dont_look_up_2021/medium-cover.jpg",
+        "backdropPath": "https://yts.pw/assets/images/movies/dont_look_up_2021/background.jpg",
+        "rating": 7.1,
+        "voteCount": null,
+        "genres": [
+          {
+            "name": "Action",
+            "slug": "action"
+          },
+          {
+            "name": "Comedy",
+            "slug": "comedy"
+          },
+          {
+            "name": "Drama",
+            "slug": "drama"
+          },
+          {
+            "name": "Sci-Fi",
+            "slug": "sci-fi"
+          }
+        ],
+        "originalLanguage": "en"
+      },
+      {
+        "key": "movie:39166",
+        "type": "movie",
+        "id": 39166,
+        "slug": "eternals",
+        "title": "Eternals",
+        "originalTitle": "Eternals",
+        "year": 2021,
+        "releaseDate": null,
+        "overview": "The saga of the Eternals, a race of immortal beings who lived on Earth and shaped its history and civilizations.",
+        "posterPath": "https://yts.pw/assets/images/movies/eternals_2021/medium-cover.jpg",
+        "backdropPath": "https://yts.pw/assets/images/movies/eternals_2021/background.jpg",
+        "rating": 6.2,
+        "voteCount": null,
+        "genres": [
+          {
+            "name": "Action",
+            "slug": "action"
+          },
+          {
+            "name": "Adventure",
+            "slug": "adventure"
+          },
+          {
+            "name": "Fantasy",
+            "slug": "fantasy"
+          },
+          {
+            "name": "Sci-Fi",
+            "slug": "sci-fi"
+          }
+        ],
+        "originalLanguage": "en"
+      },
+      {
+        "key": "movie:40617",
+        "type": "movie",
+        "id": 40617,
+        "slug": "spider-man-no-way-home",
+        "title": "Spider-Man: No Way Home",
+        "originalTitle": "Spider-Man: No Way Home",
+        "year": 2021,
+        "releaseDate": null,
+        "overview": "Peter Parker turns to Doctor Strange after his identity destroys the life he knows, but a magical mistake draws powerful outsiders into his world and forces him to confront what being Spider Man really means.",
+        "posterPath": "https://yts.pw/assets/images/movies/spider_man_no_way_home_2021/medium-cover.jpg",
+        "backdropPath": "https://yts.pw/assets/images/movies/spider_man_no_way_home_2021/background.jpg",
+        "rating": 8.1,
+        "voteCount": null,
+        "genres": [
+          {
+            "name": "Action",
+            "slug": "action"
+          },
+          {
+            "name": "Adventure",
+            "slug": "adventure"
+          },
+          {
+            "name": "Fantasy",
+            "slug": "fantasy"
+          },
+          {
+            "name": "Sci-Fi",
+            "slug": "sci-fi"
+          }
+        ],
+        "originalLanguage": "en"
+      },
+      {
+        "key": "movie:29",
+        "type": "movie",
+        "id": 29,
+        "slug": "21-jump-street",
+        "title": "21 Jump Street",
+        "originalTitle": "21 Jump Street",
+        "year": 2012,
+        "releaseDate": null,
+        "overview": "A pair of underachieving cops are sent back to a local high school to blend in and bring down a synthetic drug ring.",
+        "posterPath": "https://yts.pw/assets/images/movies/21_Jump_Street_2012/medium-cover.jpg",
+        "backdropPath": "https://yts.pw/assets/images/movies/21_Jump_Street_2012/background.jpg",
+        "rating": 7.2,
+        "voteCount": null,
+        "genres": [
+          {
+            "name": "Action",
+            "slug": "action"
+          },
+          {
+            "name": "Comedy",
+            "slug": "comedy"
+          },
+          {
+            "name": "Crime",
+            "slug": "crime"
+          }
+        ],
+        "originalLanguage": "en"
+      }
+    ]
+  }
+}

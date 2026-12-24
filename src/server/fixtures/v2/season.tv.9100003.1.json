@@ -1,0 +1,37 @@
+{
+  "v": 2,
+  "key": "tv:9100003",
+  "season": 1,
+  "episodes": [
+    {
+      "id": 2600103,
+      "season": 1,
+      "episode": 10,
+      "name": "Signal Coast S01E10 1080p WEB h264-EXAMPLE EZTV",
+      "sizeBytes": 1879048192,
+      "seeds": 33,
+      "peers": 4,
+      "releasedAt": "2025-12-22T08:40:00.000Z"
+    },
+    {
+      "id": 2600097,
+      "season": 1,
+      "episode": 9,
+      "name": "Signal Coast S01E09 1080p WEB h264-EXAMPLE EZTV",
+      "sizeBytes": 1879048192,
+      "seeds": 29,
+      "peers": 3,
+      "releasedAt": "2025-12-22T06:36:40.000Z"
+    },
+    {
+      "id": 2600091,
+      "season": 1,
+      "episode": 8,
+      "name": "Signal Coast S01E08 720p WEB h264-EXAMPLE EZTV",
+      "sizeBytes": 939524096,
+      "seeds": 11,
+      "peers": 2,
+      "releasedAt": "2025-12-22T04:56:40.000Z"
+    }
+  ]
+}

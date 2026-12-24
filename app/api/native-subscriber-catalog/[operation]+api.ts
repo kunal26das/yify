@@ -1,7 +1,7 @@
-import {handleNativeSubscriberCatalogRequest} from '@/data/di/nativeSubscriberCatalogServer';
+import {handleNativeSubscriberCatalogRequest} from '@/server/catalog/routes/nativeSubscriberCatalog';
 
 export function GET(request: Request, {operation}: Record<string, string>): Promise<Response> {
-    return handleNativeSubscriberCatalogRequest(request, operation);
+  return handleNativeSubscriberCatalogRequest(request, operation);
 }
 
 export const OPTIONS = GET;

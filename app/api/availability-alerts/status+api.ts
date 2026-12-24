@@ -1,4 +1,4 @@
-import {handleAvailabilityAccessRequest} from '@/data/di/availabilityAlertsServer';
+import {handleAvailabilityAccessRequest} from '@/server/catalog/routes/availabilityAlerts';
 
 export const GET = handleAvailabilityAccessRequest;
 export const OPTIONS = handleAvailabilityAccessRequest;
