@@ -2,7 +2,6 @@ import {infiniteQueryOptions, keepPreviousData, queryOptions} from '@tanstack/re
 import {decodeCatalogHomeResponse} from '@/core/api/decode';
 import {
   fetchCatalogList,
-  fetchFind,
   fetchGeo,
   fetchHome,
   fetchMovie,
@@ -14,6 +13,7 @@ import {
   fetchShow,
   fetchShows,
   loadAvailability,
+  loadFind,
   normalizeSearchQuery,
 } from '@/core/api/endpoints';
 import type {
@@ -237,7 +237,7 @@ export function availabilityQueryOptions(region: RegionCode, key: TitleKey) {
 export function findQueryOptions(imdbId: string) {
   return queryOptions({
     queryKey: queryKeys.find(imdbId),
-    queryFn: ({signal}) => fetchFind(imdbId, signal),
+    queryFn: () => loadFind(imdbId),
     ...QUERY_TIMES.find,
   });
 }

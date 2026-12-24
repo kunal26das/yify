@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {afterEach, test} from 'node:test';
+import {MAX_FIND_IDS} from '@/core/domain/api';
 import type {CatalogFilters} from '@/core/domain/catalog';
 import {DEFAULT_CATALOG_FILTERS} from '@/core/domain/catalog';
 import {
@@ -9,6 +10,7 @@ import {
   fetchAvailability,
   fetchCatalogList,
   fetchFind,
+  fetchFindBatch,
   fetchHome,
   fetchMovie,
   fetchReleases,
@@ -17,6 +19,7 @@ import {
   fetchShow,
   fetchShows,
   loadAvailability,
+  loadFind,
   normalizeSearchQuery,
 } from './endpoints';
 import {ApiError} from './errors';
@@ -122,6 +125,68 @@ test('availability loads batch per region and reject keys the server could not f
   assert.ok(results[1].status === 'rejected' && results[1].reason instanceof ApiError && results[1].reason.status === 503);
   assert.deepEqual(results[2], {status: 'fulfilled', value: null});
   assert.equal(results[3].status === 'fulfilled' ? results[3].value?.region : null, 'US');
+});
+
+function artwork(title: string) {
+  return {type: 'tv', title, overview: '', posterPath: `/${title.toLowerCase()}poster.jpg`, backdropPath: null, rating: null};
+}
+
+function serveFind(answer: (imdbIds: string[]) => Response): string[] {
+  const urls: string[] = [];
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const url = new URL(String(input));
+    urls.push(`${url.pathname}${url.search}`);
+    const single = /^\/api\/v2\/find\/(tt\d+)$/.exec(url.pathname);
+    if (single !== null) return answer([single[1]]);
+    return answer(url.searchParams.get('ids')?.split(',') ?? []);
+  }) as typeof fetch;
+  return urls;
+}
+
+test('lookups asked for in one tick share one request with the ids sorted, and each answer seeds its own lookup', async () => {
+  const urls = serveFind((imdbIds) => Response.json({
+    v: 2,
+    items: Object.fromEntries(imdbIds.filter((imdbId) => imdbId !== 'tt9100003').map((imdbId) => [imdbId, imdbId === 'tt9100002' ? null : artwork(imdbId)])),
+    failed: imdbIds.includes('tt9100003') ? ['tt9100003'] : [],
+  }));
+  const results = await Promise.allSettled([loadFind('tt9100004'), loadFind('tt9100001'), loadFind('tt9100002'), loadFind('tt9100003'), loadFind('tt9100001')]);
+  assert.deepEqual(urls, ['/api/v2/find?ids=tt9100001,tt9100002,tt9100003,tt9100004']);
+  assert.deepEqual(results[0], {status: 'fulfilled', value: {v: 2, imdbId: 'tt9100004', artwork: artwork('tt9100004')}});
+  assert.deepEqual(results[1], {status: 'fulfilled', value: {v: 2, imdbId: 'tt9100001', artwork: artwork('tt9100001')}});
+  assert.deepEqual(results[4], results[1]);
+  assert.ok(results[2].status === 'rejected' && results[2].reason instanceof ApiError && results[2].reason.status === 404 && results[2].reason.code === 'not_found');
+  assert.ok(results[3].status === 'rejected' && results[3].reason instanceof ApiError && results[3].reason.status === 503);
+});
+
+test('a lookup alone in its tick keeps the per-title route, whose cache installed apps share', async () => {
+  const urls = serveFind(([imdbId]) => (imdbId === 'tt0944947'
+    ? Response.json({v: 2, imdbId, artwork: artwork('Thrones')})
+    : Response.json({error: {code: 'not_found', message: 'x'}}, {status: 404})));
+  assert.deepEqual(await loadFind('tt0944947'), {v: 2, imdbId: 'tt0944947', artwork: artwork('Thrones')});
+  await assert.rejects(loadFind('tt7654321'), (error: unknown) => error instanceof ApiError && error.status === 404 && error.code === 'not_found');
+  assert.deepEqual(urls, ['/api/v2/find/tt0944947', '/api/v2/find/tt7654321']);
+});
+
+test('more ids than one request may carry are split, and a failed request rejects every lookup in it', async () => {
+  const ids = Array.from({length: MAX_FIND_IDS + 5}, (_, index) => `tt${9_100_000 + index}`);
+  const urls = serveFind((imdbIds) => Response.json({v: 2, items: Object.fromEntries(imdbIds.map((imdbId) => [imdbId, artwork(imdbId)])), failed: []}));
+  const found = await Promise.all([...ids].reverse().map((imdbId) => loadFind(imdbId)));
+  assert.deepEqual(found.map((response) => response.imdbId), [...ids].reverse());
+  assert.deepEqual(urls.map((url) => new URL(url, 'https://x').searchParams.get('ids')?.split(',').length), [MAX_FIND_IDS, 5]);
+  assert.deepEqual(urls.flatMap((url) => new URL(url, 'https://x').searchParams.get('ids')?.split(',') ?? []).sort(), ids);
+  for (const url of urls) {
+    const sent = new URL(url, 'https://x').searchParams.get('ids')?.split(',') ?? [];
+    assert.deepEqual(sent, [...sent].sort());
+  }
+  serveFind(() => Response.json({error: {code: 'upstream_unavailable', message: 'x', retryAfterSeconds: 30}}, {status: 502}));
+  const failed = await Promise.allSettled([loadFind('tt9100001'), loadFind('tt9100002')]);
+  for (const result of failed) assert.ok(result.status === 'rejected' && result.reason instanceof ApiError && result.reason.status === 502 && result.reason.retryAfterMs === 30_000);
+});
+
+test('the batch request names each id once in canonical order and keeps only valid answers', async () => {
+  const urls = serveFind(() => Response.json({v: 2, items: {tt0944947: artwork('Thrones'), tt0133093: null, nm0000206: artwork('x'), tt9100001: {type: 'tv'}}, failed: ['tt9100002', 7]}));
+  assert.deepEqual(await fetchFindBatch(['tt0944947', 'tt0133093', 'tt0944947']), {v: 2, items: {tt0944947: artwork('Thrones'), tt0133093: null}, failed: ['tt9100002']});
+  assert.deepEqual(urls, ['/api/v2/find?ids=tt0133093,tt0944947']);
 });
 
 test('the anime endpoints send the ID token, drop empty filters and keep only valid releases', async () => {

@@ -7,6 +7,7 @@ import {
   decodeCatalogHomeResponse,
   decodeCatalogListResponse,
   decodeCatalogSearchResponse,
+  decodeFindBatchResponse,
   decodeFindResponse,
   decodeGeoResponse,
   decodeHealthResponse,
@@ -59,6 +60,7 @@ const DECODERS: Readonly<Record<RouteResponse, (body: unknown) => unknown>> = {
   'providers': decodeProvidersResponse,
   'availability': decodeAvailabilityResponse,
   'find': decodeFindResponse,
+  'findBatch': decodeFindBatchResponse,
   'geo': decodeGeoResponse,
   'health': decodeHealthResponse,
 };
@@ -76,6 +78,7 @@ const POLICIES: Readonly<Record<RouteResponse, string>> = {
   'providers': CACHE_POLICIES.reference,
   'availability': CACHE_POLICIES.availability,
   'find': CACHE_POLICIES.mapping,
+  'findBatch': CACHE_POLICIES.mapping,
   'geo': CACHE_POLICIES.private,
   'health': CACHE_POLICIES.private,
 };
@@ -156,6 +159,7 @@ test('the decoded responses carry the recorded data the client screens need', as
   assert.ok(bodies.get('shows').results.some((item: {key: string}) => item.key === 'tv:910001'));
   assert.equal(bodies.get('find movie').artwork.type, 'movie');
   assert.equal(bodies.get('find tv').artwork.type, 'tv');
+  assert.deepEqual(bodies.get('find batch'), {v: 2, items: {tt0133093: bodies.get('find movie').artwork, tt0944947: bodies.get('find tv').artwork}, failed: []});
   for (const region of ['US', 'IN']) {
     const availability = bodies.get(`availability ${region}`);
     assert.deepEqual(availability.failed, []);

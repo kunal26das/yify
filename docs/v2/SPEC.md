@@ -1332,7 +1332,7 @@ A response assembled with any `last-good` part uses `lastGood`, so the edge does
 
 **Timeouts.** Per upstream attempt: TMDB 8 s, legacy upstream 10 s, TMDB image 10 s. Handler deadlines: single GET 12 s, `availability` 12 s, `resolve` 20 s, `home` 12 s (rails still pending at the deadline are dropped, section 3.4.1). Client timeouts (15 s GET, 25 s POST, section 4.1) are longer than every handler deadline, so the server always answers first.
 
-**Upstream fetch budget.** `withApi` gives each invocation a `FetchBudget` of 40 upstream fetches (A3.8); isolate-cache hits and in-flight sharing cost nothing. Fan-out endpoints stay inside it by construction: `home` makes at most 18 calls, `availability` at most 40 (40 keys), `resolve` stops starting fetches when the budget is spent and lists the remaining ids in `failed`, and each sitemap file makes at most 25. Single-call endpoints never reach it.
+**Upstream fetch budget.** `withApi` gives each invocation a `FetchBudget` of 40 upstream fetches (A3.8); isolate-cache hits and in-flight sharing cost nothing. Fan-out endpoints stay inside it by construction: `home` makes at most 18 calls, `availability` at most 40 (40 keys), `find?ids=` at most 40 (40 ids), `resolve` stops starting fetches when the budget is spent and lists the remaining ids in `failed`, and each sitemap file makes at most 25. Single-call endpoints never reach it.
 
 **Response size caps.** Projection caps keep bodies small; `respond.ts` measures the serialized body and, above the cap, logs `oversize` and returns `500 internal` (a bug, caught by tests): home 150 KB, discover/search 60 KB, title 80 KB, season 300 KB, person 200 KB, genres 8 KB, regions 20 KB, providers 80 KB, availability 200 KB, resolve 120 KB, find/legacy 4 KB. Upstream bodies above 3 000 000 bytes (checked on `content-length` and on the text) are rejected as `invalid`.
 
@@ -1344,7 +1344,7 @@ A response assembled with any `last-good` part uses `lastGood`, so the edge does
 | per IP, `img` | 600 | 600 per minute | 32 |
 | per isolate | 1200 | 1200 per minute | 64 |
 
-Cost: 1 per GET; `availability` `ceil(keys / 10)`; `resolve` `ceil(ids / 10)`. At most 4096 tracked IPs.
+Cost: 1 per GET; `availability` `ceil(keys / 10)`; `find?ids=` `ceil(ids / 10)`; `resolve` `ceil(ids / 10)`. At most 4096 tracked IPs.
 
 **Logging.** One `console.log` line per request (EAS Hosting keeps console output; v2.0 forwards no log stream, only the two alert events below):
 
@@ -1557,6 +1557,8 @@ Body `{"region":"IN","keys":["movie:603","tv:1399"]}`: 1–40 distinct valid `Ti
 
 Calls `/find/{imdbId}?external_source=imdb_id` (30 days). Picks `movie_results[0]`, else `tv_results[0]` (adult skipped); otherwise 404. Response `FindResponse`. Policy `mapping`.
 
+**Batch (2026-12-24).** `GET /find?ids=tt0133093,tt0944947` looks up 1–40 distinct IMDb ids, listed in ascending order so one set of ids has one URL and one edge cache entry; any other list is a 400. Each id goes through the same isolate-cached lookup as `/find/{imdbId}`, with concurrency 6 and a 10 s cutoff. The response is `{"v": 2, "items": {"tt0133093": TitleArtwork, "tt0944947": null}, "failed": []}`: `null` where the per-id route answers 404, and ids not finished or failing transiently in `failed`. Admission charges one token per ten ids. Policy `mapping` when every id is found, `mappingMiss` (the 404 policy) when some id is `null`, and `lastGood` when any id failed. The web client collects the lookups requested within 16 ms into one request and sends a lone id to `/find/{imdbId}`, so its edge cache entries stay shared with installed apps; `/find/{imdbId}` is unchanged.
+
 #### A3.4.12 `GET /legacy/movie/{v1Id}`
 
 Withdrawn: v1 movie ids are the catalog's YTS ids, so old links and v1 data convert directly. Stage S6 deletes this endpoint and `src/server/legacy/` ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22)).
@@ -1628,7 +1630,7 @@ Superseded by the full v1 contract with no sunset ([rebuild](handoff.md#rebuild-
 
 ```ts
 export type RouteName = 'home' | 'list' | 'search' | 'title' | 'releases' | 'season' | 'shows' | 'regions'
-  | 'providers' | 'availability' | 'find' | 'geo' | 'health' | 'img' | 'anime' | 'anime-access';
+  | 'providers' | 'availability' | 'find' | 'find-batch' | 'geo' | 'health' | 'img' | 'anime' | 'anime-access';
 
 export interface ApiContext {
   request: Request;
@@ -1697,6 +1699,7 @@ app/api/v2/shows+api.ts
 app/api/v2/regions+api.ts
 app/api/v2/providers+api.ts
 app/api/v2/availability+api.ts
+app/api/v2/find+api.ts
 app/api/v2/find/[imdbId]+api.ts
 app/api/v2/geo+api.ts
 app/api/v2/health+api.ts

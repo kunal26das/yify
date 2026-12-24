@@ -1,4 +1,5 @@
-import type {AnimeAccessResponse, AvailabilityResponse, FindResponse, GeoResponse, HealthResponse} from '@/core/domain/api';
+import type {AnimeAccessResponse, AvailabilityResponse, FindBatchResponse, FindResponse, GeoResponse, HealthResponse} from '@/core/domain/api';
+import {canonicalImdbIds, FIND_IDS_PARAM, MAX_FIND_IDS} from '@/core/domain/api';
 import type {
   AnimeCategory,
   AnimeResponse,
@@ -26,6 +27,7 @@ import {
   decodeCatalogHomeResponse,
   decodeCatalogListResponse,
   decodeCatalogSearchResponse,
+  decodeFindBatchResponse,
   decodeFindResponse,
   decodeGeoResponse,
   decodeHealthResponse,
@@ -41,6 +43,7 @@ import {ApiError} from './errors';
 
 export const AVAILABILITY_BATCH_SIZE = 40;
 export const AVAILABILITY_WINDOW_MS = 16;
+export const FIND_WINDOW_MS = 16;
 
 function titleParts(key: TitleKey): {type: 'movie' | 'tv'; id: number} {
   const parsed = parseTitleKey(key);
@@ -120,6 +123,10 @@ export function fetchFind(imdbId: string, signal?: AbortSignal): Promise<FindRes
   return apiGet(`/find/${encodeURIComponent(imdbId)}`, {}, decodeFindResponse, {signal});
 }
 
+export function fetchFindBatch(imdbIds: readonly string[], signal?: AbortSignal): Promise<FindBatchResponse> {
+  return apiGet('/find', {[FIND_IDS_PARAM]: canonicalImdbIds(imdbIds).join(',')}, decodeFindBatchResponse, {signal});
+}
+
 export function fetchGeo(signal?: AbortSignal): Promise<GeoResponse> {
   return apiGet('/geo', {}, decodeGeoResponse, {signal});
 }
@@ -167,4 +174,39 @@ function availabilityBatcher(region: RegionCode): (key: TitleKey) => Promise<Reg
 
 export function loadAvailability(region: RegionCode, key: TitleKey): Promise<RegionAvailability | null> {
   return availabilityBatcher(region)(key);
+}
+
+async function findOne(imdbId: string): Promise<FindResponse | null> {
+  try {
+    return await fetchFind(imdbId);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
+async function findMany(imdbIds: string[]): Promise<Map<string, FindResponse | null>> {
+  if (imdbIds.length === 1) return new Map([[imdbIds[0], await findOne(imdbIds[0])]]);
+  const response = await fetchFindBatch(imdbIds);
+  const result = new Map<string, FindResponse | null>();
+  for (const imdbId of imdbIds) {
+    const artwork = response.items[imdbId];
+    if (artwork === undefined || response.failed.includes(imdbId)) continue;
+    result.set(imdbId, artwork === null ? null : {v: 2, imdbId, artwork});
+  }
+  return result;
+}
+
+let findBatcher: ((imdbId: string) => Promise<FindResponse | null>) | null = null;
+
+export async function loadFind(imdbId: string): Promise<FindResponse> {
+  findBatcher ??= createBatcher<string, FindResponse | null>({
+    maxBatch: MAX_FIND_IDS,
+    windowMs: FIND_WINDOW_MS,
+    load: findMany,
+    missing: () => new ApiError(503, 'upstream_unavailable', null),
+  });
+  const found = await findBatcher(imdbId);
+  if (found === null) throw new ApiError(404, 'not_found', null);
+  return found;
 }

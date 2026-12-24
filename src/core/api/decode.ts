@@ -1,6 +1,7 @@
 import type {
   AnimeAccessResponse,
   AvailabilityResponse,
+  FindBatchResponse,
   FindResponse,
   GeoResponse,
   HealthResponse,
@@ -477,6 +478,24 @@ export function decodeFindResponse(body: unknown): FindResponse {
   const data = expectObject(body, 'find');
   if (typeof data.imdbId !== 'string' || !IMDB_ID.test(data.imdbId)) throw new ApiDecodeError('find');
   return {v: 2, imdbId: data.imdbId, artwork: expect(decodeArtwork(data.artwork), 'find')};
+}
+
+export function decodeFindBatchResponse(body: unknown): FindBatchResponse {
+  const data = expectObject(body, 'find');
+  const items = record(data.items);
+  if (items === null || !Array.isArray(data.failed)) throw new ApiDecodeError('find');
+  const decoded: FindBatchResponse['items'] = {};
+  for (const [imdbId, value] of Object.entries(items)) {
+    if (!IMDB_ID.test(imdbId)) continue;
+    if (value === null) {
+      decoded[imdbId] = null;
+      continue;
+    }
+    const artwork = decodeArtwork(value);
+    if (artwork !== null) decoded[imdbId] = artwork;
+  }
+  const failed = data.failed.filter((imdbId): imdbId is string => typeof imdbId === 'string' && IMDB_ID.test(imdbId));
+  return {v: 2, items: decoded, failed};
 }
 
 export function decodeGeoResponse(body: unknown): GeoResponse {

@@ -74,7 +74,7 @@ test('the route manifest check names every missing HTML and API route and every 
   assert.deepEqual(MANIFEST_API_ROUTES.filter((route) => route.startsWith('/api/v2/')), [
     '/api/v2/home', '/api/v2/discover', '/api/v2/search', '/api/v2/shows', '/api/v2/providers', '/api/v2/regions', '/api/v2/geo', '/api/v2/health',
     '/api/v2/title/[type]/[id]', '/api/v2/title/[type]/[id]/releases', '/api/v2/title/[type]/[id]/season/[season]',
-    '/api/v2/availability', '/api/v2/find/[imdbId]', '/api/v2/img/[size]/[file]', '/api/v2/anime', '/api/v2/anime/access',
+    '/api/v2/availability', '/api/v2/find', '/api/v2/find/[imdbId]', '/api/v2/img/[size]/[file]', '/api/v2/anime', '/api/v2/anime/access',
   ]);
   assert.deepEqual(REMOVED_ROUTES, ['/person/[id]', '/api/v2/genres', '/api/v2/person/[id]']);
   const stale = {htmlRoutes: [...complete.htmlRoutes, {page: '/(tabs)/(home)/person/[id]'}], apiRoutes: [...complete.apiRoutes, {page: '/api/v2/genres'}]};
@@ -166,6 +166,8 @@ test('every show on screen must be looked up, and a show looked up without reach
   const {decorationVerdict, findRequestKeys, offScreenLookups} = await checker;
   const origin = 'http://127.0.0.1:9';
   assert.deepEqual(findRequestKeys([`${origin}/api/v2/find/tt9100001`, `${origin}/api/v2/find/tt9100001`, `${origin}/api/v2/shows?page=1`, `${origin}/api/v2/find/tt0944947`]), ['tv:9100001', 'tv:944947']);
+  assert.deepEqual(findRequestKeys([`${origin}/api/v2/find?ids=tt0944947,tt9100001,tt9100002`, `${origin}/api/v2/find/tt9100003`, `${origin}/api/v2/find?ids=tt9100002`,
+    `${origin}/api/v2/finder?ids=tt9100004`, `${origin}/api/v2/shows?ids=tt9100005`, `${origin}/api/v2/find?ids=`]), ['tv:944947', 'tv:9100001', 'tv:9100002', 'tv:9100003']);
   const cards = [{key: 'tv:1', state: 'visible'}, {key: 'tv:2', state: 'edge'}, {key: 'tv:3', state: 'hidden'}];
   assert.deepEqual(decorationVerdict(cards, ['tv:1'], 'x'), []);
   assert.deepEqual(decorationVerdict(cards, ['tv:1', 'tv:2', 'tv:3'], 'x'), []);

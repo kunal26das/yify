@@ -6,6 +6,7 @@ import {
   decodeCatalogHomeResponse,
   decodeCatalogListResponse,
   decodeCatalogSearchResponse,
+  decodeFindBatchResponse,
   decodeFindResponse,
   decodeGeoResponse,
   decodeHealthResponse,
@@ -204,6 +205,14 @@ test('reference, find, geo and health responses decode', () => {
   const artwork = {type: 'tv', title: 'Game of Thrones', overview: 'Seven noble families.', posterPath: '/1XS1oqL89opfnbLl8WnZY1O1uJx.jpg', backdropPath: null, rating: 8.5};
   assert.deepEqual(decodeFindResponse({v: 2, imdbId: 'tt0944947', artwork}).artwork, artwork);
   assert.throws(() => decodeFindResponse({v: 2, imdbId: 'tt0944947', artwork: {...artwork, rating: 12}}), ApiDecodeError);
+  const batch = {v: 2, items: {tt0944947: artwork, tt0133093: null, tt9100001: {...artwork, rating: 12}, x1: artwork}, failed: ['tt9100002', 'x', null]};
+  assert.deepEqual(decodeFindBatchResponse(batch), {v: 2, items: {tt0944947: artwork, tt0133093: null}, failed: ['tt9100002']});
+  const polluted = decodeFindBatchResponse(JSON.parse(`{"v": 2, "items": {"__proto__": ${JSON.stringify(artwork)}, "tt0944947": null}, "failed": []}`));
+  assert.deepEqual(Object.keys(polluted.items), ['tt0944947']);
+  assert.equal(Object.getPrototypeOf(polluted.items), Object.prototype);
+  for (const body of [null, [], {v: 1, items: {}, failed: []}, {v: 2, items: [], failed: []}, {v: 2, items: {}}, {v: 2, failed: []}]) {
+    assert.throws(() => decodeFindBatchResponse(body), ApiDecodeError);
+  }
   assert.equal(decodeGeoResponse({v: 2, country: null}).country, null);
   assert.deepEqual(decodeHealthResponse({v: 2, ok: true, upstream: 'ok', tmdbKey: 'env'}), {v: 2, ok: true, upstream: 'ok'});
 });
