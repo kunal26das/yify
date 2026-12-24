@@ -1,4 +1,5 @@
 import type {ApiErrorCode} from '@/core/domain/api';
+import {hasOwn} from '@/core/domain/objects';
 import {apiUrl, CLIENT_HEADER} from './baseUrl';
 import {ApiDecodeError, ApiError, isAbortError, isTransportFailure, NetworkError, TimeoutError} from './errors';
 import {requestGate} from './gate';
@@ -96,7 +97,7 @@ export function parseRetryAfter(header: string | null, bodySeconds: unknown, now
 }
 
 function isErrorCode(value: unknown): value is ApiErrorCode {
-  return typeof value === 'string' && Object.hasOwn(ERROR_CODES, value);
+  return typeof value === 'string' && hasOwn(ERROR_CODES, value);
 }
 
 function envelope(text: string): {code: ApiErrorCode; retryAfterSeconds: unknown} {

@@ -2,6 +2,7 @@ import type {EntryKey} from '../keys';
 import {isEntryKey} from '../keys';
 import type {ListItem, ListsState, TitleSnapshot, UserList} from '../library';
 import {LIMITS} from '../library';
+import {hasOwn} from '../objects';
 import {asRecord, canonicalJson, compareText, readSectionPayload, utf8Bytes} from './canonical';
 import {clampStamp} from './clamp';
 import {decodeSnapshot, joinSnapshots, removedSnapshot} from './snapshot';
@@ -181,8 +182,8 @@ export function merge(local: ListsState, remote: ListsState): ListsState {
   const ids = new Set([...Object.keys(local.lists), ...Object.keys(remote.lists)]);
   const lists: Record<string, UserList> = {};
   for (const id of [...ids].sort()) {
-    const mine = Object.hasOwn(local.lists, id) ? local.lists[id] : undefined;
-    const theirs = Object.hasOwn(remote.lists, id) ? remote.lists[id] : undefined;
+    const mine = hasOwn(local.lists, id) ? local.lists[id] : undefined;
+    const theirs = hasOwn(remote.lists, id) ? remote.lists[id] : undefined;
     const combined = mine === undefined ? theirs : theirs === undefined ? mine : mergeList(mine, theirs);
     const settled = combined === undefined ? null : settle(combined, clearedAt);
     if (settled !== null) lists[id] = settled;

@@ -12,6 +12,7 @@ import type {
   ShowsResponse,
 } from '@/core/domain/catalog';
 import type {TitleKey} from '@/core/domain/keys';
+import {hasOwn} from '@/core/domain/objects';
 import type {RegionAvailability, RegionCode} from '@/core/domain/providers';
 import {listQueryKey} from '@/server/v2catalog/movies';
 import availabilityIN from './v2/availability.IN.json';
@@ -203,7 +204,7 @@ export function fixtureSeason(id: number, season: number): ShowSeasonResponse | 
 }
 
 export function fixtureFind(imdbId: string): FindResponse | null {
-  return Object.hasOwn(FIND, imdbId) ? FIND[imdbId] : null;
+  return hasOwn(FIND, imdbId) ? FIND[imdbId] : null;
 }
 
 function emptyAvailability(region: RegionCode): RegionAvailability {

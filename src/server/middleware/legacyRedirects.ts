@@ -1,6 +1,7 @@
 import type {ImmutableRequest} from 'expo-router/server';
 import type {LegacyParams} from '@/core/domain/legacyUrls';
 import {legacyMovieId, legacyMoviesToSearch, showNumberFromDigits} from '@/core/domain/legacyUrls';
+import {hasOwn} from '@/core/domain/objects';
 import {searchPath} from '@/core/domain/search';
 import {fixturesEnabled} from '@/server/env';
 import {fixtureMovie} from '@/server/fixtures/catalog';
@@ -76,7 +77,7 @@ export async function legacyRedirect(request: Request): Promise<Response | undef
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, '') || '/';
     if (path === '/movies') return redirect(searchPath(legacyMoviesToSearch(legacyParams(url))));
-    if (Object.hasOwn(APP_REDIRECTS, path)) return redirect(`${APP_REDIRECTS[path]}${url.search}`);
+    if (hasOwn(APP_REDIRECTS, path)) return redirect(`${APP_REDIRECTS[path]}${url.search}`);
     const movie = MOVIE.exec(path);
     const movieId = movie === null ? null : legacyMovieId(movie[1]);
     if (movieId !== null) return await movieRedirect(request, movieId);

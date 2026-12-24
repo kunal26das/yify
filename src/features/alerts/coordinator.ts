@@ -2,6 +2,7 @@ import type {AlertPreferences} from '@/core/domain/alerts';
 import {ALERT_FIELDS, DEFAULT_ALERT_PREFERENCES} from '@/core/domain/alerts';
 import type {CatalogQuality} from '@/core/domain/catalog';
 import {CATALOG_QUALITIES} from '@/core/domain/catalog';
+import {hasOwn} from '@/core/domain/objects';
 import {buildDailyMoviePicks, DAILY_PREFIX, localNotificationDateKey} from './dailyPicks';
 import type {AlertContent, AlertMovie} from './newMovies';
 import {
@@ -233,7 +234,7 @@ export function createAlertCoordinator(options: AlertCoordinatorOptions): AlertC
   function cachedCatalog(quality: CatalogQuality | null): Catalog | null {
     const key = CATALOG_PREFIX + qualityKey(quality);
     const raw = record(readJson(store, key));
-    if (raw === null || !Object.hasOwn(raw, 'movies') || !finite(raw.fetchedAt)) {
+    if (raw === null || !hasOwn(raw, 'movies') || !finite(raw.fetchedAt)) {
       if (store.getString(key) !== undefined) store.delete(key);
       return null;
     }

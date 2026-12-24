@@ -1,5 +1,6 @@
 import type {BrandAccent, BrandColorRole, BrandFont} from '@/core/config/brand';
 import {brand} from '@/core/config/brand';
+import {hasOwn} from '@/core/domain/objects';
 import type {Accent, ThemePreference as StoredThemePreference} from '@/core/domain/preferences';
 
 export type ColorScheme = 'light' | 'dark';
@@ -97,7 +98,7 @@ const TYPE_SCALE: Readonly<Record<TypeRole, {face: Face; fontSize: number; lineH
 };
 
 function fontFamilyOf(font: BrandFont): FontFamily {
-  if (!Object.hasOwn(FONT_FAMILIES, font.family)) throw new Error(`Unsupported brand font family: ${font.family}`);
+  if (!hasOwn(FONT_FAMILIES, font.family)) throw new Error(`Unsupported brand font family: ${font.family}`);
   return font.family as FontFamily;
 }
 

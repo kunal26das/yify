@@ -31,6 +31,20 @@ const TYPEOF_DOM = {
   selector: "UnaryExpression[operator='typeof'][argument.name=/^(window|document|navigator)$/]",
   message: 'Environment checks live in platform adapter folders.',
 };
+const HAS_OWN_MESSAGE = 'Object.hasOwn is missing in browsers before Chrome 93, Firefox 92 and Safari 15.4, where it blanked every page (YIFY-3C). Use hasOwn() from src/core/domain/objects.';
+const methodCall = (names) => `CallExpression > MemberExpression.callee:matches([computed=false][property.name=/^(${names})$/], [computed=true][property.value=/^(${names})$/])`;
+const BROWSER_BASELINE = [
+  {
+    selector: "MemberExpression[object.name='Object']:matches([computed=false][property.name='hasOwn'], [computed=true][property.value='hasOwn'])",
+    message: HAS_OWN_MESSAGE,
+  },
+  {selector: "VariableDeclarator[init.name='Object'] > ObjectPattern.id > Property[key.name='hasOwn']", message: HAS_OWN_MESSAGE},
+  {selector: methodCall('at'), message: 'Array.prototype.at is missing in browsers before Chrome 92, Firefox 90 and Safari 15.4. Index the array instead.'},
+  {selector: methodCall('findLast|findLastIndex'), message: 'Array.prototype.findLast and findLastIndex are missing in browsers before Chrome 97, Firefox 104 and Safari 15.4. Loop from the end instead.'},
+  {selector: methodCall('toSorted|toReversed|toSpliced'), message: 'Array.prototype.toSorted, toReversed and toSpliced are missing in browsers before Chrome 110, Firefox 115 and Safari 16. Change a copy instead.'},
+  {selector: "CallExpression[callee.name='structuredClone']", message: 'structuredClone is missing in browsers before Chrome 98, Firefox 94 and Safari 15.4. Copy the value explicitly instead.'},
+  {selector: "MemberExpression[object.name=/^(Object|Map)$/][property.name='groupBy']", message: 'Object.groupBy and Map.groupBy are missing in browsers before Chrome 117, Firefox 119 and Safari 17.4. Group in a loop instead.'},
+];
 const wholeFile = (message) => ({selector: 'Program', message});
 const NODE_GLOBALS = Object.fromEntries([
   '__dirname', '__filename', 'Buffer', 'process', 'require', 'module', 'exports', 'console', 'URL', 'URLSearchParams',
@@ -51,6 +65,12 @@ const yify = {
             }
           },
         };
+      },
+    },
+    'browser-baseline': {
+      meta: {type: 'problem', schema: []},
+      create(context) {
+        return Object.fromEntries(BROWSER_BASELINE.map(({selector, message}) => [selector, (node) => context.report({node, message})]));
       },
     },
   },
@@ -128,6 +148,11 @@ module.exports = defineConfig([
   {
     files: CLIENT,
     rules: {'no-restricted-syntax': ['error', ...NAV_IN_EFFECT, ...SYSTEM_DIALOGS, ...TOKENS]},
+  },
+  {
+    files: CLIENT,
+    ignores: ['**/*.test.{ts,tsx}'],
+    rules: {'yify/browser-baseline': 'error'},
   },
   {
     files: ['src/features/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}'],

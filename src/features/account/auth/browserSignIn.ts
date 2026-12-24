@@ -1,3 +1,4 @@
+import {hasOwn} from '@/core/domain/objects';
 import {DESKTOP_SIGN_IN_ERROR} from '@/core/platform/auth/desktopSignIn';
 import {BROWSER_SIGN_IN_COPY, SIGN_IN_FAILED} from '../signInCopy';
 
@@ -19,5 +20,5 @@ const FAILED: BrowserSignInFeedback = {message: SIGN_IN_FAILED, tone: 'error', c
 
 export function browserSignInFeedback(error: string | null): BrowserSignInFeedback | null {
   if (error === null) return null;
-  return Object.hasOwn(FEEDBACK, error) ? FEEDBACK[error] : FAILED;
+  return hasOwn(FEEDBACK, error) ? FEEDBACK[error] : FAILED;
 }

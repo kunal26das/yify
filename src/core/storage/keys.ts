@@ -18,6 +18,7 @@ import type {
   WatchlistState,
 } from '@/core/domain/library';
 import {LIMITS} from '@/core/domain/library';
+import {hasOwn} from '@/core/domain/objects';
 import type {Accent, Consent, Preferences, PreferencesSectionState, ThemePreference} from '@/core/domain/preferences';
 import {DEFAULT_PREFERENCES} from '@/core/domain/preferences';
 import type {MyServices, Region, RegionCode} from '@/core/domain/providers';
@@ -134,7 +135,7 @@ function asRecord(value: unknown): JsonRecord | null {
 }
 
 function isMember<T extends string>(members: Members<T>, value: unknown): value is T {
-  return typeof value === 'string' && Object.hasOwn(members, value);
+  return typeof value === 'string' && hasOwn(members, value);
 }
 
 function isStamp(value: unknown): value is number {

@@ -4,6 +4,7 @@ import {isSafeImageUrl, MAX_IMAGE_URL_LENGTH} from '../artwork';
 import type {CatalogFilters} from '../catalog';
 import {DEFAULT_CATALOG_FILTERS, isCatalogGenre, isCatalogOrder, isCatalogQuality, isCatalogSort, isMinimumRating} from '../catalog';
 import {isLocalDate} from '../dates';
+import {hasOwn} from '../objects';
 import type {ThemePreference} from '../preferences';
 
 export const V1_PRIVACY_NOTICE_VERSION = '2026-09-25-v2';
@@ -271,7 +272,7 @@ export function normalizeLibrary(value: unknown): V1Library | null {
   }
   const memberships: Record<string, Record<string, V1LibraryMark>> = {};
   for (const [collectionId, marks] of ownEntries(raw.memberships)) {
-    const collection = Object.hasOwn(collections, collectionId) ? collections[collectionId] : undefined;
+    const collection = hasOwn(collections, collectionId) ? collections[collectionId] : undefined;
     if (collection === undefined || collection.removedAt > 0) continue;
     const parsed = libraryMarks(marks, clearedAt);
     if (Object.keys(parsed).length > 0) memberships[collectionId] = parsed;
@@ -428,7 +429,7 @@ export function parseSyncedPreferences(raw: string | undefined): V1Preferences |
   const parsedTheme = theme(data.theme);
   if (parsedTheme !== undefined) result.theme = parsedTheme;
   const parsedRegion = region(data.watchRegion);
-  if (parsedRegion !== undefined && Object.hasOwn(data, 'watchRegion')) result.watchRegion = parsedRegion;
+  if (parsedRegion !== undefined && hasOwn(data, 'watchRegion')) result.watchRegion = parsedRegion;
   const parsedServices = services(data.streamingServices);
   if (parsedServices !== undefined) result.streamingServices = parsedServices;
   if (typeof data.historyPaused === 'boolean') result.historyPaused = data.historyPaused;

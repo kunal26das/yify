@@ -1,3 +1,5 @@
+import {hasOwn} from '../objects';
+
 export type JsonRecord = Record<string, unknown>;
 
 function write(value: unknown): string {
@@ -55,5 +57,5 @@ export function compareText(a: string, b: string): number {
 }
 
 export function ownValue<T>(record: Partial<Record<string, T>>, key: string): T | undefined {
-  return Object.hasOwn(record, key) ? record[key] : undefined;
+  return hasOwn(record, key) ? record[key] : undefined;
 }

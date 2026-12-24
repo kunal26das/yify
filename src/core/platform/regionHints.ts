@@ -1,3 +1,4 @@
+import {hasOwn} from '@/core/domain/objects';
 import type {RegionCode} from '@/core/domain/providers';
 
 export const DEFAULT_REGION: RegionCode = 'US';
@@ -32,7 +33,7 @@ export function regionFromLanguageTag(tag: string | null | undefined): RegionCod
 export function regionFromTimeZone(zone: string | null | undefined): RegionCode | null {
   if (!zone) return null;
   const city = zone.split('/').pop();
-  if (city && Object.hasOwn(ZONE_REGIONS, city)) return ZONE_REGIONS[city];
+  if (city && hasOwn(ZONE_REGIONS, city)) return ZONE_REGIONS[city];
   if (zone.startsWith('America/')) return 'US';
   if (zone.startsWith('Europe/')) return 'GB';
   return null;

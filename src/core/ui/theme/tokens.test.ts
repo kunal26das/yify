@@ -75,3 +75,15 @@ test('the theme preference resolves to a scheme with dark as the fallback', () =
   assert.equal(resolveScheme('system', 'dark'), 'dark');
   assert.equal(resolveScheme('system', null), 'dark');
 });
+
+test('the tokens module initialises where Object.hasOwn is missing (YIFY-3C)', async () => {
+  const descriptor = Reflect.getOwnPropertyDescriptor(Object, 'hasOwn');
+  assert.ok(descriptor);
+  Reflect.deleteProperty(Object, 'hasOwn');
+  try {
+    const fresh = await import('./tokens.ts?without-has-own');
+    assert.deepEqual(fresh.tokens.type, tokens.type);
+  } finally {
+    Reflect.defineProperty(Object, 'hasOwn', descriptor);
+  }
+});

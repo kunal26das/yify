@@ -1,3 +1,4 @@
+import {hasOwn} from '@/core/domain/objects';
 import type {SyncedStoreAccess} from '@/core/domain/sync/types';
 import type {FetchLike, FirestoreValue} from '@/core/platform/firestore/rest';
 import type {KeyValueStore} from '@/core/storage/kv';
@@ -54,7 +55,7 @@ function errorBody(code: number, status: string): unknown {
 
 function masked(document: StoredDocument, mask: string | null): Record<string, FirestoreValue> {
   if (mask === null) return document.fields;
-  return Object.hasOwn(document.fields, mask) ? {[mask]: document.fields[mask]} : {};
+  return hasOwn(document.fields, mask) ? {[mask]: document.fields[mask]} : {};
 }
 
 export function createFakeFirestore(start = Date.UTC(2026, 11, 1, 12)): FakeFirestore {

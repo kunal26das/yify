@@ -3,6 +3,7 @@ import type {EpisodeRelease, MovieTitle, Release, ShowDetails, ShowSeasonSummary
 import type {MediaType, TitleKey} from '@/core/domain/keys';
 import {parseTitleKey} from '@/core/domain/keys';
 import type {TitleSnapshot} from '@/core/domain/library';
+import {hasOwn} from '@/core/domain/objects';
 import type {OfferType, Provider, RegionAvailability} from '@/core/domain/providers';
 import {OFFER_TYPES} from '@/core/domain/providers';
 import {titleSnapshot} from '@/core/domain/sync/snapshot';
@@ -185,7 +186,7 @@ export function countLabel(count: number, one: string, many: string): string {
 export function languageName(code: string): string {
   const clean = code.trim().toLowerCase();
   if (clean === '') return '';
-  if (Object.hasOwn(LANGUAGES, clean)) return LANGUAGES[clean];
+  if (hasOwn(LANGUAGES, clean)) return LANGUAGES[clean];
   return displayName(clean, 'language') ?? clean.toUpperCase();
 }
 

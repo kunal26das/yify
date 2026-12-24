@@ -1,3 +1,4 @@
+import {hasOwn} from '@/core/domain/objects';
 import type {OperationOutcome} from '@/core/platform/telemetry/operations';
 
 export interface GoogleStatusCodes {
@@ -65,7 +66,7 @@ export function authDiagnosticCode(error: unknown, google?: GoogleStatusCodes): 
       if (code === google.SIGN_IN_CANCELLED) return 'cancelled';
       if (code === google.IN_PROGRESS) return 'in_progress';
       if (code === google.PLAY_SERVICES_NOT_AVAILABLE) return 'play_services_unavailable';
-      if (Object.hasOwn(GOOGLE_PLAY_CODES, code)) return GOOGLE_PLAY_CODES[code];
+      if (hasOwn(GOOGLE_PLAY_CODES, code)) return GOOGLE_PLAY_CODES[code];
     }
     return FIREBASE_DIAGNOSTIC_CODES.has(code) ? code.slice(5).replace(/-/g, '_') : 'unknown';
   } catch {
@@ -74,7 +75,7 @@ export function authDiagnosticCode(error: unknown, google?: GoogleStatusCodes): 
 }
 
 export function authOutcome(diagnostic: string): OperationOutcome {
-  return Object.hasOwn(OUTCOMES, diagnostic) ? OUTCOMES[diagnostic] : 'unknown';
+  return hasOwn(OUTCOMES, diagnostic) ? OUTCOMES[diagnostic] : 'unknown';
 }
 
 export function isSilentDiagnostic(diagnostic: string): boolean {
