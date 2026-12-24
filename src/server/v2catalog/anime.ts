@@ -1,7 +1,7 @@
 import type {AnimeRelease, AnimeResponse} from '@/core/domain/catalog';
 import {projectAnimeList} from '@/server/catalog/projections';
 import type {FetchBudget} from '@/server/http/upstream';
-import {spend, UpstreamError} from '@/server/http/upstream';
+import {recordUpstream, spend, UpstreamError} from '@/server/http/upstream';
 import type {NyaaTransport} from '@/server/sources/nyaa/nyaa';
 import {NyaaAnimeRepository, NyaaFeedError} from '@/server/sources/nyaa/nyaa';
 import type {ListAnimeParams, ListAnimeResult} from '@/server/sources/types/anime';
@@ -32,6 +32,7 @@ export async function loadAnime(params: ListAnimeParams, context: AnimeContext):
   try {
     const repository = new NyaaAnimeRepository({
       signal: context.signal, fetch: context.fetch, transport: context.transport, admit: () => spend(context.budget),
+      observe: ({status, ms}) => recordUpstream(context.budget, {host: 'anime', status, ms}),
     });
     return {body: {v: 2, releases: animeReleases(await repository.listAnime(params))}};
   } catch (error) {

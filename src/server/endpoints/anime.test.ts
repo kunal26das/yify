@@ -4,6 +4,7 @@ import {afterEach, beforeEach, test} from 'node:test';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {exportJWK, generateKeyPair, SignJWT} from 'jose';
 import {createSubscriberAuthorizer} from '@/server/catalog/subscribers/authorizer';
+import {apiLines, captureLogs} from '@/server/testing/capture';
 import {createLoaderFetch} from '@/server/testing/loaderRecordings';
 import {metadataViolations} from '@/server/testing/metadataOnly';
 import {resetServerState, stubFetch} from '@/server/testing/fetchStub';
@@ -31,7 +32,7 @@ const PRIVATE_HEADERS = {
   'access-control-expose-headers': 'Retry-After',
 };
 
-type Mode = 'active' | 'none' | 'outage';
+type Mode = 'active' | 'none' | 'outage' | 'keys';
 type Handler = (request: Request, params?: Record<string, string>) => Promise<Response>;
 
 const keys = await generateKeyPair('RS256');
@@ -67,6 +68,7 @@ function subscription(projectId = 'proj8b6ff243') {
 }
 
 function identityResponse(url: string, mode: Mode): Response | null {
+  if (url === GOOGLE_KEYS && mode === 'keys') return new Response('unavailable', {status: 503});
   if (url === GOOGLE_KEYS) return Response.json({keys: [jwk]}, {headers: {'Cache-Control': 'public, max-age=60'}});
   if (url.startsWith(SUBSCRIPTIONS)) {
     if (mode === 'outage') return Response.json({type: 'server_error'}, {status: 500});
@@ -194,6 +196,67 @@ test('an upstream rate limit answers 503 with Retry-After and a failed feed 502,
   assert.equal(failed.status, 502);
   assert.equal((await failed.json()).error.code, 'upstream_unavailable');
   assertPrivate(failed, 'anime 502');
+});
+
+test('the anime log line tells a Nyaa rate limit, the cooldown after it and each failed subscriber check apart', async () => {
+  const logs = captureLogs();
+  try {
+    const limited = createLoaderFetch(() => new Response('slow down', {status: 429, headers: {'Retry-After': '45'}}));
+    const {list} = createAnimeRoutes({authorize: authorizer('active').authorize, fetch: () => limited.fetch});
+    assert.equal((await list(signedIn('/anime'))).status, 503);
+    const cooling = await list(signedIn('/anime?category=raw'));
+    assert.equal(cooling.status, 503);
+    assert.equal(cooling.headers.get('retry-after'), '45');
+    assert.equal(limited.urls.length, 1);
+    for (const mode of ['outage', 'keys'] as const) {
+      const failing = createAnimeRoutes({authorize: authorizer(mode).authorize, fetch: () => createLoaderFetch().fetch});
+      assert.equal((await failing.list(signedIn('/anime'))).status, 503, mode);
+    }
+    assert.equal((await routes('active').access(signedIn('/anime/access'))).status, 200);
+    const keys = {host: 'firebase', status: 200, ms: 0};
+    const subscription = {host: 'revenuecat', status: 200, ms: 0};
+    const failure = (code: string, upstream: unknown[]) => ({t: 'api', route: 'anime', status: 503, code, ms: 0, source: null, colo: null, upstream});
+    assert.deepEqual(apiLines(logs).map((line) => ({...line, ms: 0})), [
+      failure('upstream_rate_limited', [keys, subscription, {host: 'anime', status: 429, ms: 0}]),
+      failure('upstream_rate_limited', [subscription]),
+      failure('verification_unavailable', [keys, {host: 'revenuecat', status: 500, ms: 0}]),
+      failure('verification_unavailable', [{host: 'firebase', status: 503, ms: 0}]),
+      {t: 'api', route: 'anime-access', status: 200, ms: 0, source: 'upstream', colo: null, upstream: [keys, subscription]},
+    ]);
+  } finally {
+    logs.restore();
+  }
+});
+
+test('an anime request its caller closes logs 499 without a code, while the answer it would have sent stays 504', async () => {
+  const logs = captureLogs();
+  let fetching: () => void = () => undefined;
+  const started = new Promise<void>((resolve) => {
+    fetching = resolve;
+  });
+  const hanging = createLoaderFetch(() => {
+    fetching();
+    return new Promise<Response>(() => undefined);
+  });
+  const {list} = createAnimeRoutes({authorize: authorizer('active').authorize, fetch: () => hanging.fetch});
+  const caller = new AbortController();
+  try {
+    const pending = list(new Request(`${ORIGIN}/api/v2/anime`, {headers: {Accept: 'application/json', Authorization: `Bearer ${token}`}, signal: caller.signal}));
+    await started;
+    caller.abort();
+    const response = await pending;
+    assert.equal(response.status, 504);
+    assert.equal((await response.json()).error.code, 'upstream_timeout');
+    assertPrivate(response, 'closed anime');
+    const [line, ...rest] = apiLines(logs);
+    assert.deepEqual(rest, []);
+    assert.equal(line.route, 'anime');
+    assert.equal(line.status, 499);
+    assert.equal('code' in line, false);
+    assert.deepEqual((line.upstream as unknown[]).slice(0, 2), [{host: 'firebase', status: 200, ms: 0}, {host: 'revenuecat', status: 200, ms: 0}]);
+  } finally {
+    logs.restore();
+  }
 });
 
 test('with the default stable fetch, the v2 anime route and the v1 native subscriber route share one feed request', async () => {

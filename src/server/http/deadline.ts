@@ -11,6 +11,7 @@ export interface Deadline {
   signal: AbortSignal;
   expired: Promise<never>;
   isExpired(): boolean;
+  closedByCaller(): boolean;
   dispose(): void;
 }
 
@@ -35,6 +36,7 @@ export function startDeadline(ms: number, caller?: AbortSignal | null): Deadline
   const controller = new AbortController();
   const clockTimer = timer(ms);
   let expired = false;
+  let callerClosed = false;
   let fail: (error: DeadlineError) => void = () => undefined;
   const promise = new Promise<never>((_, reject) => {
     fail = reject;
@@ -46,17 +48,22 @@ export function startDeadline(ms: number, caller?: AbortSignal | null): Deadline
     controller.abort(new DeadlineError());
     fail(new DeadlineError());
   };
+  const close = () => {
+    if (!expired) callerClosed = true;
+    expire();
+  };
   clockTimer.signal.addEventListener('abort', expire, {once: true});
-  caller?.addEventListener('abort', expire, {once: true});
-  if (caller?.aborted) expire();
+  caller?.addEventListener('abort', close, {once: true});
+  if (caller?.aborted) close();
   return {
     signal: controller.signal,
     expired: promise,
     isExpired: () => expired,
+    closedByCaller: () => callerClosed,
     dispose() {
       clockTimer.cancel();
       clockTimer.signal.removeEventListener('abort', expire);
-      caller?.removeEventListener('abort', expire);
+      caller?.removeEventListener('abort', close);
     },
   };
 }

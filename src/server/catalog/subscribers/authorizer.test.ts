@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {setImmediate as nextTurn} from 'node:timers/promises';
 import {test} from 'node:test';
 import {exportJWK, generateKeyPair, SignJWT} from 'jose';
+import type {SubscriberCall} from './authorizer';
 import {createSubscriberAuthorizer} from './authorizer';
 import {SubscriberAccessError} from './errors';
 
@@ -74,6 +75,50 @@ test('a signed Firebase identity plus a current production recurring subscriptio
   assert.equal(calls[1].url.searchParams.get('environment'), 'production');
   assert.equal(new Headers(calls[1].init.headers).get('Authorization'), `Bearer ${SECRET}`);
   assert.ok(calls.every(call => call.init.redirect === 'manual' && call.init.cache === 'no-store' && call.init.credentials === 'omit'));
+});
+
+test('an observer sees each identity call with its host, status and duration, and the owner makes no RevenueCat call', async () => {
+  let now = NOW;
+  let revenueCatStatus = 200;
+  let keysReachable = true;
+  const authorize = createSubscriberAuthorizer({
+    firebaseProjectId: PROJECT, ownerUid: 'owner-uid', revenueCatApiKey: SECRET, revenueCatProductIds: PRODUCTS,
+    now: () => now,
+    fetch: async (url: string) => {
+      if (new URL(url).hostname === 'www.googleapis.com') {
+        now += 40;
+        if (!keysReachable) throw new TypeError('fetch failed');
+        return Response.json({keys: [key]}, {headers: {'Cache-Control': 'public, max-age=60'}});
+      }
+      now += 25;
+      return revenueCatStatus === 200 ? response() : Response.json({type: 'rate_limit_error'}, {status: revenueCatStatus});
+    },
+  });
+  const observed = async (work: (observe: (call: SubscriberCall) => void) => Promise<unknown>) => {
+    const calls: SubscriberCall[] = [];
+    await work((call) => calls.push(call));
+    return calls;
+  };
+  const subscriber = await token();
+  const owner = await token({sub: 'owner-uid'});
+  assert.deepEqual(await observed((observe) => authorize(request(subscriber), new AbortController().signal, observe)), [
+    {host: 'firebase', status: 200, ms: 40},
+    {host: 'revenuecat', status: 200, ms: 25},
+  ]);
+  revenueCatStatus = 429;
+  assert.deepEqual(await observed((observe) => denies(authorize(request(subscriber), new AbortController().signal, observe), 503)), [
+    {host: 'revenuecat', status: 429, ms: 25},
+  ]);
+  assert.deepEqual(await observed((observe) => authorize(request(owner), new AbortController().signal, observe)), []);
+  now += 60_000;
+  keysReachable = false;
+  assert.deepEqual(await observed((observe) => denies(authorize(request(subscriber), new AbortController().signal, observe), 503)), [
+    {host: 'firebase', status: null, ms: 40},
+  ]);
+  keysReachable = true;
+  assert.deepEqual(await observed((observe) => authorize(request(owner), new AbortController().signal, observe)), [
+    {host: 'firebase', status: 200, ms: 40},
+  ]);
 });
 
 test('an authorizer built without a clock reads Date.now at each request, not when it is created', async () => {

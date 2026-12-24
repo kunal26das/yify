@@ -64,6 +64,29 @@ test('the log line lists the upstream calls, and a last-good result switches to 
   assert.equal(health.headers.get('cache-control'), 'private, no-store');
 });
 
+test('a failure logs the error code it answers with, so a refused subscriber check and a rate-limited feed differ', async () => {
+  const options = {deadlineMs: 1000, maxBytes: KB, visibility: 'private' as const};
+  const unverified = withApi('anime', options, async () => {
+    throw new AccessError(503);
+  });
+  const limited = withApi('anime', options, async ({budget}) => {
+    recordUpstream(budget, {host: 'anime', status: 429, ms: 7});
+    throw new UpstreamError('rate_limited', 429, 45);
+  });
+  const invalid = withApi('anime', options, async () => {
+    throw invalidRequest('category must be english, non-english, raw or music-video.');
+  });
+  const headers = {'eas-colo': 'bom'};
+  assert.equal((await unverified(request('/api/v2/anime', headers), {})).status, 503);
+  assert.equal((await limited(request('/api/v2/anime', headers), {})).status, 503);
+  assert.equal((await invalid(request('/api/v2/anime?category=all', headers), {})).status, 400);
+  assert.deepEqual(lines.map((line) => ({...line, ms: 0})), [
+    {t: 'api', route: 'anime', status: 503, code: 'verification_unavailable', ms: 0, source: null, colo: 'bom', upstream: []},
+    {t: 'api', route: 'anime', status: 503, code: 'upstream_rate_limited', ms: 0, source: null, colo: 'bom', upstream: [{host: 'anime', status: 429, ms: 7}]},
+    {t: 'api', route: 'anime', status: 400, code: 'invalid_request', ms: 0, source: null, colo: 'bom', upstream: []},
+  ]);
+});
+
 function bytesStream(...chunks: number[][]): ReadableStream<Uint8Array> {
   return new ReadableStream<Uint8Array>({
     start(controller) {

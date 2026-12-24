@@ -71,6 +71,30 @@ test('a load that joins a Nyaa request already in flight spends no budget unit',
   assert.equal(upstream.urls.length, 2);
 });
 
+test('the load that makes the Nyaa request records it as the anime host, and a joined load or the cooldown records none', async () => {
+  let now = 1000;
+  let limited = false;
+  const upstream = createLoaderFetch(() => {
+    now += 80;
+    return limited ? new Response('slow down', {status: 429, headers: {'Retry-After': '30'}}) : null;
+  });
+  const transport = createNyaaTransport({fetch: upstream.fetch, spacingMs: 0, now: () => now});
+  const signal = new AbortController().signal;
+  const leader = createFetchBudget();
+  const follower = createFetchBudget();
+  await Promise.all([loadAnime({}, {signal, budget: leader, transport}), loadAnime({}, {signal, budget: follower, transport})]);
+  assert.deepEqual(leader.calls, [{host: 'anime', status: 200, ms: 80}]);
+  assert.deepEqual(follower.calls, []);
+  limited = true;
+  const refused = createFetchBudget();
+  await assert.rejects(loadAnime({category: 'raw'}, {signal, budget: refused, transport}), (error) => failureOf(error)[0] === 'rate_limited');
+  assert.deepEqual(refused.calls, [{host: 'anime', status: 429, ms: 80}]);
+  const cooling = createFetchBudget();
+  await assert.rejects(loadAnime({category: 'english'}, {signal, budget: cooling, transport}), (error) => failureOf(error)[0] === 'rate_limited');
+  assert.deepEqual(cooling.calls, []);
+  assert.equal(upstream.urls.length, 2);
+});
+
 test('an invalid feed or an active cooldown refuses anime without spending a budget unit', async () => {
   const upstream = createLoaderFetch(() => new Response('slow down', {status: 429, headers: {'Retry-After': '30'}}));
   const transport = createNyaaTransport({fetch: upstream.fetch, spacingMs: 0});

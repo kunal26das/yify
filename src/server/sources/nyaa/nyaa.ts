@@ -234,7 +234,11 @@ async function readFeed(response: Response, signal: AbortSignal, now: number): P
 
 type Feed = ReturnType<typeof parseNyaaFeed>;
 interface PendingFeed {controller: AbortController; promise: Promise<Feed>; readers: number;}
-export interface NyaaTransport {load(params: ListAnimeParams, signal?: AbortSignal, admit?: () => void): Promise<Feed>;}
+export interface NyaaCall {status: number | null; ms: number;}
+export type NyaaCallObserver = (call: NyaaCall) => void;
+export interface NyaaTransport {
+  load(params: ListAnimeParams, signal?: AbortSignal, admit?: () => void, observe?: NyaaCallObserver): Promise<Feed>;
+}
 
 export function createNyaaTransport(options: {
   fetch?: typeof fetch; spacingMs?: number; timeoutMs?: number; now?: () => number;
@@ -251,7 +255,7 @@ export function createNyaaTransport(options: {
     if (seconds > 0) throw new NyaaFeedError('rate_limited', 429, seconds);
   };
   let queue: Promise<void> = Promise.resolve();
-  return {async load(params, signal, admit) {
+  return {async load(params, signal, admit, observe) {
     assertCatalogActive(signal);
     const url = nyaaFeedUrl(params);
     assertOutsideCooldown();
@@ -272,10 +276,16 @@ export function createNyaaTransport(options: {
         try {
           assertCatalogActive(controller.signal);
           assertOutsideCooldown();
+          const started = now();
           const response = await cancelled(fetcher(url, {
             headers: {Accept: 'application/rss+xml, application/xml, text/xml', 'Cache-Control': 'no-store'},
             redirect: 'manual', signal: controller.signal,
-          }), controller.signal).catch(error => { assertCatalogActive(controller.signal); throw fetchFailure(error); });
+          }), controller.signal).catch(error => {
+            observe?.({status: null, ms: now() - started});
+            assertCatalogActive(controller.signal);
+            throw fetchFailure(error);
+          });
+          observe?.({status: response.status, ms: now() - started});
           const xml = await readFeed(response, controller.signal, now()).catch(error => {
             assertCatalogActive(controller.signal);
             if (error instanceof NyaaFeedError) throw error;
@@ -316,6 +326,7 @@ export interface NyaaAnimeOptions {
   onResponse?: (body: unknown) => void;
   transport?: NyaaTransport;
   admit?: () => void;
+  observe?: NyaaCallObserver;
 }
 
 export class NyaaAnimeRepository implements AnimeRepository {
@@ -328,7 +339,7 @@ export class NyaaAnimeRepository implements AnimeRepository {
   }
 
   async listAnime(params: ListAnimeParams): Promise<ListAnimeResult> {
-    const feed = await this.transport.load(params, this.options.signal, this.options.admit);
+    const feed = await this.transport.load(params, this.options.signal, this.options.admit, this.options.observe);
     assertCatalogActive(this.options.signal);
     this.options.onResponse?.({source: 'nyaa', items: feed.records});
     return {releases: feed.releases, limit: NYAA_FEED_LIMIT};

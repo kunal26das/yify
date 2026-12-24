@@ -168,6 +168,33 @@ test('RSS transport coalesces only pending work and never stores completed feed 
   assert.equal(calls, 2);
 });
 
+test('only the reader that starts a feed fetch observes it, with its status, or null when the fetch fails, and its duration', async () => {
+  let now = 1000;
+  let calls = 0;
+  const wait = deferred<Response>();
+  const transport = createNyaaTransport({spacingMs: 0, now: () => now, fetch: async () => {
+    calls++;
+    if (calls === 1) return wait.promise;
+    now += 15;
+    throw new TypeError('network connection lost');
+  }});
+  const starter: nyaa.NyaaCall[] = [];
+  const joiner: nyaa.NyaaCall[] = [];
+  const first = transport.load({}, undefined, undefined, call => starter.push(call));
+  const second = transport.load({}, undefined, undefined, call => joiner.push(call));
+  await nextTurn();
+  assert.equal(calls, 1);
+  now += 120;
+  wait.resolve(response());
+  assert.deepEqual(await first, await second);
+  assert.deepEqual(starter, [{status: 200, ms: 120}]);
+  assert.deepEqual(joiner, []);
+  const failed: nyaa.NyaaCall[] = [];
+  await assert.rejects(transport.load({query: 'Moon'}, undefined, undefined, call => failed.push(call)), {code: 'fetch_network'});
+  assert.deepEqual(failed, [{status: null, ms: 15}]);
+  assert.equal(calls, 2);
+});
+
 test('requests for different searches are paced instead of hitting RSS together', async t => {
   t.mock.timers.enable({apis: ['setTimeout']});
   let now = 1000;
