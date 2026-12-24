@@ -14,12 +14,14 @@ import {
   fetchShows,
   loadAvailability,
   loadFind,
+  loadMovieFacts,
   normalizeSearchQuery,
 } from '@/core/api/endpoints';
 import type {
-  CatalogFilters, CatalogHomeResponse, CatalogListResponse, CatalogPage, CatalogSearchResponse, MovieSummary, ShowDetails, ShowsResponse,
+  CatalogFilters, CatalogHomeResponse, CatalogListResponse, CatalogPage, CatalogSearchResponse, MovieSummary, MovieTitle, ShowDetails, ShowsResponse,
 } from '@/core/domain/catalog';
 import {catalogBatchPages, mergeCatalogBatch} from '@/core/domain/catalog';
+import {titleFacts} from '@/core/domain/insights';
 import type {TitleKey} from '@/core/domain/keys';
 import type {Region, RegionCode} from '@/core/domain/providers';
 import {HYDRATES} from '@/core/platform/hydration';
@@ -45,6 +47,7 @@ export const QUERY_TIMES = {
   discover: {staleTime: 10 * MINUTE, gcTime: 30 * MINUTE},
   search: {staleTime: 10 * MINUTE, gcTime: 30 * MINUTE},
   title: {staleTime: 30 * MINUTE, gcTime: HOUR},
+  facts: {staleTime: Infinity, gcTime: DAY},
   releases: {staleTime: 10 * MINUTE, gcTime: 30 * MINUTE},
   season: {staleTime: 10 * MINUTE, gcTime: HOUR},
   shows: {staleTime: 10 * MINUTE, gcTime: 30 * MINUTE},
@@ -168,6 +171,17 @@ export function movieQueryOptions(key: TitleKey) {
     queryKey: queryKeys.title(key),
     queryFn: ({signal}) => fetchMovie(key, signal),
     ...QUERY_TIMES.title,
+  });
+}
+
+export function movieFactsQueryOptions(key: TitleKey) {
+  return queryOptions({
+    queryKey: queryKeys.facts(key),
+    queryFn: ({client}) => {
+      const movie = client.getQueryData<MovieTitle>(queryKeys.title(key));
+      return movie === undefined ? loadMovieFacts(key) : titleFacts(movie);
+    },
+    ...QUERY_TIMES.facts,
   });
 }
 

@@ -47,7 +47,7 @@ const TIMEOUT: Expected = {status: 504, code: 'upstream_timeout', retryAfter: 10
 const YTS_ROUTES: ReadonlySet<RouteResponse> = new Set(['list', 'search', 'title', 'releases']);
 const EZTV_ROUTES: ReadonlySet<RouteResponse> = new Set(['show', 'season', 'shows']);
 const TMDB_ROUTES: ReadonlySet<RouteResponse> = new Set(['find', 'regions', 'providers']);
-const FAN_OUT: ReadonlySet<RouteResponse> = new Set(['availability', 'findBatch']);
+const FAN_OUT: ReadonlySet<RouteResponse> = new Set(['availability', 'findBatch', 'facts']);
 const OTHER: ReadonlySet<RouteResponse> = new Set(['home', 'health', 'geo']);
 
 function json(body: unknown, status: number, headers: Record<string, string> = {}): Response {
@@ -143,6 +143,7 @@ async function assertCatalogFailure(routeCase: RouteCase, mode: Mode, response: 
   if (TMDB_ROUTES.has(kind) || kind === 'findBatch' || kind === 'geo') return assertHealthy(response, label);
   if (kind === 'home') return assertOutcome(response, mode.home, label);
   if (kind === 'health') return assertOutcome(response, UNAVAILABLE, label);
+  if (kind === 'facts') return assertFactsFailure(response, mode, batchIds(routeCase).map(Number), label);
   assert.equal(kind, 'availability', label);
   const missing = mode.yts === 'not_found';
   assert.equal(response.status, 200, label);
@@ -159,10 +160,22 @@ async function assertCatalogFailure(routeCase: RouteCase, mode: Mode, response: 
   }
 }
 
+async function assertFactsFailure(response: Response, mode: Mode, ids: number[], label: string): Promise<void> {
+  assert.equal(response.status, 200, label);
+  const body = await response.json() as Record<string, any>;
+  if (mode.yts === 'not_found') {
+    assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.detail, label);
+    assert.deepEqual(body, {v: 2, items: Object.fromEntries(ids.map((id) => [String(id), null])), failed: []}, label);
+    return;
+  }
+  assert.equal(response.headers.get('cache-control'), CACHE_POLICIES.lastGood, label);
+  assert.deepEqual({...body, failed: [...body.failed].sort((a: number, b: number) => a - b)}, {v: 2, items: {}, failed: ids}, label);
+}
+
 async function assertTmdbFailure(routeCase: RouteCase, mode: Mode, response: Response, label: string): Promise<void> {
   const kind = routeCase.response;
   if (TMDB_ROUTES.has(kind)) return assertOutcome(response, mode.tmdb, label);
-  if (!FAN_OUT.has(kind)) return assertHealthy(response, label);
+  if (!FAN_OUT.has(kind) || kind === 'facts') return assertHealthy(response, label);
   assert.equal(response.status, 200, label);
   const body = await response.json() as Record<string, any>;
   if (kind === 'findBatch') {

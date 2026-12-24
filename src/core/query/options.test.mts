@@ -62,8 +62,10 @@ test('the stale and garbage-collection times follow the catalog table', () => {
   assert.deepEqual(options.QUERY_TIMES.releases, {staleTime: 10 * minute, gcTime: 30 * minute});
   assert.deepEqual(options.QUERY_TIMES.regions, {staleTime: 24 * 60 * minute, gcTime: Infinity});
   assert.deepEqual(options.QUERY_TIMES.find, {staleTime: Infinity, gcTime: 24 * 60 * minute});
+  assert.deepEqual(options.QUERY_TIMES.facts, {staleTime: Infinity, gcTime: 24 * 60 * minute});
   assert.deepEqual(options.QUERY_TIMES.geo, {staleTime: 7 * 24 * 60 * minute, gcTime: Infinity});
   assert.deepEqual(options.movieQueryOptions('movie:38698').queryKey, ['v2', 'title', 'movie:38698']);
+  assert.deepEqual(options.movieFactsQueryOptions('movie:38698').queryKey, ['v2', 'facts', 'movie:38698']);
   assert.deepEqual(options.showQueryOptions('tv:944947').queryKey, ['v2', 'title', 'tv:944947']);
   assert.deepEqual(options.releasesQueryOptions('movie:38698').queryKey, ['v2', 'releases', 'movie:38698']);
   assert.deepEqual(options.seasonQueryOptions('tv:944947', 0).queryKey, ['v2', 'season', 'tv:944947', 0]);

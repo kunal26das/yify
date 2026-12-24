@@ -20,6 +20,7 @@ test('query keys are versioned and normalise search text', () => {
   assert.deepEqual(queryKeys.discover(DEFAULT_CATALOG_FILTERS), ['v2', 'discover', {}]);
   assert.deepEqual(queryKeys.discoverPage({...DEFAULT_CATALOG_FILTERS, genre: 'horror', sort: 'download_count'}, 2), ['v2', 'discover-page', {genre: 'horror', sort: 'download_count'}, 2]);
   assert.deepEqual(queryKeys.title('movie:38698'), ['v2', 'title', 'movie:38698']);
+  assert.deepEqual(queryKeys.facts('movie:38698'), ['v2', 'facts', 'movie:38698']);
   assert.deepEqual(queryKeys.releases('movie:38698'), ['v2', 'releases', 'movie:38698']);
   assert.deepEqual(queryKeys.season('tv:944947', 1), ['v2', 'season', 'tv:944947', 1]);
   assert.deepEqual(queryKeys.shows(), ['v2', 'shows']);

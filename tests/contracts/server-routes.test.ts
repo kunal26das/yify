@@ -30,7 +30,7 @@ async function load(path: string): Promise<Record<string, unknown>> {
 
 test('every v2 route answers OPTIONS with its CORS rules, aliases HEAD to GET and returns the 405 envelope for other methods', async () => {
   const routes = files(V2).filter((path) => path.endsWith('+api.ts'));
-  assert.equal(routes.length, 17);
+  assert.equal(routes.length, 18);
   assert.deepEqual(routes.map((path) => relative(V2, path)).filter((name) => PRIVATE_ROUTES.has(name)).sort(), [...PRIVATE_ROUTES].sort());
   for (const path of routes) {
     const name = relative(V2, path);

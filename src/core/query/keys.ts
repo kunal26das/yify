@@ -27,6 +27,7 @@ export const queryKeys = {
   discoverPage: (filters: CatalogFilters, page: number) => ['v2', 'discover-page', canonicalFilters(filters), page] as const,
   search: (q: string, filters: CatalogFilters) => ['v2', 'search', normalizeSearchQuery(q), canonicalFilters(filters)] as const,
   title: (key: TitleKey) => ['v2', 'title', key] as const,
+  facts: (key: TitleKey) => ['v2', 'facts', key] as const,
   releases: (key: TitleKey) => ['v2', 'releases', key] as const,
   season: (key: TitleKey, season: number) => ['v2', 'season', key, season] as const,
   shows: () => ['v2', 'shows'] as const,

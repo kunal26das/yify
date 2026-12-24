@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import type {MovieTitle} from './catalog';
 import type {FactsLookup, TitleFacts} from './insights';
-import {diaryInsights, INSIGHTS_MAX_ENTRIES, insightYears} from './insights';
+import {diaryInsights, INSIGHTS_MAX_ENTRIES, insightYears, titleFacts} from './insights';
 import type {EntryKey} from './keys';
 import type {DiaryEntry, HalfStars} from './library';
 
@@ -198,4 +199,10 @@ test('a top rated title carries the rating the member gave it, never the catalog
 
 test('years with dated watches are listed newest first', () => {
   assert.deepEqual(insightYears([entry('a', {watchedOn: '2024-01-02'}), entry('b'), entry('c', {watchedOn: '2024-05-01'})]), [2026, 2024]);
+});
+
+test('a movie title gives the runtime and genre names the insights count', () => {
+  const movie = {runtimeMinutes: 148, genres: [{name: 'Action', slug: 'action'}, {name: 'Sci-Fi', slug: 'sci-fi'}]} as unknown as MovieTitle;
+  assert.deepEqual(titleFacts(movie), {runtimeMinutes: 148, genres: ['Action', 'Sci-Fi']});
+  assert.deepEqual(titleFacts({runtimeMinutes: null, genres: []} as unknown as MovieTitle), {runtimeMinutes: null, genres: []});
 });

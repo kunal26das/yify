@@ -10,6 +10,7 @@ import {
   decodeFindResponse,
   decodeGeoResponse,
   decodeHealthResponse,
+  decodeMovieFactsResponse,
   decodeMovieReleasesResponse,
   decodeMovieSummary,
   decodeMovieTitleResponse,
@@ -215,4 +216,22 @@ test('reference, find, geo and health responses decode', () => {
   }
   assert.equal(decodeGeoResponse({v: 2, country: null}).country, null);
   assert.deepEqual(decodeHealthResponse({v: 2, ok: true, upstream: 'ok', tmdbKey: 'env'}), {v: 2, ok: true, upstream: 'ok'});
+});
+
+test('movie facts keep valid ids, null answers and failed ids, and drop the rest', () => {
+  const known = {runtimeMinutes: 148, genres: ['Action', 'Sci-Fi']};
+  const body = {
+    v: 2,
+    items: {38698: known, 23: null, 24: {runtimeMinutes: null, genres: ['Drama', '', 7]}, 28: {runtimeMinutes: 97.5, genres: []}, 29: {runtimeMinutes: 97},
+      0: known, '023': known, [String(MAX_TITLE_ID + 1)]: known, 'movie:26977': known},
+    failed: [80687, 0, -1, 1.5, '80688', MAX_TITLE_ID + 1, null],
+  };
+  assert.deepEqual(decodeMovieFactsResponse(body), {v: 2, items: {38698: known, 23: null, 24: {runtimeMinutes: null, genres: ['Drama']}}, failed: [80687]});
+  assert.deepEqual(decodeMovieFactsResponse(decodeMovieFactsResponse(body)), decodeMovieFactsResponse(body));
+  const polluted = decodeMovieFactsResponse(JSON.parse(`{"v": 2, "items": {"__proto__": ${JSON.stringify(known)}, "23": null}, "failed": []}`));
+  assert.deepEqual(Object.keys(polluted.items), ['23']);
+  assert.equal(Object.getPrototypeOf(polluted.items), Object.prototype);
+  for (const bad of [null, [], {v: 1, items: {}, failed: []}, {v: 2, items: [], failed: []}, {v: 2, items: {}}, {v: 2, failed: []}]) {
+    assert.throws(() => decodeMovieFactsResponse(bad), ApiDecodeError);
+  }
 });

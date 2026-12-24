@@ -11,6 +11,7 @@ import {
   decodeFindResponse,
   decodeGeoResponse,
   decodeHealthResponse,
+  decodeMovieFactsResponse,
   decodeMovieReleasesResponse,
   decodeMovieTitleResponse,
   decodeProvidersResponse,
@@ -61,6 +62,7 @@ const DECODERS: Readonly<Record<RouteResponse, (body: unknown) => unknown>> = {
   'availability': decodeAvailabilityResponse,
   'find': decodeFindResponse,
   'findBatch': decodeFindBatchResponse,
+  'facts': decodeMovieFactsResponse,
   'geo': decodeGeoResponse,
   'health': decodeHealthResponse,
 };
@@ -79,6 +81,7 @@ const POLICIES: Readonly<Record<RouteResponse, string>> = {
   'availability': CACHE_POLICIES.availability,
   'find': CACHE_POLICIES.mapping,
   'findBatch': CACHE_POLICIES.mapping,
+  'facts': CACHE_POLICIES.detail,
   'geo': CACHE_POLICIES.private,
   'health': CACHE_POLICIES.private,
 };
@@ -160,6 +163,10 @@ test('the decoded responses carry the recorded data the client screens need', as
   assert.equal(bodies.get('find movie').artwork.type, 'movie');
   assert.equal(bodies.get('find tv').artwork.type, 'tv');
   assert.deepEqual(bodies.get('find batch'), {v: 2, items: {tt0133093: bodies.get('find movie').artwork, tt0944947: bodies.get('find tv').artwork}, failed: []});
+  const matrix = bodies.get('title movie 38698').title;
+  assert.deepEqual(bodies.get('facts').items['38698'], {runtimeMinutes: matrix.runtimeMinutes, genres: matrix.genres.map((genre: {name: string}) => genre.name)});
+  assert.ok(bodies.get('facts').items['23'].runtimeMinutes > 0);
+  assert.deepEqual(bodies.get('facts').failed, []);
   for (const region of ['US', 'IN']) {
     const availability = bodies.get(`availability ${region}`);
     assert.deepEqual(availability.failed, []);

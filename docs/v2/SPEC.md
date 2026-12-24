@@ -1334,7 +1334,7 @@ A response assembled with any `last-good` part uses `lastGood`, so the edge does
 
 **Timeouts.** Per upstream attempt: TMDB 8 s, legacy upstream 10 s, TMDB image 10 s. Handler deadlines: single GET 12 s, `availability` 12 s, `resolve` 20 s, `home` 12 s (rails still pending at the deadline are dropped, section 3.4.1). Client timeouts (15 s GET, 25 s POST, section 4.1) are longer than every handler deadline, so the server always answers first.
 
-**Upstream fetch budget.** `withApi` gives each invocation a `FetchBudget` of 40 upstream fetches (A3.8); isolate-cache hits and in-flight sharing cost nothing. Fan-out endpoints stay inside it by construction: `home` makes at most 18 calls, `availability` at most 40 (40 keys), `find?ids=` at most 40 (40 ids), `resolve` stops starting fetches when the budget is spent and lists the remaining ids in `failed`, and each sitemap file makes at most 25. Single-call endpoints never reach it.
+**Upstream fetch budget.** `withApi` gives each invocation a `FetchBudget` of 40 upstream fetches (A3.8); isolate-cache hits and in-flight sharing cost nothing. Fan-out endpoints stay inside it by construction: `home` makes at most 18 calls, `availability` at most 40 (40 keys), `find?ids=` at most 40 (40 ids), `facts?ids=` at most 40 (20 ids, one details call and its one retry each), `resolve` stops starting fetches when the budget is spent and lists the remaining ids in `failed`, and each sitemap file makes at most 25. Single-call endpoints never reach it.
 
 **Response size caps.** Projection caps keep bodies small; `respond.ts` measures the serialized body and, above the cap, logs `oversize` and returns `500 internal` (a bug, caught by tests): home 150 KB, discover/search 60 KB, title 80 KB, season 300 KB, person 200 KB, genres 8 KB, regions 20 KB, providers 80 KB, availability 200 KB, resolve 120 KB, find/legacy 4 KB. Upstream bodies above 3 000 000 bytes (checked on `content-length` and on the text) are rejected as `invalid`.
 
@@ -1346,7 +1346,7 @@ A response assembled with any `last-good` part uses `lastGood`, so the edge does
 | per IP, `img` | 600 | 600 per minute | 32 |
 | per isolate | 1200 | 1200 per minute | 64 |
 
-Cost: 1 per GET; `availability` `ceil(keys / 10)`; `find?ids=` `ceil(ids / 10)`; `resolve` `ceil(ids / 10)`. At most 4096 tracked IPs.
+Cost: 1 per GET; `availability` `ceil(keys / 10)`; `find?ids=` `ceil(ids / 10)`; `facts?ids=` `ceil(ids / 10)`; `resolve` `ceil(ids / 10)`. At most 4096 tracked IPs.
 
 **Logging.** One `console.log` line per request (EAS Hosting keeps console output; v2.0 forwards no log stream, only the two alert events below):
 
@@ -1525,6 +1525,8 @@ Superseded: a movie's details and suggestions come from the YTS adapter (`movie:
 
 Stage P: a show answer whose episode pages failed (`releaseStatus: "unavailable"`) keeps the short `lastGood` policy. When the client asks again for a show it last received as partial, it adds `fresh=1`, the only parameter the route accepts and only for shows. A partial answer to that request is `private, no-store`, so Try again always reaches the server, as v1's retry did; a full answer keeps `detail`, and the plain URL keeps its edge caching.
 
+**Batch (2026-12-24).** `GET /facts?ids=23,999999` returns the runtime and genre names of 1–20 distinct movies, listed in ascending numeric order so one set of ids has one URL and one edge cache entry; any other list is a 400. Each id reads the same isolate-cached YTS details as `/title/movie/{id}` (one upstream call, no suggestions), with concurrency 6 and a 10 s cutoff, and keeps the title's rules: a runtime of 0 is `null` and genres are deduplicated without regard to case. The response is `{"v": 2, "items": {"23": {"runtimeMinutes": 97, "genres": ["Action", "Documentary", "Drama", "Music"]}, "999999": null}, "failed": []}`: `null` where `/title/movie/{id}` answers 404, and ids not finished, failing transiently or answered without a title in `failed`. Admission charges one token per ten ids. Policy `detail`, or `lastGood` when any id failed. The batch holds 20 ids rather than `find?ids=`'s 40 because every id parses a full YTS details answer: measured through the exported request handler, a batch of 40 with an empty isolate cache took a median 6.5 ms of CPU (8.0 ms at worst) against the platform's 10 ms, a batch of 20 3.6 ms (5.0 ms), below `find?ids=` at 40 (4.8 ms); and 20 ids fit the 40-fetch budget even when every details call needs its retry. The insights (B4.10) are its only client; `/title/movie/{id}` is unchanged.
+
 #### A3.4.5 `GET /title/tv/{id}/season/{season}`
 
 Superseded: a season lists v1's release rows from the cached EZTV scan: episode code, release name, size, seeds and peers. Episode names, stills, ratings and overviews are dropped ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 1; stages S3 and S4).
@@ -1632,7 +1634,7 @@ Superseded by the full v1 contract with no sunset ([rebuild](handoff.md#rebuild-
 
 ```ts
 export type RouteName = 'home' | 'list' | 'search' | 'title' | 'releases' | 'season' | 'shows' | 'regions'
-  | 'providers' | 'availability' | 'find' | 'find-batch' | 'geo' | 'health' | 'img' | 'anime' | 'anime-access';
+  | 'providers' | 'availability' | 'find' | 'find-batch' | 'facts' | 'geo' | 'health' | 'img' | 'anime' | 'anime-access';
 
 export interface ApiContext {
   request: Request;
@@ -1704,6 +1706,7 @@ app/api/v2/providers+api.ts
 app/api/v2/availability+api.ts
 app/api/v2/find+api.ts
 app/api/v2/find/[imdbId]+api.ts
+app/api/v2/facts+api.ts
 app/api/v2/geo+api.ts
 app/api/v2/health+api.ts
 app/api/v2/img/[size]/[file]+api.ts
@@ -5265,6 +5268,8 @@ Empty year: "No watches logged in {year}".
 Analytics: `insights_view {plus, period}` (C §5.5).
 
 **Rebuild (2026-12-22).** TV runtime and genres leave the insights with the TMDB-only extras: "Hours watched" and "Top genres" count only movies, from the catalog's runtime and genres. TV entries still count toward every other figure: "Titles watched", "TV shows", "Average rating", "By month" and "Your highest rated" ([rebuild](handoff.md#rebuild-on-the-original-sources-2026-12-22), decision 1).
+
+**Batch (2026-12-24).** `useDiaryInsights` reads the runtime and genres of the period's newest 60 movies from `/facts?ids=` (A3.4.4) instead of 60 full `/title/movie/{id}` answers. The lookups made within 16 ms go out together, at most 20 movies a request, so a Plus year in review sends three requests where it sent 60 and stays far below the hosting platform's burst limit; a movie whose title the query cache already holds costs no request. A movie the route lists in `failed` rejects with a 503 that carries a fixed 30 s retry delay, the route's `upstream_unavailable` advice, rather than the jittered backoff, so the movies one answer could not give are asked for again once, together in one request, instead of one request each.
 
 ### B4.11 You (`/you`) and settings (`/settings/*`)
 

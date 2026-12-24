@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
 import {afterEach, test} from 'node:test';
-import {MAX_FIND_IDS} from '@/core/domain/api';
+import {QueryClient} from '@tanstack/react-query';
+import {MAX_FACTS_IDS, MAX_FIND_IDS} from '@/core/domain/api';
 import type {CatalogFilters} from '@/core/domain/catalog';
 import {DEFAULT_CATALOG_FILTERS} from '@/core/domain/catalog';
+import {retryDelay, shouldRetry} from '@/core/query/retry';
 import {
   catalogApiQuery,
+  FACTS_RETRY_MS,
+  FACTS_WINDOW_MS,
   fetchAnime,
   fetchAnimeAccess,
   fetchAvailability,
@@ -13,6 +17,7 @@ import {
   fetchFindBatch,
   fetchHome,
   fetchMovie,
+  fetchMovieFacts,
   fetchReleases,
   fetchSearch,
   fetchSeason,
@@ -20,6 +25,7 @@ import {
   fetchShows,
   loadAvailability,
   loadFind,
+  loadMovieFacts,
   normalizeSearchQuery,
 } from './endpoints';
 import {ApiError} from './errors';
@@ -187,6 +193,98 @@ test('the batch request names each id once in canonical order and keeps only val
   const urls = serveFind(() => Response.json({v: 2, items: {tt0944947: artwork('Thrones'), tt0133093: null, nm0000206: artwork('x'), tt9100001: {type: 'tv'}}, failed: ['tt9100002', 7]}));
   assert.deepEqual(await fetchFindBatch(['tt0944947', 'tt0133093', 'tt0944947']), {v: 2, items: {tt0944947: artwork('Thrones'), tt0133093: null}, failed: ['tt9100002']});
   assert.deepEqual(urls, ['/api/v2/find?ids=tt0133093,tt0944947']);
+});
+
+function facts(id: number) {
+  return {runtimeMinutes: 80 + (id % 60), genres: id % 2 === 0 ? ['Drama'] : ['Action', 'Sci-Fi']};
+}
+
+function serveFacts(answer: (ids: number[]) => Response): string[] {
+  const urls: string[] = [];
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const url = new URL(String(input));
+    urls.push(`${url.pathname}${url.search}`);
+    return answer((url.searchParams.get('ids') ?? '').split(',').map(Number));
+  }) as typeof fetch;
+  return urls;
+}
+
+function sentIds(url: string): number[] {
+  return (new URL(url, 'https://x').searchParams.get('ids') ?? '').split(',').map(Number);
+}
+
+test('a year of insight lookups asked for in one tick goes out as requests of at most MAX_FACTS_IDS movies, ids ascending', async () => {
+  const ids = Array.from({length: 60}, (_, index) => 100_001 + index);
+  const urls = serveFacts((asked) => Response.json({
+    v: 2,
+    items: Object.fromEntries(asked.filter((id) => id !== 100_013).map((id) => [String(id), id === 100_007 ? null : facts(id)])),
+    failed: asked.includes(100_013) ? [100_013] : [],
+  }));
+  const order = [...ids].reverse();
+  const results = await Promise.allSettled([order[0], ...order].map((id) => loadMovieFacts(`movie:${id}`)));
+  assert.equal(urls.length, Math.ceil(ids.length / MAX_FACTS_IDS));
+  assert.ok(urls.every((url) => url.startsWith('/api/v2/facts?ids=')));
+  assert.deepEqual(urls.map((url) => sentIds(url).length), [MAX_FACTS_IDS, MAX_FACTS_IDS, MAX_FACTS_IDS]);
+  assert.deepEqual(urls.flatMap(sentIds).sort((a, b) => a - b), ids);
+  for (const url of urls) assert.deepEqual(sentIds(url), [...sentIds(url)].sort((a, b) => a - b));
+  const byId = new Map(order.map((id, index) => [id, results[index + 1]]));
+  assert.deepEqual(byId.get(100_060), {status: 'fulfilled', value: facts(100_060)});
+  assert.deepEqual(results[0], byId.get(100_060));
+  assert.deepEqual(byId.get(100_007), {status: 'fulfilled', value: null});
+  const failed = byId.get(100_013);
+  assert.ok(failed?.status === 'rejected' && failed.reason instanceof ApiError && failed.reason.status === 503 && failed.reason.code === 'upstream_unavailable');
+  assert.equal(failed.reason.retryAfterMs, FACTS_RETRY_MS);
+  assert.equal(results.filter((result) => result.status === 'fulfilled').length, ids.length);
+});
+
+test('a lone lookup still goes to the facts route, a show is refused before any request and a failed request rejects every lookup in it', async () => {
+  const urls = serveFacts((asked) => Response.json({v: 2, items: Object.fromEntries(asked.map((id) => [String(id), facts(id)])), failed: []}));
+  assert.deepEqual(await loadMovieFacts('movie:38698'), facts(38698));
+  await assert.rejects(loadMovieFacts('tv:944947'), RangeError);
+  assert.deepEqual(urls, ['/api/v2/facts?ids=38698']);
+  serveFacts(() => Response.json({error: {code: 'upstream_unavailable', message: 'x', retryAfterSeconds: 30}}, {status: 502}));
+  const rejected = await Promise.allSettled([loadMovieFacts('movie:23'), loadMovieFacts('movie:24')]);
+  for (const result of rejected) assert.ok(result.status === 'rejected' && result.reason instanceof ApiError && result.reason.status === 502 && result.reason.retryAfterMs === 30_000);
+});
+
+async function drain(): Promise<void> {
+  for (let turn = 0; turn < 10; turn += 1) await new Promise((resolve) => setImmediate(resolve));
+}
+
+async function advance(timers: {tick(ms: number): void}, ms: number): Promise<void> {
+  for (let elapsed = 0; elapsed < ms; elapsed += FACTS_WINDOW_MS) {
+    timers.tick(Math.min(FACTS_WINDOW_MS, ms - elapsed));
+    await drain();
+  }
+}
+
+test('movies the facts route could not answer are asked for again together in one request, FACTS_RETRY_MS later', async (t) => {
+  t.mock.timers.enable({apis: ['setTimeout']});
+  const ids = Array.from({length: 2 * MAX_FACTS_IDS}, (_, index) => 200_001 + index);
+  const unanswered = ids.filter((id) => id % 3 === 0);
+  const asked = new Set<number>();
+  const urls = serveFacts((batch) => {
+    const failed = batch.filter((id) => unanswered.includes(id) && !asked.has(id));
+    for (const id of batch) asked.add(id);
+    return Response.json({v: 2, items: Object.fromEntries(batch.filter((id) => !failed.includes(id)).map((id) => [String(id), facts(id)])), failed});
+  });
+  const client = new QueryClient({defaultOptions: {queries: {retry: shouldRetry, retryDelay}}});
+  const results = Promise.all(ids.map((id) => client.fetchQuery({queryKey: ['facts', id], queryFn: () => loadMovieFacts(`movie:${id}`)})));
+  await drain();
+  assert.equal(urls.length, 2);
+  await advance(t.mock.timers, FACTS_RETRY_MS - FACTS_WINDOW_MS);
+  assert.equal(urls.length, 2);
+  await advance(t.mock.timers, 3 * FACTS_WINDOW_MS);
+  assert.equal(urls.length, 3);
+  assert.deepEqual(sentIds(urls[2]), unanswered);
+  assert.deepEqual(await results, ids.map(facts));
+  client.clear();
+});
+
+test('the facts request names each movie once in canonical order and keeps only valid answers', async () => {
+  const urls = serveFacts(() => Response.json({v: 2, items: {23: facts(23), 24: null, 28: {runtimeMinutes: 'long'}, x: facts(1)}, failed: [29, 'x']}));
+  assert.deepEqual(await fetchMovieFacts([38698, 23, 38698, 9]), {v: 2, items: {23: facts(23), 24: null}, failed: [29]});
+  assert.deepEqual(urls, ['/api/v2/facts?ids=9,23,38698']);
 });
 
 test('the anime endpoints send the ID token, drop empty filters and keep only valid releases', async () => {

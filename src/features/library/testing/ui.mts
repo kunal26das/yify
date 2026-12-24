@@ -94,6 +94,7 @@ export function libraryUi(options: LibraryUiOptions = {}) {
     '@/core/query/options': {
       availabilityQueryOptions: (region: string, key: string) => ({queryKey: ['availability', region, key]}),
       movieQueryOptions: (key: string) => ({queryKey: ['title', key]}),
+      movieFactsQueryOptions: (key: string) => ({queryKey: ['facts', key]}),
       showQueryOptions: (key: string) => ({queryKey: ['title', key]}),
     },
     '@tanstack/react-query': {

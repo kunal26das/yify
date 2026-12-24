@@ -1,3 +1,4 @@
+import type {MovieTitle} from './catalog';
 import {isLocalDate} from './dates';
 import type {EntryKey} from './keys';
 import {titleKeyType} from './keys';
@@ -17,6 +18,10 @@ export interface TitleFacts {
 }
 
 export type FactsLookup = (key: EntryKey) => TitleFacts | null;
+
+export function titleFacts(movie: MovieTitle): TitleFacts {
+  return {runtimeMinutes: movie.runtimeMinutes, genres: movie.genres.map((genre) => genre.name)};
+}
 
 export interface InsightsWindow {
   year: number;

@@ -116,6 +116,15 @@ export function projectMovie(value: Movie) {
   };
 }
 
+export function projectMovieFacts(value: Movie) {
+  return {
+    id: number(value.id),
+    title: text(value.title, 300),
+    runtimeMinutes: number(value.runtimeMinutes),
+    genres: list<string>(value.genres, genre => text(genre, 60), 30),
+  };
+}
+
 export function projectCastMember(value: CastMember) {
   return {
     name: text(value.name, 200),

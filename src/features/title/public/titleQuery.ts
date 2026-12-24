@@ -1,1 +1,1 @@
-export {movieQueryOptions, showQueryOptions} from '@/core/query/options';
+export {movieFactsQueryOptions, movieQueryOptions, showQueryOptions} from '@/core/query/options';

@@ -1,3 +1,4 @@
+import type {MovieFactsResponse} from '@/core/domain/api';
 import type {
   CatalogListResponse,
   CatalogPage,
@@ -8,14 +9,20 @@ import type {
   MovieTitleResponse,
 } from '@/core/domain/catalog';
 import {CATALOG_PAGE_SIZE} from '@/core/domain/catalog';
+import type {TitleFacts} from '@/core/domain/insights';
+import {hasOwn} from '@/core/domain/objects';
 import {createMovieRepository} from '@/server/catalog/sourceRepositories';
-import type {Cached} from '@/server/http/lastGood';
+import type {Cached, CachedSource} from '@/server/http/lastGood';
 import {cached, combineSources} from '@/server/http/lastGood';
-import {UpstreamError} from '@/server/http/upstream';
+import {runPool, startCutoff} from '@/server/http/pool';
+import {isUpstreamError, UpstreamError} from '@/server/http/upstream';
 import type {ListMoviesParams, ListMoviesResult, Movie, MovieDetails} from '@/server/sources/types/movie';
 import type {CatalogContext, CatalogResult, CatalogSource} from './context';
 import {catalogCached, DETAIL_TTL_MS, LIST_TTL_MS, MAPPING_TTL_MS, SEARCH_TTL_MS} from './context';
-import {imdbTitleId, movieSummaries, movieTitle, releasesOf} from './project';
+import {imdbTitleId, movieFacts, movieSummaries, movieTitle, releasesOf} from './project';
+
+export const FACTS_CONCURRENCY = 6;
+export const FACTS_CUTOFF_MS = 10_000;
 
 function repository(source: CatalogSource) {
   return createMovieRepository(source.environment, {signal: source.signal, fetch: source.fetch});
@@ -111,4 +118,40 @@ export async function loadMovieTitle(id: number, context: CatalogContext): Promi
 export async function loadMovieReleases(id: number, context: CatalogContext): Promise<CatalogResult<MovieReleasesResponse>> {
   const details = await movieDetails(id, context);
   return {body: {v: 2, key: `movie:${id}`, releases: releasesOf(details.value)}, source: details.source};
+}
+
+async function factsOf(id: number, context: CatalogContext): Promise<Cached<TitleFacts | null>> {
+  let details: Cached<MovieDetails>;
+  try {
+    details = await movieDetails(id, context);
+  } catch (error) {
+    if (isUpstreamError(error, 'not_found')) return {value: null, source: 'upstream'};
+    throw error;
+  }
+  const facts = movieFacts(details.value);
+  if (facts === null) throw new UpstreamError('invalid', 200, null);
+  return {value: facts, source: details.source};
+}
+
+export async function loadMovieFacts(ids: readonly number[], context: CatalogContext): Promise<CatalogResult<MovieFactsResponse>> {
+  const {signal} = context;
+  const items: MovieFactsResponse['items'] = {};
+  const sources: CachedSource[] = [];
+  const cutoff = startCutoff(FACTS_CUTOFF_MS);
+  try {
+    await Promise.race([
+      runPool(ids, {limit: FACTS_CONCURRENCY, stop: () => cutoff.signal.aborted || signal.aborted}, async (id) => {
+        const facts = await factsOf(id, context);
+        if (cutoff.signal.aborted) return;
+        if (facts.value !== null) sources.push(facts.source);
+        items[String(id)] = facts.value;
+      }),
+      cutoff.reached,
+    ]);
+  } finally {
+    cutoff.cancel();
+  }
+  const settled = {...items};
+  const failed = ids.filter((id) => !hasOwn(settled, String(id)));
+  return {body: {v: 2, items: settled, failed}, source: combineSources(sources)};
 }

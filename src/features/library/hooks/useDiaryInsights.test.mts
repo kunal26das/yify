@@ -18,7 +18,7 @@ function probeApp(year: number | null): ReactElement {
   const kit = createKit({web: true});
   const {useDiaryInsights} = kit.load<typeof import('@/features/library/hooks/useDiaryInsights')>('src/features/library/hooks/useDiaryInsights.ts', {
     '../public/diary': {useDiary: <Selected,>(select: (entries: readonly DiaryEntry[]) => Selected) => select([])},
-    '@/features/title/public/titleQuery': {movieQueryOptions: (key: TitleKey) => ({queryKey: ['movie', key], queryFn: () => new Promise(() => undefined)})},
+    '@/features/title/public/titleQuery': {movieFactsQueryOptions: (key: TitleKey) => ({queryKey: ['facts', key], queryFn: () => new Promise(() => undefined)})},
   });
   function Probe() {
     const {insights} = useDiaryInsights('year', {year, facts: false});
