@@ -4,6 +4,7 @@ export interface ServerState {
   admission: Map<string, unknown>;
   probes: Map<string, {checkedAt: number; ok: boolean}>;
   reported: Map<string, number>;
+  signingKeys: Map<string, unknown>;
 }
 
 interface ServerGlobal {
@@ -18,6 +19,7 @@ export function getServerState(): ServerState {
     admission: new Map(),
     probes: new Map(),
     reported: new Map(),
+    signingKeys: new Map(),
   };
   return scope.__yifyServer;
 }

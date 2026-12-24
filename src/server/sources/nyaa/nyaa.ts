@@ -194,11 +194,7 @@ async function wait(ms: number, signal: AbortSignal): Promise<void> {
   finally { if (timer !== undefined) clearTimeout(timer); }
 }
 
-async function readFeed(response: Response, signal: AbortSignal, now: number): Promise<string> {
-  if (response.status === 429) {
-    void response.body?.cancel().catch(() => {});
-    throw new NyaaFeedError('rate_limited', 429, nyaaRetryAfterSeconds(response.headers.get('retry-after'), now));
-  }
+async function readFeed(response: Response, signal: AbortSignal): Promise<string> {
   if (!response.ok || response.redirected) {
     void response.body?.cancel().catch(() => {});
     throw new NyaaFeedError('http_error', response.status);
@@ -255,6 +251,13 @@ export function createNyaaTransport(options: {
     const seconds = Math.ceil((rateLimitedUntil - now()) / 1000);
     if (seconds > 0) throw new NyaaFeedError('rate_limited', 429, seconds);
   };
+  const rateLimited = (response: Response): NyaaFeedError => {
+    void response.body?.cancel().catch(() => {});
+    const at = now();
+    const seconds = nyaaRetryAfterSeconds(response.headers.get('retry-after'), at);
+    rateLimitedUntil = Math.max(rateLimitedUntil, at + seconds * 1000);
+    return new NyaaFeedError('rate_limited', 429, seconds);
+  };
   let queue: Promise<void> = Promise.resolve();
   return {async load(params, signal, admit, observe) {
     assertCatalogActive(signal);
@@ -287,18 +290,14 @@ export function createNyaaTransport(options: {
             throw fetchFailure(error);
           });
           observe?.({status: response.status, ms: now() - started});
-          const xml = await readFeed(response, controller.signal, now()).catch(error => {
+          if (response.status === 429) throw rateLimited(response);
+          const xml = await readFeed(response, controller.signal).catch(error => {
             assertCatalogActive(controller.signal);
             if (error instanceof NyaaFeedError) throw error;
             throw new NyaaFeedError('read_failed');
           });
           assertCatalogActive(controller.signal);
           return parseNyaaFeed(xml, params.category ?? 'all');
-        } catch (error) {
-          if (error instanceof NyaaFeedError && error.code === 'rate_limited') {
-            rateLimitedUntil = Math.max(rateLimitedUntil, now() + (error.retryAfterSeconds ?? 60) * 1000);
-          }
-          throw error;
         } finally { clearTimeout(timer); }
       });
       current = {controller, promise, readers: 0};

@@ -23,7 +23,7 @@ export function animeFailure(error: unknown): unknown {
   if (error instanceof UpstreamError) return error;
   if (error instanceof Error && error.name === 'AbortError') return error;
   if (error instanceof NyaaFeedError && error.code === 'rate_limited') {
-    return new UpstreamError('rate_limited', error.upstreamStatus ?? 429, error.retryAfterSeconds ?? 60);
+    return new UpstreamError('rate_limited', error.upstreamStatus ?? 429, error.retryAfterSeconds ?? 60, true);
   }
   return new UpstreamError('unavailable', error instanceof NyaaFeedError ? error.upstreamStatus ?? null : null, null);
 }

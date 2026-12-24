@@ -4,13 +4,15 @@ export class UpstreamError extends Error {
   readonly failure: UpstreamFailure;
   readonly status: number | null;
   readonly retryAfterSeconds: number | null;
+  readonly uncappedRetryAfter: boolean;
 
-  constructor(failure: UpstreamFailure, status: number | null, retryAfterSeconds: number | null) {
+  constructor(failure: UpstreamFailure, status: number | null, retryAfterSeconds: number | null, uncappedRetryAfter = false) {
     super(failure);
     this.name = 'UpstreamError';
     this.failure = failure;
     this.status = status;
     this.retryAfterSeconds = retryAfterSeconds;
+    this.uncappedRetryAfter = uncappedRetryAfter;
   }
 }
 

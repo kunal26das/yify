@@ -2,6 +2,7 @@ import {
   subscriberFirebaseProjectId, subscriberOwnerUid, subscriberRevenueCatApiKey, subscriberRevenueCatProductIds,
 } from '@/server/env';
 import {SubscriberAccessError} from './errors';
+import type {SigningKeyStore} from './firebase';
 import {createFirebaseTokenVerifier} from './firebase';
 import {verifyRecurringSubscription} from './revenuecat';
 
@@ -41,13 +42,14 @@ export interface SubscriberAuthorizerOptions {
   fetch?: typeof fetch;
   now?: () => number;
   timeoutMs?: number;
+  keys?: SigningKeyStore;
 }
 
 export function createSubscriberAuthorizer(options: SubscriberAuthorizerOptions = {}): SubscriberAuthorizer {
   const fetcher: typeof fetch = options.fetch ?? ((input, init) => fetch(input, init));
   const now = options.now ?? (() => Date.now());
   const timeoutMs = options.timeoutMs ?? 5000;
-  const verifyToken = createFirebaseTokenVerifier({fetch: fetcher, now, timeoutMs});
+  const verifyToken = createFirebaseTokenVerifier({fetch: fetcher, now, timeoutMs, keys: options.keys});
   return async (request, signal, observe) => {
     const callFetch = observe === undefined ? fetcher : observedFetch(fetcher, now, observe);
     const header = request.headers.get('Authorization');

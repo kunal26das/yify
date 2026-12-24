@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {setImmediate as nextTurn} from 'node:timers/promises';
 import {test} from 'node:test';
 import {exportJWK, generateKeyPair, SignJWT} from 'jose';
+import {getServerState} from '@/server/http/state';
+import {resetServerState} from '@/server/testing/fetchStub';
 import type {SubscriberCall} from './authorizer';
 import {createSubscriberAuthorizer} from './authorizer';
 import {SubscriberAccessError} from './errors';
@@ -48,7 +50,7 @@ function fixture(options = {}) {
   const calls: {url: URL; init: RequestInit}[] = [];
   const authorize = createSubscriberAuthorizer({
     firebaseProjectId: PROJECT, ownerUid: '', revenueCatApiKey: SECRET, revenueCatProductIds: PRODUCTS,
-    now: () => NOW,
+    now: () => NOW, keys: new Map(),
     fetch: async (url: string, init: RequestInit) => {
       calls.push({url: new URL(url), init});
       if (new URL(url).hostname === 'www.googleapis.com') return Response.json({keys: [key]}, {headers: {'Cache-Control': 'public, max-age=60'}});
@@ -83,7 +85,7 @@ test('an observer sees each identity call with its host, status and duration, an
   let keysReachable = true;
   const authorize = createSubscriberAuthorizer({
     firebaseProjectId: PROJECT, ownerUid: 'owner-uid', revenueCatApiKey: SECRET, revenueCatProductIds: PRODUCTS,
-    now: () => now,
+    now: () => now, keys: new Map(),
     fetch: async (url: string) => {
       if (new URL(url).hostname === 'www.googleapis.com') {
         now += 40;
@@ -467,6 +469,62 @@ test('signing-key outages, malformed keysets and oversized responses never reach
     }});
     await denies(authorize(request(await token()), new AbortController().signal), 503);
     assert.equal(calls, 1);
+  }
+});
+
+test('authorizers built separately share one signing-key entry for the isolate until max-age minus Age runs out', async () => {
+  resetServerState();
+  let now = NOW;
+  let keyReads = 0;
+  const fetch = async (url: string) => {
+    if (new URL(url).hostname !== 'www.googleapis.com') return response();
+    keyReads++;
+    return Response.json({keys: [key]}, {headers: {'Cache-Control': 'public, max-age=120', Age: '20'}});
+  };
+  const access = fixture({now: () => now, fetch, keys: undefined}).authorize;
+  const list = fixture({now: () => now, fetch, keys: undefined}).authorize;
+  const isolated = fixture({now: () => now, fetch}).authorize;
+  try {
+    assert.deepEqual(await access(request(await token()), new AbortController().signal), {uid: UID});
+    assert.deepEqual(await list(request(await token()), new AbortController().signal), {uid: UID});
+    assert.equal(keyReads, 1);
+    now += 99_999;
+    await list(request(await token()), new AbortController().signal);
+    assert.equal(keyReads, 1);
+    now += 1;
+    await access(request(await token()), new AbortController().signal);
+    await list(request(await token()), new AbortController().signal);
+    assert.equal(keyReads, 2);
+    assert.deepEqual([...getServerState().signingKeys.keys()], ['https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com']);
+    await isolated(request(await token()), new AbortController().signal);
+    assert.equal(keyReads, 3);
+    assert.equal(getServerState().signingKeys.size, 1);
+  } finally {
+    resetServerState();
+  }
+});
+
+test('a shared signing-key entry that has expired is never used, even when the refresh fails', async () => {
+  resetServerState();
+  let now = NOW;
+  let reachable = true;
+  let keyReads = 0;
+  const fetch = async (url: string) => {
+    if (new URL(url).hostname !== 'www.googleapis.com') return response();
+    keyReads++;
+    return reachable ? Response.json({keys: [key]}, {headers: {'Cache-Control': 'max-age=60'}}) : new Response('down', {status: 503});
+  };
+  const {authorize} = fixture({now: () => now, fetch, keys: undefined});
+  try {
+    await authorize(request(await token()), new AbortController().signal);
+    now += 60_000;
+    reachable = false;
+    await denies(authorize(request(await token()), new AbortController().signal), 503);
+    reachable = true;
+    assert.deepEqual(await authorize(request(await token()), new AbortController().signal), {uid: UID});
+    assert.equal(keyReads, 3);
+  } finally {
+    resetServerState();
   }
 });
 

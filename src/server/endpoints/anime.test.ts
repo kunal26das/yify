@@ -3,12 +3,15 @@ import {join} from 'node:path';
 import {afterEach, beforeEach, test} from 'node:test';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {exportJWK, generateKeyPair, SignJWT} from 'jose';
+import {createCatalogHandler} from '@/server/catalog/handler';
+import {createCatalogRepositories} from '@/server/catalog/repositories';
 import {createSubscriberAuthorizer} from '@/server/catalog/subscribers/authorizer';
 import {apiLines, captureLogs} from '@/server/testing/capture';
 import {createLoaderFetch} from '@/server/testing/loaderRecordings';
 import {metadataViolations} from '@/server/testing/metadataOnly';
 import {resetServerState, stubFetch} from '@/server/testing/fetchStub';
 import {animeParams, createAnimeRoutes} from './anime';
+import {createAnimeAccessRoute} from './animeAccess';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const ORIGIN = 'https://yify.expo.app';
@@ -81,6 +84,7 @@ function authorizer(mode: Mode, options: {firebaseProjectId?: string} = {}) {
   const urls: string[] = [];
   const authorize = createSubscriberAuthorizer({
     firebaseProjectId: options.firebaseProjectId ?? PROJECT, ownerUid: '', revenueCatApiKey: API_KEY, revenueCatProductIds: [PRODUCT], now: () => NOW,
+    keys: new Map(),
     fetch: (async (input: string | URL | Request) => {
       const url = String(input);
       urls.push(url);
@@ -189,7 +193,7 @@ test('an upstream rate limit answers 503 with Retry-After and a failed feed 502,
   const response = await list(signedIn('/anime'));
   assert.equal(response.status, 503);
   assert.equal(response.headers.get('retry-after'), '45');
-  assert.equal((await response.json()).error.code, 'upstream_rate_limited');
+  assert.deepEqual(await response.json(), {error: {code: 'upstream_rate_limited', message: 'The catalog is rate limited.', retryAfterSeconds: 45}});
   assertPrivate(response, 'anime 503');
   const broken = createLoaderFetch(() => new Response('<html></html>', {status: 200, headers: {'Content-Type': 'text/html'}}));
   const failed = await createAnimeRoutes({authorize: authorizer('active').authorize, fetch: () => broken.fetch}).list(signedIn('/anime?category=raw'));
@@ -296,4 +300,79 @@ test('with the default stable fetch, the v2 anime route and the v1 native subscr
     stub.restore();
     for (const key of Object.keys(ENV)) Reflect.deleteProperty(process.env, key);
   }
+});
+
+test('the access check fetches the signing keys once for the isolate, and the list route and the v1 native route reuse them', async () => {
+  for (const [key, value] of Object.entries(ENV)) process.env[key] = value;
+  const logs = captureLogs();
+  const feed = createLoaderFetch();
+  const stub = stubFetch(async (request) => identityResponse(request.url, 'active') ?? new Response('unexpected', {status: 500}));
+  try {
+    const access = createAnimeAccessRoute();
+    const {list} = createAnimeRoutes({fetch: () => feed.fetch});
+    const native = await import(pathToFileURL(join(ROOT, 'app/api/native-subscriber-catalog/[operation]+api.ts')).href) as {GET: Handler};
+    assert.equal((await access(signedIn('/anime/access'))).status, 200);
+    assert.equal((await list(signedIn('/anime?category=english'))).status, 200);
+    const nativeAccess = await native.GET(new Request(`${ORIGIN}/api/native-subscriber-catalog/access?v=2`, {headers: {Authorization: `Bearer ${token}`}}), {operation: 'access'});
+    assert.equal(nativeAccess.status, 200);
+    assert.deepEqual(stub.urls.filter((url) => url === GOOGLE_KEYS), [GOOGLE_KEYS]);
+    assert.equal(stub.urls.filter((url) => url.startsWith(SUBSCRIPTIONS)).length, 3);
+    assert.deepEqual(apiLines(logs).map((line) => [line.route, (line.upstream as {host: string}[]).map(({host}) => host)]), [
+      ['anime-access', ['firebase', 'revenuecat']],
+      ['anime', ['revenuecat', 'anime']],
+    ]);
+    Date.now = () => NOW + 60_000;
+    assert.equal((await list(signedIn('/anime?category=english'))).status, 200);
+    assert.equal(stub.urls.filter((url) => url === GOOGLE_KEYS).length, 2);
+  } finally {
+    logs.restore();
+    stub.restore();
+    for (const key of Object.keys(ENV)) Reflect.deleteProperty(process.env, key);
+  }
+});
+
+test('a Nyaa rate limit holds the v2 anime route back for the whole Retry-After and says how long is left, while the v1 native route answers exactly as before', async () => {
+  let limited = true;
+  const feed = createLoaderFetch(() => limited ? new Response('slow down', {status: 429, headers: {'Retry-After': '3600'}}) : null);
+  const {authorize} = authorizer('active');
+  const {list} = createAnimeRoutes({authorize, fetch: () => feed.fetch});
+  const native = createCatalogHandler((signal) => createCatalogRepositories(undefined, {signal, fetch: feed.fetch}),
+    {subscriber: {authorize}, nativeMetadataOnly: true});
+  const at = (seconds: number) => {
+    Date.now = () => NOW + seconds * 1000;
+  };
+  const modern = async (path: string) => {
+    const response = await list(signedIn(path));
+    assertPrivate(response, path);
+    return [response.status, response.headers.get('retry-after'), await response.json()];
+  };
+  const legacy = async () => {
+    const response = await native(new Request(`${ORIGIN}/api/native-subscriber-catalog/anime?category=raw&v=2`, {headers: {Authorization: `Bearer ${token}`}}), 'anime');
+    return {status: response.status, headers: [...response.headers], body: await response.text()};
+  };
+  const cooling = (retryAfter: string) => ({
+    status: 429,
+    headers: [
+      ['access-control-allow-origin', '*'], ['allow', 'GET, OPTIONS'], ['cache-control', 'private, no-store'], ['cdn-cache-control', 'no-store'],
+      ['content-type', 'application/json; charset=utf-8'], ['retry-after', retryAfter], ['vary', 'Authorization'],
+      ['x-catalog-error-code', 'anime_rate_limited'], ['x-catalog-upstream-status', '429'], ['x-content-type-options', 'nosniff'],
+    ],
+    body: '{"error":"Anime uploads are temporarily unavailable. Please try again later."}',
+  });
+  const rateLimited = (seconds: number) => [503, String(seconds), {error: {code: 'upstream_rate_limited', message: 'The catalog is rate limited.', retryAfterSeconds: seconds}}];
+  assert.deepEqual(await modern('/anime'), rateLimited(3600));
+  at(10);
+  assert.deepEqual(await modern('/anime?category=english'), rateLimited(3590));
+  assert.deepEqual(await legacy(), cooling('3590'));
+  at(3599.5);
+  assert.deepEqual(await modern('/anime?category=english'), rateLimited(1));
+  assert.deepEqual(await legacy(), cooling('1'));
+  assert.equal(feed.urls.length, 1);
+  at(3600);
+  limited = false;
+  const [status, , body] = await modern('/anime?category=english');
+  assert.equal(status, 200);
+  assert.ok((body as {releases: unknown[]}).releases.length > 0);
+  assert.equal((await legacy()).status, 200);
+  assert.deepEqual(feed.urls, ['https://nyaa.si/?page=rss&c=1_0', 'https://nyaa.si/?page=rss&c=1_2', 'https://nyaa.si/?page=rss&c=1_4']);
 });

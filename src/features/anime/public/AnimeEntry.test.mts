@@ -46,7 +46,7 @@ function setup({session, entitlement = FREE, status = 200, token = 'header.paylo
     requests.push({url: String(input), authorization: init.headers.Authorization});
     if (status === 200) return Response.json({v: 2, allowed: true});
     const code = {401: 'unauthorized', 403: 'subscription_required', 503: 'verification_unavailable'}[status];
-    return Response.json({error: {code, message: 'x'}}, {status});
+    return Response.json({error: {code, message: 'x'}}, {status, headers: status === 503 ? {'Retry-After': '0'} : {}});
   });
   const state = {session, entitlement};
   const mocks = {
@@ -101,7 +101,7 @@ test('a signed-in account without a qualifying subscription sees no entry, and n
     const view = mount();
     await settle();
     assert.equal(texts(view.root).includes('Anime'), false, String(status));
-    assert.deepEqual(requests.map(({url}) => url), ['https://yify.expo.app/api/v2/anime/access'], String(status));
+    assert.deepEqual(requests.map(({url}) => url), Array<string>(status === 503 ? 2 : 1).fill('https://yify.expo.app/api/v2/anime/access'), String(status));
   }
 });
 
