@@ -18,7 +18,7 @@ import {
   decodeShowsResponse,
 } from '@/core/api/decode';
 import {buildFixtures} from '@/server/testing/fixtureGenerator';
-import policy from '../policy/bannedStrings.cjs';
+import * as policy from '../policy/bannedStrings.mts';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const FIXTURES = join(ROOT, 'src/server/fixtures/v2/');
@@ -97,7 +97,7 @@ test('the fixture folder holds exactly the generated fixtures', () => {
 test('the committed fixtures are byte for byte what the generator builds from the recordings', async () => {
   const files = await buildFixtures();
   assert.deepEqual([...files.keys()], fixtureFiles());
-  for (const [name, body] of files) assert.equal(text(name), body, `${name} is stale: run node scripts/dev/generate-v2-fixtures.mjs`);
+  for (const [name, body] of files) assert.equal(text(name), body, `${name} is stale: run node scripts/dev/generate-v2-fixtures.mts`);
 });
 
 test('every fixture decodes with the client decoders without dropping anything', () => {

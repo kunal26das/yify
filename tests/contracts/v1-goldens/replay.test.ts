@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {test} from 'node:test';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {CASES, ROUTES, createIdentity, createUpstream, installClock, moduleExports, runCases} from './harness.mjs';
+import {CASES, ROUTES, createIdentity, createUpstream, installClock, moduleExports, runCases} from './harness.mts';
 
 interface GoldenResponse {
   status: number;

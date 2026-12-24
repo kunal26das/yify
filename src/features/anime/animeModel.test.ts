@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import type {AnimeRelease} from '@/core/domain/catalog';
-import policy from '../../../tests/policy/bannedStrings.cjs';
+import * as policy from '../../../tests/policy/bannedStrings.mts';
 import {
   ANIME_COPY,
   ANIME_ENTRY_COPY,

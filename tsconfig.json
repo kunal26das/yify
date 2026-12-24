@@ -10,5 +10,5 @@
     }
   },
   "include": ["**/*.ts", "**/*.tsx"],
-  "exclude": ["**/*.test.ts", "node_modules", "dist", "dist-hosting", "docs"]
+  "exclude": ["**/*.test.ts", "node_modules", "dist", "dist-hosting", "docs", "electron-builder.ts"]
 }

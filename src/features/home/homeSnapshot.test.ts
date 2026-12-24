@@ -3,7 +3,7 @@ import {createRequire} from 'node:module';
 import {afterEach, test} from 'node:test';
 
 const load = createRequire(import.meta.url);
-const {loadTs} = load('../../../tests/helpers/loadTs.cjs');
+const {loadTs} = load('../../../tests/helpers/loadTs.mts');
 const {QueryClient} = load('@tanstack/react-query');
 
 const originalFetch = globalThis.fetch;

@@ -15,16 +15,16 @@ The workflow "Deploy web to EAS Hosting" (`.github/workflows/deploy-hosting.yml`
 
 **Production.** Every push to `main` runs CI (`.github/workflows/ci.yml`). When that run succeeds, the deploy:
 
-1. verifies the exact CI run attempt with `scripts/main-ci.mjs validate`: a push or dispatch on `main` in this repository, successful, with "Typecheck and tests", "Web exports render and isolate catalog data" and "Test locked EAS CLI" each passed exactly once. A run that `main` has since moved past is skipped, because the newer commit's own run deploys;
+1. verifies the exact CI run attempt with `scripts/main-ci.mts validate`: a push or dispatch on `main` in this repository, successful, with "Typecheck and tests", "Web exports render and isolate catalog data" and "Test locked EAS CLI" each passed exactly once. A run that `main` has since moved past is skipped, because the newer commit's own run deploys;
 2. runs `yarn check:release`, exports with `yarn export:web` and runs `yarn check:web`;
-3. checks again that `main` still points at the exported commit (`scripts/main-ci.mjs current`);
-4. uploads the client source maps to Sentry and removes every map from the export (`scripts/web-deploy.mjs upload-maps` and `strip-maps`), so no source map is ever public;
+3. checks again that `main` still points at the exported commit (`scripts/main-ci.mts current`);
+4. uploads the client source maps to Sentry and removes every map from the export (`scripts/web-deploy.mts upload-maps` and `strip-maps`), so no source map is ever public;
 5. deploys `dist` with `scripts/eas.sh deploy --environment production --prod`, so the server reads the EAS production environment;
-6. waits until `https://yify.expo.app` serves the new entry script on four reads in a row (`scripts/web-deploy.mjs wait`), checks that the entry bundle's map answers 404, and runs `check-live-web.mjs`, `check-legacy-contract.mjs` and `check-live-privacy.mjs` against the site. `check-legacy-contract.mjs` retries a 502 from the EZTV-backed `/api/catalog/shows` and `/api/catalog/episodes` routes after 2, 4, 8, 16 and 30 s, waiting at most 60 s in a run, and prints a `RETRY` line for each; any other status, body or header mismatch fails at once. The 502s that led to this retry were EZTV challenging the server's requests from US colos, not a cold edge cache ([fix](v2/handoff.md#fix-2026-12-24-eztv-answers-us-colos-again)). `check-live-web.mjs` requests no EZTV-backed route.
+6. waits until `https://yify.expo.app` serves the new entry script on four reads in a row (`scripts/web-deploy.mts wait`), checks that the entry bundle's map answers 404, and runs `check-live-web.mts`, `check-legacy-contract.mts` and `check-live-privacy.mts` against the site. `check-legacy-contract.mts` retries a 502 from the EZTV-backed `/api/catalog/shows` and `/api/catalog/episodes` routes after 2, 4, 8, 16 and 30 s, waiting at most 60 s in a run, and prints a `RETRY` line for each; any other status, body or header mismatch fails at once. The 502s that led to this retry were EZTV challenging the server's requests from US colos, not a cold edge cache ([fix](v2/handoff.md#fix-2026-12-24-eztv-answers-us-colos-again)). `check-live-web.mts` requests no EZTV-backed route.
 
 Deploys queue one at a time and never cancel each other. A failed step fails the run and alerts the lead; nothing rolls back on its own.
 
-**Preview.** Running the workflow by hand with `production` off deploys the chosen branch's noindex preview build (`yarn export:web:preview` into `dist-preview`, checked against `dist`) to the alias `v2`, `https://yify--v2.expo.app`, and runs `check-live-web.mjs --preview`, `check-web-preview.mjs` and `check-legacy-contract.mjs` there. Only the lead runs it: any branch can be deployed this way, and each run replaces what the alias served. `yarn deploy:web:preview` deploys the same alias from a local checkout, without the Sentry upload. With `production` ticked, the workflow refuses to run anywhere but current `main`.
+**Preview.** Running the workflow by hand with `production` off deploys the chosen branch's noindex preview build (`yarn export:web:preview` into `dist-preview`, checked against `dist`) to the alias `v2`, `https://yify--v2.expo.app`, and runs `check-live-web.mts --preview`, `check-web-preview.mts` and `check-legacy-contract.mts` there. Only the lead runs it: any branch can be deployed this way, and each run replaces what the alias served. `yarn deploy:web:preview` deploys the same alias from a local checkout, without the Sentry upload. With `production` ticked, the workflow refuses to run anywhere but current `main`.
 
 **GitHub Pages** keeps its last version 1 deployment. No workflow deploys it.
 
@@ -54,13 +54,13 @@ The website is exported with the repository secrets below, and the server reads 
 
 ## Over-the-air updates
 
-`yarn update:android` publishes to binaries of the same runtime only. `scripts/eas.sh` runs `scripts/check-ota-compat.mjs` first and refuses when native inputs changed since the binary was built.
+`yarn update:android` publishes to binaries of the same runtime only. `scripts/eas.sh` runs `scripts/check-ota-compat.mts` first and refuses when native inputs changed since the binary was built.
 
 ## Checks built into `scripts/eas.sh`
 
 `scripts/eas.sh` runs the EAS CLI locked in `tools/eas-cli` (install it once with `yarn --cwd tools/eas-cli install --frozen-lockfile`) and takes `EXPO_TOKEN` from the environment or from `~/.yify-release.json`.
 
-Production Android builds and submissions first check that the privacy policy and its folder twin are publicly reachable (`scripts/check-live-privacy.mjs`). `node scripts/check-live-privacy.mjs --url <URL>` checks any deployed privacy page the same way.
+Production Android builds and submissions first check that the privacy policy and its folder twin are publicly reachable (`scripts/check-live-privacy.mts`). `node scripts/check-live-privacy.mts --url <URL>` checks any deployed privacy page the same way.
 
 ## Rollback
 

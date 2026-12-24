@@ -15,7 +15,7 @@
 
 - `yarn web` runs the website and its API routes. `YIFY_API_FIXTURES=1 yarn web` answers the API from the committed fixtures instead of YTS, EZTV, Nyaa and TMDB; fixture mode covers every title that Home, the lists, Search and the Shows pages link to.
 - `yarn export:web && yarn serve:web` serves the production build, prerendered pages and API routes, on port 8790. `yarn export:web` also writes the fixture export to `dist-fixtures` (`YIFY_EXPORT_FIXTURES=1`); only that export carries fixture data, so serve fixture mode from it: `YIFY_API_FIXTURES=1 npx expo serve dist-fixtures --port 8790`.
-- `node scripts/dev/serve-api.mjs [--fixtures]` serves the `/api` routes of `dist/server`, or of `dist-fixtures/server` with `--fixtures`, on port 18790 with each route's own `OPTIONS` handler, for the desktop app: `YIFY_DESKTOP_API_ORIGIN=http://127.0.0.1:18790 yarn desktop:dev`.
+- `node scripts/dev/serve-api.mts [--fixtures]` serves the `/api` routes of `dist/server`, or of `dist-fixtures/server` with `--fixtures`, on port 18790 with each route's own `OPTIONS` handler, for the desktop app: `YIFY_DESKTOP_API_ORIGIN=http://127.0.0.1:18790 yarn desktop:dev`.
 - A native development build reads the API and opens Plus checkout on `EXPO_PUBLIC_API_ORIGIN`. Without that line in `.env.local`, a development build reads the production API and its Plus button opens the production `https://yify.expo.app/plus`. To use a local server, put `EXPO_PUBLIC_API_ORIGIN=http://<LAN IP>:8081` and `EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN=yify-2da67.firebaseapp.com` in `.env.local`.
 - Launch an installed build with `adb shell am start -n io.github.kunal26das.yify/.MainActivity`, never with `adb shell monkey`.
 
@@ -28,4 +28,4 @@
 
 ## Checks
 
-`yarn check:pins`, `yarn typecheck`, `yarn lint`, `yarn test`, `yarn check:expo`, `yarn check:release`, and for web changes `yarn export:web && yarn check:web`. `node scripts/check-web-export.mjs dist --browser <Chromium-based browser>` adds the rendering checks in a headless browser; block outbound requests when you run it. After a dependency change, run `node scripts/licenses/build-licenses.mjs` so `public/licenses.html` matches the installed packages.
+`yarn check:pins`, `yarn typecheck`, `yarn lint`, `yarn test`, `yarn check:expo`, `yarn check:release`, and for web changes `yarn export:web && yarn check:web`. `node scripts/check-web-export.mts dist --browser <Chromium-based browser>` adds the rendering checks in a headless browser; block outbound requests when you run it. After a dependency change, run `node scripts/licenses/build-licenses.mts` so `public/licenses.html` matches the installed packages.

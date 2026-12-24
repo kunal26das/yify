@@ -6,7 +6,7 @@ import {handleNativeSubscriberCatalogRequest} from '@/server/catalog/routes/nati
 import {handleSubscriberCatalogRequest} from '@/server/catalog/routes/subscriberCatalog';
 import type {FetchStub} from '@/server/testing/fetchStub';
 import {stubFetch} from '@/server/testing/fetchStub';
-import {checkLegacyContract, COLD_UPSTREAM_RETRY, parseOrigin, PREFLIGHT_ORIGIN, PRIVATE_ROUTE_CHECKS, retryLine, retryWaits} from '../../scripts/check-legacy-contract.mjs';
+import {checkLegacyContract, COLD_UPSTREAM_RETRY, parseOrigin, PREFLIGHT_ORIGIN, PRIVATE_ROUTE_CHECKS, retryLine, retryWaits} from '../../scripts/check-legacy-contract.mts';
 import {MISSING_MOVIE_ID, operationUrl, RECORDED_OPERATIONS} from './v1/operations';
 import type {CatalogEndpoint, ListMoviesResult, ListShowsResult, MovieDetails, ParentalGuide, ShowEpisode} from './v1/webCatalogParsers';
 import {parseCatalogResponse} from './v1/webCatalogParsers';

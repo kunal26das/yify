@@ -47,13 +47,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SOURCE_RUN_ID: ${{ github.event.workflow_run.id }}
           SOURCE_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
-        run: node scripts/main-ci.mjs validate
+        run: node scripts/main-ci.mts validate
       - name: Refuse a production dispatch from anything but current main
         if: github.event_name == 'workflow_dispatch' && inputs.production
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CHECK_CURRENT_MAIN: 'true'
-        run: node scripts/main-ci.mjs current
+        run: node scripts/main-ci.mts current
 
   deploy:
     name: Export, check and deploy
@@ -110,21 +110,21 @@ jobs:
         run: yarn export:web:preview
       - name: Check the preview build against the production build
         if: env.PROMOTE != 'true'
-        run: node scripts/check-web-export.mjs dist-preview --preview-of dist
+        run: node scripts/check-web-export.mts dist-preview --preview-of dist
       - name: Recheck current main before production promotion
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SOURCE_RUN_ID: ${{ github.event.workflow_run.id }}
           SOURCE_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           CHECK_CURRENT_MAIN: ${{ env.PROMOTE }}
-        run: node scripts/main-ci.mjs current
+        run: node scripts/main-ci.mts current
       - name: Upload client source maps to Sentry
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_URL: https://sentry.io/
-        run: node scripts/web-deploy.mjs upload-maps "$EXPORT_DIR"
+        run: node scripts/web-deploy.mts upload-maps "$EXPORT_DIR"
       - name: Remove every source map from the deployment
-        run: node scripts/web-deploy.mjs strip-maps "$EXPORT_DIR"
+        run: node scripts/web-deploy.mts strip-maps "$EXPORT_DIR"
       - name: Deploy and promote to production
         if: env.PROMOTE == 'true'
         env:
@@ -141,16 +141,16 @@ jobs:
           cat "$RUNNER_TEMP/deployment.json"
       - name: Wait for the site to serve the deployment, with no public source map
         id: served
-        run: node scripts/web-deploy.mjs wait "$RUNNER_TEMP/deployment.json" "$SITE"
+        run: node scripts/web-deploy.mts wait "$RUNNER_TEMP/deployment.json" "$SITE"
       - name: Live web checks
         if: ${{ !cancelled() && steps.served.outcome == 'success' }}
-        run: node scripts/check-live-web.mjs --origin "$SITE" ${{ env.PROMOTE != 'true' && '--preview' || '' }}
+        run: node scripts/check-live-web.mts --origin "$SITE" ${{ env.PROMOTE != 'true' && '--preview' || '' }}
       - name: v1 catalog contract, private routes and preflights
         if: ${{ !cancelled() && steps.served.outcome == 'success' }}
-        run: node scripts/check-legacy-contract.mjs --origin "$SITE"
+        run: node scripts/check-legacy-contract.mts --origin "$SITE"
       - name: Published privacy policy
         if: ${{ !cancelled() && steps.served.outcome == 'success' && env.PROMOTE == 'true' }}
-        run: node scripts/check-live-privacy.mjs
+        run: node scripts/check-live-privacy.mts
       - name: Preview pages before browser QA
         if: ${{ !cancelled() && steps.served.outcome == 'success' && env.PROMOTE != 'true' }}
-        run: node scripts/check-web-preview.mjs "$SITE"
+        run: node scripts/check-web-preview.mts "$SITE"
