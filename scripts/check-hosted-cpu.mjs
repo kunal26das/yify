@@ -1,7 +1,13 @@
+import {setTimeout as delay} from 'node:timers/promises';
 import {pathToFileURL} from 'node:url';
 
 export const CPU_LIMIT_BODY = /CPU time limit/i;
 export const DEFAULT_ROUNDS = 6;
+export const DEFAULT_PACE_MS = 650;
+export const MAX_PACE_MS = 60_000;
+export const RATE_LIMITED = 429;
+export const DEFAULT_RETRY_AFTER_MS = 20_000;
+export const MAX_RETRY_AFTER_MS = 30_000;
 export const SEARCH_WORDS = ['matrix', 'alien', 'love', 'night', 'war', 'dark', 'star', 'dead', 'girl', 'king', 'house', 'blue', 'man', 'city'];
 export const PROVIDER_REGIONS = ['US', 'IN'];
 export const PAGE_KINDS = ['home', 'search', 'shows', 'anime', 'library', 'you', 'plus', 'settings', 'movie', 'show', 'season', 'legacy link', 'legacy redirect', 'not found'];
@@ -15,9 +21,18 @@ export function isCpuLimit(status, body) {
 
 export function classify(request, status, body) {
   if (typeof status !== 'number') return 'network';
+  if (status === RATE_LIMITED) return 'rate-limited';
   if (isCpuLimit(status, body)) return 'cpu-limit';
   if (request.expect.includes(status)) return 'ok';
   return status >= 500 ? 'server' : 'unexpected';
+}
+
+export function retryAfterMs(value, nowMs, paceMs = DEFAULT_PACE_MS) {
+  const text = (value ?? '').trim();
+  let waitMs = DEFAULT_RETRY_AFTER_MS;
+  if (/^\d+$/.test(text)) waitMs = Number(text) * 1000;
+  else if (/[a-z]/i.test(text) && Number.isFinite(Date.parse(text))) waitMs = Date.parse(text) - nowMs;
+  return Math.min(MAX_RETRY_AFTER_MS, Math.max(paceMs, waitMs));
 }
 
 export function isEdgeHit(headers) {
@@ -78,22 +93,24 @@ export function hostedOrigin(value) {
   return url;
 }
 
-async function readCatalog(origin, fetchImpl) {
+function parseJson(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+async function readCatalog(send) {
   async function results(path) {
+    let status;
     for (let attempt = 1; attempt <= CATALOG_ATTEMPTS; attempt += 1) {
-      try {
-        const response = await fetchImpl(new URL(path, origin), {headers: {accept: 'application/json'}, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)});
-        if (response.ok) {
-          const body = await response.json();
-          if (Array.isArray(body?.results) && body.results.length > 0) return body.results;
-        } else {
-          await response.arrayBuffer();
-        }
-      } catch {
-        continue;
-      }
+      const answer = await send(path, {headers: {accept: 'application/json'}});
+      status = answer.status;
+      const body = typeof status === 'number' && status >= 200 && status < 300 ? parseJson(answer.body) : null;
+      if (Array.isArray(body?.results) && body.results.length > 0) return body.results;
     }
-    throw new Error(`${path} did not answer a result list in ${CATALOG_ATTEMPTS} attempts, so the probe has no real titles to vary`);
+    throw new Error(`${path} did not answer a result list in ${CATALOG_ATTEMPTS} attempts (last answer: ${status}), so the probe has no real titles to vary`);
   }
   const movies = (await results('/api/v2/discover?page=1')).filter((movie) => Number.isInteger(movie.id) && typeof movie.slug === 'string' && movie.slug !== '');
   const shows = (await results('/api/v2/shows?page=1')).filter((show) => Number.isInteger(show.id));
@@ -110,19 +127,27 @@ export function summarize(samples) {
   const rows = new Map();
   for (const sample of samples) {
     const key = `${sample.kind} ${sample.name}`;
-    const row = rows.get(key) ?? {kind: sample.kind, name: sample.name, ok: 0, cpuLimit: 0, server: 0, unexpected: 0, network: 0, edgeHits: 0, statuses: [], ms: []};
+    const row = rows.get(key) ?? {kind: sample.kind, name: sample.name, ok: 0, cpuLimit: 0, server: 0, unexpected: 0, network: 0, rateLimited: 0, retried429: 0, edgeHits: 0, statuses: [], ms: []};
     if (sample.verdict === 'cpu-limit') row.cpuLimit += 1;
+    else if (sample.verdict === 'rate-limited') row.rateLimited += 1;
     else row[sample.verdict] += 1;
+    if (sample.retried429) row.retried429 += 1;
     if (sample.verdict !== 'ok') row.statuses.push(sample.status);
-    if (sample.edgeHit) row.edgeHits += 1;
-    row.ms.push(sample.ms);
+    if (sample.verdict !== 'rate-limited') {
+      if (sample.edgeHit) row.edgeHits += 1;
+      row.ms.push(sample.ms);
+    }
     rows.set(key, row);
   }
   const table = [...rows.values()].map(({ms, statuses, ...row}) => ({...row, worker: ms.length - row.edgeHits, medianMs: median(ms), failedStatuses: statuses.join(' ')}));
   const total = samples.length;
+  const rateLimited = samples.filter((sample) => sample.verdict === 'rate-limited').length;
+  const retried429 = samples.filter((sample) => sample.retried429).length;
+  const measured = total - rateLimited;
   const cpuLimit = samples.filter((sample) => sample.verdict === 'cpu-limit').length;
   const failures = [];
-  if (cpuLimit > 0) failures.push(`${cpuLimit} of ${total} responses hit the hosting platform's per-request CPU limit`);
+  if (cpuLimit > 0) failures.push(`${cpuLimit} of ${measured} responses hit the hosting platform's per-request CPU limit`);
+  if (rateLimited > 0) failures.push(`${rateLimited} of ${total} requests stayed rate limited (HTTP 429) after one retry, so they measured nothing; rerun later or raise --pace-ms`);
   for (const row of table) {
     if (row.unexpected > 0) failures.push(`${row.kind} ${row.name}: ${row.unexpected} responses with an unexpected status (${row.failedStatuses}); the probe must send only requests the route accepts`);
     if (row.network > 0) failures.push(`${row.kind} ${row.name}: ${row.network} requests failed before a response, so they measured nothing`);
@@ -130,39 +155,56 @@ export function summarize(samples) {
   const covered = new Set(table.map((row) => `${row.kind} ${row.name}`));
   for (const name of PAGE_KINDS) if (!covered.has(`page ${name}`)) failures.push(`page ${name}: never requested`);
   for (const name of API_ROUTES) if (!covered.has(`api ${name}`)) failures.push(`api ${name}: never requested`);
-  const notes = table.filter((row) => row.worker === 0).map((row) => `${row.kind} ${row.name}: every response came from the edge cache, so no worker run was measured`);
+  const notes = table.filter((row) => row.worker === 0 && row.edgeHits > 0).map((row) => `${row.kind} ${row.name}: every response came from the edge cache, so no worker run was measured`);
   for (const row of table) if (row.server > 0) notes.push(`${row.kind} ${row.name}: ${row.server} server errors that were not the CPU limit (${row.failedStatuses})`);
-  return {table, total, cpuLimit, failures, notes};
+  return {table, total, measured, cpuLimit, rateLimited, retried429, failures, notes};
 }
 
-export async function checkHostedCpu(origin, {rounds = DEFAULT_ROUNDS, fetch: fetchImpl = globalThis.fetch, now = () => performance.now(), nonce = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`} = {}) {
+export async function checkHostedCpu(origin, {
+  rounds = DEFAULT_ROUNDS, paceMs = DEFAULT_PACE_MS, fetch: fetchImpl = globalThis.fetch, sleep = delay, now = () => performance.now(), wallClock = () => Date.now(),
+  nonce = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`,
+} = {}) {
   const base = hostedOrigin(origin);
   if (!Number.isInteger(rounds) || rounds < 1 || rounds > 50) throw new Error('--rounds must be a whole number from 1 to 50');
-  const catalog = await readCatalog(base, fetchImpl);
+  if (!Number.isInteger(paceMs) || paceMs < 0 || paceMs > MAX_PACE_MS) throw new Error(`--pace-ms must be a whole number of milliseconds from 0 to ${MAX_PACE_MS}`);
+  let waitMs = 0;
+  async function attempt(path, init) {
+    if (waitMs > 0) await sleep(waitMs);
+    waitMs = paceMs;
+    const started = now();
+    try {
+      const response = await fetchImpl(new URL(path, base), {...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)});
+      const body = await response.text();
+      return {status: response.status, headers: response.headers, body, ms: Math.round(now() - started)};
+    } catch {
+      return {status: 'network error', headers: new Headers(), body: '', ms: Math.round(now() - started)};
+    }
+  }
+  async function send(path, init) {
+    const first = await attempt(path, init);
+    if (first.status !== RATE_LIMITED) return {...first, retried429: false};
+    waitMs = retryAfterMs(first.headers.get('retry-after'), wallClock(), paceMs);
+    return {...await attempt(path, init), retried429: true};
+  }
+  const catalog = await readCatalog(send);
   const samples = [];
   for (let round = 0; round < rounds; round += 1) {
     for (const request of probeRequests(catalog, round, `${nonce()}${round}`)) {
-      const started = now();
-      let status = 'network error';
-      let body = '';
-      let headers = new Headers();
-      try {
-        const response = await fetchImpl(new URL(request.path, base), {redirect: 'manual', headers: {accept: request.accept}, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)});
-        status = response.status;
-        headers = response.headers;
-        body = await response.text();
-      } catch {
-        status = 'network error';
-      }
-      samples.push({kind: request.kind, name: request.name, path: request.path, status, verdict: classify(request, status, body), edgeHit: isEdgeHit(headers), ms: Math.round(now() - started)});
+      const answer = await send(request.path, {redirect: 'manual', headers: {accept: request.accept}});
+      const verdict = classify(request, answer.status, answer.body);
+      samples.push({
+        kind: request.kind, name: request.name, path: request.path, status: answer.status, verdict, retried429: answer.retried429,
+        edgeHit: isEdgeHit(answer.headers), ms: answer.ms,
+      });
     }
   }
-  return {origin: base.origin, rounds, samples, ...summarize(samples)};
+  return {origin: base.origin, rounds, paceMs, samples, ...summarize(samples)};
 }
 
 export function parseHostedArguments(argv) {
   let origin = null;
   let rounds = DEFAULT_ROUNDS;
+  let paceMs = DEFAULT_PACE_MS;
   for (let index = 0; index < argv.length; index += 1) {
     const value = argv[index + 1];
     if (argv[index] === '--origin' && value !== undefined && !value.startsWith('--')) {
@@ -171,24 +213,28 @@ export function parseHostedArguments(argv) {
     } else if (argv[index] === '--rounds' && value !== undefined && /^\d+$/.test(value)) {
       rounds = Number(value);
       index += 1;
+    } else if (argv[index] === '--pace-ms' && value !== undefined && /^\d+$/.test(value)) {
+      paceMs = Number(value);
+      index += 1;
     } else {
       return null;
     }
   }
-  return origin === null ? null : {origin, rounds};
+  return origin === null ? null : {origin, rounds, paceMs};
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const parsed = parseHostedArguments(process.argv.slice(2));
   if (parsed === null) {
-    console.error('usage: node scripts/check-hosted-cpu.mjs --origin <https-origin> [--rounds <1-50>]');
+    console.error(`usage: node scripts/check-hosted-cpu.mjs --origin <https-origin> [--rounds <1-50>] [--pace-ms <0-${MAX_PACE_MS}>]`);
     process.exit(2);
   }
   try {
-    const {origin, rounds, table, total, cpuLimit, failures, notes} = await checkHostedCpu(parsed.origin, {rounds: parsed.rounds});
+    const {origin, rounds, paceMs, table, total, measured, cpuLimit, rateLimited, retried429, failures, notes} = await checkHostedCpu(parsed.origin, {rounds: parsed.rounds, paceMs: parsed.paceMs});
     console.table(table);
     for (const note of notes) console.log(`note: ${note}`);
-    console.log(`CPU-limit failures: ${cpuLimit}/${total} (${((100 * cpuLimit) / total).toFixed(1)}%) over ${rounds} rounds on ${origin}`);
+    console.log(`CPU-limit failures: ${cpuLimit}/${measured} measured responses (${(measured === 0 ? 0 : (100 * cpuLimit) / measured).toFixed(1)}%) over ${rounds} rounds on ${origin}, ${paceMs} ms between requests`);
+    console.log(`Rate limited (HTTP 429): ${retried429} of ${total} requests retried once after their Retry-After wait, ${rateLimited} stayed rate limited and measured nothing`);
     for (const failure of failures) console.error(`FAIL ${failure}`);
     if (failures.length > 0) process.exitCode = 1;
     else console.log('Hosted CPU check passed: no response hit the per-request CPU limit.');

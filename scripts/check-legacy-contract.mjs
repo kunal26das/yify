@@ -1,8 +1,16 @@
+import {setTimeout as delay} from 'node:timers/promises';
 import {pathToFileURL} from 'node:url';
 import {LEGACY_OPERATIONS, MISSING_MOVIE_ID, operationUrl} from '../tests/contracts/v1/operations.ts';
 import {parseCatalogResponse} from '../tests/contracts/v1/webCatalogParsers.ts';
 
+export const COLD_UPSTREAM_RETRY = Object.freeze({
+  status: 502,
+  endpoints: Object.freeze(['shows', 'episodes']),
+  delaysMs: Object.freeze([2_000, 4_000, 8_000, 16_000, 30_000]),
+  budgetMs: 60_000,
+});
 const REQUEST_TIMEOUT_MS = 20_000;
+const EXCERPT_LENGTH = 120;
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
 const VERSIONS = ['2', null];
 const PUBLIC_CACHE = 'public, max-age=60, s-maxage=300';
@@ -128,17 +136,46 @@ function bodyFailures(operation, version, response) {
   return failures;
 }
 
-async function check(url, fetchImpl, evaluate, method = 'GET', headers = {}) {
+export function retryWaits({delaysMs, budgetMs}) {
+  let remainingMs = budgetMs;
+  return (retry) => {
+    const waitMs = Math.min(delaysMs[retry] ?? 0, remainingMs);
+    remainingMs -= waitMs;
+    return waitMs;
+  };
+}
+
+function excerpt(text) {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  if (flat === '') return '(empty body)';
+  return flat.length > EXCERPT_LENGTH ? `${flat.slice(0, EXCERPT_LENGTH)}…` : flat;
+}
+
+async function check(url, fetchImpl, evaluate, method = 'GET', headers = {}, retry = null) {
   let status = 0;
   let failures;
+  const retries = [];
   try {
-    const response = await request(url, fetchImpl, method, headers);
+    let response = await request(url, fetchImpl, method, headers);
+    while (retry !== null && response.status === retry.status) {
+      const waitMs = retry.nextWait(retries.length);
+      if (waitMs <= 0) break;
+      retries.push({status: response.status, body: excerpt(response.text), waitMs});
+      await retry.sleep(waitMs);
+      response = await request(url, fetchImpl, method, headers);
+    }
     status = response.status;
     failures = evaluate(response);
   } catch (error) {
     failures = [`request failed: ${error.message}`];
   }
-  return {method, url, status, failures};
+  return {method, url, status, failures, retries};
+}
+
+export function retryLine(result) {
+  const waits = result.retries.map((entry) => entry.waitMs / 1000).join(' s, ');
+  const last = result.status === 0 ? 'got no answer' : `answered ${result.status}`;
+  return `RETRY ${result.url}: cold-cache ${result.retries[0].status} from an EZTV-backed route (${result.retries[0].body}); retried after ${waits} s, then ${last}`;
 }
 
 function privateRouteFailures(expected, response) {
@@ -155,10 +192,12 @@ function privateRouteFailures(expected, response) {
   return failures;
 }
 
-export async function checkLegacyContract(origin, fetchImpl = fetch, operations = LEGACY_OPERATIONS) {
+export async function checkLegacyContract(origin, fetchImpl = fetch, operations = LEGACY_OPERATIONS, {sleep = delay} = {}) {
   const base = `${origin}/api/catalog`;
   const results = [];
+  const coldUpstream = {status: COLD_UPSTREAM_RETRY.status, nextWait: retryWaits(COLD_UPSTREAM_RETRY), sleep};
   for (const operation of operations) {
+    const retry = COLD_UPSTREAM_RETRY.endpoints.includes(operation.endpoint) ? coldUpstream : null;
     for (const version of VERSIONS) {
       results.push(await check(operationUrl(base, operation, version), fetchImpl, (response) => {
         if (response.status !== 200) return [`expected 200, got ${response.status}`];
@@ -166,7 +205,7 @@ export async function checkLegacyContract(origin, fetchImpl = fetch, operations 
           ...headerFailures(response.headers, {...V1_HEADERS, 'cache-control': successCache(operation)}),
           ...bodyFailures(operation, version, response),
         ];
-      }));
+      }, 'GET', {}, retry));
     }
   }
   for (const refusal of REFUSALS) {
@@ -187,6 +226,7 @@ async function main() {
   const origin = parseOrigin(process.argv.slice(2));
   const results = await checkLegacyContract(origin);
   const failed = results.filter((result) => result.failures.length > 0);
+  for (const result of results.filter((entry) => entry.retries.length > 0)) console.log(retryLine(result));
   for (const result of failed) {
     for (const failure of result.failures) console.error(`FAIL ${result.method === 'GET' ? '' : `${result.method} `}${result.url} (${result.status}): ${failure}`);
   }

@@ -6,7 +6,7 @@ import {handleNativeSubscriberCatalogRequest} from '@/server/catalog/routes/nati
 import {handleSubscriberCatalogRequest} from '@/server/catalog/routes/subscriberCatalog';
 import type {FetchStub} from '@/server/testing/fetchStub';
 import {stubFetch} from '@/server/testing/fetchStub';
-import {checkLegacyContract, parseOrigin, PREFLIGHT_ORIGIN, PRIVATE_ROUTE_CHECKS} from '../../scripts/check-legacy-contract.mjs';
+import {checkLegacyContract, COLD_UPSTREAM_RETRY, parseOrigin, PREFLIGHT_ORIGIN, PRIVATE_ROUTE_CHECKS, retryLine, retryWaits} from '../../scripts/check-legacy-contract.mjs';
 import {MISSING_MOVIE_ID, operationUrl, RECORDED_OPERATIONS} from './v1/operations';
 import type {CatalogEndpoint, ListMoviesResult, ListShowsResult, MovieDetails, ParentalGuide, ShowEpisode} from './v1/webCatalogParsers';
 import {parseCatalogResponse} from './v1/webCatalogParsers';
@@ -114,7 +114,7 @@ test('shows and episodes carry the EZTV listing, with swarm counts only at v=2',
   assert.doesNotMatch(legacy + JSON.stringify(raw), /magnet|example\.invalid|0{40}/);
 });
 
-function inProcess(rewrite?: (endpoint: string, body: unknown) => unknown, tamper?: (request: Request, response: Response) => Response) {
+function inProcess(rewrite?: (endpoint: string, body: unknown) => unknown, tamper?: (request: Request, response: Response) => Response | Promise<Response>) {
   return async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const request = new Request(input, init);
     const endpoint = new URL(request.url).pathname.split('/').at(-1) ?? '';
@@ -203,4 +203,157 @@ test('the private routes and preflights answer as v1 did, so installed apps and 
   assert.ok(failures.includes('OPTIONS /api/subscriber-catalog/movies expected Vary to include Authorization, got none'));
   assert.ok(failures.includes('OPTIONS /api/availability-alerts/status expected 204, got 200'));
   assert.ok(failures.includes('OPTIONS /api/availability-alerts/status expected an empty preflight body'));
+});
+
+const EZTV_ROUTES = new Set(['/api/catalog/shows', '/api/catalog/episodes']);
+const EZTV_OPERATIONS = RECORDED_OPERATIONS.filter((operation) => COLD_UPSTREAM_RETRY.endpoints.includes(operation.endpoint));
+const COLD_HEADERS = {'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store'};
+
+interface ContractResult {
+  method: string;
+  url: string;
+  status: number;
+  failures: string[];
+  retries: {status: number; body: string; waitMs: number}[];
+}
+
+function upstreamFailure(status = 502): Response {
+  return new Response(JSON.stringify({error: 'Catalog is temporarily unavailable'}), {status, headers: COLD_HEADERS});
+}
+
+function sleeper() {
+  const waits: number[] = [];
+  return {waits, sleep: async (ms: number) => { waits.push(ms); }};
+}
+
+function answering(answer: (request: Request) => Response | null | Promise<Response | null>) {
+  return async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    const request = new Request(input, init);
+    return (await answer(request)) ?? route(request);
+  };
+}
+
+function eztv(answer: (forUrl: number, overall: number) => Response | null) {
+  const seen = new Map<string, number>();
+  const requests: string[] = [];
+  const fetch = answering((request) => {
+    const {pathname, search} = new URL(request.url);
+    if (!EZTV_ROUTES.has(pathname)) return null;
+    const key = `${pathname}${search}`;
+    const forUrl = (seen.get(key) ?? 0) + 1;
+    seen.set(key, forUrl);
+    requests.push(key);
+    return answer(forUrl, requests.length);
+  });
+  return {fetch, requests};
+}
+
+function outcomes(results: ContractResult[]): string[] {
+  return results.filter((result) => result.failures.length > 0).map((result) => {
+    const url = new URL(result.url);
+    return `${result.method} ${url.pathname}${url.search} (${result.status}): ${result.failures[0]}`;
+  });
+}
+
+test('the cold-cache retry covers only the EZTV-backed operations, backs off 2, 4, 8, 16 and 30 s, and waits at most 60 s in a run', () => {
+  assert.deepEqual(COLD_UPSTREAM_RETRY, {status: 502, endpoints: ['shows', 'episodes'], delaysMs: [2000, 4000, 8000, 16000, 30000], budgetMs: 60000});
+  assert.deepEqual(EZTV_OPERATIONS.map((operation) => operation.endpoint), ['shows', 'shows', 'episodes']);
+  const fresh = retryWaits(COLD_UPSTREAM_RETRY);
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map((retry) => fresh(retry)), [2000, 4000, 8000, 16000, 30000, 0]);
+  const shared = retryWaits(COLD_UPSTREAM_RETRY);
+  assert.deepEqual([0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2].map((retry) => shared(retry)), [2000, 4000, 8000, 2000, 4000, 8000, 2000, 4000, 8000, 2000, 4000, 8000, 2000, 2000, 0]);
+});
+
+test('a cold-cache 502 from an EZTV-backed route is retried until the route answers, and the run then passes', async () => {
+  const clock = sleeper();
+  const site = eztv((_forUrl, overall) => (overall <= 3 ? upstreamFailure() : null));
+  const results: ContractResult[] = await checkLegacyContract(ORIGIN, site.fetch, EZTV_OPERATIONS, {sleep: clock.sleep});
+  assert.equal(results.length, EZTV_OPERATIONS.length * 2 + 4 + PRIVATE_ROUTE_CHECKS.length);
+  assert.deepEqual(outcomes(results), []);
+  assert.deepEqual(clock.waits, [2000, 4000, 8000]);
+  const retried = results.filter((result) => result.retries.length > 0);
+  assert.equal(retried.length, 1);
+  assert.equal(retryLine(retried[0]), 'RETRY https://yify.expo.app/api/catalog/shows?limit=10&v=2: cold-cache 502 from an EZTV-backed route ({"error":"Catalog is temporarily unavailable"}); retried after 2 s, 4 s, 8 s, then answered 200');
+  assert.deepEqual(site.requests.slice(0, 5), ['/api/catalog/shows?limit=10&v=2', '/api/catalog/shows?limit=10&v=2', '/api/catalog/shows?limit=10&v=2', '/api/catalog/shows?limit=10&v=2', '/api/catalog/shows?limit=10']);
+});
+
+test('an EZTV-backed route that keeps answering 502 fails as before once the 60 s budget is spent, and every later 502 fails at once', async () => {
+  const down = sleeper();
+  const outage = eztv(() => upstreamFailure());
+  const results: ContractResult[] = await checkLegacyContract(ORIGIN, outage.fetch, EZTV_OPERATIONS, {sleep: down.sleep});
+  assert.deepEqual(down.waits, [2000, 4000, 8000, 16000, 30000]);
+  assert.deepEqual(outcomes(results), [
+    'GET /api/catalog/shows?limit=10&v=2 (502): expected 200, got 502',
+    'GET /api/catalog/shows?limit=10 (502): expected 200, got 502',
+    'GET /api/catalog/shows?imdbId=9100001&v=2 (502): expected 200, got 502',
+    'GET /api/catalog/shows?imdbId=9100001 (502): expected 200, got 502',
+    'GET /api/catalog/episodes?imdbId=tt9100001&v=2 (502): expected 200, got 502',
+    'GET /api/catalog/episodes?imdbId=tt9100001 (502): expected 200, got 502',
+  ]);
+  assert.equal(outage.requests.length, 6 + 5);
+  assert.deepEqual(results.map((result) => result.retries.length).filter((count) => count > 0), [5]);
+  assert.match(retryLine(results.find((result) => result.retries.length > 0)!), /retried after 2 s, 4 s, 8 s, 16 s, 30 s, then answered 502$/);
+
+  const flapping = sleeper();
+  const slow = eztv((forUrl) => (forUrl <= 3 ? upstreamFailure() : null));
+  const shared: ContractResult[] = await checkLegacyContract(ORIGIN, slow.fetch, EZTV_OPERATIONS, {sleep: flapping.sleep});
+  assert.equal(flapping.waits.reduce((sum, ms) => sum + ms, 0), 60000);
+  assert.deepEqual(flapping.waits.slice(-3), [8000, 2000, 2000]);
+  assert.deepEqual(outcomes(shared), [
+    'GET /api/catalog/episodes?imdbId=tt9100001&v=2 (502): expected 200, got 502',
+    'GET /api/catalog/episodes?imdbId=tt9100001 (502): expected 200, got 502',
+  ]);
+  assert.deepEqual(shared.filter((result) => EZTV_ROUTES.has(new URL(result.url).pathname)).map((result) => result.retries.length), [3, 3, 3, 3, 2, 0]);
+});
+
+test('any other answer from an EZTV-backed route, a 502 from any other route and a dropped retry all fail at once', async () => {
+  const clock = sleeper();
+  let episodes = 0;
+  const operations = RECORDED_OPERATIONS.filter((operation) => operation.query.query === 'matrix' || COLD_UPSTREAM_RETRY.endpoints.includes(operation.endpoint));
+  const results: ContractResult[] = await checkLegacyContract(ORIGIN, answering(async (request) => {
+    const url = new URL(request.url);
+    switch (`${request.method} ${url.pathname}${url.search}`) {
+      case 'GET /api/catalog/movies?limit=4&query=matrix&v=2':
+      case 'GET /api/catalog/movie?id=999999&v=2':
+      case 'GET /api/subscriber-catalog/movies?limit=4&v=2':
+      case 'OPTIONS /api/catalog/movies?v=2':
+        return upstreamFailure();
+      case 'GET /api/catalog/shows?limit=10&v=2':
+        return upstreamFailure(504);
+      case 'GET /api/catalog/shows?limit=10':
+        return upstreamFailure(503);
+      case 'GET /api/catalog/shows?imdbId=9100001&v=2': {
+        const response = await route(request);
+        const headers = new Headers(response.headers);
+        headers.set('cache-control', 'no-store');
+        return new Response(response.body, {status: response.status, headers});
+      }
+      case 'GET /api/catalog/shows?imdbId=9100001': {
+        const response = await route(request);
+        return new Response(JSON.stringify({shows: 'none'}), {status: response.status, headers: response.headers});
+      }
+      default:
+        if (url.pathname !== '/api/catalog/episodes') return null;
+        episodes += 1;
+        if (episodes === 1) return upstreamFailure();
+        throw new TypeError('fetch failed');
+    }
+  }), operations, {sleep: clock.sleep});
+  assert.deepEqual(clock.waits, [2000]);
+  assert.deepEqual(outcomes(results), [
+    'GET /api/catalog/movies?limit=4&query=matrix&v=2 (502): expected 200, got 502',
+    'GET /api/catalog/shows?limit=10&v=2 (504): expected 200, got 504',
+    'GET /api/catalog/shows?limit=10 (503): expected 200, got 503',
+    'GET /api/catalog/shows?imdbId=9100001&v=2 (200): expected cache-control: public, max-age=60, s-maxage=300, got no-store',
+    'GET /api/catalog/shows?imdbId=9100001 (200): the 1.x parser rejected the body: The catalog returned an invalid metadata response.',
+    'GET /api/catalog/episodes?imdbId=tt9100001&v=2 (0): request failed: fetch failed',
+    'GET /api/catalog/episodes?imdbId=tt9100001 (0): request failed: fetch failed',
+    'GET /api/catalog/movie?id=999999&v=2 (502): expected 404, got 502',
+    'GET /api/subscriber-catalog/movies?limit=4&v=2 (502): expected 401, got 502',
+    'OPTIONS /api/catalog/movies?v=2 (502): expected 204, got 502',
+    'OPTIONS /api/catalog/movies?v=2 (502): expected 400, got 502',
+  ]);
+  assert.deepEqual(results.filter((result) => result.retries.length > 0).map((result) => retryLine(result)), [
+    'RETRY https://yify.expo.app/api/catalog/episodes?imdbId=tt9100001&v=2: cold-cache 502 from an EZTV-backed route ({"error":"Catalog is temporarily unavailable"}); retried after 2 s, then got no answer',
+  ]);
 });

@@ -166,6 +166,20 @@ test('the deploy builds through the package scripts, uploads the client maps and
   assert.doesNotMatch(scripts['deploy:web:preview'], /--prod\b/);
 });
 
+test('the live checks run once the site serves the deployment, and any failure they report fails the run, so cold-cache tolerance lives only in the scripts', () => {
+  const list = steps(job(deploy, 'deploy'));
+  assert.doesNotMatch(deploy, /continue-on-error/);
+  assert.match(list[stepIndex(list, /run: node scripts\/web-deploy\.mjs wait /)].text, /^ {8}id: served$/m);
+  for (const [name, pattern] of [
+    ['Live web checks', /run: node scripts\/check-live-web\.mjs --origin "\$SITE"/],
+    ['v1 catalog contract, private routes and preflights', /run: node scripts\/check-legacy-contract\.mjs --origin "\$SITE"$/m],
+  ]) {
+    const step = list[stepIndex(list, pattern)];
+    assert.equal(step.name, name);
+    assert.equal(step.condition, "${{ !cancelled() && steps.served.outcome == 'success' }}");
+  }
+});
+
 test('secrets reach only the steps that use them, and values that must stay unset are never passed', () => {
   for (const text of [ci, deploy]) {
     for (const name of ['EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN', 'EXPO_PUBLIC_REVENUECAT_WEB_SANDBOX_KEY', 'EXPO_PUBLIC_DIAGNOSTICS',
