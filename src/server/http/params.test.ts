@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {MAX_FIND_IDS} from '@/core/domain/api';
+import {MAX_FACTS_IDS, MAX_FIND_IDS} from '@/core/domain/api';
 import {MAX_TITLE_ID} from '@/core/domain/keys';
 import {
   availabilityRequest,
@@ -19,6 +19,7 @@ import {
   RequestError,
   searchQueryParam,
   seasonParam,
+  titleIdsParam,
 } from './params';
 
 function rejects(work: () => unknown, status: number): void {
@@ -66,6 +67,18 @@ test('an IMDb id list takes 1 to MAX_FIND_IDS distinct ids in sorted order, so e
   for (const value of [undefined, '', most.join(','), `${widest.join(',')},`, 'tt0944947,tt0133093', 'tt0133093,tt0133093', 'tt0133093,', ',tt0133093',
     'tt0133093,,tt0944947', 'tt0133093,nm0000206', 'tt12', 'tt0133093;tt0944947', 'tt0133093, tt0944947', 'TT0133093', 'x'.repeat(10_000)]) {
     assert.throws(() => imdbIdsParam(value), (error: unknown) => error instanceof RequestError && error.status === 400 && error.code === 'invalid_request', String(value).slice(0, 60));
+  }
+});
+
+test('a movie id list takes 1 to MAX_FACTS_IDS distinct ids in ascending numeric order, so every set has one URL', () => {
+  assert.deepEqual(titleIdsParam('38698'), [38698]);
+  assert.deepEqual(titleIdsParam('9,23,38698,100001'), [9, 23, 38698, 100001]);
+  const widest = Array.from({length: MAX_FACTS_IDS}, (_, index) => MAX_TITLE_ID - MAX_FACTS_IDS + 1 + index);
+  assert.deepEqual(titleIdsParam(widest.join(',')), widest);
+  const most = Array.from({length: MAX_FACTS_IDS + 1}, (_, index) => 1 + index);
+  for (const value of [undefined, '', most.join(','), `${widest.join(',')},`, '38698,23', '23,23', '23,', ',23', '23,,24', '0', '023', '-1', '1.5', '1e3',
+    String(MAX_TITLE_ID + 1), '99999999999', 'tt0133093', 'movie:23', '23;24', '23, 24', 'x'.repeat(10_000)]) {
+    assert.throws(() => titleIdsParam(value), (error: unknown) => error instanceof RequestError && error.status === 400 && error.code === 'invalid_request', String(value).slice(0, 60));
   }
 });
 

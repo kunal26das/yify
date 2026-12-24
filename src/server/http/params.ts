@@ -1,5 +1,5 @@
 import type {ApiErrorCode, AvailabilityRequest} from '@/core/domain/api';
-import {MAX_FIND_IDS} from '@/core/domain/api';
+import {MAX_FACTS_IDS, MAX_FIND_IDS} from '@/core/domain/api';
 import type {CatalogQuery} from '@/core/domain/catalog';
 import {DEFAULT_CATALOG_QUERY, isCatalogGenre, isCatalogOrder, isCatalogQuality, isCatalogSort} from '@/core/domain/catalog';
 import type {MediaType, TitleKey} from '@/core/domain/keys';
@@ -113,6 +113,21 @@ export function imdbIdsParam(value: string | undefined): string[] {
   for (let index = 0; index < ids.length; index += 1) {
     if (!IMDB_ID.test(ids[index])) throw invalidRequest('ids must be IMDb ids like tt0133093, separated by commas.');
     if (index > 0 && ids[index - 1] >= ids[index]) throw invalidRequest('ids must be distinct and in sorted order.');
+  }
+  return ids;
+}
+
+export function titleIdsParam(value: string | undefined): number[] {
+  if (value === undefined || value === '') throw invalidRequest('ids must list at least one movie id.');
+  if (value.length > MAX_FACTS_IDS * 11) throw invalidRequest(`At most ${MAX_FACTS_IDS} ids are allowed.`);
+  const parts = value.split(',');
+  if (parts.length > MAX_FACTS_IDS) throw invalidRequest(`At most ${MAX_FACTS_IDS} ids are allowed.`);
+  const ids: number[] = [];
+  for (const part of parts) {
+    if (!ID.test(part) || Number(part) > MAX_TITLE_ID) throw invalidRequest('ids must be movie ids like 38698, separated by commas.');
+    const id = Number(part);
+    if (ids.length > 0 && ids[ids.length - 1] >= id) throw invalidRequest('ids must be distinct and in ascending order.');
+    ids.push(id);
   }
   return ids;
 }

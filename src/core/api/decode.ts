@@ -5,6 +5,7 @@ import type {
   FindResponse,
   GeoResponse,
   HealthResponse,
+  MovieFactsResponse,
   ProvidersResponse,
   RegionsResponse,
   TitleArtwork,
@@ -38,6 +39,7 @@ import type {
   ShowSummary,
 } from '@/core/domain/catalog';
 import {isCatalogGenre} from '@/core/domain/catalog';
+import type {TitleFacts} from '@/core/domain/insights';
 import type {MediaType, TitleKey} from '@/core/domain/keys';
 import {MAX_TITLE_ID, parseTitleKey} from '@/core/domain/keys';
 import {hasOwn} from '@/core/domain/objects';
@@ -54,6 +56,7 @@ type Members<T extends string> = Readonly<Record<T, true>>;
 const REGION_CODE = /^[A-Z]{2}$/;
 const YOUTUBE_KEY = /^[A-Za-z0-9_-]{11}$/;
 const IMDB_ID = /^tt\d{7,10}$/;
+const TITLE_ID = /^[1-9]\d{0,9}$/;
 
 const MEDIA_TYPES: Members<MediaType> = {movie: true, tv: true};
 const ANIME_CATEGORIES: Members<AnimeCategory> = {'english': true, 'non-english': true, 'raw': true, 'music-video': true};
@@ -497,6 +500,29 @@ export function decodeFindBatchResponse(body: unknown): FindBatchResponse {
   }
   const failed = data.failed.filter((imdbId): imdbId is string => typeof imdbId === 'string' && IMDB_ID.test(imdbId));
   return {v: 2, items: decoded, failed};
+}
+
+function decodeTitleFacts(value: unknown): TitleFacts | null {
+  const data = record(value);
+  if (data === null || !isNullableCount(data.runtimeMinutes) || !Array.isArray(data.genres)) return null;
+  return {runtimeMinutes: data.runtimeMinutes, genres: strings(data.genres).filter((name) => name.length > 0)};
+}
+
+export function decodeMovieFactsResponse(body: unknown): MovieFactsResponse {
+  const data = expectObject(body, 'facts');
+  const items = record(data.items);
+  if (items === null || !Array.isArray(data.failed)) throw new ApiDecodeError('facts');
+  const decoded: MovieFactsResponse['items'] = {};
+  for (const [id, value] of Object.entries(items)) {
+    if (!TITLE_ID.test(id) || !isId(Number(id))) continue;
+    if (value === null) {
+      decoded[id] = null;
+      continue;
+    }
+    const facts = decodeTitleFacts(value);
+    if (facts !== null) decoded[id] = facts;
+  }
+  return {v: 2, items: decoded, failed: data.failed.filter(isId)};
 }
 
 export function decodeGeoResponse(body: unknown): GeoResponse {

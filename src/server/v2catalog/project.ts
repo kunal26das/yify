@@ -12,10 +12,11 @@ import type {
 } from '@/core/domain/catalog';
 import type {TitleArtwork} from '@/core/domain/api';
 import {genreForName} from '@/core/domain/catalog';
+import type {TitleFacts} from '@/core/domain/insights';
 import {MAX_TITLE_ID} from '@/core/domain/keys';
 import {slugify} from '@/core/domain/slug';
 import type {Video} from '@/core/domain/title';
-import {projectCastMember, projectEpisode, projectMovie, projectMovieDetails, projectShow, projectTorrent} from '@/server/catalog/projections';
+import {projectCastMember, projectEpisode, projectMovie, projectMovieDetails, projectMovieFacts, projectShow, projectTorrent} from '@/server/catalog/projections';
 import {cut} from '@/server/http/text';
 import type {Movie, MovieDetails} from '@/server/sources/types/movie';
 import type {Show, ShowEpisode} from '@/server/sources/types/show';
@@ -127,6 +128,15 @@ export function movieTitle(details: MovieDetails, suggestions: readonly Movie[])
     screenshots: projected.screenshotUrls,
     cast: castOf(details),
     recommendations: movieSummaries(suggestions),
+  };
+}
+
+export function movieFacts(details: MovieDetails): TitleFacts | null {
+  const projected = projectMovieFacts(details);
+  if (titleId(projected.id) === null || !projected.title) return null;
+  return {
+    runtimeMinutes: projected.runtimeMinutes > 0 ? projected.runtimeMinutes : null,
+    genres: genresOf(projected.genres).map((genre) => genre.name),
   };
 }
 

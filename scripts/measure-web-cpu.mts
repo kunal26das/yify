@@ -34,6 +34,7 @@ const MOVIE_SLUG = 'the-matrix-resurrections';
 const SHOW = 910001;
 const SEASON = 2;
 const FIND_IDS = ['tt0133093', 'tt0910001', 'tt0944947', 'tt2224026', 'tt4154756'];
+const FACT_IDS = [23, 24, 28, 29, 26977, 38130, 38698, 38746, 38982, 39166, 40617, 59406, 80687, 80688, 80689, 80691];
 const MAX_BUFFER = 64 * 1024 * 1024;
 
 export type Mode = 'cold' | 'preloaded' | 'warm' | 'uncached';
@@ -223,6 +224,7 @@ export const ROUTES: RouteEntry[] = [
   route('api', 'providers', '/api/v2/providers?region=US'),
   route('api', 'find', `/api/v2/find/${FIND_IDS[2]}`),
   route('api', 'find batch', `/api/v2/find?ids=${FIND_IDS.join(',')}`),
+  route('api', 'facts', `/api/v2/facts?ids=${FACT_IDS.join(',')}`),
   route('api', 'geo', '/api/v2/geo'),
   route('api', 'health', '/api/v2/health'),
   route('api', 'v1 movies', '/api/catalog/movies?v=2&page=1&limit=50&sort_by=like_count&order_by=desc'),

@@ -1,5 +1,5 @@
-import type {AnimeAccessResponse, AvailabilityResponse, FindBatchResponse, FindResponse, GeoResponse, HealthResponse} from '@/core/domain/api';
-import {canonicalImdbIds, FIND_IDS_PARAM, MAX_FIND_IDS} from '@/core/domain/api';
+import type {AnimeAccessResponse, AvailabilityResponse, FindBatchResponse, FindResponse, GeoResponse, HealthResponse, MovieFactsResponse} from '@/core/domain/api';
+import {canonicalImdbIds, canonicalTitleIds, FACTS_IDS_PARAM, FIND_IDS_PARAM, MAX_FACTS_IDS, MAX_FIND_IDS} from '@/core/domain/api';
 import type {
   AnimeCategory,
   AnimeResponse,
@@ -14,6 +14,7 @@ import type {
   ShowsResponse,
 } from '@/core/domain/catalog';
 import {FRESH_SHOW_PARAM} from '@/core/domain/catalog';
+import type {TitleFacts} from '@/core/domain/insights';
 import type {TitleKey} from '@/core/domain/keys';
 import {parseTitleKey} from '@/core/domain/keys';
 import type {CatalogProvider, Region, RegionAvailability, RegionCode} from '@/core/domain/providers';
@@ -31,6 +32,7 @@ import {
   decodeFindResponse,
   decodeGeoResponse,
   decodeHealthResponse,
+  decodeMovieFactsResponse,
   decodeMovieReleasesResponse,
   decodeMovieTitleResponse,
   decodeProvidersResponse,
@@ -44,6 +46,8 @@ import {ApiError} from './errors';
 export const AVAILABILITY_BATCH_SIZE = 40;
 export const AVAILABILITY_WINDOW_MS = 16;
 export const FIND_WINDOW_MS = 16;
+export const FACTS_WINDOW_MS = 16;
+export const FACTS_RETRY_MS = 30_000;
 
 function titleParts(key: TitleKey): {type: 'movie' | 'tv'; id: number} {
   const parsed = parseTitleKey(key);
@@ -78,10 +82,18 @@ export function fetchSearch(q: string, filters: CatalogFilters, page: number, si
   return apiGet('/search', {...catalogApiQuery(filters, page), q: normalizeSearchQuery(q)}, decodeCatalogSearchResponse, {signal});
 }
 
-export async function fetchMovie(key: TitleKey, signal?: AbortSignal): Promise<MovieTitle> {
+function movieId(key: TitleKey): number {
   const {type, id} = titleParts(key);
   if (type !== 'movie') throw new RangeError(`Not a movie key: ${key}`);
-  return (await apiGet(`/title/movie/${id}`, {}, decodeMovieTitleResponse, {signal})).title;
+  return id;
+}
+
+export async function fetchMovie(key: TitleKey, signal?: AbortSignal): Promise<MovieTitle> {
+  return (await apiGet(`/title/movie/${movieId(key)}`, {}, decodeMovieTitleResponse, {signal})).title;
+}
+
+export function fetchMovieFacts(ids: readonly number[], signal?: AbortSignal): Promise<MovieFactsResponse> {
+  return apiGet('/facts', {[FACTS_IDS_PARAM]: canonicalTitleIds(ids).join(',')}, decodeMovieFactsResponse, {signal});
 }
 
 export async function fetchReleases(key: TitleKey, signal?: AbortSignal): Promise<MovieReleasesResponse> {
@@ -209,4 +221,28 @@ export async function loadFind(imdbId: string): Promise<FindResponse> {
   const found = await findBatcher(imdbId);
   if (found === null) throw new ApiError(404, 'not_found', null);
   return found;
+}
+
+async function factsMany(ids: number[]): Promise<Map<number, TitleFacts | null>> {
+  const response = await fetchMovieFacts(ids);
+  const result = new Map<number, TitleFacts | null>();
+  for (const id of ids) {
+    const facts = response.items[String(id)];
+    if (facts === undefined || response.failed.includes(id)) continue;
+    result.set(id, facts);
+  }
+  return result;
+}
+
+let factsBatcher: ((id: number) => Promise<TitleFacts | null>) | null = null;
+
+export async function loadMovieFacts(key: TitleKey): Promise<TitleFacts | null> {
+  const id = movieId(key);
+  factsBatcher ??= createBatcher<number, TitleFacts | null>({
+    maxBatch: MAX_FACTS_IDS,
+    windowMs: FACTS_WINDOW_MS,
+    load: factsMany,
+    missing: () => new ApiError(503, 'upstream_unavailable', FACTS_RETRY_MS),
+  });
+  return factsBatcher(id);
 }

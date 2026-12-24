@@ -10,7 +10,7 @@ const SHARED = 'app/(tabs)/(home,search,library,you)';
 
 const API_FILES = [
   'home', 'discover', 'search', 'title/[type]/[id]', 'title/[type]/[id]/releases', 'title/[type]/[id]/season/[season]', 'shows', 'regions',
-  'providers', 'availability', 'find', 'find/[imdbId]', 'geo', 'health', 'img/[size]/[file]', 'anime', 'anime/access',
+  'providers', 'availability', 'find', 'find/[imdbId]', 'facts', 'geo', 'health', 'img/[size]/[file]', 'anime', 'anime/access',
 ].map((route) => `app/api/v2/${route}+api.ts`);
 
 const STATIC_METADATA: Readonly<Record<string, string>> = {

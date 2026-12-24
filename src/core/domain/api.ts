@@ -1,3 +1,4 @@
+import type {TitleFacts} from './insights';
 import type {CatalogProvider, Region, RegionAvailability, RegionCode} from './providers';
 import type {MediaType, TitleKey} from './keys';
 
@@ -23,6 +24,15 @@ export const MAX_FIND_IDS = 40;
 
 export function canonicalImdbIds(imdbIds: readonly string[]): string[] {
   return [...new Set(imdbIds)].sort();
+}
+
+export interface MovieFactsResponse { v: 2; items: Partial<Record<string, TitleFacts | null>>; failed: number[] }
+
+export const FACTS_IDS_PARAM = 'ids';
+export const MAX_FACTS_IDS = 20;
+
+export function canonicalTitleIds(ids: readonly number[]): number[] {
+  return [...new Set(ids)].sort((a, b) => a - b);
 }
 
 export interface GeoResponse { v: 2; country: RegionCode | null }
