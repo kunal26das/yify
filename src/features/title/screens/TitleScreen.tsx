@@ -226,7 +226,7 @@ function TitlePage({model}: {model: TitlePageModel}) {
     if (notice !== null) track({name: 'release_notice_dismiss', params: {content_id: contentId(type, id)}});
     setNotice(null);
   };
-  const firstRelease = type === 'movie' ? releases.at(0) ?? null : null;
+  const firstRelease = type === 'movie' ? releases[0] ?? null : null;
   const onDownload = firstRelease === null ? null : () => openRelease(firstRelease);
 
   const overflow: ActionSheetAction[] = CAN_COPY_LINK ? [{icon: 'link', label: TITLE_COPY.copyLink, onPress: () => void onCopyLink()}] : [];

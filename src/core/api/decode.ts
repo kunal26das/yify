@@ -40,6 +40,7 @@ import type {
 import {isCatalogGenre} from '@/core/domain/catalog';
 import type {MediaType, TitleKey} from '@/core/domain/keys';
 import {MAX_TITLE_ID, parseTitleKey} from '@/core/domain/keys';
+import {hasOwn} from '@/core/domain/objects';
 import type {CatalogProvider, OfferType, Provider, Region, RegionAvailability, RegionCode} from '@/core/domain/providers';
 import {OFFER_TYPES} from '@/core/domain/providers';
 import type {Paged} from '@/core/domain/search';
@@ -80,7 +81,7 @@ function record(value: unknown): Json | null {
 }
 
 function isMember<T extends string>(members: Members<T>, value: unknown): value is T {
-  return typeof value === 'string' && Object.hasOwn(members, value);
+  return typeof value === 'string' && hasOwn(members, value);
 }
 
 function isNullableString(value: unknown): value is string | null {
@@ -363,7 +364,7 @@ function decodeCatalogRail(value: unknown): CatalogRail | null {
   const data = record(value);
   if (data === null || !Array.isArray(data.items)) return null;
   if (data.id === 'latest-episodes') return data.kind === 'shows' ? {id: 'latest-episodes', kind: 'shows', items: list(data.items, decodeShowSummary)} : null;
-  if (typeof data.id !== 'string' || !Object.hasOwn(MOVIE_RAILS, data.id) || !isMember(MOVIE_RAIL_KINDS, data.kind)) return null;
+  if (typeof data.id !== 'string' || !hasOwn(MOVIE_RAILS, data.id) || !isMember(MOVIE_RAIL_KINDS, data.kind)) return null;
   const id = data.id as MovieRailId;
   if (MOVIE_RAILS[id] !== data.kind) return null;
   return {id, kind: data.kind, items: list(data.items, decodeMovieSummary)};

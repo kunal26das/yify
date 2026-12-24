@@ -1,6 +1,7 @@
 import type {EntryKey} from '@/core/domain/keys';
 import type {ListItem, ListsState, TitleSnapshot, UserList} from '@/core/domain/library';
 import {LIMITS} from '@/core/domain/library';
+import {hasOwn} from '@/core/domain/objects';
 import {
   empty,
   encodedBytes,
@@ -32,7 +33,7 @@ export const listsStore = createSectionStore<ListsState>({key: KEYS.lists, codec
 export const liveUserLists = memoizeByState((state: ListsState): readonly UserList[] => liveLists(state));
 
 export function findLiveList(state: ListsState, id: string): UserList | null {
-  const list = Object.hasOwn(state.lists, id) ? state.lists[id] : undefined;
+  const list = hasOwn(state.lists, id) ? state.lists[id] : undefined;
   return list !== undefined && isLiveList(list) ? list : null;
 }
 

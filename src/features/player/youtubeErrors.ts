@@ -1,3 +1,5 @@
+import {hasOwn} from '@/core/domain/objects';
+
 export type YouTubeErrorCode =
   | 'invalid_parameter'
   | 'html5_error'
@@ -20,7 +22,7 @@ const EXPECTED: ReadonlySet<YouTubeErrorCode> = new Set<YouTubeErrorCode>(['vide
 export function youtubeErrorCode(value: unknown): YouTubeErrorCode {
   if (typeof value !== 'string' && typeof value !== 'number') return 'unknown';
   const key = String(value);
-  return Object.hasOwn(YOUTUBE_ERRORS, key) ? YOUTUBE_ERRORS[key] : 'unknown';
+  return hasOwn(YOUTUBE_ERRORS, key) ? YOUTUBE_ERRORS[key] : 'unknown';
 }
 
 export function isExpectedYouTubeError(code: YouTubeErrorCode): boolean {

@@ -1,5 +1,6 @@
 import {DOMParser} from '@xmldom/xmldom';
 import type {Document, Element, Node} from '@xmldom/xmldom';
+import {hasOwn} from '@/core/domain/objects';
 import {assertCatalogActive} from '@/server/catalog/cancellation';
 import type {AnimeCategory, AnimeRelease, AnimeRepository, ListAnimeParams, ListAnimeResult} from '@/server/sources/types/anime';
 
@@ -105,7 +106,7 @@ function count(value: string): number {
 
 export function nyaaFeedUrl(params: ListAnimeParams): string {
   const category = params.category ?? 'all';
-  if (!Object.hasOwn(CATEGORY_IDS, category) || (params.query !== undefined
+  if (!hasOwn(CATEGORY_IDS, category) || (params.query !== undefined
     && (typeof params.query !== 'string' || params.query.length > 200 || /[\u0000-\u001f\u007f]/.test(params.query)))) return invalid();
   const url = new URL('https://nyaa.si/');
   url.searchParams.set('page', 'rss');

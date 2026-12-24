@@ -1,3 +1,4 @@
+import {hasOwn} from '@/core/domain/objects';
 import type {KeyValueStore} from './kv';
 
 export interface Codec<T> {
@@ -19,7 +20,7 @@ function parseEnvelope(text: string): Envelope | null {
   } catch {
     return null;
   }
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed) || !Object.hasOwn(parsed, 'd')) return null;
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed) || !hasOwn(parsed, 'd')) return null;
   const {v, d} = parsed as {v?: unknown; d: unknown};
   if (typeof v !== 'number' || !Number.isSafeInteger(v) || v < 1) return null;
   return {v, d};

@@ -3,6 +3,7 @@ import type {EntryKey} from '../keys';
 import {isEntryKey} from '../keys';
 import type {DiaryEntry, DiaryState, HalfStars} from '../library';
 import {LIMITS} from '../library';
+import {hasOwn} from '../objects';
 import {asRecord, canonicalJson, compareText, readSectionPayload, utf8Bytes} from './canonical';
 import {clampStamp} from './clamp';
 import {decodeSnapshot, joinSnapshots, removedSnapshot} from './snapshot';
@@ -140,8 +141,8 @@ export function merge(local: DiaryState, remote: DiaryState): DiaryState {
   const ids = new Set([...Object.keys(local.entries), ...Object.keys(remote.entries)]);
   const entries: Record<string, DiaryEntry> = {};
   for (const id of [...ids].sort()) {
-    const mine = Object.hasOwn(local.entries, id) ? local.entries[id] : undefined;
-    const theirs = Object.hasOwn(remote.entries, id) ? remote.entries[id] : undefined;
+    const mine = hasOwn(local.entries, id) ? local.entries[id] : undefined;
+    const theirs = hasOwn(remote.entries, id) ? remote.entries[id] : undefined;
     const entry = mine === undefined ? theirs : theirs === undefined ? mine : preferred(mine, theirs);
     if (entry !== undefined && revision(entry) > clearedAt) entries[id] = entry;
   }

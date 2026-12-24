@@ -35,7 +35,7 @@ The website is exported with the repository secrets below, and the server reads 
 | Variable | Read by | Source for production |
 | --- | --- | --- |
 | `EXPO_PUBLIC_FIREBASE_API_KEY`, `EXPO_PUBLIC_FIREBASE_PROJECT_ID`, `EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET`, `EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `EXPO_PUBLIC_FIREBASE_APP_ID`, `EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID` | the web Firebase app, analytics | repository secrets, at export; each has a built-in fallback |
-| `EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN` | the web Firebase app, off its own hosts only | not passed: on `yify.expo.app` and `yify--v2.expo.app` the app uses its own host, which proxies `/__/auth` and `/__/firebase` |
+| `EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN` | the web Firebase app, on hosts outside `AUTH_PROXY_HOSTS` (`src/core/config/app.ts`) | not passed: `yify--v2.expo.app` uses its own host, which proxies `/__/auth` and `/__/firebase`, and `yify.expo.app` uses the built-in `yify-2da67.firebaseapp.com` until O-3 ([handoff](v2/handoff.md#open-owner-actions-2026-12-23)) |
 | `EXPO_PUBLIC_REVENUECAT_WEB_KEY` | web checkout | repository secret, the live Web Billing key; checkout runs only on the production host |
 | `EXPO_PUBLIC_REVENUECAT_WEB_SANDBOX_KEY`, `EXPO_PUBLIC_DIAGNOSTICS`, `EXPO_PUBLIC_FIREBASE_AUTH_EMULATOR_URL` | test builds | never set for a deploy |
 | `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY`, `EXPO_PUBLIC_ADMOB_MODE`, `EXPO_PUBLIC_ADMOB_TEST_DEVICES`, `EXPO_PUBLIC_API_ORIGIN` | Android and desktop builds | not used by the website, which calls its own origin |

@@ -337,7 +337,7 @@ Everything else restores v1 behaviour. These differ from v1 on purpose:
 - **A subscribed test account,** to check Anime and the entitlement read end to end.
 - **Stripe (O-14):** confirm the connected account can take payments before the production website is expected to sell Plus; previews and test builds sell only with a Web Billing sandbox key.
 - **Keys for S9:** `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` for the tester APK and, if testers should try checkout, the Web Billing sandbox key (`rcb_sb_…`) for the preview export.
-- **Go-aheads (decision 4):** merging `redesign/v2` into `main`, the production alias switch and the GitHub Pages switch.
+- **Go-aheads (decision 4):** given for the switch, which #1187 made on 2026-12-24 (Cutover X); GitHub Pages keeps its last version 1 deployment. Every later merge into `main` needs its own go-ahead.
 - **Noted, not acted on:** Android 13 and later show alerts as blocked until the switch is turned on, as v1 did; Sentry loads on the idle web page before the 18+ confirmation; a translucent desktop header for vibrancy; registering `app_platform` as a GA4 custom dimension.
 
 ### Stages
@@ -683,6 +683,8 @@ The fix stage's stage T. Nothing users see changes.
 ## Cutover X (2026-12-24): main's workflows, records and deploy for v2
 
 At the switch, the lead squash-merges into `main` a commit whose tree is exactly `redesign/v2`'s verified head, so `main` carries this tree and nothing else. Main's push CI then runs this tree's `ci.yml`, and its completion starts this tree's deploy. Stage X put into this tree what `main` needs after the switch. It merges nothing into `main` and deploys nothing.
+
+**The switch (2026-12-24).** #1187 replaced `main`'s tree with `redesign/v2` at `197c2f5`, the commit verified on the preview, as `40f1c2d` at 01:10 UTC, and production has served v2 since.
 
 ### X: lead decisions
 

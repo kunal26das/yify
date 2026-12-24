@@ -2,6 +2,7 @@ import {isWatchDate} from '@/core/domain/dates';
 import type {EntryKey} from '@/core/domain/keys';
 import type {DiaryEntry, DiaryState, HalfStars, TitleSnapshot} from '@/core/domain/library';
 import {LIMITS} from '@/core/domain/library';
+import {hasOwn} from '@/core/domain/objects';
 import {DIARY_BUDGET_BYTES, empty, encodedBytes, isHalfStars, isLive, latestStamp, liveCount, liveEntries, tombstone} from '@/core/domain/sync/diary';
 import {cleanSnapshot, fillSnapshot} from '@/core/domain/sync/snapshot';
 import {nextStamp} from '@/core/domain/sync/stamps';
@@ -95,7 +96,7 @@ export function updateDiaryEntry(id: string, change: DiaryChange): DiaryEntry | 
   if (change.rating !== undefined && !validRating(change.rating)) return null;
   let result: DiaryEntry | null = null;
   diaryStore.mutate((state) => {
-    const current = Object.hasOwn(state.entries, id) ? state.entries[id] : undefined;
+    const current = hasOwn(state.entries, id) ? state.entries[id] : undefined;
     if (current === undefined || !isLive(current, state.clearedAt)) return state;
     const entry: DiaryEntry = {
       ...current,
@@ -116,7 +117,7 @@ export function updateDiaryEntry(id: string, change: DiaryChange): DiaryEntry | 
 export function removeDiaryEntry(id: string): DiaryEntry | null {
   let removed: DiaryEntry | null = null;
   diaryStore.mutate((state) => {
-    const current = Object.hasOwn(state.entries, id) ? state.entries[id] : undefined;
+    const current = hasOwn(state.entries, id) ? state.entries[id] : undefined;
     if (current === undefined || !isLive(current, state.clearedAt)) return state;
     removed = current;
     return {entries: {...state.entries, [id]: tombstone(current, nextStamp(clock.now(), latestStamp(state)))}, clearedAt: state.clearedAt};
@@ -127,7 +128,7 @@ export function removeDiaryEntry(id: string): DiaryEntry | null {
 export function restoreDiaryEntry(entry: DiaryEntry): DiaryEntry | null {
   let restored: DiaryEntry | null = null;
   diaryStore.mutate((state) => {
-    const current = Object.hasOwn(state.entries, entry.id) ? state.entries[entry.id] : undefined;
+    const current = hasOwn(state.entries, entry.id) ? state.entries[entry.id] : undefined;
     if (current !== undefined && isLive(current, state.clearedAt)) return state;
     const stamp = nextStamp(clock.now(), latestStamp(state));
     const next: DiaryEntry = {...entry, snapshot: cleanSnapshot(entry.snapshot), note: cleanNote(entry.note), updatedAt: stamp, deletedAt: 0};

@@ -1,3 +1,5 @@
+import {hasOwn} from '@/core/domain/objects';
+
 export type AdLoadOutcome = 'ok' | 'no_fill' | 'network' | 'error';
 
 const REASONS: Readonly<Record<string, string>> = {
@@ -32,11 +34,11 @@ function field(value: unknown, key: string): unknown {
 
 export function adErrorCode(error: unknown): string {
   const reason = field(error, 'reason');
-  if (typeof reason === 'string' && Object.hasOwn(REASONS, reason)) return REASONS[reason];
+  if (typeof reason === 'string' && hasOwn(REASONS, reason)) return REASONS[reason];
   const code = field(error, 'code');
   if (typeof code !== 'string' || !code.startsWith(NAMESPACE)) return 'unknown';
   const legacy = code.slice(NAMESPACE.length).replace(/^error-code-/, '');
-  return Object.hasOwn(REASONS, legacy) ? REASONS[legacy] : 'unknown';
+  return hasOwn(REASONS, legacy) ? REASONS[legacy] : 'unknown';
 }
 
 export function adLoadOutcome(error: unknown, online: boolean): {outcome: AdLoadOutcome; code: string} {
