@@ -1,8 +1,8 @@
 {
   "name": "yify",
   "main": "entry.ts",
-  "version": "2.0.0",
-  "versionCode": 118,
+  "version": "2.0.1",
+  "versionCode": 119,
   "private": true,
   "workspaces": ["tooling"],
   "scripts": {
@@ -52,7 +52,7 @@
     "@revenuecat/purchases-js": "1.84.1",
     "@sentry/browser": "10.78.2",
     "@sentry/react-native": "8.40.1",
-    "@tanstack/react-query": "5.107.1",
+    "@tanstack/react-query": "5.108.9",
     "@xmldom/xmldom": "0.9.12",
     "expo": "58.1.5",
     "expo-background-task": "58.0.16",
@@ -89,7 +89,7 @@
     "react-native-screens": "4.31.0",
     "react-native-web": "0.21.4",
     "react-native-webview": "14.0.1",
-    "react-native-worklets": "0.14.0",
+    "react-native-worklets": "0.14.2",
     "react-native-youtube-iframe": "2.4.1"
   },
   "devDependencies": {
@@ -106,7 +106,7 @@
     "eslint-config-expo": "58.0.4",
     "eslint-import-resolver-typescript": "4.4.6",
     "react-test-renderer": "19.3.1",
-    "subset-font": "2.9.0",
+    "subset-font": "2.10.0",
     "typescript": "7.1.2"
   },
   "resolutions": {

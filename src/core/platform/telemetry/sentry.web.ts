@@ -1,4 +1,4 @@
-import {SENTRY_DSN} from '@/core/config/telemetry';
+import {SENTRY_DSN, SENTRY_RELEASE} from '@/core/config/telemetry';
 import {desktopApiOrigin, isDesktopApp} from '@/core/platform/desktop';
 import type {Attributes} from './privacy';
 import type {ErrorContext, TelemetryPlatform} from './sentry';
@@ -53,6 +53,7 @@ async function initialize(): Promise<BrowserSdk | null> {
   const desktop = TELEMETRY_PLATFORM === 'desktop';
   browser.init({
     dsn: SENTRY_DSN,
+    release: SENTRY_RELEASE,
     environment: privacy.webEnvironment(environmentHost(desktop)),
     initialScope: {tags: {platform: TELEMETRY_PLATFORM}},
     sendDefaultPii: false,

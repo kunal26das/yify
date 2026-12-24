@@ -1,5 +1,5 @@
-import {APP_VERSION, SITE_ORIGIN} from '@/core/config/app';
-import {SENTRY_DSN, SENTRY_ENVELOPE_URL} from '@/core/config/telemetry';
+import {SITE_ORIGIN} from '@/core/config/app';
+import {SENTRY_DSN, SENTRY_ENVELOPE_URL, SENTRY_RELEASE} from '@/core/config/telemetry';
 import {clock, timer} from './clock';
 import {getServerState} from './state';
 
@@ -29,7 +29,7 @@ export function serverEventEnvelope(kind: ServerEventKind, context: ServerEventC
     level: 'error',
     logger: 'yify-server',
     environment: sentryEnvironment(context.forwardedHost),
-    release: `yify@${APP_VERSION}`,
+    release: SENTRY_RELEASE,
     message: {formatted: kind},
     tags: {route: context.route, colo: context.colo ?? 'unknown'},
   });

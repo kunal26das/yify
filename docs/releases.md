@@ -7,7 +7,7 @@ Google Play publishing has ended. Yify ships web first: the website and its API 
 ## Versions
 
 - `package.json` `version` is also the native runtime (`runtimeVersion`), and `versionCode` is the Android version code. Bump both whenever native code changes: dependencies, `app.json`, `app.config.js`, `plugins/`, `patches/` or `android/`.
-- Version 2 is 2.0.0 with runtime exactly `2.0.0` and version code 118. By owner decision, no update from this tree is published onto a 1.8.x runtime. Version 1's procedure for an update to installed 1.8.x apps, which needs source on their runtime and the owner's explicit approval, is in `git show v1-final:docs/releases.md`.
+- Version 2 is at 2.0.1 with runtime exactly `2.0.1` and version code 119; 2.0.0 with version code 118 was the cutover release. By owner decision, no update from this tree is published onto a 1.8.x runtime. Version 1's procedure for an update to installed 1.8.x apps, which needs source on their runtime and the owner's explicit approval, is in `git show v1-final:docs/releases.md`.
 
 ## Web and API deploys
 

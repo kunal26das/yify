@@ -6,7 +6,7 @@ React Native and TypeScript for the web, Android and the desktop.
 [Open Yify](https://yify.expo.app/). It runs in the browser and installs as a web app. Google
 Play publishing has ended.
 
-This is Yify 2.0.0, built on version 1's catalog sources. [`CLAUDE.md`](CLAUDE.md) lists the
+This is Yify 2.0.1, built on version 1's catalog sources. [`CLAUDE.md`](CLAUDE.md) lists the
 commands and rules, [`docs/releases.md`](docs/releases.md) covers deployment,
 [`docs/v2/SPEC.md`](docs/v2/SPEC.md) is the design record and
 [`docs/v2/handoff.md`](docs/v2/handoff.md) records the decisions that amend it. Version 1's last

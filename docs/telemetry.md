@@ -37,6 +37,7 @@ Project `yify` in the organization `kudos-labs`; the DSN is public and lives in 
 **Website and desktop app**
 - A listener buffers up to 10 errors from the start. `@sentry/browser` loads after the page is idle (3-second fallback) or on the first error, then replays the buffer.
 - Minimal integrations, no tracing, metrics only with consent, the same scrubber and 25-event cap. The environment is `production` on `yify.expo.app` and `preview` on any other host; the desktop app reports the host of the API it uses.
+- Events carry the release `yify@<package version>` (`SENTRY_RELEASE` in `src/core/config/telemetry.ts`), as the server's do. The SDK cannot take it from the `SENTRY_RELEASE` global that Sentry's Metro plugin injects, because that global holds `{name, version}` and the SDK reads only its `id`. Source maps are matched by debug ID, so the release changes nothing about the upload.
 
 **Server**
 - The API reports unexpected failures (`internal`) and a rejected TMDB key (`tmdb_auth`) with the route and the Cloudflare colo only, under the logger `yify-server`, at most once a minute per kind. Its request logs carry no IP address, query text or token.
