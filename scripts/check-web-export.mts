@@ -201,6 +201,8 @@ export const SERVICE_HOSTS = [...TELEMETRY_HOSTS, '*.googleapis.com', '*.firebas
 export const PROGRAMMATIC_REQUEST_TYPES = new Set(['Fetch', 'XHR', 'EventSource', 'WebSocket', 'Ping', 'Preflight']);
 export const WELCOME_KEY = 'v2.welcome';
 export const WELCOME_LINES = [`Welcome to ${APP_NAME}`, `${APP_NAME} is for adults aged 18 and over.`, 'I am 18 or older', 'Usage analytics', 'Privacy policy', 'Terms and conditions', `About ${APP_NAME}`, 'Continue'];
+export const PRELUDE_POLYFILLS = ['Array.prototype.at', 'Array.prototype.findLast', 'Array.prototype.findLastIndex', 'Array.prototype.toSpliced', 'Object.hasOwn'];
+const PRELUDE_PROBE = "(() => { try { return JSON.stringify([[1, 2, 3].findLast((n) => n < 3), [1, 2, 3].findLastIndex((n) => n > 3), [1, 2, 3].at(-1), [1, 2, 3].toSpliced(1, 1), Object.hasOwn({a: 1}, 'a')]); } catch (error) { return String(error); } })()";
 
 const TEXT_FILE = /\.(?:js|mjs|cjs|map|css|html|json|txt|xml|webmanifest|svg)$/;
 const READY_TIMEOUT_MS = 90_000;
@@ -1775,6 +1777,34 @@ function checkRedirectLocations(context: CheckContext): void {
   context.rows.push({check: 'redirect locations', path: '*', status: '-', detail: `${context.redirects.length} redirects checked`});
 }
 
+export function preludePolyfillFailures(dist: string): string[] {
+  const directory = join(dist, 'client/_expo/static/js/web');
+  const runtimes = existsSync(directory) ? readdirSync(directory).filter((name) => /^__expo-metro-runtime-[^.]+\.js$/.test(name)) : [];
+  if (runtimes.length === 0) return [`${displayDirectory(dist)}/client: no __expo-metro-runtime chunk, so the polyfill prelude cannot be checked`];
+  const failures: string[] = [];
+  for (const name of runtimes) {
+    const code = readFileSync(join(directory, name), 'utf8');
+    const browser = (setup: string) => {
+      const sandbox = createSandbox({});
+      runInContext(`globalThis.window = globalThis; ${setup}`, sandbox);
+      runInContext(code, sandbox, {filename: name, timeout: 5000});
+      return sandbox;
+    };
+    try {
+      const older = browser(PRELUDE_POLYFILLS.map((path) => `delete ${path};`).join(' '));
+      const missing = PRELUDE_POLYFILLS.filter((path) => runInContext(`typeof ${path}`, older) !== 'function');
+      if (missing.length > 0) failures.push(`${name}: in a browser without ${missing.join(', ')}, the prelude does not install them before the first module runs`);
+      else if (runInContext(PRELUDE_PROBE, older) !== '[2,-1,3,[1,3],true]') failures.push(`${name}: the prelude's ${PRELUDE_POLYFILLS.join(', ')} return wrong results`);
+      const current = browser(`globalThis.originals = [${PRELUDE_POLYFILLS.join(', ')}];`);
+      const replaced = PRELUDE_POLYFILLS.filter((path, index) => runInContext(`${path} !== originals[${index}]`, current));
+      if (replaced.length > 0) failures.push(`${name}: the prelude replaces the browser's own ${replaced.join(', ')}`);
+    } catch (error) {
+      failures.push(`${name}: the runtime chunk throws in a browser: ${describeError(error)}`);
+    }
+  }
+  return failures;
+}
+
 function checkClientFiles(dist: string, failures: string[], notes: string[]): number {
   const client = join(dist, 'client');
   const key = tmdbPublicKey();
@@ -3270,6 +3300,9 @@ export async function checkWebExport(distDirectory: string, {fixtures = null, br
     await server.stop();
   }
   const scanned = checkClientFiles(dist, context.failures, context.notes);
+  const prelude = preludePolyfillFailures(dist);
+  context.failures.push(...prelude);
+  context.rows.push({check: 'polyfill prelude', path: `${displayDirectory(dist)}/client`, status: prelude.length === 0 ? 'installs' : 'fail', detail: `${PRELUDE_POLYFILLS.join(', ')} where missing, before any module runs`});
   return {failures: context.failures, notes: context.notes, rows: context.rows, scanned, metrics};
 }
 
