@@ -35,6 +35,7 @@ export interface TopAppBarProps {
   wordmark?: boolean;
   heading?: boolean;
   back?: boolean;
+  parentHref?: string;
   actions?: readonly TopAppBarAction[];
   overflow?: readonly TopAppBarOverflowAction[];
   search?: ReactNode;
@@ -61,7 +62,7 @@ function useScrolled(scrollY: SharedValue<number> | undefined, threshold: number
   return past;
 }
 
-export function TopAppBar({variant, title, wordmark = false, heading = true, back = false, actions = [], overflow = [], search, scrollY, revealAfter = 0}: TopAppBarProps) {
+export function TopAppBar({variant, title, wordmark = false, heading = true, back = false, parentHref, actions = [], overflow = [], search, scrollY, revealAfter = 0}: TopAppBarProps) {
   const theme = useTheme();
   const router = useRouter();
   const canGoBack = useCanGoBack();
@@ -78,7 +79,8 @@ export function TopAppBar({variant, title, wordmark = false, heading = true, bac
 
   const surfaceStyle = useAnimatedStyle(() => ({opacity: interpolate(tone.get(), [0, 1], [0, 1])}));
   const goBack = () => {
-    if (canGoBack) router.back();
+    if (parentHref !== undefined) router.dismissTo(parentHref);
+    else if (canGoBack) router.back();
     else router.replace(destinationForSegments(segments).href);
   };
   const iconVariant = overlay && !solid ? 'media' : 'standard';

@@ -71,6 +71,7 @@ function SeasonScreen({titleKey, seasonNumber}: SeasonScreenProps) {
 
   const details = show.details;
   const name = details === null ? null : showName(details, artwork.get(details.imdbId) ?? null);
+  const showHref = titleHref(titleKey, details?.slug ?? '');
   const seasons = details?.seasons ?? [];
   const episodes = view.episodes;
   const gutter = railGutter(theme.layout.gutter[windowClass]);
@@ -85,14 +86,14 @@ function SeasonScreen({titleKey, seasonNumber}: SeasonScreenProps) {
       title={label}
       documentTitle={pageTitle(name === null ? label : `${label} — ${name}`)}
       width="reading"
-      topBar={<TopAppBar variant="small" title={label} back/>}
+      topBar={<TopAppBar variant="small" title={label} back parentHref={showHref}/>}
     >
       <ScrollView contentContainerStyle={{paddingBottom: theme.space.huge}}>
         <View style={[gutter, {gap: theme.space.md, paddingTop: theme.space.xs}]}>
           {name === null ? (
             <Skeleton shape="text" width={160} height={20}/>
           ) : (
-            <Touchable href={titleHref(titleKey, details?.slug ?? '')} role="link" shape="extraSmall" contentColor="primary" style={[styles.showLink, {minHeight: theme.layout.minTouchTarget}]}>
+            <Touchable href={showHref} role="link" shape="extraSmall" contentColor="primary" style={[styles.showLink, {minHeight: theme.layout.minTouchTarget}]}>
               <Text variant="bodyMedium" color="primary" style={styles.underline}>{name}</Text>
             </Touchable>
           )}
