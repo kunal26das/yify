@@ -32,9 +32,9 @@
       "reason": "Reanimated 4.8.1 is main's reviewed release; its compatibility table supports React Native 0.88 with Worklets 0.14. The NodesManager lifecycle patch is rebased onto it, matches the published tarball, and is verified by the lifecycle fixture in the Native crash guards job."
     },
     "react-native-worklets": {
-      "version": "0.14.0",
+      "version": "0.14.2",
       "expected": "0.13.3",
-      "reason": "Reanimated 4.8 accepts only Worklets 0.14.x, so the app stays on that line instead of Expo's 0.13 recommendation. The tooling workspace's reviewed Babel 7 adapter replaces the Babel core imports of its plugin."
+      "reason": "Reanimated 4.8 accepts only Worklets 0.14.x, so the app stays on that line instead of Expo's 0.13 recommendation. 0.14.2 carries the 0.14 line's UI scheduler and worklet runtime error fixes; its Android Kotlin sources, which the Reanimated lifecycle fixture compiles, are unchanged from 0.14.0. The tooling workspace's reviewed Babel 7 adapter replaces all six Babel core imports of its plugin."
     },
     "@babel/core": {
       "version": "8.1.9",

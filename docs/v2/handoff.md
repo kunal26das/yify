@@ -885,3 +885,32 @@ A `/api/v2/anime` request on production deployment `m16lwus982` answered 503 aft
 ### Earlier notes this section changes
 
 - **SPEC A3.2, Logging:** amended as above, with a link here.
+
+## Dependencies (2026-12-24): the late-December Dependabot updates
+
+One pull request folds Dependabot's #1188, #1189, #1190 and #1191. It takes what Expo SDK 58 and the pinned Sentry and Firebase SDKs support, holds the rest for the reasons below, and gives web events their release.
+
+### Packages
+
+| Package | From | To | Review |
+| --- | --- | --- | --- |
+| `@tanstack/react-query` | 5.107.1 | 5.108.9 | #1190. `@tanstack/query-core` moves with it. |
+| subset-font | 2.9.0 | 2.10.0 | #1190. Same dependencies; `yarn build:fonts` writes byte-identical web fonts. |
+| react-native-worklets | 0.14.0 | 0.14.2 | The one package of #1191 that stays on SDK 58. 0.14.1 and 0.14.2 are 0.14 maintenance releases: UI scheduler order, worklet runtime error containment and worklet source maps. Their Android Kotlin sources are unchanged, so the Reanimated lifecycle fixture passes as before; two C++ files of the Android UI scheduler change. Version 1's `main` was on 0.14.2 from its earlier December integration. The tooling patch hash-checks its plugin, whose six Babel core imports include the source map module that 0.14.1 added; the hashes match the published tarball and `v1-final`'s record. |
+
+- **Version 2.0.1, version code 119,** because Worklets changes native code. `yarn prebuild` changes only `versionName`, `versionCode` and `expo_runtime_version`.
+
+### Held
+
+- **`@sentry/browser` 11 (#1188).** Sentry React Native 8.41.0, the latest, still pins `@sentry/core`, `@sentry/browser` and `@sentry/react` at exactly 10.78.2, and moves to JavaScript SDK 11 in its next major ([getsentry/sentry-react-native#6657](https://github.com/getsentry/sentry-react-native/issues/6657)). With `@sentry/browser` 11.28.0 installed, the web resolves four copies of `@sentry/core` 11 and Android two of `@sentry/browser` 10, against one of each today. The typecheck fails too: the consent filter and the scrubber, which both platforms share, are typed against 10, and `breadcrumbsIntegration` lost its `console` option. Take 11 together with that major. The migration then: `dataCollection` replaces `sendDefaultPii` with permissive defaults, so v10's baseline and `cookies: false` have to be set; `enableMetrics` goes; console breadcrumbs move to `consoleIntegration`; `attachStacktrace` defaults to true; Safari 15 becomes the floor.
+- **firebase 13.5.1 (#1189).** React Native Firebase 27.2.0, the latest, declares `firebase` 13.3.0, and `yarn check:pins` keeps the web SDK on that version (I-6, decision 12).
+- **Expo SDK 59 (#1191, apart from Worklets).** It is a beta: npm's `latest` tag is `expo` 58.1.5 and `next` is 59.0.7, and Expo's versions API marks 59.0.0 `beta`. Dependabot offers 59.0.x because those versions carry no prerelease tag. The group moves React Native to 0.89.1, React Native Web to 0.22.0 and WebView to 17.1.0, which SDK 58 does not support, and its install stops at the Expo native patch guard, which requires React Native 0.88.2.
+
+### Web events' release
+
+Web events had no release. Sentry's Metro plugin defines `SENTRY_RELEASE = {name, version}` in web bundles, and `@sentry/browser` reads only `SENTRY_RELEASE.id`. `sentry.web.ts` now passes `release: SENTRY_RELEASE`, the `yify@<package version>` of `src/core/config/telemetry.ts` that the server's reports already used. A test sends an event through the real SDK with Metro's global defined and reads the release from the envelope. Source maps upload by debug ID, so the deploy uploads the same files.
+
+### Earlier notes this section changes
+
+- **K4, packages, "Not moved":** react-native-worklets is 0.14.2.
+- **SPEC A0 (A7), A4.2, B2.9 and C6.6:** `@tanstack/react-query` is 5.108.9, subset-font 2.10.0 and react-native-worklets 0.14.2.

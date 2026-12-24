@@ -1,6 +1,8 @@
 const assert = require('node:assert/strict');
 const {afterEach, test} = require('node:test');
 const {loadTs} = require('../../../../tests/helpers/loadTs.cjs');
+const pkg = require('../../../../package.json');
+const brand = require('../../../../config/brand.json');
 
 function browserMock() {
   const calls = {init: [], capture: [], count: []};
@@ -41,6 +43,7 @@ afterEach(() => {
   delete globalThis.window;
   delete globalThis.__DEV__;
   delete globalThis.yifyDesktop;
+  delete globalThis.SENTRY_RELEASE;
 });
 
 test('web buffers early errors, loads Sentry when idle and replays the buffer', async () => {
@@ -58,6 +61,7 @@ test('web buffers early errors, loads Sentry when idle and replays the buffer', 
   assert.equal(browser.calls.init.length, 1);
   const options = browser.calls.init[0];
   assert.equal(options.environment, 'preview');
+  assert.equal(options.release, `yify@${pkg.version}`);
   assert.equal(options.defaultIntegrations, false);
   assert.equal(options.tracesSampleRate, 0);
   assert.equal(options.enableMetrics, true);
@@ -125,4 +129,27 @@ test('the desktop app reports as desktop, takes its environment from the API ori
   const invalid = browserMock();
   await loadTs('src/core/platform/telemetry/sentry.web.ts', {'@sentry/browser': invalid.module}).loadSentry();
   assert.equal(invalid.calls.init[0].environment, 'preview');
+});
+
+test('web events carry the release yify@<package version>, which the SDK cannot read from the release Metro injects', async () => {
+  globalThis.__DEV__ = false;
+  globalThis.window = fakeWindow('yify.expo.app');
+  globalThis.SENTRY_RELEASE = {name: brand.appName, version: pkg.version};
+  const real = require('@sentry/browser');
+  const sent = [];
+  const transport = () => ({send: async (envelope) => { sent.push(envelope); return {}; }, flush: async () => true});
+  const browser = {...real, init: (options) => real.init({...options, transport})};
+  const sentry = loadTs('src/core/platform/telemetry/sentry.web.ts', {'@sentry/browser': browser});
+  assert.notEqual(await sentry.loadSentry(), null);
+  sentry.reportError(new Error('release probe'), {boundary: 'root'});
+  for (let attempt = 0; attempt < 50 && sent.length === 0; attempt += 1) await new Promise((resolve) => setTimeout(resolve, 10));
+  const events = sent.flatMap(([, items]) => items).filter(([header]) => header.type === 'event').map(([, event]) => event);
+  assert.equal(events.length, 1);
+  assert.equal(events[0].release, `yify@${pkg.version}`);
+  assert.equal(events[0].environment, 'production');
+  assert.deepEqual(events[0].tags, {platform: 'web', boundary: 'root'});
+  await real.close();
+  real.init({dsn: 'https://0@o0.ingest.sentry.io/0', defaultIntegrations: false, transport});
+  assert.equal(real.getClient().getOptions().release, undefined);
+  await real.close();
 });

@@ -10,7 +10,7 @@ Dependabot does not propose updates for aliased packages, so review the aliases 
 
 `scripts/apply-tooling-compatibility.mjs` handles two broad peer ranges that Yarn Classic otherwise resolves to incompatible root versions:
 
-- Worklets 0.14.0's Babel plugin imports the Babel 7 adapter at `@yify/tooling/babel`.
+- Worklets 0.14.2's Babel plugin imports the Babel 7 adapter at `@yify/tooling/babel` from all six of its Babel core imports, including the worklet source map module that 0.14.1 added.
 - The isolated `ts-api-utils` 2.5.0 imports the TypeScript 6 adapter at `@yify/tooling/typescript`. Its root resolution is restricted to this tooling dependency tree.
 
 The patch manifest checks the package version, complete original and patched SHA-256 hashes, and replacement count. Every target is verified before any file is changed. Repeated installation is safe; an unreviewed package or source change fails installation and requires reviewing the adapter again. Remove each adapter and its patch when the consuming tool supports the new major directly.

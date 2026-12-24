@@ -51,7 +51,7 @@ test('GET sorts the query, drops empty values and sends the client header withou
   assert.equal(calls[0].init.method, 'GET');
   assert.equal(calls[0].init.credentials, 'omit');
   assert.equal(calls[0].init.redirect, 'error');
-  assert.deepEqual(calls[0].init.headers, {'Accept': 'application/json', 'X-Yify-Client': 'android/2.0.0'});
+  assert.deepEqual(calls[0].init.headers, {'Accept': 'application/json', 'X-Yify-Client': 'android/2.0.1'});
   assert.deepEqual(observed.map(({route, status}) => [route, status]), [['search', 200]]);
 });
 
