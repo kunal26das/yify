@@ -3,12 +3,10 @@ import {test} from 'node:test';
 import type {ReactNode} from 'react';
 import type {SheetPresentation, SheetProps} from '@/core/ui/components/Sheet';
 import {React, act, createKit, hosts, press, render, spy, texts, touchableStyle} from '../testing/kit.mts';
-import type {Kit} from '../testing/kit.mts';
+import type {ChildrenAsArgument, Kit} from '../testing/kit.mts';
 import {createReanimatedWebMock} from '../testing/reanimatedWeb.mts';
 import {assertHydrates} from '../../../../tests/helpers/hydration.mts';
 import type {RenderResult} from '../../../../tests/helpers/render.mts';
-
-type ChildrenAsArgument<Module, Name extends keyof Module> = Omit<Module, Name> & {[Key in Name]: Module[Key] extends (props: infer Props) => infer Rendered ? (props: Omit<Props, 'children'>) => Rendered : never};
 
 type SheetModule = ChildrenAsArgument<typeof import('@/core/ui/components/Sheet'), 'Sheet'>;
 

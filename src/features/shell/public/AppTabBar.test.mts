@@ -33,7 +33,7 @@ function loadTabBar({segments, pathname, session = SIGNED_OUT, plus = FREE, anim
   const kit = createKit();
   const route = {segments, pathname};
   const trackScreen = spy();
-  const mod = kit.load('src/features/shell/public/AppTabBar.tsx', {
+  const mod = kit.load<typeof import('@/features/shell/public/AppTabBar')>('src/features/shell/public/AppTabBar.tsx', {
     'expo-router': {useSegments: () => route.segments, usePathname: () => route.pathname},
     '@/core/platform/telemetry/events': {trackScreen},
     '@/core/ui/navigation/AdaptiveNavigation': {AdaptiveNavigation: (props: AdaptiveNavigationProps) => React.createElement('Chrome', props)},

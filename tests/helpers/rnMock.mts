@@ -19,9 +19,9 @@ interface WindowSize {
 type ListPart = ReactElement | ComponentType | null | undefined;
 
 interface FlatListProps {
-    data?: readonly any[];
-    renderItem?: (info: {item: any; index: number; separators: object}) => ReactNode;
-    keyExtractor?: (item: any, index: number) => string;
+    data?: readonly unknown[];
+    renderItem?(info: {item: unknown; index: number; separators: object}): ReactNode;
+    keyExtractor?(item: unknown, index: number): string;
     ListHeaderComponent?: ListPart;
     ListEmptyComponent?: ListPart;
     ListFooterComponent?: ListPart;
@@ -82,7 +82,7 @@ export function createRnMock() {
     const FlatList = React.forwardRef(function FlatList(props: FlatListProps, ref) {
         const {data = [], renderItem, keyExtractor, ListHeaderComponent, ListEmptyComponent, ListFooterComponent} = props;
         const items = renderItem ? data.map((item, index) => React.createElement(React.Fragment, {
-            key: keyExtractor ? keyExtractor(item, index) : String(item?.key ?? index),
+            key: keyExtractor ? keyExtractor(item, index) : String((item as {key?: unknown} | null | undefined)?.key ?? index),
         }, renderItem({item, index, separators: {}}))) : null;
         return React.createElement(
             'FlatList',

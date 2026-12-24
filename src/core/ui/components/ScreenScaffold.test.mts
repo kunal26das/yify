@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {React, act, createKit, findByProp, hosts, render, texts} from '../testing/kit.mts';
-import type {KitOptions} from '../testing/kit.mts';
-
-type ChildrenAsArgument<Module, Name extends keyof Module> = Omit<Module, Name> & {[Key in Name]: Module[Key] extends (props: infer Props) => infer Rendered ? (props: Omit<Props, 'children'>) => Rendered : never};
+import type {ChildrenAsArgument, KitOptions} from '../testing/kit.mts';
 
 function setup(options: KitOptions = {}) {
   const kit = createKit(options);

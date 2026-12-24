@@ -68,14 +68,14 @@ async function settle() {
   });
 }
 
-function mount<Hook>(file: string, exportName: string, region: RegionStore, read: (hook: Hook) => ReactNode) {
+function mount<Module, Name extends keyof Module>(file: string, exportName: Name, region: RegionStore, read: (hook: Module[Name]) => ReactNode) {
   const kit = createKit();
-  const mod = kit.load(file, {
+  const mod = kit.load<Module>(file, {
     '@/features/settings/public/region': region.module,
     '@/features/settings/public/streaming': {useMyServices: () => [8]},
     '@/features/library/public/watchlist': {useWatchlist: <Selected,>(select: (entries: readonly LibraryEntry[]) => Selected) => select(ENTRIES)},
   });
-  const hook: Hook = mod[exportName];
+  const hook = mod[exportName];
   function Probe() {
     return React.createElement('Text', null, read(hook));
   }
@@ -91,7 +91,7 @@ function mount<Hook>(file: string, exportName: string, region: RegionStore, read
 test('Home checks the watchlist against services only once the region is resolved, and only for that region', async () => {
   const bodies = recordAvailability();
   const region = regionStore();
-  const text = mount('src/features/home/hooks/useWatchlistOnServices.ts', 'useWatchlistOnServices', region, (hook: WatchlistOnServicesModule['useWatchlistOnServices']) => {
+  const text = mount<WatchlistOnServicesModule, 'useWatchlistOnServices'>('src/features/home/hooks/useWatchlistOnServices.ts', 'useWatchlistOnServices', region, (hook) => {
     const result = hook();
     return `${result.status}:${result.matches.length}`;
   });

@@ -13,7 +13,7 @@ function load(result: ToggleResult) {
   const showSnackbar = spy();
   const track = spy();
   const toggleWatchlist = spy(() => result);
-  const {toggleFeaturedWatchlist} = kit.load('src/features/home/featuredWatchlist.ts', {
+  const {toggleFeaturedWatchlist} = kit.load<typeof import('@/features/home/featuredWatchlist')>('src/features/home/featuredWatchlist.ts', {
     '@/core/platform/telemetry/events': {track, contentId: (type: string, id: number) => `${type}:${id}`},
     '@/core/ui/components/SnackbarHost': {showSnackbar, UNDO_LABEL: 'Undo'},
     '@/features/library/public/watchlist': {toggleWatchlist, removeFromWatchlist: spy(() => null), restoreWatchlistEntry: spy()},
@@ -23,12 +23,12 @@ function load(result: ToggleResult) {
 
 test('a full watchlist leaves the one limit message to the library and tracks nothing', () => {
   const full = load('full');
-  full.toggleFeaturedWatchlist(HERO, false);
+  full.toggleFeaturedWatchlist(HERO as TitleSummary, false);
   assert.deepEqual(full.toggleWatchlist.calls, [['movie:171802', {title: 'Blade Runner 2099', year: 2026, posterPath: '/poster.jpg', slug: 'blade-runner-2099', backdropPath: '/backdrop.jpg', rating: 7.4, genres: ['Science Fiction']}]]);
   assert.deepEqual(full.showSnackbar.calls, []);
   assert.deepEqual(full.track.calls, []);
   const added = load('added');
-  added.toggleFeaturedWatchlist(HERO, false);
+  added.toggleFeaturedWatchlist(HERO as TitleSummary, false);
   assert.deepEqual(added.showSnackbar.calls.map(([request]) => request.duration), ['short']);
   assert.deepEqual(added.track.calls.map(([event]) => event.name), ['watchlist_add']);
 });

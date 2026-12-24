@@ -2,9 +2,8 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import type {TouchableProps} from '@/core/ui/components/Touchable';
 import {React, act, clipOf, createKit, flatStyle, hosts, press, render, spy} from '../testing/kit.mts';
+import type {ChildrenAsArgument} from '../testing/kit.mts';
 import type {RenderResult, TestInstance} from '../../../../tests/helpers/render.mts';
-
-type ChildrenAsArgument<Module, Name extends keyof Module> = Omit<Module, Name> & {[Key in Name]: Module[Key] extends (props: infer Props) => infer Rendered ? (props: Omit<Props, 'children'>) => Rendered : never};
 
 type TouchableModule = ChildrenAsArgument<typeof import('@/core/ui/components/Touchable'), 'Touchable'>;
 

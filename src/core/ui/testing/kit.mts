@@ -1,12 +1,14 @@
 import React from 'react';
 import type {ReactNode} from 'react';
 import {loadTs} from '../../../../tests/helpers/loadTs.mts';
-import type {LoadedModule, Mocks} from '../../../../tests/helpers/loadTs.mts';
+import type {Mocks} from '../../../../tests/helpers/loadTs.mts';
 import {createRnMock, spy} from '../../../../tests/helpers/rnMock.mts';
 import {act, render} from '../../../../tests/helpers/render.mts';
 import type {TestInstance} from '../../../../tests/helpers/render.mts';
 
 export {React, act, render, spy};
+
+export type ChildrenAsArgument<Module, Name extends keyof Module> = Omit<Module, Name> & {[Key in Name]: Module[Key] extends (props: infer Props) => infer Rendered ? (props: Omit<Props, 'children'>) => Rendered : never};
 
 interface SharedValue<Value> {
   get: () => Value;
@@ -168,7 +170,7 @@ export function createKit(options: KitOptions = {}) {
     systemUi,
     heightContext,
     mocks,
-    load: <Module = LoadedModule,>(file: string, extra: Mocks = {}) => loadTs<Module>(file, {...mocks, ...extra}),
+    load: <Module = unknown,>(file: string, extra: Mocks = {}) => loadTs<Module>(file, {...mocks, ...extra}),
   };
 }
 
@@ -177,9 +179,9 @@ export type Kit = ReturnType<typeof createKit>;
 function webMocks(): Mocks {
   return {
     '../environment': {IS_WEB: true},
-    '../a11y': loadTs('src/core/ui/a11y.web.ts'),
-    './themeColors': loadTs('src/core/ui/theme/themeColors.web.ts'),
-    './fontStack': loadTs('src/core/ui/theme/fontStack.web.ts'),
+    '../a11y': loadTs<typeof import('@/core/ui/a11y.web')>('src/core/ui/a11y.web.ts'),
+    './themeColors': loadTs<typeof import('@/core/ui/theme/themeColors.web')>('src/core/ui/theme/themeColors.web.ts'),
+    './fontStack': loadTs<typeof import('@/core/ui/theme/fontStack.web')>('src/core/ui/theme/fontStack.web.ts'),
   };
 }
 
@@ -201,7 +203,7 @@ export function press(node: TestInstance, event?: unknown): void {
   });
 }
 
-export function flatStyle(style: unknown): Record<string, any> {
+export function flatStyle(style: unknown): Record<string, unknown> {
   return Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
 }
 
@@ -212,7 +214,7 @@ export function clipOf(node: TestInstance): TestInstance | null {
   return style.overflow === 'hidden' && style.pointerEvents === 'box-none' ? parent : null;
 }
 
-export function touchableStyle(node: TestInstance): Record<string, any> {
+export function touchableStyle(node: TestInstance): Record<string, unknown> {
   const clip = clipOf(node);
   return clip ? {...flatStyle(node.props.style), ...flatStyle(clip.props.style)} : flatStyle(node.props.style);
 }

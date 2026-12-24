@@ -5,7 +5,7 @@ import {tabProps} from '../testing/tabs.mts';
 
 test('Android renders the bar on compact widths and the rail from 600 dp', () => {
   const kit = createKit();
-  const {AdaptiveNavigation} = kit.load('src/core/ui/navigation/AdaptiveNavigation.tsx');
+  const {AdaptiveNavigation} = kit.load<typeof import('@/core/ui/navigation/AdaptiveNavigation')>('src/core/ui/navigation/AdaptiveNavigation.tsx');
   const {props} = tabProps(0);
   const view = render(React.createElement(AdaptiveNavigation, {...props, headerSearch: null, account: null}));
   assert.deepEqual(findByProp(view.root, 'role', 'tablist').map((node) => node.props.dataSet.nav), ['bar']);
@@ -25,7 +25,7 @@ test('Android renders the bar on compact widths and the rail from 600 dp', () =>
 test('web renders the skip link first and all three variants for CSS to choose from', () => {
   const kit = createKit({web: true});
   const mainContent = kit.load<typeof import('@/core/ui/layout/mainContent')>('src/core/ui/layout/mainContent.ts');
-  const {AdaptiveNavigation} = kit.load('src/core/ui/navigation/AdaptiveNavigation.web.tsx', {'../layout/mainContent': mainContent});
+  const {AdaptiveNavigation} = kit.load<typeof import('@/core/ui/navigation/AdaptiveNavigation.web')>('src/core/ui/navigation/AdaptiveNavigation.web.tsx', {'../layout/mainContent': mainContent});
   const {useChromePosition} = kit.load<typeof import('@/core/ui/navigation/useChromePosition.web')>('src/core/ui/navigation/useChromePosition.web.ts');
   const {props} = tabProps(0);
   const view = render(React.createElement(AdaptiveNavigation, {...props, headerSearch: null, account: null}));

@@ -1,7 +1,7 @@
 import {appendFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import type {Environment} from '../tests/setup/clockShift.mts';
+export type Environment = Record<string, string | undefined>;
 
 export const REPOSITORY = 'kunal26das/yify';
 export const REQUIRED_CHECKS = ['Typecheck and tests', 'Web exports render and isolate catalog data', 'Test locked EAS CLI'];

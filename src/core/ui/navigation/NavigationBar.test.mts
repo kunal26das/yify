@@ -5,7 +5,7 @@ import {tabProps} from '../testing/tabs.mts';
 
 test('Android: a tablist of four tabs with selection, position names and filled selected glyphs', () => {
   const kit = createKit();
-  const {NavigationBar} = kit.load('src/core/ui/navigation/NavigationBar.tsx');
+  const {NavigationBar} = kit.load<typeof import('@/core/ui/navigation/NavigationBar')>('src/core/ui/navigation/NavigationBar.tsx');
   const {props, emitted} = tabProps(0, {youBadge: 'billing'});
   const heights: number[] = [];
   const view = render(React.createElement(kit.heightContext.Provider, {value: (height) => heights.push(height)}, React.createElement(NavigationBar, props)));
@@ -29,7 +29,7 @@ test('Android: a tablist of four tabs with selection, position names and filled 
 
 test('a prevented tab press does not navigate, and long press is emitted', () => {
   const kit = createKit();
-  const {NavigationBar} = kit.load('src/core/ui/navigation/NavigationBar.tsx');
+  const {NavigationBar} = kit.load<typeof import('@/core/ui/navigation/NavigationBar')>('src/core/ui/navigation/NavigationBar.tsx');
   const {props, emitted} = tabProps(0, {prevent: true});
   const view = render(React.createElement(NavigationBar, props));
   const tabs = hosts(view.root, 'Pressable');
@@ -41,7 +41,7 @@ test('a prevented tab press does not navigate, and long press is emitted', () =>
 
 test('web: a Main navigation landmark of links with aria-current', () => {
   const kit = createKit({web: true});
-  const {NavigationBar} = kit.load('src/core/ui/navigation/NavigationBar.tsx');
+  const {NavigationBar} = kit.load<typeof import('@/core/ui/navigation/NavigationBar')>('src/core/ui/navigation/NavigationBar.tsx');
   const {props} = tabProps(1);
   const view = render(React.createElement(NavigationBar, props));
   const [nav] = findByProp(view.root, 'role', 'navigation');

@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import type {ReactNode} from 'react';
 import type {Accent as AccentName, Preferences, ThemePreference} from '@/core/domain/preferences';
-import type {ThemeProviderProps} from '@/core/ui/theme/ThemeProvider.web';
 import type {PlusEntitlement, PlusStatus} from '@/features/monetization/public/types';
 import {React, createKit} from '../../../core/ui/testing/kit.mts';
-import type {Kit} from '../../../core/ui/testing/kit.mts';
+import type {ChildrenAsArgument, Kit} from '../../../core/ui/testing/kit.mts';
 import {assertHydrates} from '../../../../tests/helpers/hydration.mts';
 import type {HydrationView} from '../../../../tests/helpers/hydration.mts';
 
@@ -80,7 +78,7 @@ function webApp(kit: Kit, side: 'server' | 'client', options: {session: SessionS
   const plus = kit.load<typeof import('@/features/monetization/public/plus')>('src/features/monetization/public/plus.ts', {'../plus/plusRuntime': {plusController: () => controller}});
   const systemBars = kit.load<typeof import('@/core/ui/systemBars.web')>('src/core/ui/systemBars.web.ts');
   const themeModule = kit.load<typeof import('@/core/ui/theme/useTheme')>('src/core/ui/theme/useTheme.ts');
-  const {ThemeProvider} = kit.load<{ThemeProvider: (props: Omit<ThemeProviderProps, 'children'>) => ReactNode}>('src/core/ui/theme/ThemeProvider.web.tsx', {'../systemBars': systemBars, './useTheme': themeModule});
+  const {ThemeProvider} = kit.load<ChildrenAsArgument<typeof import('@/core/ui/theme/ThemeProvider.web'), 'ThemeProvider'>>('src/core/ui/theme/ThemeProvider.web.tsx', {'../systemBars': systemBars, './useTheme': themeModule});
   const {createStore, useStore} = kit.load<typeof import('@/core/store/createStore')>('src/core/store/createStore.ts');
   const preferences = createStore({load: () => STORED_PREFERENCES, serverState: SERVER_PREFERENCES});
   const statuses: PlusStatus[] = [];

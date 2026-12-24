@@ -4,10 +4,8 @@ import type {ThemeProviderProps} from '@/core/ui/theme/ThemeProvider';
 import type {AccentName, ThemePreference} from '@/core/ui/theme/tokens';
 import type {Theme} from '@/core/ui/theme/useTheme';
 import {React, act, createKit, render} from '../testing/kit.mts';
-import type {Kit} from '../testing/kit.mts';
+import type {ChildrenAsArgument, Kit} from '../testing/kit.mts';
 import {assertHydrates} from '../../../../tests/helpers/hydration.mts';
-
-type ChildrenAsArgument<Module, Name extends keyof Module> = Omit<Module, Name> & {[Key in Name]: Module[Key] extends (props: infer Props) => infer Rendered ? (props: Omit<Props, 'children'>) => Rendered : never};
 
 interface StoredTheme {
   theme: ThemePreference;

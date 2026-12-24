@@ -13,7 +13,7 @@ function setup(options: {web?: boolean} = {}) {
   const kit = createKit({web: options.web === true});
   const openUrl = spy(() => Promise.resolve(true));
   const extra: Mocks = {'@/core/platform/openUrl': {openUrl}};
-  if (options.web) extra['../platform/titlePlatform'] = kit.load('src/features/title/platform/titlePlatform.web.ts');
+  if (options.web) extra['../platform/titlePlatform'] = kit.load<typeof import('@/features/title/platform/titlePlatform.web')>('src/features/title/platform/titlePlatform.web.ts');
   const mod = kit.load<typeof import('@/features/title/components/ProviderRow')>('src/features/title/components/ProviderRow.tsx', extra);
   return {kit, mod, openUrl};
 }

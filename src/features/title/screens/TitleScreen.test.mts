@@ -169,7 +169,7 @@ function setup(options: SetupOptions = {}) {
     }},
     '../public/useAvailability': {useAvailability: () => state.availability},
   };
-  const artwork = kit.load('src/features/title/public/showArtwork.ts', {
+  const artwork = kit.load<typeof import('@/features/title/public/showArtwork')>('src/features/title/public/showArtwork.ts', {
     '@tanstack/react-query': {useQueries: ({queries, combine}: FindQueries) => {
       for (const query of queries) calls.find.push(query.queryKey.at(-1));
       return combine(queries.map(() => ({data: options.artwork === undefined ? undefined : {v: 2, artwork: options.artwork}})));
@@ -203,7 +203,7 @@ function setup(options: SetupOptions = {}) {
     '@/features/settings/public/CountryPickerSheet': {CountryPickerSheet: stub('CountryPickerSheet', sheets.countries)},
     '@/features/settings/public/ServicesPickerSheet': {ServicesPickerSheet: stub('ServicesPickerSheet', sheets.services)},
     '../components/CanonicalMovieUrl': {CanonicalMovieUrl: stub('CanonicalMovieUrl', sheets.canonical)},
-    ...(options.webPlatform ? {'../platform/titlePlatform': kit.load('src/features/title/platform/titlePlatform.web.ts')} : {}),
+    ...(options.webPlatform ? {'../platform/titlePlatform': kit.load<typeof import('@/features/title/platform/titlePlatform.web')>('src/features/title/platform/titlePlatform.web.ts')} : {}),
   });
   const titleKey = options.titleKey ?? state.view!.key;
   const element = () => (titleKey.startsWith('tv:')

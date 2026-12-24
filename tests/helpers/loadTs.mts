@@ -6,7 +6,6 @@ import {transformSync} from '@babel/core';
 import type {PresetItem} from '@babel/core';
 
 export type Mocks = Record<string, unknown>;
-export type LoadedModule = Record<string, any>;
 
 interface CompiledModule {
     exports: unknown;
@@ -74,10 +73,10 @@ function findLocal(base: string): string | null {
     return null;
 }
 
-export function loadTs<Module = LoadedModule>(file: string, mocks: Mocks = {}): Module {
+export function loadTs<Module = unknown>(file: string, mocks: Mocks = {}): Module {
     const cache = new Map<string, CompiledModule>();
 
-    function load(filename: string): any {
+    function load(filename: string): unknown {
         const cached = cache.get(filename);
         if (cached !== undefined) return cached.exports;
         const module: CompiledModule = {exports: {}};
@@ -103,5 +102,5 @@ export function loadTs<Module = LoadedModule>(file: string, mocks: Mocks = {}): 
         return module.exports;
     }
 
-    return load(path.resolve(root, file));
+    return load(path.resolve(root, file)) as Module;
 }

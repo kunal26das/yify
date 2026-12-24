@@ -56,7 +56,7 @@ function decode(text: string): string {
         if (lower === 'gt') return '>';
         if (lower === 'quot') return '"';
         if (lower === 'apos') return "'";
-        if (lower === 'nbsp') return ' ';
+        if (lower === 'nbsp') return '\u00a0';
         if (lower.startsWith('#x')) return String.fromCodePoint(Number.parseInt(lower.slice(2), 16));
         return String.fromCodePoint(Number.parseInt(lower.slice(1), 10));
     });

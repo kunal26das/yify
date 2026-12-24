@@ -103,8 +103,7 @@ export async function checkWebBudget(distDirectory: string, {fixtures = null}: B
   const report: BudgetRow[] = [];
   const client = join(resolve(ROOT, distDirectory), 'client');
   if (!existsSync(client)) throw new Error(`${distDirectory}/client is missing. Run yarn export:web first.`);
-  const fixtureDirectory = fixtureExportDirectory as (dist: string, fixtures: string | null) => string;
-  const server = await serveExport(fixtureDirectory(distDirectory, fixtures));
+  const server = await serveExport(fixtureExportDirectory(distDirectory, fixtures));
   let pages: BudgetPage[];
   try {
     pages = await fetchPages(server.origin, BUDGET_ROUTES);

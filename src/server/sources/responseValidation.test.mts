@@ -79,16 +79,16 @@ test('a terminal EZTV page preserves episodes already loaded for a show', async 
   const diagnostics: RecordingDiagnostics = {event() {}, start() {
     return {finish(outcome) { records.push(outcome); }, fail(error) { assert.fail(String(error)); }};
   }};
-  const {EztvApiDataSource} = loadTs(EZTV);
+  const {EztvApiDataSource} = loadTs<EztvModule>(EZTV);
   const {EztvShowRepository} = loadTs<typeof import('@/server/sources/eztv/showRepository')>('src/server/sources/eztv/showRepository.ts');
   const pages: number[] = [];
-  const api: EztvApi = new EztvApiDataSource(undefined, diagnostics, async (url: string) => {
+  const api: EztvApi = new EztvApiDataSource(undefined, diagnostics as Diagnostics, (async (url: string) => {
     const page = Number(new URL(url).searchParams.get('page'));
     pages.push(page);
     return Response.json({torrents_count: 1, limit: 50, page,
       ...(page === 1 ? {torrents: [{id: 1, title: 'Show S01E01', imdb_id: '1234567',
         season: '1', episode: '1', date_released_unix: 1_700_000_000}]} : {})});
-  });
+  }) as typeof fetch);
   const episodes = await new EztvShowRepository(api).listEpisodes('1234567');
   assert.deepEqual(pages, [1, 2]);
   assert.equal(episodes.length, 1);
@@ -120,10 +120,10 @@ test('empty YTS suggestions reach the repository as an empty list without error 
   const diagnostics: RecordingDiagnostics = {event() {}, start() {
     return {finish(outcome) { outcomes.push(outcome); }, fail(error) { assert.fail(String(error)); }};
   }};
-  const {YtsApiDataSource} = loadTs(YTS);
+  const {YtsApiDataSource} = loadTs<YtsModule>(YTS);
   const {YtsMovieRepository} = loadTs<typeof import('@/server/sources/yts/movieRepository')>('src/server/sources/yts/movieRepository.ts');
   let calls = 0;
-  const api: YtsApi = new YtsApiDataSource(undefined, diagnostics, {fetch: async () => {
+  const api: YtsApi = new YtsApiDataSource(undefined, diagnostics as Diagnostics, {fetch: async () => {
     calls++;
     return Response.json({status: 'ok', data: {movie_count: 0, movies: [{id: 0, title: null}]}});
   }});
@@ -139,9 +139,9 @@ test('an invalid JSON object is reported once and does not trigger retries, and 
   const diagnostics: RecordingDiagnostics = {event() {}, start() {
     return {finish() {}, fail(error, attributes) { records.push({error, attributes}); }};
   }};
-  const {YtsApiDataSource} = loadTs(YTS);
+  const {YtsApiDataSource} = loadTs<YtsModule>(YTS);
   let calls = 0;
-  const api: YtsApi = new YtsApiDataSource(undefined, diagnostics, {fetch: async () => Response.json(++calls === 1
+  const api: YtsApi = new YtsApiDataSource(undefined, diagnostics as Diagnostics, {fetch: async () => Response.json(++calls === 1
     ? {status: 'ok', data: null} : {status: 'ok', data: {movies: [], movie_count: 0, limit: 20, page_number: 1}})});
   await assert.rejects(api.listMovies({page: 1}), {name: 'InvalidResponseError'});
   assert.equal(calls, 1);
@@ -158,9 +158,9 @@ test('YTS removed-movie sentinel produces a readable missing movie without retry
     return {finish(outcome, attributes) { records.push({outcome, attributes}); },
       fail(error) { assert.fail(`Missing movie captured as an error: ${error}`); }};
   }};
-  const {YtsApiDataSource} = loadTs(YTS);
+  const {YtsApiDataSource} = loadTs<YtsModule>(YTS);
   let calls = 0;
-  const api: YtsApi = new YtsApiDataSource(undefined, diagnostics, {fetch: async () => {
+  const api: YtsApi = new YtsApiDataSource(undefined, diagnostics as Diagnostics, {fetch: async () => {
     calls++;
     return Response.json({status: 'ok', data: {movie: {id: 0, title: null, genres: null}}});
   }});

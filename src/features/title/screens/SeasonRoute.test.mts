@@ -47,7 +47,7 @@ function setup(options: SetupOptions = {}) {
     pickers.push(props);
     return React.createElement('SeasonPickerSheet', props);
   }
-  const artwork = kit.load('src/features/title/public/showArtwork.ts', {
+  const artwork = kit.load<typeof import('@/features/title/public/showArtwork')>('src/features/title/public/showArtwork.ts', {
     '@tanstack/react-query': {useQueries: ({queries, combine}: FindQueries) => {
       for (const query of queries) requested.push(['find', query.queryKey.at(-1)]);
       return combine(queries.map(() => ({data: options.artwork === undefined ? undefined : {v: 2, artwork: options.artwork}})));

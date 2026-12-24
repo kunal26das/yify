@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import type {DiaryEntry, DiaryState, ListsState, RecentState, TitleSnapshot, UserList, WatchlistState} from '@/core/domain/library';
+import type {DiaryEntry, DiaryState, HalfStars, ListsState, RecentState, TitleSnapshot, UserList, WatchlistState} from '@/core/domain/library';
 import type {Revisioned} from '@/core/storage/keys';
 import type {ListResult} from '@/features/library/public/lists';
 import type {Spy} from '../../../../tests/helpers/rnMock.mts';
@@ -124,8 +124,8 @@ test('diary entries get new ids, clean stamps and an undoable tombstone', () => 
 
 test('a future watch date is replaced by today and an invalid rating by no rating', () => {
   const env = libraryMocks({clock: undefined});
-  const diary = env.load(DIARY);
-  const entry = diary.logWatch({key: 'movie:1', snapshot: snapshot('A'), watchedOn: '2999-01-01', rating: 11, note: '', rewatch: false});
+  const diary = env.load<DiaryModule>(DIARY);
+  const entry = diary.logWatch({key: 'movie:1', snapshot: snapshot('A'), watchedOn: '2999-01-01', rating: 11 as HalfStars, note: '', rewatch: false}) as DiaryEntry;
   assert.notEqual(entry.watchedOn, '2999-01-01');
   assert.equal(entry.rating, null);
 });

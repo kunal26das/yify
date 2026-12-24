@@ -14,7 +14,7 @@ const scope = globalThis as {document?: FakeDocument};
 
 test('the header is a banner with the wordmark, Main navigation, search slot and the You link', () => {
   const kit = createKit({web: true});
-  const {WebHeader, YOU_LINK_LABEL, WORDMARK_LABEL} = kit.load('src/core/ui/navigation/WebHeader.tsx');
+  const {WebHeader, YOU_LINK_LABEL, WORDMARK_LABEL} = kit.load<typeof import('@/core/ui/navigation/WebHeader')>('src/core/ui/navigation/WebHeader.tsx');
   const {APP_NAME} = kit.load<typeof import('@/core/config/app')>('src/core/config/app.ts');
   const {props} = tabProps(2, {youBadge: 'billing'});
   const view = render(React.createElement(WebHeader, {...props, headerSearch: React.createElement('Text', null, 'Search slot'), account: {name: 'Ada Lovelace', photoUrl: null}}));
@@ -35,7 +35,7 @@ test('the header is a banner with the wordmark, Main navigation, search slot and
 
 test('extra links follow Library inside Main navigation, and a current one takes the current state from the tab links', () => {
   const kit = createKit({web: true});
-  const {WebHeader, YOU_LINK_LABEL} = kit.load('src/core/ui/navigation/WebHeader.tsx');
+  const {WebHeader, YOU_LINK_LABEL} = kit.load<typeof import('@/core/ui/navigation/WebHeader')>('src/core/ui/navigation/WebHeader.tsx');
   const {props} = tabProps(3);
   const element = (current: boolean) => React.createElement(WebHeader, {...props, headerSearch: null, account: null, extraLinks: [{label: 'Anime', href: '/anime', current}]});
   const view = render(element(false));
@@ -55,7 +55,7 @@ test('extra links follow Library inside Main navigation, and a current one takes
 
 test('signed out, the You link shows the person glyph', () => {
   const kit = createKit({web: true});
-  const {WebHeader} = kit.load('src/core/ui/navigation/WebHeader.tsx');
+  const {WebHeader} = kit.load<typeof import('@/core/ui/navigation/WebHeader')>('src/core/ui/navigation/WebHeader.tsx');
   const {props} = tabProps(0);
   const view = render(React.createElement(WebHeader, {...props, headerSearch: null, account: null}));
   assert.deepEqual(hosts(view.root, 'Glyph').map((node) => node.props.name), ['person']);
@@ -71,7 +71,7 @@ test('the header turns surfaceContainer once the page scrolls, and horizontal ra
     removeEventListener: () => undefined,
   };
   try {
-    const {WebHeader, verticalScrollTop} = kit.load('src/core/ui/navigation/WebHeader.tsx');
+    const {WebHeader, verticalScrollTop} = kit.load<typeof import('@/core/ui/navigation/WebHeader')>('src/core/ui/navigation/WebHeader.tsx');
     const {props} = tabProps(0);
     const view = render(React.createElement(WebHeader, {...props, headerSearch: null, account: null}));
     const banner = () => findByProp(view.root, 'role', 'banner')[0];

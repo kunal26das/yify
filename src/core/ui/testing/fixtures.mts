@@ -3,16 +3,11 @@ import type {Provider} from '@/core/domain/providers';
 import type {TitleSummary} from '@/core/domain/title';
 import type {MediaCardItem} from '@/core/navigation/hrefs';
 
-export type TitleFixtureFields = Omit<TitleSummary, 'genres'> & {genreIds: number[]};
-
-export interface TitleFixture {
-  kind: 'title';
-  title: TitleFixtureFields;
-}
+export type TitleFixture = Extract<MediaCardItem, {kind: 'title'}>;
 
 export type EntryFixture = Extract<MediaCardItem, {kind: 'entry'}>;
 
-export function title(id: number, name: string, year: number | null, overrides: Partial<TitleFixtureFields> = {}): TitleFixture {
+export function title(id: number, name: string, year: number | null, overrides: Partial<TitleSummary> = {}): TitleFixture {
   const type: MediaType = overrides.type ?? 'movie';
   return {
     kind: 'title',
@@ -30,7 +25,7 @@ export function title(id: number, name: string, year: number | null, overrides: 
       backdropPath: null,
       rating: 7.84,
       voteCount: 1200,
-      genreIds: [],
+      genres: [],
       originalLanguage: 'en',
       ...overrides,
     },

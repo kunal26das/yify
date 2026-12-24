@@ -3,6 +3,7 @@ import {afterEach, describe, it, mock} from 'node:test';
 import type {AdLoadResult} from '@/features/monetization/ads/types';
 import {loadTs} from '../../../../tests/helpers/loadTs.mts';
 
+type AdsModule = typeof import('react-native-google-mobile-ads');
 type AdListener = (payload?: unknown) => void;
 
 const scope = globalThis as {__DEV__?: boolean};
@@ -179,7 +180,7 @@ describe('interstitial gateway', () => {
 
 describe('UMP consent adapter', () => {
   function consent(sdk: unknown) {
-    return loadTs('src/features/monetization/platform/adConsent.ts', {'react-native-google-mobile-ads': sdk});
+    return loadTs<typeof import('@/features/monetization/platform/adConsent')>('src/features/monetization/platform/adConsent.ts', {'react-native-google-mobile-ads': sdk});
   }
 
   const STATUS = {REQUIRED: 'REQUIRED', NOT_REQUIRED: 'NOT_REQUIRED'};
@@ -210,8 +211,8 @@ describe('UMP consent adapter', () => {
 
   it('test mode forces the EEA debug geography for listed test devices only', () => {
     const {consentOptions, testDeviceIds} = consent({});
-    assert.equal(consentOptions({AdsConsentDebugGeography: {EEA: 1}}, false, ['A']), undefined);
-    assert.deepEqual(consentOptions({AdsConsentDebugGeography: {EEA: 1}}, true, ['A']), {debugGeography: 1, testDeviceIdentifiers: ['A']});
+    assert.equal(consentOptions({AdsConsentDebugGeography: {EEA: 1}} as Pick<AdsModule, 'AdsConsentDebugGeography'>, false, ['A']), undefined);
+    assert.deepEqual(consentOptions({AdsConsentDebugGeography: {EEA: 1}} as Pick<AdsModule, 'AdsConsentDebugGeography'>, true, ['A']), {debugGeography: 1, testDeviceIdentifiers: ['A']});
     assert.deepEqual(testDeviceIds(' A, ,B '), ['A', 'B']);
     assert.deepEqual(testDeviceIds(undefined), []);
   });

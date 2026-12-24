@@ -1,3 +1,4 @@
+import type {NavigationChromeProps, YouBadge} from '@/core/ui/navigation/tabItems';
 import {spy} from './kit.mts';
 
 interface TabEvent {
@@ -6,7 +7,7 @@ interface TabEvent {
   canPreventDefault?: boolean;
 }
 
-export function tabProps(focusedIndex = 0, options: {prevent?: boolean; youBadge?: string} = {}) {
+export function tabProps(focusedIndex = 0, options: {prevent?: boolean; youBadge?: YouBadge} = {}) {
   const routes = ['(home)', '(search)', '(library)', '(you)'].map((name) => ({key: `${name}-key`, name, params: undefined}));
   const emitted: TabEvent[] = [];
   const emitter = {
@@ -20,7 +21,7 @@ export function tabProps(focusedIndex = 0, options: {prevent?: boolean; youBadge
     props: {
       state: {index: focusedIndex, routes},
       descriptors: {},
-      emitter,
+      emitter: emitter as typeof emitter & NavigationChromeProps['emitter'],
       navigateToTab: spy(),
       insets: {top: 24, bottom: 16, left: 0, right: 0},
       youBadge: options.youBadge ?? 'none',

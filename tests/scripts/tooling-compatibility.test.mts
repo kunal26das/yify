@@ -7,15 +7,32 @@ import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {test} from 'node:test';
 import {transpileTs} from '../helpers/loadTs.mts';
-import type {LoadedModule} from '../helpers/loadTs.mts';
 import type {ToolingPatch} from '../../scripts/apply-tooling-compatibility.mts';
 import type {Manifest} from '../../scripts/check-dependency-pins.mts';
 
-interface CompiledModule {
-    exports: LoadedModule;
+interface CompiledModule<Exports> {
+    exports: Partial<Exports>;
 }
 
-type ModuleFactory = (exports: LoadedModule, require: (specifier: string) => unknown, module: CompiledModule) => void;
+type ModuleFactory<Exports> = (exports: Partial<Exports>, require: (specifier: string) => unknown, module: CompiledModule<Exports>) => void;
+
+interface FixtureExports {
+    value: number;
+    State: {Idle: number; Ready: number};
+    view: {type: string; props: Record<string, unknown>};
+}
+
+interface GenericExports {
+    identity: <Value,>(value: Value) => Value;
+}
+
+interface DynamicImportExports {
+    load: () => Promise<{value: number}>;
+}
+
+interface WorkletExports {
+    square: ((value: number) => number) & {__workletHash: number; __initData: {code: string}};
+}
 
 interface Versioned {
     version: string;
@@ -52,18 +69,18 @@ test('Babel 8 preserves TypeScript values, CommonJS mocks and automatic JSX in t
         export const view = <span data-value={value} />;
     `;
     const code = transpileTs(source, path.join(root, 'tests/fixture.tsx'));
-    const result: CompiledModule = {exports: {}};
+    const result: CompiledModule<FixtureExports> = {exports: {}};
     const imports: string[] = [];
     const mockRequire = (specifier: string): unknown => {
         imports.push(specifier);
         if (specifier === './dependency') return (value: number) => value + 4;
         return require(specifier);
     };
-    (vm.runInThisContext(`(function(exports, require, module) {${code}\n})`) as ModuleFactory)(result.exports, mockRequire, result);
+    (vm.runInThisContext(`(function(exports, require, module) {${code}\n})`) as ModuleFactory<FixtureExports>)(result.exports, mockRequire, result);
     assert.equal(result.exports.value, 5);
-    assert.equal(result.exports.State.Ready, 1);
-    assert.equal(result.exports.view.type, 'span');
-    assert.equal(result.exports.view.props['data-value'], 5);
+    assert.equal(result.exports.State!.Ready, 1);
+    assert.equal(result.exports.view!.type, 'span');
+    assert.equal(result.exports.view!.props['data-value'], 5);
     assert.equal(imports.includes('./type-only'), false);
 });
 
@@ -73,22 +90,22 @@ test('test transforms reject invalid TypeScript instead of silently stripping it
 
 test('plain TypeScript generic functions are not parsed as JSX', () => {
     const code = transpileTs('export const identity = <T>(value: T): T => value;', path.join(root, 'tests/generic.ts'));
-    const result: CompiledModule = {exports: {}};
-    (vm.runInThisContext(`(function(exports, require, module) {${code}\n})`) as ModuleFactory)(result.exports, require, result);
-    assert.equal(result.exports.identity(42), 42);
+    const result: CompiledModule<GenericExports> = {exports: {}};
+    (vm.runInThisContext(`(function(exports, require, module) {${code}\n})`) as ModuleFactory<GenericExports>)(result.exports, require, result);
+    assert.equal(result.exports.identity!(42), 42);
 });
 
 test('dynamic imports remain deferred and use the test loader mock boundary', async () => {
     const code = transpileTs('export const load = () => import("./native-sdk");', path.join(root, 'tests/dynamic.ts'));
-    const result: CompiledModule = {exports: {}};
+    const result: CompiledModule<DynamicImportExports> = {exports: {}};
     const calls: string[] = [];
     const mockRequire = (specifier: string): unknown => {
         calls.push(specifier);
         return {value: 42};
     };
-    (vm.runInThisContext(`(function(exports, require, module) {${code}\n})`) as ModuleFactory)(result.exports, mockRequire, result);
+    (vm.runInThisContext(`(function(exports, require, module) {${code}\n})`) as ModuleFactory<DynamicImportExports>)(result.exports, mockRequire, result);
     assert.deepEqual(calls, []);
-    const loaded = result.exports.load();
+    const loaded = result.exports.load!();
     assert.deepEqual(calls, []);
     assert.equal((await loaded).value, 42);
     assert.deepEqual(calls, ['./native-sdk']);
@@ -114,11 +131,11 @@ test('native Worklets transform stays on Babel 7 while root tools use the reques
         plugins: [plugin],
     });
     const code = transpileTs(transformed!.code!, path.join(temporary, 'compiled.ts'));
-    const result: CompiledModule = {exports: {}};
-    (vm.runInThisContext(`(function(exports, require, module) {${code}\n})`) as ModuleFactory)(result.exports, require, result);
-    assert.equal(result.exports.square(6), 36);
-    assert.equal(typeof result.exports.square.__workletHash, 'number');
-    assert.equal((vm.runInThisContext(result.exports.square.__initData.code) as (value: number) => number)(7), 49);
+    const result: CompiledModule<WorkletExports> = {exports: {}};
+    (vm.runInThisContext(`(function(exports, require, module) {${code}\n})`) as ModuleFactory<WorkletExports>)(result.exports, require, result);
+    assert.equal(result.exports.square!(6), 36);
+    assert.equal(typeof result.exports.square!.__workletHash, 'number');
+    assert.equal((vm.runInThisContext(result.exports.square!.__initData.code) as (value: number) => number)(7), 49);
 });
 
 test('tooling retains the current compilers alongside explicit legacy API adapters', () => {

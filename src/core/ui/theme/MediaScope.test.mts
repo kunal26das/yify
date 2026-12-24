@@ -3,9 +3,7 @@ import {test} from 'node:test';
 import type {AccentName, ColorScheme} from '@/core/ui/theme/tokens';
 import type {Theme} from '@/core/ui/theme/useTheme';
 import {React, createKit, hosts, render} from '../testing/kit.mts';
-import type {Kit} from '../testing/kit.mts';
-
-type ChildrenAsArgument<Module, Name extends keyof Module> = Omit<Module, Name> & {[Key in Name]: Module[Key] extends (props: infer Props) => infer Rendered ? (props: Omit<Props, 'children'>) => Rendered : never};
+import type {ChildrenAsArgument, Kit} from '../testing/kit.mts';
 
 function scoped(kit: Kit, scheme: ColorScheme, accent: AccentName) {
   const themeModule = kit.load<typeof import('@/core/ui/theme/useTheme')>('src/core/ui/theme/useTheme.ts');

@@ -29,9 +29,9 @@ function pressable(root: TestInstance, label: string): TestInstance | undefined 
 
 function fakePlusController(kit: Kit) {
   const {createStore} = kit.load<typeof import('@/core/store/createStore')>('src/core/store/createStore.ts');
-  const {initialPlusState} = kit.load('src/features/monetization/plus/plusMachine.ts');
+  const {initialPlusState} = kit.load<typeof import('@/features/monetization/plus/plusMachine')>('src/features/monetization/plus/plusMachine.ts');
   return {
-    store: createStore({load: () => initialPlusState('store'), serverState: initialPlusState('store')}),
+    store: createStore({load: () => initialPlusState('web_link'), serverState: initialPlusState('web_link')}),
     boot: spy(),
     dispatch: spy(),
     start: spy(),

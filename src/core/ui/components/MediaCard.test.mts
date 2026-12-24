@@ -7,7 +7,7 @@ import type {RenderResult, TestInstance} from '../../../../tests/helpers/render.
 
 test('the card is one control named with title, year, type, rating, watched and provider', () => {
   const kit = createKit();
-  const {MediaCard} = kit.load('src/core/ui/components/MediaCard.tsx');
+  const {MediaCard} = kit.load<typeof import('@/core/ui/components/MediaCard')>('src/core/ui/components/MediaCard.tsx');
   const onOpen = spy();
   const item = title(603, 'The Matrix', 1999);
   const view = render(React.createElement(MediaCard, {item, width: 112, surface: 'home', watched: true, provider: PROVIDER, onOpen}));
@@ -23,7 +23,7 @@ test('the card is one control named with title, year, type, rating, watched and 
 
 test('TV shows read "TV show", low-vote ratings are hidden and saved entries keep their poster', () => {
   const kit = createKit();
-  const {mediaCardFacts, mediaCardName} = kit.load('src/core/ui/components/MediaCard.tsx');
+  const {mediaCardFacts, mediaCardName} = kit.load<typeof import('@/core/ui/components/MediaCard')>('src/core/ui/components/MediaCard.tsx');
   const show = title(1399, 'Game of Thrones', 2011, {type: 'tv', voteCount: 3});
   assert.equal(mediaCardName(mediaCardFacts(show)), 'Game of Thrones, 2011, TV show');
   const unknownVotes = title(8462, 'Avengers: Infinity War', 2018, {voteCount: null});
@@ -37,7 +37,7 @@ test('TV shows read "TV show", low-vote ratings are hidden and saved entries kee
 
 test('a subtitle shows under the title and joins the card name after the type', () => {
   const kit = createKit();
-  const {MediaCard, mediaCardFacts, mediaCardName} = kit.load('src/core/ui/components/MediaCard.tsx');
+  const {MediaCard, mediaCardFacts, mediaCardName} = kit.load<typeof import('@/core/ui/components/MediaCard')>('src/core/ui/components/MediaCard.tsx');
   const show = title(9100001, 'Harbor Lights', null, {type: 'tv', rating: null, voteCount: null});
   assert.equal(mediaCardName(mediaCardFacts(show), {subtitle: 'Latest S01E05'}), 'Harbor Lights, TV show, Latest S01E05');
   assert.equal(mediaCardName(mediaCardFacts(show), {subtitle: null}), 'Harbor Lights, TV show');
@@ -52,7 +52,7 @@ test('a subtitle shows under the title and joins the card name after the type', 
 
 test('Android quick actions use long-press and TalkBack custom actions', () => {
   const kit = createKit();
-  const {MediaCard} = kit.load('src/core/ui/components/MediaCard.tsx');
+  const {MediaCard} = kit.load<typeof import('@/core/ui/components/MediaCard')>('src/core/ui/components/MediaCard.tsx');
   const more = spy();
   const toggle = spy();
   const watched = spy();
@@ -69,7 +69,7 @@ test('Android quick actions use long-press and TalkBack custom actions', () => {
 
 test('on web the card is a link to its title page with a separate More actions button', () => {
   const kit = createKit({web: true});
-  const {MediaCard} = kit.load('src/core/ui/components/MediaCard.tsx');
+  const {MediaCard} = kit.load<typeof import('@/core/ui/components/MediaCard')>('src/core/ui/components/MediaCard.tsx');
   const more = spy();
   const view = render(React.createElement(MediaCard, {item: title(603, 'The Matrix', 1999), variant: 'ranked', rank: 1, width: 112, surface: 'home', onOpen: spy(), onQuickActions: more}));
   const [card, moreButton] = hosts(view.root, 'Pressable');
@@ -87,7 +87,7 @@ test('on web the card is a link to its title page with a separate More actions b
 
 test('landscape cards show the backdrop at 16:9, fall back to the poster, and carry the New badge in their name', () => {
   const kit = createKit();
-  const {MediaCard, NEW_BADGE_LABEL} = kit.load('src/core/ui/components/MediaCard.tsx');
+  const {MediaCard, NEW_BADGE_LABEL} = kit.load<typeof import('@/core/ui/components/MediaCard')>('src/core/ui/components/MediaCard.tsx');
   const item = title(603, 'The Matrix', 1999, {backdropPath: '/backdrop1234.jpg'});
   const view = render(React.createElement(MediaCard, {item, variant: 'landscape', width: 213, surface: 'home', isNew: true, onOpen: spy()}));
   assert.equal(hosts(view.root, 'Pressable')[0].props['aria-label'], 'The Matrix, 1999, Movie, rated 7.8 out of 10, new');
@@ -103,7 +103,7 @@ test('landscape cards show the backdrop at 16:9, fall back to the poster, and ca
 
 test('a landscape card shows its subtitle under the title and joins it to the card name', () => {
   const kit = createKit();
-  const {MediaCard} = kit.load('src/core/ui/components/MediaCard.tsx');
+  const {MediaCard} = kit.load<typeof import('@/core/ui/components/MediaCard')>('src/core/ui/components/MediaCard.tsx');
   const show = title(9100001, 'Harbor Lights', null, {type: 'tv', rating: null, voteCount: null});
   const view = render(React.createElement(MediaCard, {item: show, variant: 'landscape', width: 213, surface: 'home', subtitle: 'Latest S01E05', onOpen: spy()}));
   assert.equal(hosts(view.root, 'Pressable')[0].props['aria-label'], 'Harbor Lights, TV show, Latest S01E05');
@@ -148,7 +148,7 @@ function lastHostChild(node: TestInstance) {
 test('a row caption can shrink, so a long title wraps inside the card instead of running off its edge', () => {
   for (const web of [false, true]) {
     const kit = createKit({web});
-    const {MediaCard} = kit.load('src/core/ui/components/MediaCard.tsx');
+    const {MediaCard} = kit.load<typeof import('@/core/ui/components/MediaCard')>('src/core/ui/components/MediaCard.tsx');
     const name = 'The Lord of the Rings: The Fellowship of the Ring';
     const view = render(React.createElement(MediaCard, {item: title(120, name, 2001), variant: 'row', width: '100%', surface: 'library', onOpen: spy()}));
     const {caption} = titleBlock(view, name);

@@ -1,5 +1,5 @@
 import {loadTs} from '../../../../tests/helpers/loadTs.mts';
-import type {LoadedModule, Mocks} from '../../../../tests/helpers/loadTs.mts';
+import type {Mocks} from '../../../../tests/helpers/loadTs.mts';
 import {spy} from '../../../../tests/helpers/rnMock.mts';
 
 export {spy};
@@ -88,7 +88,7 @@ export function libraryMocks({kv = memoryKv(), clock = fixedClock(), preferences
     '../stores/clock': clock,
     ...extra,
   };
-  return {kv, clock, showSnackbar, track, preferences, mocks, load: <Module = LoadedModule,>(file: string, more: Mocks = {}) => loadTs<Module>(file, {...mocks, ...more})};
+  return {kv, clock, showSnackbar, track, preferences, mocks, load: <Module = unknown,>(file: string, more: Mocks = {}) => loadTs<Module>(file, {...mocks, ...more})};
 }
 
 export function snapshot(title: string, year: number | null = 2020) {

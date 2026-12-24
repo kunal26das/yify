@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {React, createKit, findByProp, hosts, press, render, texts} from '../testing/kit.mts';
 
-function flat(style: unknown): Record<string, any> {
+function flat(style: unknown): Record<string, unknown> {
   return Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
 }
 
@@ -18,8 +18,8 @@ test('the web footer is the contentinfo landmark with focusable 40 px legal link
   for (const link of links) {
     assert.equal(link.props.role, 'link');
     assert.equal(link.props.dataSet.focusable, '');
-    assert.ok(flat(link.props.style).minHeight >= 40);
-    assert.ok(flat(link.props.style).minWidth >= 40);
+    assert.ok((flat(link.props.style).minHeight as number) >= 40);
+    assert.ok((flat(link.props.style).minWidth as number) >= 40);
     assert.equal(flat(hosts(link, 'Text')[0].props.style).textDecorationLine, 'underline');
   }
   assert.equal(links[0].props.hrefAttrs, undefined);

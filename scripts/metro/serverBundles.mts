@@ -1,5 +1,6 @@
 import path from 'node:path';
-import type {Environment} from '../../tests/setup/clockShift.mts';
+
+type Environment = Record<string, string | undefined>;
 
 export type Resolution =
   | {type: 'sourceFile'; filePath: string}

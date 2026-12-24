@@ -4,8 +4,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {test} from 'node:test';
 import {checkCurrentMain, githubApi, main, REPOSITORY, REQUIRED_CHECKS, verifyMainCI} from '../../scripts/main-ci.mts';
-import type {GitHubApi, GitHubRequestInit} from '../../scripts/main-ci.mts';
-import type {Environment} from '../setup/clockShift.mts';
+import type {Environment, GitHubApi, GitHubRequestInit} from '../../scripts/main-ci.mts';
 
 const REPOSITORY_ID = 283553926;
 const MAIN = 'a'.repeat(40);

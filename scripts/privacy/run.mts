@@ -1,9 +1,10 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import type {Environment} from '../../tests/setup/clockShift.mts';
 import {ACCOUNT_COLLECTIONS, firebaseReader} from './firebase.mts';
 import {collectAccount, validateOutputDirectory, validateRequest, writeBundle} from './workflow.mts';
+
+type Environment = Record<string, string | undefined>;
 
 export async function main(args: readonly string[] = process.argv.slice(2), env: Environment = process.env, log: (line: string) => void = console.log): Promise<void> {
     if (!args.length || (args.length === 1 && args[0] === '--dry-run')) {

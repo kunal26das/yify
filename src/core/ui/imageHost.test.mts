@@ -61,8 +61,8 @@ test('image urls: direct TMDB rungs, original SVG logos, and null for invalid pa
 
 test('web proxy urls stay on the same origin', () => {
   const kit = createKit();
-  const imageHost = kit.load('src/core/ui/imageHost.ts');
-  const web = kit.load<typeof import('@/core/ui/images')>('src/core/ui/images.ts', {'./imageHost': imageHost, './media/imageOrigin': kit.load('src/core/ui/media/imageOrigin.web.ts')});
+  const imageHost = kit.load<typeof import('@/core/ui/imageHost')>('src/core/ui/imageHost.ts');
+  const web = kit.load<typeof import('@/core/ui/images')>('src/core/ui/images.ts', {'./imageHost': imageHost, './media/imageOrigin': kit.load<typeof import('@/core/ui/media/imageOrigin.web')>('src/core/ui/media/imageOrigin.web.ts')});
   assert.equal(web.imageUrl('/abcdefghijk.jpg', 'w780', 'proxy'), '/api/v2/img/w780/abcdefghijk.jpg');
 });
 

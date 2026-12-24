@@ -6,10 +6,9 @@ import {React, act, createKit, findByProp, hosts, press, render, spy, texts} fro
 import type {Kit} from '../testing/kit.mts';
 import {title} from '../testing/fixtures.mts';
 import type {TitleFixture} from '../testing/fixtures.mts';
-import type {LoadedModule} from '../../../../tests/helpers/loadTs.mts';
 import type {RenderResult} from '../../../../tests/helpers/render.mts';
 
-type GridProps = Partial<Omit<PosterGridProps, 'items' | 'subtitleFor'>> & {items?: TitleFixture[]; subtitleFor?: (item: TitleFixture) => string};
+type GridProps = Partial<PosterGridProps>;
 
 interface ObservedTarget {
   dataset: {itemKey?: string};
@@ -22,11 +21,13 @@ interface ObservedEntry {
 
 const scope = globalThis as {IntersectionObserver?: unknown};
 
-const loaded = new WeakMap<Kit, LoadedModule['PosterGrid']>();
+type PosterGridModule = typeof import('@/core/ui/components/PosterGrid.web');
+
+const loaded = new WeakMap<Kit, PosterGridModule['PosterGrid']>();
 
 function grid(kit: Kit, props: GridProps) {
-  if (!loaded.has(kit)) loaded.set(kit, kit.load('src/core/ui/components/PosterGrid.web.tsx').PosterGrid);
-  const PosterGrid = loaded.get(kit);
+  if (!loaded.has(kit)) loaded.set(kit, kit.load<PosterGridModule>('src/core/ui/components/PosterGrid.web.tsx').PosterGrid);
+  const PosterGrid = loaded.get(kit)!;
   return React.createElement(PosterGrid, {items: [title(1, 'One', 2001), title(2, 'Two', 2002)], surface: 'search', status: 'ready', hasMore: true, loadingMore: false, onLoadMore: spy(), onRetry: spy(), onOpen: spy(), empty: React.createElement('Text', null, 'Nothing'), ...props});
 }
 
@@ -110,7 +111,7 @@ test('subtitles reach each card, and only cards that intersect the viewport are 
   try {
     const onItemsSeen = spy();
     const dom = domList();
-    const view = render(grid(kit, {hasMore: false, subtitleFor: (item) => `Sub ${item.title.id}`, onItemsSeen}), {createNodeMock: dom.createNodeMock});
+    const view = render(grid(kit, {hasMore: false, subtitleFor: (item) => `Sub ${(item as TitleFixture).title.id}`, onItemsSeen}), {createNodeMock: dom.createNodeMock});
     dom.state.view = view;
     assert.deepEqual(findByProp(view.root, 'role', 'listitem').map((node) => node.props.dataSet), [{itemKey: 'movie:1'}, {itemKey: 'movie:2'}]);
     assert.deepEqual(hosts(view.root, 'Pressable').filter((node) => node.props.role === 'link').map((node) => node.props['aria-label']), [

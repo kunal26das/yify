@@ -23,7 +23,7 @@ test('Text applies the role typography and colour, and Heading exposes a heading
 
 test('on web Heading carries aria-level and text uses the Archivo fallback stack', () => {
   const kit = createKit({web: true});
-  const {Heading} = kit.load<typeof import('@/core/ui/components/Text')>('src/core/ui/components/Text.tsx', {'../theme/typography': kit.load('src/core/ui/theme/typography.ts', {'./fontStack': kit.load('src/core/ui/theme/fontStack.web.ts')})});
+  const {Heading} = kit.load<typeof import('@/core/ui/components/Text')>('src/core/ui/components/Text.tsx', {'../theme/typography': kit.load<typeof import('@/core/ui/theme/typography')>('src/core/ui/theme/typography.ts', {'./fontStack': kit.load<typeof import('@/core/ui/theme/fontStack.web')>('src/core/ui/theme/fontStack.web.ts')})});
   const view = render(React.createElement(Heading, {level: 2, variant: 'titleLarge'}, 'Where to watch'));
   const [heading] = hosts(view.root, 'Text');
   assert.equal(heading.props.role, 'heading');

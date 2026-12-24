@@ -4,6 +4,6 @@
     "types": ["node"],
     "allowImportingTsExtensions": true
   },
-  "include": ["**/*.mts", "**/*.cts", "src/**/*.d.ts", "electron-builder.ts"],
+  "include": ["**/*.mts", "**/*.cts", "src/**/*.d.ts", "scripts/**/*.d.ts", "electron-builder.ts"],
   "exclude": ["**/node_modules", "android", "ios", "dist", "dist-*", "desktop-dist", "docs", "public", "tools", ".expo"]
 }

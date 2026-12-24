@@ -5,17 +5,18 @@ import {React, act, createKit, findByProp, hosts, render, spy, texts} from '../t
 import type {Kit} from '../testing/kit.mts';
 import {title} from '../testing/fixtures.mts';
 import type {TitleFixture} from '../testing/fixtures.mts';
-import type {LoadedModule} from '../../../../tests/helpers/loadTs.mts';
 
-type GridProps = Partial<Omit<PosterGridProps, 'items' | 'subtitleFor'>> & {items?: TitleFixture[]; subtitleFor?: (item: TitleFixture) => string};
+type GridProps = Partial<PosterGridProps>;
 
 const ITEMS = [title(1, 'One', 2001), title(2, 'Two', 2002), title(3, 'Three', 2003), title(4, 'Four', 2004)];
 
-const loaded = new WeakMap<Kit, LoadedModule['PosterGrid']>();
+type PosterGridModule = typeof import('@/core/ui/components/PosterGrid');
+
+const loaded = new WeakMap<Kit, PosterGridModule['PosterGrid']>();
 
 function grid(kit: Kit, props: GridProps) {
-  if (!loaded.has(kit)) loaded.set(kit, kit.load('src/core/ui/components/PosterGrid.tsx').PosterGrid);
-  const PosterGrid = loaded.get(kit);
+  if (!loaded.has(kit)) loaded.set(kit, kit.load<PosterGridModule>('src/core/ui/components/PosterGrid.tsx').PosterGrid);
+  const PosterGrid = loaded.get(kit)!;
   return React.createElement(PosterGrid, {items: ITEMS, surface: 'search', status: 'ready', hasMore: true, loadingMore: false, onLoadMore: spy(), onRetry: spy(), onOpen: spy(), empty: React.createElement('Text', null, 'Nothing'), ...props});
 }
 
@@ -72,7 +73,7 @@ test('loading, empty, page error and load-more error states', () => {
 test('subtitles reach each card, and viewable cards are reported by key only when a consumer asks', () => {
   const kit = createKit();
   const onItemsSeen = spy();
-  const view = render(grid(kit, {subtitleFor: (item) => `Sub ${item.title.id}`, onItemsSeen}));
+  const view = render(grid(kit, {subtitleFor: (item) => `Sub ${(item as TitleFixture).title.id}`, onItemsSeen}));
   const list = hosts(view.root, 'FlatList')[0];
   assert.deepEqual(hosts(view.root, 'Pressable').map((node) => node.props['aria-label']), [
     'One, 2001, Movie, Sub 1, rated 7.8 out of 10', 'Two, 2002, Movie, Sub 2, rated 7.8 out of 10',

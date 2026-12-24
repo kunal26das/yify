@@ -7,7 +7,6 @@ import React from 'react';
 import type {ComponentType, ReactNode} from 'react';
 import type {ScrollView as NativeScrollView, StyleSheet as NativeStyleSheet, Text as NativeText, View as NativeView} from 'react-native';
 import {loadTs} from '../helpers/loadTs.mts';
-import type {LoadedModule} from '../helpers/loadTs.mts';
 import type {Environment} from '../setup/clockShift.mts';
 import {
     CLIENT_ONLY_MESSAGE,
@@ -42,10 +41,18 @@ interface AppImports {
     members: Map<string, Set<string>>;
 }
 
-interface ScrollerProps {
+type Reanimated = typeof import('react-native-reanimated');
+
+type StandInModules = {
+    'react-native-reanimated': typeof import('../../scripts/metro/server/reanimated.ts');
+    'react-native-gesture-handler': typeof import('../../scripts/metro/server/gestureHandler.ts');
+    'react-native-worklets': typeof import('../../scripts/metro/server/worklets.ts');
+};
+
+type ScrollerProps = {
     scrollEventThrottle?: number;
     children?: ReactNode;
-}
+};
 
 interface ReactDomServer {
     renderToStaticMarkup: (node: ReactNode) => string;
@@ -92,9 +99,9 @@ function loadConfig(): ServerBundleConfig {
     return require(file);
 }
 
-function standIns(reactNative: unknown = ReactNativeWeb): Record<string, LoadedModule> {
+function standIns(reactNative: unknown = ReactNativeWeb): StandInModules {
     const mocks = {react: React, 'react-native': reactNative};
-    return Object.fromEntries(Object.entries(SERVER_STAND_INS).map(([name, file]): [string, LoadedModule] => [name, loadTs(file, mocks)]));
+    return Object.fromEntries(Object.entries(SERVER_STAND_INS).map(([name, file]): [string, unknown] => [name, loadTs(file, mocks)])) as StandInModules;
 }
 
 function sourceFiles(directory: string): string[] {
@@ -215,14 +222,14 @@ test('every name the app imports from Reanimated, Gesture Handler and Worklets, 
     for (const member of ['default.View', 'default.ScrollView', 'Easing.inOut', 'Easing.ease', 'Easing.bezier', 'ReduceMotion.System']) {
         assert.ok(members.get('react-native-reanimated')!.has(member), member);
     }
-    const modules = standIns();
+    const modules: Record<string, Record<string, unknown>> = standIns();
     for (const [name, names] of used) {
         for (const value of names) assert.ok(modules[name][value] !== undefined, `${name} ${value}`);
     }
     for (const [name, uses] of members) {
         for (const use of uses) {
             const [imported, member] = use.split('.');
-            assert.ok(modules[name][imported][member] !== undefined, `${name} ${use}`);
+            assert.ok((modules[name][imported] as Record<string, unknown>)[member] !== undefined, `${name} ${use}`);
         }
     }
 });
@@ -235,8 +242,8 @@ test('Animated components render what react-native-web renders for the first fra
         const offset = reanimated.useSharedValue(4);
         const label = reanimated.useSharedValue('Probe');
         const style = reanimated.useAnimatedStyle(() => ({
-            opacity: reanimated.withTiming(reanimated.interpolate(0.5, [0, 1], [0, 1]), {duration: 200, easing: reanimated.Easing.bezier(0.2, 0, 0, 1)}),
-            transform: [{translateY: reanimated.withRepeat(reanimated.withTiming(offset.get()), -1, true)}],
+            opacity: (reanimated.withTiming as Reanimated['withTiming'])(reanimated.interpolate(0.5, [0, 1], [0, 1]), {duration: 200, easing: (reanimated.Easing.bezier as Reanimated['Easing']['bezier'])(0.2, 0, 0, 1)}),
+            transform: [{translateY: (reanimated.withRepeat as Reanimated['withRepeat'])(reanimated.withTiming(offset.get()), -1, true)}],
         }));
         return h(Animated.View, {style: [{flex: 1}, [style, null]], accessibilityLabel: label}, h(Animated.ScrollView, {horizontal: true}));
     }
@@ -247,7 +254,7 @@ test('Animated components render what react-native-web renders for the first fra
     assert.equal(renderToStaticMarkup(h(reanimated.ReducedMotionConfig, {mode: reanimated.ReduceMotion.System})), '');
     assert.deepEqual(reanimated.ReduceMotion, {System: 'system', Always: 'always', Never: 'never'});
     assert.equal(reanimated.useReducedMotion(), false);
-    assert.equal(typeof reanimated.Easing.bezier(0, 0, 1, 1).factory(), 'function');
+    assert.equal(typeof (reanimated.Easing.bezier as Reanimated['Easing']['bezier'])(0, 0, 1, 1).factory(), 'function');
     assert.equal(reanimated.cancelAnimation(), undefined);
 });
 
@@ -264,7 +271,7 @@ test('Animated.ScrollView keeps a given scroll throttle and defaults it to 1, as
 
 test('Animated.ScrollView keeps the element tree of the installed Reanimated ScrollView, so every useId below it matches the client', () => {
     const reanimated = standIns()['react-native-reanimated'];
-    const installed = loadTs(require.resolve('react-native-reanimated/lib/module/component/ScrollView.js'), {
+    const installed = loadTs<typeof import('react-native-reanimated/lib/typescript/component/ScrollView')>(require.resolve('react-native-reanimated/lib/module/component/ScrollView.js'), {
         react: React,
         'react-native': ReactNativeWeb,
         '../createAnimatedComponent/index.js': {createAnimatedComponent: reanimated.createAnimatedComponent},

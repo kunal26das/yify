@@ -3,18 +3,13 @@ import {describe, it} from 'node:test';
 import type {AnalyticsEvent} from '@/core/platform/telemetry/events';
 import type {OperationDetail, OperationOutcome} from '@/core/platform/telemetry/operations';
 import type {AdLoadOutcome} from '@/features/monetization/ads/adFailure';
-import type {AdsController, AdsControllerDeps} from '@/features/monetization/ads/adsController';
+import type {AdsControllerDeps} from '@/features/monetization/ads/adsController';
 import type {AdConsentAdapter, AdConsentResult, AdLoadResult, InterstitialGateway, PresentHandlers, PresentResult} from '@/features/monetization/ads/types';
 import type {OpenTitleInput} from '@/features/monetization/public/types';
 import type {MemoryStore} from '@/features/monetization/testing/memoryStore';
 import {loadTs} from '../../../../tests/helpers/loadTs.mts';
 
 type Entitlement = ReturnType<AdsControllerDeps['entitlement']>;
-type TitleOpenFixture = Omit<OpenTitleInput, 'surface'> & {surface: string};
-type OpenTitleFixture = (navigate: () => void, input: TitleOpenFixture) => void;
-type AdsControllerModule = Omit<typeof import('@/features/monetization/ads/adsController'), 'createAdsController'> & {
-  createAdsController(deps: AdsControllerDeps): Omit<AdsController, 'openTitle'> & {openTitle: OpenTitleFixture};
-};
 
 interface HarnessOptions {
   entitlement?: Entitlement;
@@ -42,10 +37,10 @@ interface Metric {
 }
 
 const events = {contentId: (type: string, id: number) => `${type}_${id}`};
-const {createAdsController, UMP_DELAY_MS, UMP_RECHECK_MS} = loadTs<AdsControllerModule>('src/features/monetization/ads/adsController.ts', {'@/core/platform/telemetry/events': events});
+const {createAdsController, UMP_DELAY_MS, UMP_RECHECK_MS} = loadTs<typeof import('@/features/monetization/ads/adsController')>('src/features/monetization/ads/adsController.ts', {'@/core/platform/telemetry/events': events});
 const {createAdSession} = loadTs<typeof import('@/features/monetization/ads/adSession')>('src/features/monetization/ads/adSession.ts');
 
-const MOVIE: TitleOpenFixture = {source: 'tap', surface: 'rail', contentType: 'movie', contentId: 603, title: 'The Matrix', posterPath: '/matrix.jpg'};
+const MOVIE: OpenTitleInput = {source: 'tap', surface: 'home', contentType: 'movie', contentId: 603, title: 'The Matrix', posterPath: '/matrix.jpg'};
 
 function flush() {
   return new Promise((done) => setImmediate(done)).then(() => new Promise((done) => setImmediate(done)));
@@ -360,7 +355,7 @@ describe('ads controller (C2.6, C2.7)', () => {
     assert.deepEqual(h.log, ['gather', 'init', 'preload']);
     assert.deepEqual(decisions(h), ['session_warmup', 'session_warmup', 'session_warmup']);
     assert.deepEqual(h.tracked.map((event) => event.name), ['select_content', 'select_content', 'select_content']);
-    assert.deepEqual(h.tracked[0], {name: 'select_content', params: {content_type: 'movie', content_id: 'movie_603', surface: 'rail'}});
+    assert.deepEqual(h.tracked[0], {name: 'select_content', params: {content_type: 'movie', content_id: 'movie_603', surface: 'home'}});
 
     h.tap();
     assert.deepEqual(h.navigations, [0, 1, 2]);
@@ -602,9 +597,9 @@ describe('ads controller (C2.6, C2.7)', () => {
 
 describe('openTitle twins', () => {
   it('Android delegates to the ads controller with the same arguments', () => {
-    const calls: [() => void, TitleOpenFixture][] = [];
-    const {openTitle} = loadTs<{openTitle: OpenTitleFixture}>('src/features/monetization/platform/openTitle.ts', {
-      '../ads/adsRuntime': {adsController: () => ({openTitle: (navigate: () => void, input: TitleOpenFixture) => calls.push([navigate, input])})},
+    const calls: [() => void, OpenTitleInput][] = [];
+    const {openTitle} = loadTs<typeof import('@/features/monetization/platform/openTitle')>('src/features/monetization/platform/openTitle.ts', {
+      '../ads/adsRuntime': {adsController: () => ({openTitle: (navigate: () => void, input: OpenTitleInput) => calls.push([navigate, input])})},
     });
     const navigate = () => undefined;
     openTitle(navigate, MOVIE);
@@ -615,7 +610,7 @@ describe('openTitle twins', () => {
 
   it('the web tracks select_content and navigates at once, with no ad path', () => {
     const tracked: AnalyticsEvent[] = [];
-    const {openTitle} = loadTs<{openTitle: OpenTitleFixture}>('src/features/monetization/platform/openTitle.web.ts', {
+    const {openTitle} = loadTs<typeof import('@/features/monetization/platform/openTitle.web')>('src/features/monetization/platform/openTitle.web.ts', {
       '@/core/platform/telemetry/events': {...events, track: (event: AnalyticsEvent) => tracked.push(event)},
     });
     let navigated = 0;
@@ -623,6 +618,6 @@ describe('openTitle twins', () => {
       navigated += 1;
     }, MOVIE);
     assert.equal(navigated, 1);
-    assert.deepEqual(tracked, [{name: 'select_content', params: {content_type: 'movie', content_id: 'movie_603', surface: 'rail'}}]);
+    assert.deepEqual(tracked, [{name: 'select_content', params: {content_type: 'movie', content_id: 'movie_603', surface: 'home'}}]);
   });
 });

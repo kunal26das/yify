@@ -263,7 +263,7 @@ test('in the dialog the consent panel sits on the scrimmed backdrop inside the m
   const [image] = hosts(media, 'ExpoImage');
   assert.match(image.props.source.uri, /\/w1280\/tlm8UkiQsitc8rSuIAscQDCnP8d\.jpg$/);
   const stage = flatStyle(media.parent!.props.style);
-  const below = stage.marginBottom + flatStyle(sheetBody(view.root).props.contentContainerStyle).paddingBottom;
+  const below = (stage.marginBottom as number) + (flatStyle(sheetBody(view.root).props.contentContainerStyle).paddingBottom as number);
   assert.ok(style.minHeight + below <= 657 * 0.85 - HEADER, 'the 16:9 minimum plus the space under it fits the dialog body');
 });
 

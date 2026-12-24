@@ -5,7 +5,7 @@ import {tabProps} from '../testing/tabs.mts';
 
 test('the rail is 80 dp wide with the same tabs and events as the bar', () => {
   const kit = createKit();
-  const {NavigationRail} = kit.load('src/core/ui/navigation/NavigationRail.tsx');
+  const {NavigationRail} = kit.load<typeof import('@/core/ui/navigation/NavigationRail')>('src/core/ui/navigation/NavigationRail.tsx');
   const {props, emitted} = tabProps(3);
   const view = render(React.createElement(NavigationRail, props));
   const [rail] = findByProp(view.root, 'role', 'tablist');

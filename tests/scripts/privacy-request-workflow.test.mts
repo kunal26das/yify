@@ -6,8 +6,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import type {Fetcher, FirestoreValue, ReaderRequestInit} from '../../scripts/privacy/firebase.mts';
-import type {PrivacyRequest} from '../../scripts/privacy/workflow.mts';
-import type {LoadedModule} from '../helpers/loadTs.mts';
+import type {AccountBundle, PrivacyRequest} from '../../scripts/privacy/workflow.mts';
 
 interface ProviderCall {
     url: URL;
@@ -145,12 +144,12 @@ test('collection pagination fails on repeated tokens or invalid collection paths
 });
 
 test('request requires recorded ownership verification and explicit valid scope', async () => {
-    const {validateRequest}: LoadedModule = await load();
+    const {validateRequest} = await load();
     assert.deepEqual(validateRequest(request, instant), request);
     for (const change of [{ownershipVerifiedAt: undefined}, {ownershipVerifiedAt: '2026-09-25T09:00:00Z'}, {uid: '../other'},
         {uid: '_cache'}, {receivedAt: '2027-01-01T00:00:00Z'}, {receivedAt: '2026-02-30T00:00:00Z'},
         {right: 'delete-now'}, {jurisdiction: 'unknown'}, {email: 'private@example.test'}]) {
-        assert.throws(() => validateRequest({...request, ...change}, instant));
+        assert.throws(() => validateRequest({...request, ...change} as Parameters<typeof validateRequest>[0], instant));
     }
 });
 
@@ -208,7 +207,7 @@ test('CLI rejects live reads with insecure request files or a mismatched project
 });
 
 test('export refuses relative paths and any ordinary or linked Git worktree even for ignored output', async t => {
-    const {validateOutputDirectory, writeBundle}: LoadedModule = await load();
+    const {validateOutputDirectory, writeBundle} = await load();
     const temporary = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'privacy-output-')));
     t.after(() => fs.rm(temporary, {recursive: true, force: true}));
     await assert.rejects(validateOutputDirectory('public/private-export'), /output_requires_absolute_path/);
@@ -222,7 +221,7 @@ test('export refuses relative paths and any ordinary or linked Git worktree even
             await fs.mkdir(path.join(repository, child));
             const target = path.join(repository, child, 'export');
             await assert.rejects(validateOutputDirectory(target), /output_inside_git_worktree/);
-            await assert.rejects(writeBundle(target, null), /output_inside_git_worktree/);
+            await assert.rejects(writeBundle(target, null as unknown as AccountBundle), /output_inside_git_worktree/);
             await assert.rejects(fs.lstat(target), /ENOENT/);
         }
     }

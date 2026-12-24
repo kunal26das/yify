@@ -11,11 +11,9 @@ interface DiagnosticRecord {
   data?: DiagnosticAttributes;
 }
 
-type RecordingDiagnostics = Pick<Diagnostics, 'start' | 'event'>;
-
 interface Recorder {
   records: DiagnosticRecord[];
-  diagnostics: RecordingDiagnostics;
+  diagnostics: Diagnostics;
 }
 
 interface Fixture {
@@ -30,17 +28,13 @@ interface FetchInit {
   signal: AbortSignal;
 }
 
-type JsonRequestOptions = Parameters<typeof import('@/server/sources/http/jsonRequest').requestJson>[1];
-type RecordedRequest = Omit<JsonRequestOptions, 'diagnostics' | 'fetcher'> & {
-  diagnostics: RecordingDiagnostics;
-  fetcher: (url: string, init: FetchInit) => Promise<unknown>;
-};
-type RequestJson = (url: string, options: RecordedRequest) => Promise<unknown>;
+type JsonRequestModule = typeof import('@/server/sources/http/jsonRequest');
+type Fetcher = NonNullable<Parameters<JsonRequestModule['requestJson']>[1]['fetcher']>;
 type CodedError = Error & {code?: string};
 
 function recorder(): Recorder {
   const records: DiagnosticRecord[] = [];
-  return {records, diagnostics: {
+  const diagnostics: Pick<Diagnostics, 'start' | 'event'> = {
     start(operation, attributes) {
       const record: DiagnosticRecord = {operation, attributes};
       records.push(record);
@@ -50,23 +44,24 @@ function recorder(): Recorder {
       };
     },
     event() {},
-  }};
+  };
+  return {records, diagnostics: diagnostics as Diagnostics};
 }
 
-function fixture(provider: string, diagnostics: RecordingDiagnostics): Fixture {
+function fixture(provider: string, diagnostics: Diagnostics): Fixture {
   if (provider === 'yts') {
-    const {YtsApiDataSource} = loadTs('src/server/sources/yts/dataSource.ts');
+    const {YtsApiDataSource} = loadTs<typeof import('@/server/sources/yts/dataSource')>('src/server/sources/yts/dataSource.ts');
     const source = new YtsApiDataSource(undefined, diagnostics);
     return {read: () => source.listMovies({page: 1}), timeout: 15_000, shared: false,
       body: {status: 'ok', data: {movies: [], movie_count: 0, page_number: 1, limit: 20}}};
   }
-  const {EztvApiDataSource} = loadTs('src/server/sources/eztv/dataSource.ts');
+  const {EztvApiDataSource} = loadTs<typeof import('@/server/sources/eztv/dataSource')>('src/server/sources/eztv/dataSource.ts');
   const source = new EztvApiDataSource(undefined, diagnostics);
   return {read: () => source.getTorrents({page: 1}), timeout: 12_000, shared: true, body: {torrents: []}};
 }
 
-function requestJson(): RequestJson {
-  return loadTs('src/server/sources/http/jsonRequest.ts').requestJson;
+function requestJson(): JsonRequestModule['requestJson'] {
+  return loadTs<JsonRequestModule>('src/server/sources/http/jsonRequest.ts').requestJson;
 }
 
 function expoFetchError() {
@@ -121,7 +116,7 @@ for (const stage of ['fetch', 'body']) {
     const pending = new Promise(resolve => { complete = resolve; });
     const failed = assert.rejects(requestJson()('https://private.example', {
       diagnostics, operation: 'api.yts.list_movies', provider: 'yts', timeoutMs: 100,
-      fetcher: async () => stage === 'fetch' ? pending : {...response, json: () => pending},
+      fetcher: (async () => stage === 'fetch' ? pending : {...response, json: () => pending}) as Fetcher,
       parse: body => { parses++; return body; },
     }), {name: 'TimeoutError'});
     await flush();
@@ -143,10 +138,10 @@ test('transient HTTP recovery keeps one deadline and only reports the final atte
   const pending = new Promise(resolve => { first = resolve; });
   const failed = assert.rejects(requestJson()('https://private.example', {
     diagnostics, operation: 'api.eztv.torrents', provider: 'eztv', timeoutMs: 100,
-    fetcher: async (_url, init) => {
+    fetcher: (async (_url: string, init: FetchInit) => {
       signals.push(init.signal);
       return signals.length === 1 ? pending : new Promise(() => {});
-    },
+    }) as Fetcher,
     parse: body => body,
   }), {name: 'TimeoutError'});
   t.mock.timers.tick(80);
@@ -170,10 +165,10 @@ test('retries are bounded and respect authentication failures and Retry-After', 
     let calls = 0;
     await assert.rejects(requestJson()('https://private.example', {
       diagnostics, operation: 'api.yts.list_movies', provider: 'yts', timeoutMs: 100,
-      fetcher: async () => {
+      fetcher: (async (): Promise<Partial<Response>> => {
         calls++;
         return {ok: false, status, headers: new Headers(retryAfter ? {'Retry-After': '60'} : {})};
-      },
+      }) as Fetcher,
       parse: body => body,
     }));
     assert.equal(calls, expected);
@@ -233,11 +228,11 @@ test('JSON recovery respects Retry-After and the total request deadline', async 
     const pending = new Promise((_, reject) => { decode = reject; });
     const work = requestJson()('https://private.example', {
       diagnostics, operation: 'api.yts.list_movies', provider: 'yts', timeoutMs: 100,
-      fetcher: async () => {
+      fetcher: (async (): Promise<Partial<Response>> => {
         calls++;
         return {ok: true, status: 200, headers: new Headers(retryAfter ? {'Retry-After': '60'} : {}),
           json: () => calls === 1 ? pending : new Promise(() => {})};
-      },
+      }) as Fetcher,
       parse: body => body,
     });
     const failed = assert.rejects(work, {name: retryAfter ? 'SyntaxError' : 'TimeoutError'});

@@ -122,6 +122,8 @@ const nodeTypeScriptConfigs = expoConfig
     },
   }));
 
+const TEST_RUNNER_GLOBS = require('./package.json').scripts.test.match(/'[^']+'/g).map((glob) => glob.slice(1, -1));
+
 const CLIENT = ['src/core/**/*.{ts,tsx}', 'src/features/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}'];
 const ALLOWED_TWINS = [
   'src/core/platform/**',
@@ -202,6 +204,11 @@ module.exports = defineConfig([
   {
     files: ['src/**/index.{ts,tsx}'],
     rules: {'no-restricted-syntax': ['error', wholeFile('No barrels. Import the module file directly.')]},
+  },
+  {
+    files: ['**/*.test.{js,jsx,cjs,mjs,ts,tsx,cts,mts}'],
+    ignores: [...TEST_RUNNER_GLOBS, 'tools/**'],
+    rules: {'no-restricted-syntax': ['error', wholeFile(`yarn test runs only ${TEST_RUNNER_GLOBS.join(', ')}: rename this test to match, or it never runs.`)]},
   },
   {
     files: ['src/core/domain/**/*.ts', 'src/core/config/**/*.ts'],

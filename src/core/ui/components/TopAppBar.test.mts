@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import type {SharedValue} from 'react-native-reanimated';
 import {React, act, createKit, findByProp, hosts, press, render, spy, texts} from '../testing/kit.mts';
 import type {TestInstance} from '../../../../tests/helpers/render.mts';
 
@@ -41,9 +42,9 @@ test('the overflow menu opens an action sheet', () => {
 
 test('the overlay bar uses media buttons over the backdrop and never draws the title on the image', () => {
   const kit = createKit();
-  const {TopAppBar} = kit.load('src/core/ui/components/TopAppBar.tsx');
+  const {TopAppBar} = kit.load<typeof import('@/core/ui/components/TopAppBar')>('src/core/ui/components/TopAppBar.tsx');
   let offset = 0;
-  const scrollY = {get: () => offset};
+  const scrollY = {get: () => offset} as SharedValue<number>;
   const view = render(React.createElement(TopAppBar, {variant: 'overlay', title: 'The Matrix', back: true, actions: [{icon: 'share', label: 'Share', onPress: spy()}], scrollY, revealAfter: 200}));
   const back = findByProp(view.root, 'aria-label', 'Navigate up').find((node) => node.type === 'Pressable');
   assert.equal(Object.assign({}, ...[back!.props.style].flat(Infinity).filter(Boolean)).backgroundColor, 'rgba(0, 0, 0, 0.6)');

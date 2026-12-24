@@ -23,8 +23,8 @@ function loadPlusCard({web = false, status = 'free', entitlement = FREE_ENTITLEM
   const openPaywall = spy();
   const openUrl = spy(async () => true);
   const surface = web
-    ? loadTs('src/features/you/platform/plusSurface.web.ts')
-    : kit.load('src/features/you/platform/plusSurface.ts', {'@/core/platform/openUrl': {openUrl}});
+    ? loadTs<typeof import('@/features/you/platform/plusSurface.web')>('src/features/you/platform/plusSurface.web.ts')
+    : kit.load<typeof import('@/features/you/platform/plusSurface')>('src/features/you/platform/plusSurface.ts', {'@/core/platform/openUrl': {openUrl}});
   const {PlusCard} = kit.load<typeof import('@/features/you/components/PlusCard')>('src/features/you/components/PlusCard.tsx', {
     '@/features/monetization/public/plus': {usePlus: () => ({status, entitlement, ensureKnown, openPaywall})},
     '../platform/plusSurface': surface,

@@ -4,11 +4,11 @@ import type {RailItem, RailPersonItem} from '@/core/ui/components/Rail';
 import {React, createKit, findByProp, hosts, render, spy, texts} from '../testing/kit.mts';
 import {entry, title} from '../testing/fixtures.mts';
 
-const MEDIA = [title(603, 'The Matrix', 1999), title(438631, 'Dune', 2021)].map((media) => ({kind: 'media', media}));
+const MEDIA = [title(603, 'The Matrix', 1999), title(438631, 'Dune', 2021)].map((media) => ({kind: 'media' as const, media}));
 
 test('a rail is a region labelled by its H2 with list semantics and a named See all', () => {
   const kit = createKit({web: true});
-  const {Rail} = kit.load('src/core/ui/components/Rail.tsx');
+  const {Rail} = kit.load<typeof import('@/core/ui/components/Rail')>('src/core/ui/components/Rail.tsx');
   const onOpen = spy();
   const view = render(React.createElement(Rail, {title: 'Trending', variant: 'ranked', items: MEDIA, status: 'ready', surface: 'home', onOpen, seeAll: {href: '/search?sort=popular'}}));
   const [region] = findByProp(view.root, 'role', 'region');
@@ -24,13 +24,13 @@ test('a rail is a region labelled by its H2 with list semantics and a named See 
 test('expanded web rails add scroll buttons named after the rail', () => {
   const kit = createKit({web: true});
   kit.rn.setWindowDimensions({width: 1280});
-  const {Rail} = kit.load('src/core/ui/components/Rail.tsx');
+  const {Rail} = kit.load<typeof import('@/core/ui/components/Rail')>('src/core/ui/components/Rail.tsx');
   const view = render(React.createElement(Rail, {title: 'Popular', items: MEDIA, status: 'ready', surface: 'home'}));
   assert.equal(findByProp(view.root, 'aria-label', 'Scroll Popular back').length, 1);
   assert.equal(findByProp(view.root, 'aria-label', 'Scroll Popular forward').length, 1);
   const android = createKit();
   android.rn.setWindowDimensions({width: 1280});
-  const {Rail: NativeRail} = android.load('src/core/ui/components/Rail.tsx');
+  const {Rail: NativeRail} = android.load<typeof import('@/core/ui/components/Rail')>('src/core/ui/components/Rail.tsx');
   const native = render(React.createElement(NativeRail, {title: 'Popular', items: MEDIA, status: 'ready', surface: 'home'}));
   assert.equal(findByProp(native.root, 'aria-label', 'Scroll Popular back').length, 0);
 });
@@ -78,7 +78,7 @@ test('web rails pad with the CSS clamp gutter at every width, so server HTML and
   for (const width of [390, 700, 1280]) {
     const kit = createKit({web: true});
     kit.rn.setWindowDimensions({width});
-    const {Rail} = kit.load('src/core/ui/components/Rail.tsx');
+    const {Rail} = kit.load<typeof import('@/core/ui/components/Rail')>('src/core/ui/components/Rail.tsx');
     const ready = render(React.createElement(Rail, {title: 'Popular', items: MEDIA, status: 'ready', surface: 'home', seeAll: {href: '/search?sort=popular'}}));
     const list = flat(hosts(ready.root, 'FlatList')[0].props.contentContainerStyle);
     assert.equal(list.paddingLeft, clamp, `${width}`);
@@ -97,7 +97,7 @@ test('web rails pad with the CSS clamp gutter at every width, so server HTML and
 test('Android rails pad with the window class gutter', () => {
   const kit = createKit();
   kit.rn.setWindowDimensions({width: 1280});
-  const {Rail, railGutter} = kit.load('src/core/ui/components/Rail.tsx');
+  const {Rail, railGutter} = kit.load<typeof import('@/core/ui/components/Rail')>('src/core/ui/components/Rail.tsx');
   const view = render(React.createElement(Rail, {title: 'Popular', items: MEDIA, status: 'ready', surface: 'home'}));
   const list = flat(hosts(view.root, 'FlatList')[0].props.contentContainerStyle);
   assert.equal(list.paddingLeft, 32);
@@ -107,7 +107,7 @@ test('Android rails pad with the window class gutter', () => {
 
 test('landscape rails size cards from the poster width, mark every card New when asked, and pass subtitles through', () => {
   const kit = createKit();
-  const {Rail, railCardWidth} = kit.load('src/core/ui/components/Rail.tsx');
+  const {Rail, railCardWidth} = kit.load<typeof import('@/core/ui/components/Rail')>('src/core/ui/components/Rail.tsx');
   const {LANDSCAPE_SCALE} = kit.load<typeof import('@/core/ui/components/MediaCard')>('src/core/ui/components/MediaCard.tsx');
   assert.equal(railCardWidth('landscape', 112), Math.round(112 * LANDSCAPE_SCALE));
   assert.equal(railCardWidth('poster', 112), 112);

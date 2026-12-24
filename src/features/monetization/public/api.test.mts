@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
+import type {PlusState} from '@/features/monetization/plus/plusMachine';
 import type {PlusEntitlement, PlusStatus} from '@/features/monetization/public/types';
 import {React, act, createKit, render, spy} from '../../../core/ui/testing/kit.mts';
 import type {Kit} from '../../../core/ui/testing/kit.mts';
@@ -8,16 +9,16 @@ const NOW = Date.parse('2026-05-01T00:00:00.000Z');
 
 function fakePlus(kit: Kit) {
   const {createStore} = kit.load<typeof import('@/core/store/createStore')>('src/core/store/createStore.ts');
-  const machine = kit.load('src/features/monetization/plus/plusMachine.ts');
-  const store = createStore({load: () => machine.initialPlusState('store'), serverState: machine.initialPlusState('store')});
+  const machine = kit.load<typeof import('@/features/monetization/plus/plusMachine')>('src/features/monetization/plus/plusMachine.ts');
+  const store = createStore({load: () => machine.initialPlusState('web_link'), serverState: machine.initialPlusState('web_link')});
   return {
-    mode: 'store',
+    mode: 'web_link',
     store,
     dispatch: spy(),
     boot: spy(),
     start: spy(),
     status: () => 'free',
-    statusOf: (state: unknown) => machine.plusStatusAt(state, NOW),
+    statusOf: (state: PlusState) => machine.plusStatusAt(state, NOW),
     ensureKnown: spy(() => Promise.resolve('free')),
     machine,
   };
