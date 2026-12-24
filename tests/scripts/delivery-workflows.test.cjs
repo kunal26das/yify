@@ -186,3 +186,123 @@ test('secrets reach only the steps that use them, and values that must stay unse
   assert.match(deploy, /^permissions:\n {2}contents: read\n {2}actions: read\n\n/m);
   assert.match(ci, /^permissions:\n {2}contents: read\n\n/m);
 });
+
+const YARN_BUILTINS = new Set(['install']);
+
+function stepValue(step, key) {
+  const lines = step.text.split('\n');
+  const pattern = new RegExp(`^(?: {6}- | {8})${key}: ?(.*)$`);
+  const index = lines.findIndex((line) => pattern.test(line));
+  if (index === -1) return null;
+  const value = lines[index].match(pattern)[1];
+  if (!/^[|>][-+]?$/.test(value)) return value;
+  const body = [];
+  for (const line of lines.slice(index + 1)) {
+    if (line.trim() !== '' && !line.startsWith(' '.repeat(10))) break;
+    body.push(line.slice(10));
+  }
+  return body.join('\n');
+}
+
+function yarnCalls(command) {
+  const calls = [];
+  for (const segment of command.split(/&&|\|\||[;|\n]/)) {
+    const words = segment.trim().split(/\s+/).filter(Boolean);
+    while (/^[A-Za-z_]\w*=/.test(words[0] ?? '')) words.shift();
+    if (words[0] !== 'yarn') continue;
+    let cwd = '.';
+    let rest = words.slice(1);
+    while (rest[0]?.startsWith('-')) {
+      if (rest[0] === '--cwd') {
+        cwd = rest[1];
+        rest = rest.slice(2);
+      } else {
+        if (rest[0].startsWith('--cwd=')) cwd = rest[0].slice(6);
+        rest = rest.slice(1);
+      }
+    }
+    if (rest[0] === 'run') rest = rest.slice(1);
+    calls.push({cwd, name: rest[0] ?? 'install'});
+  }
+  return calls;
+}
+
+function workflowYarnCalls(files) {
+  const calls = [];
+  for (const [file, text] of files) {
+    for (const entry of jobs(text)) {
+      const fallback = entry.text.match(/^ {4}defaults:\n {6}run:\n {8}working-directory: (.+)$/m)?.[1] ?? '.';
+      for (const step of steps(entry)) {
+        const run = stepValue(step, 'run');
+        if (run === null) continue;
+        const directory = stepValue(step, 'working-directory') ?? fallback;
+        for (const call of yarnCalls(run)) {
+          calls.push({from: `${file} ${entry.id} "${step.name ?? run}"`, directory: path.posix.join(directory, call.cwd), name: call.name});
+        }
+      }
+    }
+  }
+  return calls;
+}
+
+function missingYarnScripts(calls, scriptsIn) {
+  const missing = [];
+  const seen = new Set();
+  const visit = ({from, directory, name}) => {
+    if (YARN_BUILTINS.has(name) || seen.has(`${directory} ${name}`)) return;
+    seen.add(`${directory} ${name}`);
+    const available = scriptsIn(directory);
+    if (available === null || !Object.hasOwn(available, name)) {
+      missing.push(`${from}: yarn ${name} has no script in ${path.posix.join(directory, 'package.json')}`);
+      return;
+    }
+    for (const call of yarnCalls(available[name])) {
+      visit({from: `${path.posix.join(directory, 'package.json')} script ${name}`, directory: path.posix.join(directory, call.cwd), name: call.name});
+    }
+  };
+  calls.forEach(visit);
+  return missing;
+}
+
+function packageScripts(directory) {
+  try {
+    return JSON.parse(readFileSync(path.join(ROOT, directory, 'package.json'), 'utf8')).scripts ?? {};
+  } catch {
+    return null;
+  }
+}
+
+test('every yarn script a workflow runs, and every yarn script those scripts run, exists in the package.json of the directory it runs in', () => {
+  const files = readdirSync(WORKFLOWS).filter((name) => /\.ya?ml$/.test(name)).sort().map((name) => [name, read(name)]);
+  const calls = workflowYarnCalls(files);
+  const named = calls.map((call) => `${call.directory} ${call.name}`);
+  for (const expected of ['. check:pins', '. lint', '. test', '. check:expo', '. check:release', '. export:web', '. check:web', '. export:web:preview', 'tools/eas-cli install', 'tools/eas-cli test']) {
+    assert.ok(named.includes(expected), `the workflows run yarn ${expected}`);
+  }
+  assert.ok(!named.some((call) => call.endsWith(' lock')), 'yarn.lock in a shell line is a path, not a yarn command');
+  assert.deepEqual(missingYarnScripts(calls, packageScripts), []);
+
+  const synthetic = [['synthetic.yml', [
+    'jobs:',
+    '  web:',
+    '    name: Web',
+    '    steps:',
+    '      - name: Root',
+    '        run: |',
+    '          CI=1 yarn export:web && yarn check:nothing',
+    '      - name: Locked CLI',
+    '        run: yarn run lint',
+    '        working-directory: tools/eas-cli',
+    '      - run: yarn --cwd tools/eas-cli test',
+    '',
+  ].join('\n')]];
+  assert.deepEqual(missingYarnScripts(workflowYarnCalls(synthetic), packageScripts), [
+    'synthetic.yml web "Root": yarn check:nothing has no script in package.json',
+    'synthetic.yml web "Locked CLI": yarn lint has no script in tools/eas-cli/package.json',
+  ]);
+  const chained = {'.': {deploy: 'yarn build && yarn --cwd tools/eas-cli ship'}, 'tools/eas-cli': {}};
+  assert.deepEqual(missingYarnScripts([{from: 'a step', directory: '.', name: 'deploy'}], (directory) => chained[directory] ?? null), [
+    'package.json script deploy: yarn build has no script in package.json',
+    'package.json script deploy: yarn ship has no script in tools/eas-cli/package.json',
+  ]);
+});
