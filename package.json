@@ -1,8 +1,8 @@
 {
   "name": "yify",
   "main": "entry.ts",
-  "version": "2.0.1",
-  "versionCode": 119,
+  "version": "2.0.2",
+  "versionCode": 120,
   "private": true,
   "workspaces": ["tooling"],
   "scripts": {
@@ -51,7 +51,7 @@
     "@react-native-google-signin/google-signin": "17.0.0",
     "@revenuecat/purchases-js": "1.84.1",
     "@sentry/browser": "10.78.2",
-    "@sentry/react-native": "8.40.1",
+    "@sentry/react-native": "8.40.2",
     "@tanstack/react-query": "5.108.9",
     "@xmldom/xmldom": "0.9.12",
     "expo": "58.1.5",

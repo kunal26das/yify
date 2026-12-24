@@ -51,7 +51,7 @@ test('the signed-out Android list has the B4.11 groups and rows', () => {
   const {kit, SettingsList, openPaywall} = loadList();
   const view = render(React.createElement(SettingsList));
   const lines = texts(view.root);
-  for (const line of ['Settings', 'Appearance', 'Browse defaults', 'Default', 'Notifications', 'Daily · 7 PM', 'Region and services', 'India · 2 services', 'Privacy', 'Ads', 'Ad-free with Plus', 'About', `About ${APP_NAME}`, 'Version 2.0.1 (116)']) {
+  for (const line of ['Settings', 'Appearance', 'Browse defaults', 'Default', 'Notifications', 'Daily · 7 PM', 'Region and services', 'India · 2 services', 'Privacy', 'Ads', 'Ad-free with Plus', 'About', `About ${APP_NAME}`, 'Version 2.0.2 (116)']) {
     assert.ok(lines.includes(line), line);
   }
   assert.equal(lines.includes('Account'), false);
@@ -61,7 +61,7 @@ test('the signed-out Android list has the B4.11 groups and rows', () => {
   }
   act(() => pressable(view.root, 'Ad-free with Plus')!.props.onPress({}));
   assert.deepEqual(openPaywall.calls, [['ad_free_row']]);
-  assert.equal(pressable(view.root, 'Version 2.0.1 (116)'), undefined);
+  assert.equal(pressable(view.root, 'Version 2.0.2 (116)'), undefined);
   view.unmount();
 });
 
@@ -87,7 +87,7 @@ test('the Ads group is only for Android non-members', () => {
 test('the version row drops the build when there is none', () => {
   const {SettingsList} = loadList({versionCode: null});
   const view = render(React.createElement(SettingsList));
-  assert.ok(texts(view.root).includes('Version 2.0.1'));
+  assert.ok(texts(view.root).includes('Version 2.0.2'));
   view.unmount();
 });
 

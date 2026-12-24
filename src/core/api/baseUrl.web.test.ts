@@ -7,6 +7,6 @@ test('the desktop app sends API and image proxy requests to the origin its prelo
   const images = await import('../ui/media/imageOrigin.web.ts');
   assert.equal(base.API_ORIGIN, 'https://yify.expo.app');
   assert.equal(base.apiUrl('/home?region=IN'), 'https://yify.expo.app/api/v2/home?region=IN');
-  assert.equal(base.CLIENT_HEADER, 'web/2.0.1');
+  assert.equal(base.CLIENT_HEADER, 'web/2.0.2');
   assert.equal(images.IMAGE_PROXY_ORIGIN, 'https://yify.expo.app');
 });

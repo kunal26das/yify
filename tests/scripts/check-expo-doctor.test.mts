@@ -103,7 +103,7 @@ test('a patch-only recommendation change is reported for SDK packages, the SDK i
         [{packageName: 'expo-router', actualVersion: pkg.dependencies['expo-router'], expectedVersionOrRange: next}, /satisfies bundled .*now recommends .*coordinated dependency update/],
         [{packageName: 'expo', actualVersion: pkg.dependencies.expo, expectedVersionOrRange: '~58.1.9'}, /now recommends ~58\.1\.9 \(reviewed ~58\.1\.5\).*coordinated SDK update/],
         [{packageName: 'react-native-reanimated', actualVersion: '4.8.1', expectedVersionOrRange: '4.7.2'}, /now recommends 4\.7\.2 \(reviewed 4\.7\.1\).*Review the deviation/],
-        [{packageName: '@sentry/react-native', actualVersion: '8.40.1', expectedVersionOrRange: '~8.28.4'}, /now recommends ~8\.28\.4 \(reviewed ~8\.28\.1\)/],
+        [{packageName: '@sentry/react-native', actualVersion: '8.40.2', expectedVersionOrRange: '~8.28.4'}, /now recommends ~8\.28\.4 \(reviewed ~8\.28\.1\)/],
         [{packageName: 'typescript', actualVersion: '7.1.2', expectedVersionOrRange: '~6.0.4'}, /now recommends ~6\.0\.4/],
         [{packageName: '@babel/core', actualVersion: '8.1.9', expectedVersionOrRange: '^7.29.8'}, /now recommends \^7\.29\.8/],
     ];
@@ -127,7 +127,7 @@ test('minor or major recommendation drift, unknown packages and unreviewed insta
         {packageName: 'react-native-reanimated', actualVersion: '4.8.1', expectedVersionOrRange: '5.0.0'},
         {packageName: 'react-native-worklets', actualVersion: '0.14.2', expectedVersionOrRange: '0.14.3'},
         {packageName: 'typescript', actualVersion: '7.1.2', expectedVersionOrRange: '~7.1.2-beta.1'},
-        {packageName: '@sentry/react-native', actualVersion: '8.40.1', expectedVersionOrRange: '^8.28.2'},
+        {packageName: '@sentry/react-native', actualVersion: '8.40.2', expectedVersionOrRange: '^8.28.2'},
         {packageName: 'react', actualVersion: '19.3.1', expectedVersionOrRange: '19.3.0-canary.1'},
         {packageName: 'left-pad', actualVersion: '1.3.0', expectedVersionOrRange: '1.3.1'},
         {packageName: 'react-native-reanimated', actualVersion: '4.8.2', expectedVersionOrRange: '4.7.1'},

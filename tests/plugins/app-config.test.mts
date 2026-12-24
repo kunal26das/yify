@@ -76,8 +76,8 @@ test('the runtime is the package version and Android uses the package version co
     assert.equal(config.runtimeVersion, pkg.version);
     assert.equal(config.android!.versionCode, pkg.versionCode);
     assert.equal(config.ios!.buildNumber, String(pkg.versionCode));
-    assert.equal(pkg.version, '2.0.1');
-    assert.equal(pkg.versionCode, 119);
+    assert.equal(pkg.version, '2.0.2');
+    assert.equal(pkg.versionCode, 120);
     assert.equal(loadTs<typeof import('@/core/config/app')>('src/core/config/app.ts').APP_VERSION, pkg.version);
 });
 
