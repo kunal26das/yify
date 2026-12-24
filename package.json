@@ -38,7 +38,7 @@
     "build:android:preview": "bash scripts/eas.sh build --platform android --profile preview",
     "build:android:production": "bash scripts/eas.sh build --platform android --profile production",
     "update:android": "bash scripts/eas.sh update --channel Production --environment production --platform android",
-    "deploy:web:preview": "yarn export:web && yarn check:web && yarn export:web:preview && node scripts/web-deploy.mjs strip-maps dist-preview && bash scripts/eas.sh deploy --export-dir dist-preview --environment production --no-source-maps --alias v2",
+    "deploy:web:preview": "yarn export:web && yarn check:web && yarn export:web:preview && node scripts/check-web-export.mjs dist-preview --preview-of dist && node scripts/web-deploy.mjs strip-maps dist-preview && bash scripts/eas.sh deploy --export-dir dist-preview --environment production --alias v2",
     "postinstall": "node scripts/expo-native-compat.mjs && node scripts/apply-tooling-compatibility.mjs"
   },
   "dependencies": {
