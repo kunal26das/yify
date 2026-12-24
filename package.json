@@ -52,7 +52,7 @@
     "@revenuecat/purchases-js": "1.84.1",
     "@sentry/browser": "10.78.2",
     "@sentry/react-native": "8.40.1",
-    "@tanstack/react-query": "5.107.1",
+    "@tanstack/react-query": "5.108.9",
     "@xmldom/xmldom": "0.9.12",
     "expo": "58.1.5",
     "expo-background-task": "58.0.16",
@@ -106,7 +106,7 @@
     "eslint-config-expo": "58.0.4",
     "eslint-import-resolver-typescript": "4.4.6",
     "react-test-renderer": "19.3.1",
-    "subset-font": "2.9.0",
+    "subset-font": "2.10.0",
     "typescript": "7.1.2"
   },
   "resolutions": {
