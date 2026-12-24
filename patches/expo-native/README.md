@@ -16,6 +16,10 @@ Reanimated 4.8.1 applies the non-layout operations of an event at once and defer
 
 Since Fix W no route has a loader, so the patch changes nothing the app runs. It stays until a kit stage removes the entry, because removing it changes the installed tree.
 
+## expo-router 58.1.2 stack anchors
+
+`expo-router-anchor-layout-params.patch` (before `153b8052…`, after `9c3e9433…`) changes what `build/global-state/createSeededNavigationState.js` gives the anchor route that a cold link puts under the linked screen. The URL parser gives every route of the matched chain all of the URL's path parameters, and the seeded anchor copied its parent's, so a cold `/title/movie/38698-the-matrix-resurrections` started the Home stack as `index {id}`, then the linked movie. Navigate up, Android's back and a second press on the Home tab returned to that anchor, and the web URL became `/?id=38698-the-matrix-resurrections`. The browser seeds an entry it holds no state for, such as one restored after a reload, the same way. With the patch an anchor gets only the parameters of its own layout's dynamic segments and of the layouts above it: none in this app, `{org}` under a `[org]` layout. An anchor that navigation creates in the app already got none. `tests/web/stackAnchors.test.mts` seeds the app's real route tree and a nested dynamic one. Upstream 59.0.7 seeds anchors the same way, so the entry stays when SDK 59 lands, rebased onto 59's source; drop it once expo-router stops copying the linked route's parameters to the anchor.
+
 ## Upgrading a patched package
 
 When a patched package changes version, rebase the patch onto the new upstream source, record the new `before` and `after` digests and version in `manifest.json`, and run the native crash guards. Remove the entry and its patch when upstream ships the fix.

@@ -107,6 +107,14 @@ test('the season page titles itself by season, links back to the show and lists 
   assert.match(head.props.children.props.children, /^Season 2 — Lantern Street/);
 });
 
+test('Navigate up on the season page dismisses to its show, whether or not the show is below it', () => {
+  const {element, kit} = setup();
+  const view = render(element());
+  press(findByProp(view.root, 'aria-label', 'Navigate up').find((node) => node.type === 'Pressable')!);
+  assert.deepEqual(kit.router.dismissTo.calls, [['/title/tv/910001']]);
+  assert.equal(kit.router.back.calls.length, 0);
+});
+
 test('before hydration the season route renders the title template the export prerendered, and loads nothing', () => {
   const {element, requested} = setup({web: true, hydrated: false, params: {id: '[id]', season: '[season]'}});
   const view = render(element());

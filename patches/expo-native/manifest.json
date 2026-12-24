@@ -23,6 +23,17 @@
         "https://github.com/expo/expo/blob/main/packages/expo-router/src/loaders/resolveLoaderPath.ts",
         "https://github.com/kunal26das/yify/pull/1133"
       ]
+    },
+    {
+      "package": "expo-router",
+      "version": "58.1.2",
+      "file": "build/global-state/createSeededNavigationState.js",
+      "before": "153b80521a42b486abdd70d6e044c41b96d2247a3a9a157dcb0a510783e81268",
+      "after": "9c3e943393c9ee81c5aee7b3ff1fe917431ed98273ae1fbdc1cd74d2ed5432d2",
+      "patch": "expo-router-anchor-layout-params.patch",
+      "upstream": [
+        "https://github.com/expo/expo/blob/main/packages/expo-router/src/global-state/createSeededNavigationState.ts"
+      ]
     }
   ]
 }

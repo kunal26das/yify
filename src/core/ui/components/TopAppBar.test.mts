@@ -29,6 +29,20 @@ test('Navigate up goes back when it can and otherwise to the current tab root', 
   assert.deepEqual(kit.router.replace.calls, [['/library']]);
 });
 
+test('Navigate up on a page with a named parent dismisses to that parent, with or without history', () => {
+  const kit = createKit({router: {canGoBack: true, segments: ['(tabs)', '(home)', 'title', 'tv', '[id]', 'season', '[season]']}});
+  const {TopAppBar, BACK_LABEL} = kit.load<typeof import('@/core/ui/components/TopAppBar')>('src/core/ui/components/TopAppBar.tsx');
+  const element = () => React.createElement(TopAppBar, {variant: 'small', title: 'Season 2', back: true, parentHref: '/title/tv/910001'});
+  const view = render(element());
+  press(findByProp(view.root, 'aria-label', BACK_LABEL).find((node) => node.type === 'Pressable')!);
+  kit.routerState.canGoBack = false;
+  view.update(element());
+  press(findByProp(view.root, 'aria-label', BACK_LABEL).find((node) => node.type === 'Pressable')!);
+  assert.deepEqual(kit.router.dismissTo.calls, [['/title/tv/910001'], ['/title/tv/910001']]);
+  assert.equal(kit.router.back.calls.length, 0);
+  assert.equal(kit.router.replace.calls.length, 0);
+});
+
 test('the overflow menu opens an action sheet', () => {
   const kit = createKit();
   const {TopAppBar} = kit.load<typeof import('@/core/ui/components/TopAppBar')>('src/core/ui/components/TopAppBar.tsx');

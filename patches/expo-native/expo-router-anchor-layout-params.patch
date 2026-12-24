@@ -1,0 +1,29 @@
+--- a/build/global-state/createSeededNavigationState.js
++++ b/build/global-state/createSeededNavigationState.js
+@@ -158,7 +158,7 @@
+     const routes = routesToCreate.map((targetRoute)=>{
+         const key = minter.mint(targetRoute.name);
+         const childNode = findChildNode(targetRoute.name);
+-        const childState = childNode && childNode.children.length > 0 ? createSeededNavigationState('state' in targetRoute ? targetRoute.state : undefined, childNode, (0, _stateKeys.getChainFromRouteKey)(key), 'params' in targetRoute ? targetRoute.params : undefined) : undefined;
++        const childState = childNode && childNode.children.length > 0 ? createSeededNavigationState('state' in targetRoute ? targetRoute.state : undefined, childNode, (0, _stateKeys.getChainFromRouteKey)(key), getLayoutParams(anchorParams, childNode, 'params' in targetRoute ? targetRoute.params : undefined)) : undefined;
+         return {
+             key,
+             name: targetRoute.name,
+@@ -189,6 +189,17 @@
+         routes
+     };
+ }
++function getLayoutParams(parentLayoutParams, layoutNode, params) {
++    const layoutParams = {
++        ...parentLayoutParams
++    };
++    for (const { name } of layoutNode.dynamic ?? []){
++        if (params?.[name] !== undefined) {
++            layoutParams[name] = params[name];
++        }
++    }
++    return Object.keys(layoutParams).length > 0 ? layoutParams : undefined;
++}
+ /**
+  * Returns the target routes with the anchor in front of them, so Back can return to the anchor.
+  * Without target routes, returns only the anchor, or the first route when there is no anchor.

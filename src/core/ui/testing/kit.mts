@@ -88,6 +88,7 @@ function createRouterMock(overrides: Partial<RouterState> = {}) {
     replace: spy(),
     back: spy(),
     navigate: spy(),
+    dismissTo: spy(),
   };
   const state: RouterState = {canGoBack: true, segments: ['(tabs)', '(home)'], focused: true, ...overrides};
   return {

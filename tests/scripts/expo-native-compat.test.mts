@@ -167,6 +167,7 @@ test('the manifest keeps only the reviewed native patches and every one is appli
   assert.deepEqual(manifest.files.map((entry) => `${entry.package}/${entry.file}`), [
     'react-native-reanimated/android/src/main/java/com/swmansion/reanimated/NodesManager.kt',
     'expo-router/build/loaders/resolveLoaderPath.js',
+    'expo-router/build/global-state/createSeededNavigationState.js',
   ]);
   for (const entry of manifest.files) {
     assert.match(entry.before!, /^[0-9a-f]{64}$/);

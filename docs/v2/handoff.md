@@ -986,3 +986,38 @@ Nothing users see changes. Every test, test helper and Node script moves from Ja
 ### Notes for later stages
 
 - A new test is `*.test.ts` for pure logic or `*.test.mts` otherwise, and a new script or helper is `.mts`. Name relative imports with their extension. Use `.cts` only for a file that a tool loads with `require()` alone.
+
+## Fix (2026-12-24): Navigate up from a cold link reaches a clean page
+
+A movie, show or season page opened cold, in a fresh tab or from a shared link, went up to Home with the title's parameters in the address: `/?id=38698-the-matrix-resurrections` from a movie, `/?id=910001` from a show and `/?id=910001&season=1` from a season, which skipped its show. A second press on the Home tab did the same. Pages opened inside the app went up cleanly.
+
+### The cause
+
+- A cold link to a shared route opens in `(home)` with Home's anchor below it (B1.4.3). expo-router builds that first state in `createSeededRootState` (`build/global-state/createSeededNavigationState.js`) on the web, on the desktop and for a cold App Link in the native app, and gave the anchor its parent route's parameters. Its URL parser gives every route of the matched chain all of the URL's path parameters, so the Home stack started as `index {id}` below the movie.
+- Navigate up calls `router.back()` when `useCanGoBack()` is true, which it is above the anchor. The pop focused `index {id}`, and `id` is not a path parameter of `/`, so the address became `/?id=…` in place of the title's history entry. The re-pressed Home tab and Android's back return to the same anchor. Home reads no route parameter, so only the address was wrong.
+- A cold `/list/{id}` seeded `library {id}`. Its address stayed clean only because `library` is a layout and the address takes its query from the focused screen inside it.
+- In-app navigation, a warm App Link included, creates anchors without parameters (`build/global-state/resolveNavigationDestination.js`), so only cold links were affected. expo-router 59.0.7 seeds anchors the same way.
+
+### The change
+
+- `patches/expo-native/expo-router-anchor-layout-params.patch` gives a seeded anchor only the parameters of its own layout's dynamic segments and of the layouts above it. The tab stacks' layouts are static, so their anchors get none, as in-app navigation already gave them; a `[org]` layout's anchor would keep `{org}`. `tests/web/stackAnchors.test.mts` seeds the app's real route tree and a nested dynamic one, and fails without the patch.
+- The season page names its show as its parent. With `TopAppBar`'s new `parentHref`, Navigate up calls `router.dismissTo(parentHref)`: it pops back to the show when the show is below the season, and otherwise replaces the season with the show, so a cold season goes up to its show and then to Home. The browser's and Android's back still return to the previous screen, which below a cold season is Home. Every other page keeps going back, or to its tab root when it cannot.
+- On Android, a cold App Link's anchors carry no parameters either, which nothing on screen showed. The season's Navigate up now opens the show from a cold link; the native stack animates that replacement as a push.
+
+### Checks
+
+Headless Edge against the fixture export, before and after, for each cold page's Navigate up:
+
+| Page | Before | After |
+| --- | --- | --- |
+| `/title/movie/38698-the-matrix-resurrections` | `/?id=38698-the-matrix-resurrections` | `/` |
+| `/title/tv/910001` | `/?id=910001` | `/` |
+| `/title/tv/910001/season/1` | `/?id=910001&season=1` | `/title/tv/910001`, then `/` |
+| `/title/movie/38698-the-matrix-resurrections`, Home tab pressed | `/?id=38698-the-matrix-resurrections` | `/` |
+
+The list, settings, Plus and shows pages went up to `/library`, `/you`, `/you` and `/` before and after, and pages opened from Home, from a search and from a show kept their destinations.
+
+### Earlier notes this section changes
+
+- **SPEC B1.4.3, cold links:** Home's anchor carries none of the link's parameters.
+- **SPEC B1.5, Back:** a page that names its parent dismisses to it.

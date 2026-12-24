@@ -3206,7 +3206,7 @@ export default function TabStackLayout() {
 
 - Day-1 check: open `/_sitemap` (expo-router's development sitemap) and confirm the four anchors resolve. A wrong anchor throws "The initial route name … was not found" (`build/layoutAnchor.js:137`).
 - `singularById(name, params)` returns `` `${name}:${String(params.id).split('-')[0]}` ``. Opening A, then B, then A again removes the first A from history instead of stacking a second copy. UXL-9 found three mounted copies of one movie page.
-- Cold links (URL bar, App Link, shared link) to a shared route open in the first group alphabetically, `(home)`, with Home's anchor below. Back therefore always has somewhere to go (documented behaviour of shared routes).
+- Cold links (URL bar, App Link, shared link) to a shared route open in the first group alphabetically, `(home)`, with Home's anchor below. Back therefore always has somewhere to go (documented behaviour of shared routes). Since [the up fix of 2026-12-24](handoff.md#fix-2026-12-24-navigate-up-from-a-cold-link-reaches-a-clean-page), the anchor carries none of the link's parameters, so Back lands on a clean `/`.
 - In-app navigation keeps the current tab. A title opened from Library stays in Library, and Back returns to Library.
 - Re-pressing the active destination emits `tabPress`. The nested stack pops to its anchor, and the anchor screen's main scroller scrolls to the top through `useScrollToTop(ref)` from `expo-router` (`build/exports.d.ts:31`; the `expo-router/react-navigation` export is deprecated).
 
@@ -3329,7 +3329,7 @@ Acceptance: the server HTML for `/`, `/search` and `/title/movie/<id>-<slug>`, l
 Rules:
 
 - **One H1 per page.** On compact and medium, the `TopAppBar` title is the H1. On expanded web, `PageTitle` (§3.27) renders the H1 in content.
-- **Back.** Calls `router.back()` from `useRouter()` when `useCanGoBack()` is true (both exported by `expo-router`, `build/exports.d.ts:2`). Otherwise it calls `router.replace(tabRootHref)`. Its accessible name is "Navigate up". There is no global `router` import (section A §1.2).
+- **Back.** Calls `router.back()` from `useRouter()` when `useCanGoBack()` is true (both exported by `expo-router`, `build/exports.d.ts:2`). Otherwise it calls `router.replace(tabRootHref)`. Its accessible name is "Navigate up". There is no global `router` import (section A §1.2). Since [the up fix of 2026-12-24](handoff.md#fix-2026-12-24-navigate-up-from-a-cold-link-reaches-a-clean-page), a page that names its parent with `parentHref`, as the season page names its show, calls `router.dismissTo(parentHref)` instead.
 - **Height.** The bar is 64 dp plus the status-bar inset and is the only chrome above content. It replaces the 108–164 dp two-row global bar (DES-1).
 - **Scroll.** After 4 dp of scroll, `small` changes from `surface` to `surfaceContainer` (tonal, no shadow) over 150 ms with standard easing, or 0 ms when reduced motion is on.
 
