@@ -4,6 +4,8 @@ Guidance for agents working in this repository.
 
 **Status.** Version 2 is on `main` and serves `https://yify.expo.app`. Auto-memory notes about the v1 layers, barrels, the release console, GitHub Pages deploys or Crashlytics are historical. This file and `docs/releases.md` govern the work; `docs/v2/SPEC.md`, as amended by `docs/v2/handoff.md`, is the design record behind them.
 
+**Agents.** [AGENTS.md](AGENTS.md) holds the workflow that every agent host follows, and [Agent workflow](#agent-workflow) below says where its skills, agent types and sprint records live.
+
 Yify v2 is a movie and TV discovery and watch-diary app for the web, Android and the desktop, built with Expo SDK 58, React Native 0.88, React 19.3 and TypeScript 7. It ships web first: the website at `https://yify.expo.app` installs as a web app, and Google Play publishing has ended. Its catalog is v1's: YTS movies, EZTV shows and Nyaa anime (entitled subscribers only), read on the server through v1's own adapters. TMDB supplies only show artwork, title lookup by IMDb id and where-to-watch, called from the server with v1's existing public key. Clients reach all of it only through the app's own edge API under `/api/v2` on EAS Hosting, and the server keeps every v1 API route with v1's exact contract for installed v1 apps. v1's Home layout, new-movie alerts, the Electron desktop app and the `/guide` page are back. `docs/v2/handoff.md`, "Rebuild on the original sources (2026-12-22)", records the owner decisions, the stages and their pull requests, and "Cutover X" the move to `main`. Version 1 lives in git history: the tag `v1-baseline` is where the rebuild started and the tag `v1-final` is the last version 1 commit on `main`. Read a v1 file with `git show v1-final:<path>`, including the version 1 records that are not in this tree: `openspec/`, `docs/revenuecat-operations.md` and the installed-runtime update procedure in `docs/releases.md`.
 
 ## Commands
@@ -11,6 +13,7 @@ Yify v2 is a movie and TV discovery and watch-diary app for the web, Android and
 | Task | Command |
 | --- | --- |
 | Install | `yarn install --frozen-lockfile` (in a worktree add `--cache-folder "$HOME/.cache/yify-yarn/<branch>"`) |
+| Every local gate | `yarn verify`: `yarn check:pins`, `yarn typecheck`, `yarn lint`, `yarn test`, `yarn check:expo` and `yarn check:release`, in that order |
 | Exact pins, Firebase alignment, native patches applied | `yarn check:pins` |
 | Typecheck | `yarn typecheck`: the app through `tsconfig.json`, then every `.mts` and `.cts` file (tests, test helpers, scripts) through `tsconfig.tools.json` |
 | Lint: boundaries, navigation guards, tokens, no comments | `yarn lint` |
@@ -36,6 +39,9 @@ Yify v2 is a movie and TV discovery and watch-diary app for the web, Android and
 | Web deploy | A merge into `main` deploys production through `.github/workflows/deploy-hosting.yml` once its CI run passes; `gh workflow run deploy-hosting.yml --ref <branch> -f production=false` deploys that branch's noindex preview to `https://yify--v2.expo.app` (lead only) |
 | Deploy steps | `node scripts/web-deploy.mts upload-maps <dir>`, `strip-maps <dir>` and `wait <eas deploy --json output> <site origin>`; `node scripts/main-ci.mts validate` and `current` run only inside the deploy workflow |
 | Live checks | `node scripts/check-live-web.mts --origin <origin> [--preview] [--counterpart <origin>]`, `node scripts/check-legacy-contract.mts --origin <origin>` (the v1 catalog contract, private routes and preflights), `node scripts/check-web-preview.mts <origin>` |
+| Host prerequisites | `node scripts/agents/doctor.mts [--target <web, android or eas>] [--json]`: says what a build needs and what this machine is missing, and repairs nothing |
+| Sprint ceremonies | `node scripts/agents/sprint.mts <plan, daily, review, retro or check>`; `docs/sprints/README.md` describes each |
+| Agent guidance check | `node scripts/agents/guidance.mts`: the links and `path:line` citations, the agent types against the delegation table, the skills, the `yarn` scripts that the guidance names, and every rendered file against `.agents/kit.lock.json`; `yarn test` runs it too |
 
 ## Architecture
 
@@ -92,7 +98,7 @@ Yify v2 is a movie and TV discovery and watch-diary app for the web, Android and
 - **Every merge into `main` deploys production.** When the push CI succeeds, "Deploy web to EAS Hosting" (`.github/workflows/deploy-hosting.yml`) verifies that exact CI run with `scripts/main-ci.mts`, exports with `yarn export:web`, runs `yarn check:release` and `yarn check:web`, checks that `main` has not moved, uploads the client source maps to Sentry and removes every map (`scripts/web-deploy.mts`), deploys with `scripts/eas.sh deploy --prod`, waits until `https://yify.expo.app` serves the new deployment and runs the live checks. A merge into `main` therefore needs the owner's go-ahead, like any deployment. Docs-only changes deploy too, so batch them.
 - **Preview.** A manual run of the deploy workflow with `production` off deploys the chosen branch's noindex preview build (`yarn export:web:preview`, `dist-preview`) to `https://yify--v2.expo.app`, replacing whatever the alias served. Production is refused from any branch other than current `main`.
 - **Rollback.** Point production back with `yarn eas deploy:alias --prod --id=<previous deployment id>` from a checkout with the root dependencies installed (the command loads the Expo config), then open a revert pull request whose tree equals the last good commit; `docs/releases.md` has the steps.
-- **Definition of done.** `yarn check:pins`, `yarn typecheck`, `yarn lint`, `yarn test`, `yarn check:expo`, `yarn check:release` and, for web-visible changes, `yarn export:web && yarn check:web` pass in the worktree; the change's acceptance criteria are demonstrated in the pull request; checks that need a deployment or a device are listed under "Deferred checks".
+- **Definition of done.** `yarn verify` (`yarn check:pins`, `yarn typecheck`, `yarn lint`, `yarn test`, `yarn check:expo` and `yarn check:release`) and, for web-visible changes, `yarn export:web && yarn check:web` pass in the worktree; the change's acceptance criteria are demonstrated in the pull request; checks that need a deployment or a device are listed under "Deferred checks".
 - **Firestore rules** change additively over v1's (every v1 path byte-identical), extend `tests/firestore/rules.integration.mts`, and are deployed by the lead before any client depends on them. A deploy never ships the rules; never deploy them from a reverted tree.
 - **Owner and lead only.** No merge into `main`, deploy, run of the deploy workflow, alias switch, store submission or console change without the owner's go-ahead. Agents never deploy or run the deploy workflow; the lead does, and sends the Android tester build to Firebase App Distribution.
 - **EAS only through `scripts/eas.sh`** (or the `yarn eas` scripts that call it); never invoke `eas` directly.
@@ -104,5 +110,43 @@ Cleanup is part of finishing every task:
 
 - Reuse a suitable existing checkout. After a pull request merges or is intentionally closed, stop task-owned helpers (dev servers, emulators) and remove the temporary worktree.
 - Inspect tracked, untracked and needed ignored files before removal; preserve unfinished work, credentials and release evidence. Never force-remove a dirty worktree or discard unrelated changes to clean up.
-- Delete the merged local and remote branch, then prune stale remote references. Keep `main`, `redesign/v2`, open pull request branches and the retained `release/*` update-source branches.
+- Delete the merged local and remote branch, then prune stale remote references. Keep `main`, `redesign/v2`, `sprints` (the sprint records branch), open pull request branches and the retained `release/*` update-source branches.
 - Report anything deliberately kept and why.
+
+## Agent workflow
+
+- **Guidance.** [AGENTS.md](AGENTS.md) is the workflow that every agent host follows. The skills in `.agents/skills/` hold the procedures for development (`yify-development`), acceptance testing (`yify-qa`) and sprints (`yify-scrum`), and [docs/agent-workflows.md](docs/agent-workflows.md) explains how they fit together. This file stays the reference for commands, architecture and rules, and it wins where generated workflow prose disagrees with it.
+- **Sprints.** Planned work runs in one-week sprints paid from the weekly usage limit; [docs/sprints/](docs/sprints/README.md) holds the backlog, the records and the commands. A sprint adds no approval and holds no fix back. The backlog and the records change on one records branch, `sprints`, and reach `main` inside a batch of documentation, never on a schedule of their own.
+- **Rendered files.** `AGENTS.md`, "Delegating to subagents" below, `.claude/agents/`, the three skills, `docs/agent-workflows.md`, `docs/templates/agent-handoff.md`, `docs/sprints/README.md`, `.github/pull_request_template.md`, `scripts/agents/` and `tests/agents/` are rendered from the profile `.agents/kit.json` by a kit kept outside this repository, and `.agents/kit.lock.json` records what it wrote. Change the profile and render again instead of editing them: `yarn test` fails while one of them differs from what the lock records. `docs/sprints/backlog.md`, `docs/sprints/_template.md` and the sprint records are this repository's own.
+- **Checks.** `yarn test` runs `tests/agents/`: the guidance's links and citations, the agent types against the delegation table, the skills, the `yarn` scripts that the guidance names, the rendered files against the lock, and the format of the backlog and the sprint records.
+
+## Delegating to subagents
+
+Choose the agent type from the task. The type in [`.claude/agents/`](.claude/agents) fixes the model, effort and tools:
+
+| Task | Agent type | Model, effort |
+| --- | --- | --- |
+| Product code: fixes, features, refactors | `engineer` | Opus, high |
+| Tooling: dependency alerts and dev dependencies, CI, scripts, tests | `maintainer` | Sonnet, high |
+| Checks on a build: emulator, simulator, browser, device or test deployment; test records | `device-tester` | Sonnet, medium |
+| Exact browser chores: console pages, GitHub UI, screenshots | `browser-operator` | Sonnet, low |
+| Documentation only: release notes, records, Markdown guides | `docs-writer` | Sonnet, low |
+| Read-only research; Sentry triage | `investigator` | Sonnet, medium |
+| Broad searches: where code, settings or log lines live | `Explore` | Haiku, medium |
+| Named commands with long output: gates, CI logs, alert lists | `command-runner` | Haiku, low |
+| Second opinion on a risky diff, release or costly design | `reviewer` | Fable, low |
+| A hard root cause that a first `investigator` or fix didn't settle | `reviewer` | Fable, low |
+
+- Don't use `general-purpose`, `fork` or untyped agents for repository work. Don't override a type's model or effort unless the user asks, or the `reviewer` fallback below applies.
+- A type has only its file's tools and can't start agents. Ask the user before adding a tool.
+- No type runs above high, and Fable stays at low. Take a problem that outgrows its type to `reviewer`, not to a higher effort.
+- Use `reviewer` sparingly: before a risky change merges into `main`, after a fix didn't hold, or for a design that's costly to undo. Give it the diff and the goal, not your conclusion.
+- Fable has its own usage limit, which Claude Code's fallback model doesn't cover. If a `reviewer` run fails or comes back cut off on a usage or rate limit, run the same brief again on `reviewer` with the Agent tool's `model: opus` and `effort: high`.
+- Run at most three agents at once. First check whether a direct command would do the job.
+- Brief each agent once, with the whole scope, what done looks like and how long the report should be. Batch new findings into the next round instead of sending them one at a time.
+- Don't resume an agent whose context is over about 200k tokens for a small follow-up. Start a fresh agent of the right type with a short brief instead.
+- Wait on CI, releases and long builds with background shell commands, not agents. Hand testers back when the schedule slips, rather than keeping them waiting.
+- Let `engineer` and `device-tester` message each other directly. Give the user milestones, batched together.
+- Agents never merge into `main`, deploy, run the deploy workflow, switch an alias, publish an update, submit to a store or deploy Firestore rules: those are the lead's, with the owner's go-ahead. A console change needs the owner's go-ahead for that exact change, quoted in the brief.
+
+<!-- agent-kit: end of "Delegating to subagents" -->

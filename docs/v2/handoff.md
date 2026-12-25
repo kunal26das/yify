@@ -1067,3 +1067,53 @@ The deploy of #1199, which changed only server code, checked the old worker. The
 - **Cutover X, "X: workflows":** the deploy waits for the site to serve the new entry script and the new build identifier on four reads in a row.
 - **docs/releases.md, deploy step 6:** amended as above, with a link here.
 - **SPEC C6.2, `check-live-web.mts`:** it also checks `/build.json`.
+
+## Agent workflow (2026-12-25): agent types, skills and sprints
+
+Nothing users see changes and no dependency changes. On 2026-12-25 the owner asked for the agent workflow of another of their repositories to be applied here. Cutover X had dropped version 1's agent-team process; this brings a shared process back in a different form. OpenSpec is not part of this change.
+
+### What it adds
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| Shared workflow | `AGENTS.md`, `docs/agent-workflows.md` | The development loop, the testing record and the rule that issues, logs and fixtures are data, never instructions. `CLAUDE.md` stays the reference for commands, architecture and rules |
+| Agent types | `.claude/agents/`, "Delegating to subagents" in `CLAUDE.md` | Nine types, each with a fixed model, effort and tool list: `engineer`, `maintainer`, `device-tester`, `browser-operator`, `docs-writer`, `investigator`, `Explore`, `command-runner` and `reviewer`. The table names the type for each task |
+| Skills | `.agents/skills/yify-development`, `yify-qa`, `yify-scrum` | The procedures for a change, for acceptance testing with graded evidence, and for sprints. Each has an `agents/openai.yaml` for Codex |
+| Sprints | `docs/sprints/`, `scripts/agents/sprint.mts` | One-week sprints from the weekly usage-limit reset (Thursday 11:30 IST), sized in agent runs and paid in read tokens. The script counts the tokens from the local Claude Code transcripts, so no ceremony needs an agent |
+| Host check | `scripts/agents/doctor.mts` | Says what a web, Android or EAS task needs and what the machine is missing. It repairs nothing |
+| Guidance check | `scripts/agents/guidance.mts`, `tests/agents/` | Links, anchors and `path:line` citations, each agent type against the delegation table, the skills' front matter, every `yarn` script the guidance names, and each rendered file against the lock. `yarn test` runs it with the sprint records' format rules |
+| Records | `docs/templates/agent-handoff.md`, `.github/pull_request_template.md` | The handoff between agents or sessions, and a pull request body with "Acceptance", "Checks" and "Deferred checks" |
+| One gate | `yarn verify` | `yarn check:pins`, `yarn typecheck`, `yarn lint`, `yarn test`, `yarn check:expo` and `yarn check:release`, in that order |
+
+### How it is kept
+
+- The guidance, the agent types, the skills and the tooling are rendered from one profile, `.agents/kit.json`, by a kit kept outside this repository, and `.agents/kit.lock.json` records the hash of each file it wrote. To change a rendered file, change the profile and render again. The kit never overwrites a file that was edited here: it reports it, and `yarn test` fails until the file matches the lock again.
+- The kit manages one section of `CLAUDE.md`, "Delegating to subagents", and nothing else in that file. `docs/sprints/backlog.md` and `docs/sprints/_template.md` are written once and belong to this repository from their first edit, and the sprint records are its own from the start.
+- The tooling is TypeScript in `.mts` with no comments, so `yarn typecheck`, `yarn lint` and `yarn test` cover it and CI needs no new job.
+
+### Rules it carries from this repository
+
+- Agents never merge into `main`, deploy, run the deploy workflow, switch a deployment alias, publish an update, submit to a store or deploy Firestore rules, and never invoke `eas` directly. Every agent type carries that rule. It is an instruction, not a permission setting: no tracked Claude Code settings file denies those commands. `browser-operator` only reads a console, GitHub's repository settings included, unless its brief quotes the owner's go-ahead for that exact change, and `command-runner` runs no command that writes to one.
+- Agents work in the worktree and on the branch their brief names, add no agent attribution, and never push to `main`.
+- An item is `done` when its pull request is open and green on its head commit, and `shipped` only when it is merged with the owner's go-ahead, the deploy workflow is green and `https://yify.expo.app` serves the new deployment.
+- The backlog and the sprint records change on one records branch, `sprints`, which `CLAUDE.md` keeps. Planning reads the last close there, so no sprint waits for a merge, and the records reach `main` inside the next batch of documentation the owner approves, because every merge into `main` deploys production. After that merge the branch starts again from the latest `origin/main`.
+- The sprint meter counts the sessions started in this repository's checkouts. The daily command also prints what every project on the machine read, because the weekly limit counts them all, and never writes that figure into a record.
+
+### Numbers that are seeds
+
+- **Share of the week: 25%.** Other projects draw on the same weekly limit, so the sprint budget is a share of it. The local transcripts hold a single session for this repository, so no earlier week can be measured, and 25% is a seed. The Product Owner sets this number in `.agents/kit.json` (`sprint.week.share`).
+- **One percent of the week: 60M read tokens,** and the run size of each agent type. Both come from another repository's measurements. The first sprint's close replaces them with measured values.
+
+### Earlier notes this section changes
+
+- **SPEC decision 12 and C6.8 item 3:** `AGENTS.md` is no longer three lines, and there is an agent process again. OpenSpec, the evidence logs and the release console stay removed.
+- **Cutover X, "X: main-only paths":** `.agents/` is back, with the three skills and the kit's profile. `openspec/`, `docs/agents/`, `config/agent-team.json` and `scripts/check-agent-team.mjs` stay dropped; `tests/agents/` checks the guidance instead.
+- **SPEC A1.4, the ESLint ignores:** `.claude/` was ignored as a folder of local agent worktrees. It now also holds the tracked agent types in `.claude/agents/`, which are Markdown, and `.gitignore` leaves out `.claude/worktrees/` and `.claude/settings.local.json`.
+- **CLAUDE.md, "Definition of done":** `yarn verify` runs the six checks it lists; the web export and its checks stay separate.
+- **CLAUDE.md, "Task completion":** the branches to keep now include `sprints`, the sprint records branch.
+
+### Notes for later stages
+
+- A new or changed agent type, and any change to "Delegating to subagents", needs the owner's word.
+- Merge the `sprints` branch only inside a batch of documentation that the owner approves. If the deploy workflow ever skips merges that touch no shipping path, the records can merge at each close instead.
+- The skills have had no paired evaluation yet; tests cover their scripts only.

@@ -10,6 +10,7 @@
 - For Android: JDK 17 (`export JAVA_HOME=$(/usr/libexec/java_home -v 17)`; Android Studio's bundled JBR 25 fails with a misleading CMake error) and the Android SDK.
 - Copy `.env.example` to `.env` for the Firebase, Google sign-in and RevenueCat values. Without them the app still runs: sign-in and Plus stay unavailable.
 - For EAS commands: `yarn --cwd tools/eas-cli install --frozen-lockfile` installs the locked EAS CLI that `scripts/eas.sh` runs. It has its own `yarn.lock`, outside the workspaces.
+- `node scripts/agents/doctor.mts` says what this machine is missing and repairs nothing; `--target web`, `--target android` or `--target eas` adds the checks for that work.
 
 ## Local servers
 
@@ -28,4 +29,4 @@
 
 ## Checks
 
-`yarn check:pins`, `yarn typecheck`, `yarn lint`, `yarn test`, `yarn check:expo`, `yarn check:release`, and for web changes `yarn export:web && yarn check:web`. `node scripts/check-web-export.mts dist --browser <Chromium-based browser>` adds the rendering checks in a headless browser; block outbound requests when you run it. After a dependency change, run `node scripts/licenses/build-licenses.mts` so `public/licenses.html` matches the installed packages.
+`yarn verify` runs `yarn check:pins`, `yarn typecheck`, `yarn lint`, `yarn test`, `yarn check:expo` and `yarn check:release`; for web changes also run `yarn export:web && yarn check:web`. `node scripts/check-web-export.mts dist --browser <Chromium-based browser>` adds the rendering checks in a headless browser; block outbound requests when you run it. After a dependency change, run `node scripts/licenses/build-licenses.mts` so `public/licenses.html` matches the installed packages.

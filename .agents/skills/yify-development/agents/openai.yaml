@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Yify Development'
+  short_description: 'Implement and review Yify changes with scoped checks'
+  default_prompt: 'Use $yify-development to complete the requested Yify change, coordinate scoped work, and report verified outcomes and remaining limits.'

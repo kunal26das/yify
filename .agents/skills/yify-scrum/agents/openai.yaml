@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Yify Scrum'
+  short_description: 'Plan, run and close one-week sprints within the token budget'
+  default_prompt: 'Use $yify-scrum to run the requested sprint ceremony from the backlog and sprint records in docs/sprints.'
