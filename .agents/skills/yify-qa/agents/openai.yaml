@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Yify QA'
+  short_description: 'Run and report Yify acceptance tests with graded evidence'
+  default_prompt: 'Use $yify-qa to continue the requested Yify acceptance testing from the current repository records.'

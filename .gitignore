@@ -83,3 +83,6 @@ app-example
 /ios/**/.xcode.env.local
 /ios/**/*.jsbundle
 /android/keystore.properties
+.claude/worktrees/
+.claude/settings.local.json
+.agents/skills/*-workspace/

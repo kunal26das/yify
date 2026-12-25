@@ -16,6 +16,7 @@
     "lint": "eslint --max-warnings 0 .",
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/setup/register.mts --test --test-timeout=120000 'src/**/*.test.ts' 'src/**/*.test.mts' 'desktop/**/*.test.mts' 'tests/*/**/*.test.ts' 'tests/*/**/*.test.mts'",
     "test:future": "node scripts/test-future.mts",
+    "verify": "yarn check:pins && yarn typecheck && yarn lint && yarn test && yarn check:expo && yarn check:release",
     "check:pins": "node scripts/check-dependency-pins.mts",
     "check:release": "node scripts/brand/stamp-public.mts --check --require-final",
     "check:expo": "node scripts/check-expo-doctor.mts",
