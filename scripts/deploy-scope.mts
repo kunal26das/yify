@@ -72,7 +72,7 @@ export function isDocumentation(path: string): boolean {
 function promotionOf(job: Job): Promotion {
   const steps = job.steps;
   if (!Array.isArray(steps)) return 'unclear';
-  if (steps.length === 0) return ['skipped', 'cancelled'].includes(job.conclusion ?? '') ? 'none' : 'unclear';
+  if (steps.length === 0) return job.conclusion === 'skipped' ? 'none' : 'unclear';
   const conclusions = (name: string) => steps.filter((step) => step?.name === name).map((step) => step.conclusion).join();
   const promoted = conclusions(PROMOTE_STEP);
   if (promoted === 'skipped') return 'none';

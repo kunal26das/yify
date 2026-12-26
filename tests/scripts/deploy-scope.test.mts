@@ -15,9 +15,9 @@ const OLDER = 'c'.repeat(40);
 const BROKEN = 'd'.repeat(40);
 const ROOT = `repos/${REPOSITORY}`;
 const CHECKOUT = join(import.meta.dirname, '..', '..');
-const DEPLOY_INPUT_FOLDERS = ['app', 'src', 'public', 'assets', 'plugins', 'config', 'scripts'];
-const DEPLOY_INPUT_FILES = ['app.config.js', 'app.json', 'babel.config.js', 'metro.config.cts', 'entry.ts', 'package.json'];
-const NEVER_RUN_BY_A_DEPLOY = /^scripts\/(?:agents\/|deploy-scope\.mts$)/;
+const DEPLOY_INPUT_FOLDERS = ['app', 'src', 'public', 'assets', 'plugins', 'config', 'scripts', 'tooling', 'patches', 'tools/eas-cli', 'tests/contracts', 'tests/policy'];
+const DEPLOY_INPUT_FILES = ['app.config.js', 'app.json', 'babel.config.js', 'metro.config.cts', 'entry.ts', 'package.json', 'eas.json', 'sentry.options.json', '.github/workflows/deploy-hosting.yml'];
+const NEVER_RUN_BY_A_DEPLOY = /^scripts\/(?:agents\/|deploy-scope\.mts$)|\.test\.[cm]?[jt]sx?$/;
 const TEXT = /\.(?:[cm]?[jt]sx?|json|html|css|svg|txt|xml|webmanifest|ya?ml|md|sh)$/;
 const RUNS = `${ROOT}/actions/workflows/${DEPLOY_WORKFLOW}/runs?branch=main&per_page=50`;
 const jobsOf = (run: number) => `${ROOT}/actions/runs/${run}/jobs?filter=all&per_page=100`;
@@ -99,6 +99,14 @@ function listing(files: Files, special: Record<string, Partial<Entry>> = {}): Li
       ...Object.entries(files).map(([path, sha]) => ({path, mode: '100644', type: 'blob', sha, ...special[path]})),
     ],
   };
+}
+
+function textUnder(folder: string): string[] {
+  return readdirSync(join(CHECKOUT, folder), {withFileTypes: true}).flatMap((entry) => {
+    const path = `${folder}/${entry.name}`;
+    if (entry.isDirectory()) return entry.name === 'node_modules' ? [] : textUnder(path);
+    return entry.isFile() && TEXT.test(entry.name) ? [path] : [];
+  });
 }
 
 function edited(changes: Record<string, string | null>): Files {
@@ -211,26 +219,38 @@ test('documentation is the docs folder, Markdown at the root, the agent folders 
   }
 });
 
-test('nothing the deploy bundles, copies or runs names a documentation path, so a change there cannot change what is deployed or how it is checked', () => {
+test('nothing that a deploy loads, copies or runs names a documentation path, which would make that path an input of the deploy', () => {
   const rootMarkdown = readdirSync(CHECKOUT).filter((name) => name.endsWith('.md'));
   assert.ok(rootMarkdown.includes('README.md') && rootMarkdown.every(isDocumentation));
-  const named = new RegExp(`(?<![\\w.-])(?:docs|\\.agents|\\.claude|\\.codex)/|(?<![\\w.-])(?:${rootMarkdown.map((name) => name.replaceAll('.', '\\.')).join('|')})(?![\\w.-])`);
-  const inputs = [...DEPLOY_INPUT_FILES];
-  for (const folder of DEPLOY_INPUT_FOLDERS) {
-    assert.ok(existsSync(join(CHECKOUT, folder)), folder);
-    for (const entry of readdirSync(join(CHECKOUT, folder), {recursive: true, withFileTypes: true})) {
-      if (entry.isFile() && TEXT.test(entry.name)) inputs.push(join(entry.parentPath, entry.name).slice(CHECKOUT.length + 1));
-    }
-  }
+  const folders = '(?:docs|\\.agents|\\.claude|\\.codex)';
+  const files = `(?:${[...rootMarkdown, 'pull_request_template.md'].map((name) => name.replaceAll('.', '\\.')).join('|')})`;
+  const named = new RegExp(`(?<![\\w.-])${folders}/|[\'"\`]${folders}[\'"\`]|(?<![\\w.-])${files}(?![\\w.-])`);
+  for (const folder of DEPLOY_INPUT_FOLDERS) assert.ok(existsSync(join(CHECKOUT, folder)), folder);
+  for (const file of DEPLOY_INPUT_FILES) assert.ok(existsSync(join(CHECKOUT, file)), file);
+  const inputs = [...DEPLOY_INPUT_FILES, ...DEPLOY_INPUT_FOLDERS.flatMap(textUnder)];
   assert.ok(inputs.length > 500, `${inputs.length} deploy inputs`);
-  assert.ok(inputs.includes('scripts/eas.sh') && inputs.includes('scripts/finalize-web-export.mts') && inputs.includes('scripts/agents/guidance.mts'));
-  const naming = inputs.filter((input) => !NEVER_RUN_BY_A_DEPLOY.test(input) && !isDocumentation(input)
+  for (const input of ['scripts/eas.sh', 'scripts/finalize-web-export.mts', 'scripts/brand/stamp-public.mts', 'scripts/agents/guidance.mts', 'tooling/babel.cts', 'tools/eas-cli/package.json',
+    'public/privacy.html', 'patches/expo-native/manifest.json', 'tests/contracts/v1-goldens/harness.mts', 'tests/policy/bannedStrings.mts']) {
+    assert.ok(inputs.includes(input), input);
+  }
+  assert.ok(inputs.every((input) => !input.includes('node_modules')));
+  for (const input of ['scripts/agents/guidance.mts', 'scripts/deploy-scope.mts', 'src/core/domain/slug.test.ts', 'tests/contracts/server-credential.test.ts', 'tools/eas-cli/commands.test.mjs']) {
+    assert.match(input, NEVER_RUN_BY_A_DEPLOY, input);
+  }
+  for (const input of ['scripts/eas.sh', 'scripts/agents.mts', 'scripts/deploy-scope-check.mts', 'src/core/ui/testing/kit.mts', 'tests/contracts/v1-goldens/harness.mts', 'src/features/home/latest.ts']) {
+    assert.doesNotMatch(input, NEVER_RUN_BY_A_DEPLOY, input);
+  }
+  const naming = inputs.filter((input) => !NEVER_RUN_BY_A_DEPLOY.test(input)
     && named.test(readFileSync(join(CHECKOUT, input), 'utf8').replace(/https?:\/\/\S+/g, '')));
   assert.deepEqual(naming, []);
-  for (const sample of ["readFileSync('docs/journal.md')", 'require("../../.agents/kit.json")', "join(root, '.claude/settings.json')", '`${root}/README.md`', "'.codex/config.toml'"]) {
+  const {compilerOptions} = JSON.parse(readFileSync(join(CHECKOUT, 'tsconfig.json'), 'utf8')) as {compilerOptions: {paths: Record<string, string[]>}};
+  assert.ok(Object.keys(compilerOptions.paths).includes('@/*'));
+  assert.deepEqual(Object.values(compilerOptions.paths).flat().filter((target) => named.test(target)), []);
+  for (const sample of ["readFileSync('docs/journal.md')", 'require("../../.agents/kit.json")', "join(root, '.claude/settings.json')", '`${root}/README.md`', "'.codex/config.toml'",
+    "join(root, 'docs', name)", 'join(root, ".claude", "settings.json")', 'path.join(root, `.agents`)', "join(root, 'AGENTS.md')", "join(root, '.github', 'pull_request_template.md')", './docs/*', './.agents/*']) {
     assert.match(sample, named, sample);
   }
-  for (const sample of ['const docs = 1;', "'/api/v2/docs'", "import x from './mydocs/a'", "'public/guide/README.mdx'", "'notes/OTHER.md'"]) {
+  for (const sample of ['const docs = 1;', "'/api/v2/docs'", "import x from './mydocs/a'", "'public/guide/README.mdx'", "'notes/OTHER.md'", "t('docs.title')", './src/*', './assets/*', 'https://example.com/docs/'.replace(/https?:\/\/\S+/g, '')]) {
     assert.doesNotMatch(sample, named, sample);
   }
 });
@@ -341,7 +361,6 @@ for (const [label, mutate] of [
 for (const [label, mutate] of [
   ['skipped its deploy job', (entry) => { entry.jobs[1] = {name: DEPLOY_JOB, conclusion: 'skipped', steps: []}; }],
   ['was skipped whole', (entry) => { entry.jobs = entry.jobs.map(({name}) => ({name, conclusion: 'skipped', steps: []})); }],
-  ['was cancelled before its deploy job started', (entry) => { entry.jobs[1] = {name: DEPLOY_JOB, conclusion: 'cancelled', steps: []}; }],
   ['failed before the promotion', (entry) => { entry.jobs[1] = supersededJob(); }],
   ['deployed a preview', (entry) => { entry.jobs[1] = previewJob(); }],
   ['failed before the promotion on both attempts', (entry) => { entry.jobs[1] = supersededJob(); entry.jobs.push(supersededJob()); }],
@@ -373,6 +392,7 @@ for (const [label, mutate] of [
   ['names its deploy job differently', (entry) => { entry.jobs[1].name = 'deploy'; }],
   ['names its promotion step differently', (entry) => { entry.jobs[1].steps![2].name = 'Deploy to production'; }],
   ['ran its deploy job without listing a step', (entry) => { entry.jobs[1].steps = []; }],
+  ['cancelled its deploy job and lists no step of it', (entry) => { entry.jobs[1] = {name: DEPLOY_JOB, conclusion: 'cancelled', steps: []}; }],
   ['does not list the steps of its deploy job', (entry) => { delete entry.jobs[1].steps; }],
 ] satisfies [string, (entry: Deploy) => void][]) {
   test(`deploys rather than look past a run that ${label}`, async () => {
