@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readdirSync, readFileSync} from 'node:fs';
 import path from 'node:path';
 import {test} from 'node:test';
+import {DEPLOY_JOB, DEPLOY_WORKFLOW, PROMOTE_STEP, SERVED_STEP} from '../../scripts/deploy-scope.mts';
 
 interface Job {
   id: string;
@@ -133,7 +134,7 @@ test('production deploys only from main, after the exact successful push CI run,
 
   const publish = job(deploy, 'deploy');
   assert.match(publish.text, /^ {4}needs: verify$/m);
-  assert.match(publish.text, /^ {4}if: needs\.verify\.outputs\.ready == 'true'$/m);
+  assert.match(publish.text, /^ {4}if: needs\.verify\.outputs\.ready == 'true' && needs\.verify\.outputs\.publish == 'true'$/m);
   assert.match(publish.text, /concurrency:\n {6}group: eas-hosting-publish\n {6}cancel-in-progress: false\n/);
   assert.ok(publish.text.includes(`PROMOTE: \${{ ${PROMOTE} }}`));
   assert.ok(publish.text.includes(`EXPORT_DIR: \${{ (${PROMOTE}) && 'dist' || 'dist-preview' }}`));
@@ -191,9 +192,36 @@ test('the deploy builds through the package scripts, uploads the client maps and
   assert.doesNotMatch(scripts['deploy:web:preview'], /--prod\b/);
 });
 
+test('a push to main deploys unless only documentation changed since the last production deploy, and a step that cannot tell never blocks the deploy', () => {
+  const verify = job(deploy, 'verify');
+  const list = steps(verify);
+  const scope = list[stepIndex(list, /node scripts\/deploy-scope\.mts/)];
+  assert.equal(scope.name, 'Skip the deploy when only documentation changed since the last production deploy');
+  assert.equal(scope.condition, "github.event_name == 'workflow_run' && steps.ci.outputs.ready == 'true'");
+  assert.match(scope.text, /^ {8}id: scope\n {8}if: .+\n {8}continue-on-error: true\n {8}timeout-minutes: 2\n {8}env:\n {10}GH_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}\n {10}HEAD_SHA: \$\{\{ steps\.ci\.outputs\.head \}\}\n {8}run: node scripts\/deploy-scope\.mts$/m);
+  assert.ok(stepIndex(list, /node scripts\/main-ci\.mts validate/) < list.indexOf(scope));
+  assert.equal(deploy.match(/continue-on-error/g)?.length, 1);
+  assert.equal(deploy.match(/deploy-scope/g)?.length, 1);
+  assert.match(verify.text, /^ {6}publish: \$\{\{ steps\.scope\.outputs\.deploy != 'false' \}\}$/m);
+  const publish = job(deploy, 'deploy');
+  assert.equal(deploy.match(/needs\.verify\.outputs\.publish/g)?.length, 1);
+  assert.equal(DEPLOY_WORKFLOW, 'deploy-hosting.yml');
+  assert.equal(publish.name, DEPLOY_JOB);
+  const published = steps(publish);
+  const promote = published.filter((step) => step.name === PROMOTE_STEP);
+  assert.equal(promote.length, 1);
+  assert.match(promote[0].text, /eas\.sh deploy .*--prod\b/);
+  assert.equal(published.filter((step) => /eas\.sh deploy .*--prod\b/.test(step.text)).length, 1);
+  const served = published.filter((step) => step.name === SERVED_STEP);
+  assert.equal(served.length, 1);
+  assert.equal(served[0].condition, null);
+  assert.match(served[0].text, /^ {8}id: served\n {8}run: node scripts\/web-deploy\.mts wait /m);
+  assert.ok(published.indexOf(promote[0]) < published.indexOf(served[0]));
+});
+
 test('the live checks run once the site serves the deployment, and any failure they report fails the run, so cold-cache tolerance lives only in the scripts', () => {
   const list = steps(job(deploy, 'deploy'));
-  assert.doesNotMatch(deploy, /continue-on-error/);
+  assert.doesNotMatch(job(deploy, 'deploy').text, /continue-on-error/);
   assert.match(list[stepIndex(list, /run: node scripts\/web-deploy\.mts wait /)].text, /^ {8}id: served$/m);
   for (const [name, pattern] of [
     ['Live web checks', /run: node scripts\/check-live-web\.mts --origin "\$SITE"/],
