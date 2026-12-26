@@ -1,0 +1,36 @@
+schema: spec-driven
+
+context: |
+  Yify v2 is a movie and TV discovery and watch-diary app for the web, Android and the desktop, built with Expo and React Native, with an edge API under /api/v2 on EAS Hosting.
+  Read AGENTS.md, then CLAUDE.md: it holds the commands, the architecture and the standing rules, and it wins where this file or a generated skill disagrees.
+  Run the OpenSpec CLI as `yarn -s openspec <command>`, the copy pinned in tools/openspec. Where a generated skill writes `openspec <command>`, run `yarn -s openspec <command>` in its place, and never install OpenSpec globally.
+  docs/v2/SPEC.md, as amended by docs/v2/handoff.md, records how v2 was built. A change that contradicts them adds a dated section to docs/v2/handoff.md that says what it changes.
+  A merge into main deploys production, unless only documentation or the Dependabot settings changed; a change under openspec/ deploys. Merges, deploys, console changes and Firestore rules deploys need the owner's go-ahead, and agents never deploy.
+  A successful export or build is not proof that a page renders. A check that needs a deployment or a device is listed as deferred, never as passed.
+  Write no code comments, keep every dependency on an exact version, and add no agent attribution to commits or pull requests.
+
+rules:
+  proposal:
+    - Identify the behavior a user can see, the evidence and explicit non-goals.
+    - "Name the platforms that change: the web, Android, the desktop app or the edge API."
+  specs:
+    - Separate desired behavior from observed results and from what outside systems must do.
+    - Say so when a requirement touches a v1 API route, because its contract stays exact.
+  design:
+    - Explain the limits, the evidence to capture and what is restored afterwards, where relevant.
+    - Keep to the import boundaries, platform twins and SDK containment in CLAUDE.md.
+  tasks:
+    - Make tasks independently verifiable; keep unfinished tests and missing prerequisites visible.
+    - Mark completion only with corresponding implementation or execution evidence.
+    - Keep checks that need a deployment or a device in their own group, as deferred checks.
+
+operations:
+  apply:
+    guidance:
+      - Use yify-development for code work and yify-qa for acceptance testing.
+      - Follow existing authorization and complete the authorized scope without redundant approvals.
+  archive:
+    guidance:
+      - Preserve unresolved checks and distinguish completed planning from passed acceptance.
+
+skillsScope: project

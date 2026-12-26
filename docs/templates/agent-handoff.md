@@ -1,12 +1,12 @@
 # Development handoff
 
-Copy this structure into the pull request description or a working note. Keep only relevant fields. Do not commit credentials, signed URLs or raw private payloads. See [the workflow guide](../agent-workflows.md).
+Copy this structure into the task's OpenSpec evidence, the pull request description or a working note. Keep only relevant fields. Do not commit credentials, signed URLs or raw private payloads. See [the workflow guide](../agent-workflows.md).
 
 ## Task and checkout
 
 - Requested outcome and scope:
 - Repository, branch/worktree and base/current revision:
-- issue / PR:
+- OpenSpec change / issue / PR:
 - Unrelated existing edits to preserve:
 
 ## Changes and ownership

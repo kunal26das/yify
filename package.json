@@ -36,6 +36,7 @@
     "build:fonts": "node scripts/fonts/build-fonts.mts",
     "brand:stamp": "node scripts/brand/stamp-public.mts",
     "eas": "bash scripts/eas.sh",
+    "openspec": "OPENSPEC_TELEMETRY=0 tools/openspec/node_modules/.bin/openspec",
     "build:android:preview": "bash scripts/eas.sh build --platform android --profile preview",
     "build:android:production": "bash scripts/eas.sh build --platform android --profile production",
     "update:android": "bash scripts/eas.sh update --channel Production --environment production --platform android",

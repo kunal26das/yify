@@ -76,6 +76,40 @@ jobs:
           EXPO_TOKEN: dummy
         run: bash scripts/eas.sh --version | grep -F "eas-cli/$(node -p "require('./tools/eas-cli/package.json').dependencies['eas-cli']") "
 
+  openspec:
+    name: Validate OpenSpec
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - name: Detect OpenSpec-affecting changes
+        id: changes
+        run: |
+          BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet "$BASE" HEAD -- openspec tools/openspec .agents/skills .github/workflows/ci.yml; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        if: steps.changes.outputs.run == 'true'
+        with:
+          node-version: 24
+      - name: Install locked OpenSpec CLI
+        if: steps.changes.outputs.run == 'true'
+        run: yarn install --frozen-lockfile --non-interactive
+        working-directory: tools/openspec
+      - name: Specs validate, generated skills are current and the archive override holds
+        if: steps.changes.outputs.run == 'true'
+        env:
+          OPENSPEC_TELEMETRY: '0'
+        run: yarn test
+        working-directory: tools/openspec
+
   native-guards:
     name: Native crash guards
     runs-on: ubuntu-latest

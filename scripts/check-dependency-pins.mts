@@ -35,9 +35,11 @@ export interface Override {
     forces: ForcedConsumer[];
 }
 
-export interface EasCliOverride extends Override {
+export interface ToolOverride extends Override {
     forces: TestedConsumer[];
 }
+
+export type ToolSection = 'easCli' | 'openspec';
 
 export interface UnaffectedCopies {
     advisory: string;
@@ -48,7 +50,8 @@ export interface UnaffectedCopies {
 export interface SecurityRecord {
     advisories: Record<string, Advisory>;
     overrides: Override[];
-    easCli: EasCliOverride[];
+    easCli: ToolOverride[];
+    openspec: ToolOverride[];
     unaffected: UnaffectedCopies[];
 }
 
@@ -66,8 +69,9 @@ export interface FirebaseAlignment {
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const exactVersion = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 const packageAlias = /^npm:(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*@(.+)$/;
-const manifests = ['package.json', 'tooling/package.json', 'tools/eas-cli/package.json'];
 export const easCliManifest = 'tools/eas-cli/package.json';
+export const openspecManifest = 'tools/openspec/package.json';
+const manifests = ['package.json', 'tooling/package.json', easCliManifest, openspecManifest];
 const firebaseScope = '@react-native-firebase/';
 const firebaseApp = `${firebaseScope}app`;
 export const securityRecord = 'scripts/security-overrides.json';
@@ -110,21 +114,29 @@ export function checkSecurityOverrides(pkg: Manifest, record: SecurityRecord, fi
     return record.overrides.length;
 }
 
-export function checkEasCliOverrides(pkg: Manifest, record: SecurityRecord, filename: string = easCliManifest): number {
+export function checkToolOverrides(pkg: Manifest, record: SecurityRecord, section: ToolSection, filename: string): number {
     const resolutions = pkg.resolutions ?? {};
-    const recorded = new Map(record.easCli.map((override): [string, Override] => [override.selector, override]));
+    const recorded = new Map(record[section].map((override): [string, Override] => [override.selector, override]));
     for (const [selector, version] of Object.entries(resolutions)) {
-        if (!recorded.has(selector)) throw new Error(`${filename}: resolutions["${selector}"] is not recorded in the easCli section of ${securityRecord}.`);
+        if (!recorded.has(selector)) throw new Error(`${filename}: resolutions["${selector}"] is not recorded in the ${section} section of ${securityRecord}.`);
         if (recorded.get(selector)!.version !== version) {
             throw new Error(`${filename}: resolutions["${selector}"] must be ${recorded.get(selector)!.version}, as ${securityRecord} records.`);
         }
     }
-    for (const override of record.easCli) {
+    for (const override of record[section]) {
         if (!Object.hasOwn(resolutions, override.selector)) throw new Error(`${filename}: resolutions["${override.selector}"] is recorded in ${securityRecord} but missing.`);
         const unknown = override.advisories.filter((id) => !Object.hasOwn(record.advisories, id));
         if (unknown.length > 0) throw new Error(`${securityRecord}: ${override.selector} cites unrecorded advisories ${unknown.join(', ')}.`);
     }
-    return record.easCli.length;
+    return record[section].length;
+}
+
+export function checkEasCliOverrides(pkg: Manifest, record: SecurityRecord, filename: string = easCliManifest): number {
+    return checkToolOverrides(pkg, record, 'easCli', filename);
+}
+
+export function checkOpenSpecOverrides(pkg: Manifest, record: SecurityRecord, filename: string = openspecManifest): number {
+    return checkToolOverrides(pkg, record, 'openspec', filename);
 }
 
 export function checkPins(pkg: PinnedSections, filename: string): void {
@@ -164,13 +176,15 @@ export async function main({manifestsOnly = false}: {manifestsOnly?: boolean} = 
     const record = await readJson<SecurityRecord>(join(root, securityRecord));
     const overrides = checkSecurityOverrides(await readJson<Manifest>(join(root, 'package.json')), record);
     const easCli = checkEasCliOverrides(await readJson<Manifest>(join(root, easCliManifest)), record);
+    const openspec = checkOpenSpecOverrides(await readJson<Manifest>(join(root, openspecManifest)), record);
+    const pinned = `Application, tooling, EAS CLI and OpenSpec CLI dependencies use exact versions; ${overrides} security overrides, ${easCli} EAS CLI overrides and ${openspec} OpenSpec CLI override${openspec === 1 ? '' : 's'} are recorded`;
     if (manifestsOnly) {
-        console.log(`Application, tooling and EAS CLI dependencies use exact versions; ${overrides} security overrides and ${easCli} EAS CLI overrides are recorded.`);
+        console.log(`${pinned}.`);
         return;
     }
     const firebase = await checkFirebaseAlignment(root);
     await applyCompatibility({check: true});
-    console.log(`Application, tooling and EAS CLI dependencies use exact versions; ${overrides} security overrides and ${easCli} EAS CLI overrides are recorded; ${firebase.modules.length} React Native Firebase modules share ${firebase.version} with firebase ${firebase.firebase}; Expo native patches are applied.`);
+    console.log(`${pinned}; ${firebase.modules.length} React Native Firebase modules share ${firebase.version} with firebase ${firebase.firebase}; Expo native patches are applied.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
