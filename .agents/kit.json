@@ -8,7 +8,7 @@
     "separate": "The catalog sources, TMDB, Firebase, RevenueCat, Stripe, Sentry and EAS Hosting are separate systems that this repository calls but doesn't contain.",
     "owner": "the owner",
     "data": "API and catalog responses",
-    "closing": "For code changes, run the definition-of-done checks in [CLAUDE.md](/CLAUDE.md#delivery). For documentation and workflow changes, run `yarn test`, which checks this guidance, its links and the sprint records. A merge into `main` deploys production unless only documentation changed since the last production deploy, and a merge always needs the owner's go-ahead."
+    "closing": "For code changes, run the definition-of-done checks in [CLAUDE.md](/CLAUDE.md#delivery). For documentation and workflow changes, run `yarn test`, which checks this guidance, its links and the sprint records. A merge into `main` deploys production unless only documentation or the Dependabot settings changed since the last production deploy, and a merge always needs the owner's go-ahead."
   },
   "reference": {"path": "CLAUDE.md", "label": "CLAUDE.md"},
   "claude": "section",
@@ -19,7 +19,7 @@
     "worktrees": true,
     "attribution": false,
     "outward": "merges into `main`, deploys, runs of the deploy workflow, alias switches, Firestore rules deploys, store submissions and console changes",
-    "merge": "A merge into `main` deploys production unless only documentation changed since the last production deploy: merge only with the owner's go-ahead, squash-merged, and batch documentation changes.",
+    "merge": "A merge into `main` deploys production unless only documentation or the Dependabot settings changed since the last production deploy: merge only with the owner's go-ahead, squash-merged, and batch documentation changes.",
     "before": "a risky change merges into `main`"
   },
   "commands": {
@@ -125,7 +125,7 @@
   "handoff": {"note": "A check that needs a deployment or a device goes under \"Deferred checks\" in the pull request."},
   "workflows": {
     "targets": "Pass `--target web` before a web export and its render checks, `--target android` before an Android build, or `--target eas` before an EAS command.",
-    "closing": "For documentation and workflow changes, run `yarn test`. A merge that changes only documentation doesn't deploy, and any other merge into `main` deploys production. Batch such changes and merge only with the owner's go-ahead."
+    "closing": "For documentation and workflow changes, run `yarn test`. A merge that changes only documentation or the Dependabot settings doesn't deploy, and any other merge into `main` deploys production. Batch such changes and merge only with the owner's go-ahead."
   },
   "integrations": {"sentry": true, "crashlytics": false, "chrome": true},
   "agents": {

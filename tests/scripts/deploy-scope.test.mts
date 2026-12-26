@@ -5,7 +5,7 @@ import {mkdtemp, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {test} from 'node:test';
-import {changedPaths, DEPLOY_JOB, DEPLOY_WORKFLOW, deployScope, isDocumentation, lastPromotion, main, PROMOTE_STEP, SERVED_STEP} from '../../scripts/deploy-scope.mts';
+import {changedPaths, DEPLOY_JOB, DEPLOY_WORKFLOW, deployScope, lastPromotion, main, needsNoDeploy, PROMOTE_STEP, SERVED_STEP} from '../../scripts/deploy-scope.mts';
 import {REPOSITORY} from '../../scripts/main-ci.mts';
 import type {GitHubApi} from '../../scripts/main-ci.mts';
 
@@ -77,6 +77,7 @@ const SHIPPED: Files = {
   '.claude/settings.json': 'p1',
   '.codex/config.toml': 'x1',
   '.github/pull_request_template.md': 't1',
+  '.github/dependabot.yml': 'y1',
   '.github/workflows/deploy-hosting.yml': 'w1',
   'src/core/config/app.ts': 'a1',
   'app/index.tsx': 'i1',
@@ -207,23 +208,24 @@ test('the job and the steps that mark a production deploy keep the names the wor
   assert.equal(SERVED_STEP, 'Wait for the site to serve the deployment, with no public source map');
 });
 
-test('documentation is the docs folder, Markdown at the root, the agent folders and the pull request template', () => {
+test('the paths that need no deploy are the docs folder, Markdown at the root, the agent folders, the pull request template and the Dependabot settings', () => {
   for (const path of ['docs/releases.md', 'docs/v2/handoff.md', 'docs/sprints/2026-12-24.md', 'docs/evidence/home.png', 'README.md', 'CLAUDE.md', 'AGENTS.md',
-    '.agents/kit.json', '.agents/skills/yify-qa/SKILL.md', '.claude/agents/engineer.md', '.claude/settings.json', '.codex/config.toml', '.github/pull_request_template.md']) {
-    assert.equal(isDocumentation(path), true, path);
+    '.agents/kit.json', '.agents/skills/yify-qa/SKILL.md', '.claude/agents/engineer.md', '.claude/settings.json', '.codex/config.toml', '.github/pull_request_template.md', '.github/dependabot.yml']) {
+    assert.equal(needsNoDeploy(path), true, path);
   }
   for (const path of ['src/core/config/app.ts', 'app/index.tsx', 'public/privacy.html', 'public/README.md', 'tooling/README.md', 'src/docs/guide.md', 'docsite/page.md', 'docs',
     'package.json', 'yarn.lock', 'app.json', 'firestore.rules', 'scripts/eas.sh', 'scripts/agents/guidance.mts', 'tests/agents/guidance.test.mts', 'config/brand.json',
-    '.github/workflows/deploy-hosting.yml', '.github/workflows/notes.md', '.github/dependabot.yml', '.vscode/settings.json', '.gitignore', '.env.example', '.agentsx/kit.json', 'README.md/x', 'LICENSE']) {
-    assert.equal(isDocumentation(path), false, path);
+    '.github/workflows/deploy-hosting.yml', '.github/workflows/notes.md', '.vscode/settings.json', '.gitignore', '.env.example', '.agentsx/kit.json', 'README.md/x', 'LICENSE',
+    '.github/dependabot.yaml', '.github/dependabot.yml.bak', '.github/dependabot.yml/x', '.github/workflows/dependabot.yml', '.github/CODEOWNERS', 'dependabot.yml', 'config/.github/dependabot.yml']) {
+    assert.equal(needsNoDeploy(path), false, path);
   }
 });
 
-test('nothing that a deploy loads, copies or runs names a documentation path, which would make that path an input of the deploy', () => {
+test('nothing that a deploy loads, copies or runs names a path that needs no deploy, which would make that path an input of the deploy', () => {
   const rootMarkdown = readdirSync(CHECKOUT).filter((name) => name.endsWith('.md'));
-  assert.ok(rootMarkdown.includes('README.md') && rootMarkdown.every(isDocumentation));
+  assert.ok(rootMarkdown.includes('README.md') && rootMarkdown.every(needsNoDeploy));
   const folders = '(?:docs|\\.agents|\\.claude|\\.codex)';
-  const files = `(?:${[...rootMarkdown, 'pull_request_template.md'].map((name) => name.replaceAll('.', '\\.')).join('|')})`;
+  const files = `(?:${[...rootMarkdown, 'pull_request_template.md', 'dependabot.yml'].map((name) => name.replaceAll('.', '\\.')).join('|')})`;
   const named = new RegExp(`(?<![\\w.-])${folders}/|[\'"\`]${folders}[\'"\`]|(?<![\\w.-])${files}(?![\\w.-])`);
   for (const folder of DEPLOY_INPUT_FOLDERS) assert.ok(existsSync(join(CHECKOUT, folder)), folder);
   for (const file of DEPLOY_INPUT_FILES) assert.ok(existsSync(join(CHECKOUT, file)), file);
@@ -247,15 +249,17 @@ test('nothing that a deploy loads, copies or runs names a documentation path, wh
   assert.ok(Object.keys(compilerOptions.paths).includes('@/*'));
   assert.deepEqual(Object.values(compilerOptions.paths).flat().filter((target) => named.test(target)), []);
   for (const sample of ["readFileSync('docs/journal.md')", 'require("../../.agents/kit.json")', "join(root, '.claude/settings.json')", '`${root}/README.md`', "'.codex/config.toml'",
-    "join(root, 'docs', name)", 'join(root, ".claude", "settings.json")', 'path.join(root, `.agents`)', "join(root, 'AGENTS.md')", "join(root, '.github', 'pull_request_template.md')", './docs/*', './.agents/*']) {
+    "join(root, 'docs', name)", 'join(root, ".claude", "settings.json")', 'path.join(root, `.agents`)', "join(root, 'AGENTS.md')", "join(root, '.github', 'pull_request_template.md')", './docs/*', './.agents/*',
+    "readFileSync('.github/dependabot.yml')", "join(root, '.github', 'dependabot.yml')"]) {
     assert.match(sample, named, sample);
   }
-  for (const sample of ['const docs = 1;', "'/api/v2/docs'", "import x from './mydocs/a'", "'public/guide/README.mdx'", "'notes/OTHER.md'", "t('docs.title')", './src/*', './assets/*', 'https://example.com/docs/'.replace(/https?:\/\/\S+/g, '')]) {
+  for (const sample of ['const docs = 1;', "'/api/v2/docs'", "import x from './mydocs/a'", "'public/guide/README.mdx'", "'notes/OTHER.md'", "t('docs.title')", './src/*', './assets/*', "'DEPENDABOT_'", 'Dependabot does not propose updates', "'.github/dependabot.yaml'",
+    'https://example.com/docs/'.replace(/https?:\/\/\S+/g, '')]) {
     assert.doesNotMatch(sample, named, sample);
   }
 });
 
-test('skips the deploy when every file that changed since the last production deploy is documentation', async () => {
+test('skips the deploy when every file that changed since the last production deploy is documentation or the Dependabot settings', async () => {
   const state = fixture(edited({
     'README.md': 'r2',
     'CLAUDE.md': 'c2',
@@ -266,16 +270,28 @@ test('skips the deploy when every file that changed since the last production de
     '.claude/settings.json': 'p2',
     '.codex/config.toml': 'x2',
     '.github/pull_request_template.md': 't2',
+    '.github/dependabot.yml': 'y2',
   }));
-  assert.deepEqual(await scope(state), {deploy: false, base: PROMOTED, reason: 'Only documentation changed since the last production deploy: 9 files.'});
+  assert.deepEqual(await scope(state), {deploy: false, base: PROMOTED, reason: 'Only documentation or the Dependabot settings changed since the last production deploy: 10 files.'});
   assert.ok(state.calls.every(({method}) => method === 'GET'));
   assert.deepEqual(paths(state).sort(), [RUNS, jobsOf(3050), filesOf(PROMOTED), filesOf(HEAD)].sort());
 });
 
 test('skips the deploy when nothing changed since the last production deploy', async () => {
   assert.deepEqual(await scope(fixture()), {deploy: false, base: PROMOTED, reason: 'Nothing changed since the last production deploy.'});
-  assert.deepEqual(await scope(fixture(edited({'docs/releases.md': 'd2'}))), {deploy: false, base: PROMOTED, reason: 'Only documentation changed since the last production deploy: 1 file.'});
+  assert.deepEqual(await scope(fixture(edited({'docs/releases.md': 'd2'}))), {deploy: false, base: PROMOTED, reason: 'Only documentation or the Dependabot settings changed since the last production deploy: 1 file.'});
 });
+
+for (const [label, changes, count] of [
+  ['changed', {'.github/dependabot.yml': 'y2'}, 1],
+  ['changed together with a root Markdown file', {'.github/dependabot.yml': 'y2', 'CLAUDE.md': 'c2'}, 2],
+  ['removed', {'.github/dependabot.yml': null}, 1],
+] satisfies [string, Record<string, string | null>, number][]) {
+  test(`skips the deploy when only the Dependabot settings were ${label}`, async () => {
+    assert.deepEqual(await scope(fixture(edited(changes))),
+      {deploy: false, base: PROMOTED, reason: `Only documentation or the Dependabot settings changed since the last production deploy: ${count === 1 ? '1 file' : `${count} files`}.`});
+  });
+}
 
 for (const [label, changes, named] of [
   ['a changed source file', {'src/core/config/app.ts': 'a2'}, ['src/core/config/app.ts']],
@@ -289,18 +305,21 @@ for (const [label, changes, named] of [
   ['a folder whose name only starts like the docs folder', {'docsite/page.md': 'n1'}, ['docsite/page.md']],
   ['agent tooling, which is code', {'scripts/agents/guidance.mts': 'n1', 'tests/agents/guidance.test.mts': 'n2'}, ['scripts/agents/guidance.mts', 'tests/agents/guidance.test.mts']],
   ['documentation together with one source file', {'docs/releases.md': 'd2', 'README.md': 'r2', 'src/core/config/app.ts': 'a2'}, ['src/core/config/app.ts']],
+  ['the Dependabot settings together with a manifest', {'.github/dependabot.yml': 'y2', 'package.json': 'j2'}, ['package.json']],
+  ['files whose names only resemble the Dependabot settings', {'.github/dependabot.yaml': 'n1', '.github/workflows/dependabot.yml': 'n2', 'dependabot.yml': 'n3'},
+    ['.github/dependabot.yaml', '.github/workflows/dependabot.yml', 'dependabot.yml']],
 ] satisfies [string, Record<string, string | null>, string[]][]) {
   test(`deploys for ${label}`, async () => {
     const result = await scope(fixture(edited(changes)));
     assert.deepEqual(result, {deploy: true, base: PROMOTED,
-      reason: `${named.length === 1 ? '1 file' : `${named.length} files`} outside the documentation changed since the last production deploy: ${named.map((path) => JSON.stringify(path)).join(', ')}.`});
+      reason: `${named.length === 1 ? '1 file' : `${named.length} files`} outside the documentation and the Dependabot settings changed since the last production deploy: ${named.map((path) => JSON.stringify(path)).join(', ')}.`});
   });
 }
 
 test('deploys when only the mode or the kind of a shipped file changed', async () => {
   const executable = await scope(fixture(SHIPPED, {'scripts/eas.sh': {mode: '100755'}}));
   assert.equal(executable.deploy, true);
-  assert.match(executable.reason, /^1 file outside the documentation changed since the last production deploy: "scripts\/eas\.sh"\.$/);
+  assert.match(executable.reason, /^1 file outside the documentation and the Dependabot settings changed since the last production deploy: "scripts\/eas\.sh"\.$/);
   const module = await scope(fixture(SHIPPED, {'package.json': {mode: '160000', type: 'commit'}}));
   assert.equal(module.deploy, true);
   assert.match(module.reason, /"package\.json"/);
@@ -310,7 +329,7 @@ test('names five changed files and says that there are more', async () => {
   const changes = Object.fromEntries(Array.from({length: 7}, (_, index) => [`src/file${index}.ts`, `n${index}`]));
   const result = await scope(fixture(edited(changes)));
   assert.equal(result.deploy, true);
-  assert.equal(result.reason, '7 files outside the documentation changed since the last production deploy: "src/file0.ts", "src/file1.ts", "src/file2.ts", "src/file3.ts", "src/file4.ts" and others.');
+  assert.equal(result.reason, '7 files outside the documentation and the Dependabot settings changed since the last production deploy: "src/file0.ts", "src/file1.ts", "src/file2.ts", "src/file3.ts", "src/file4.ts" and others.');
 });
 
 test('lists the files that differ between two commits, whichever side holds them', () => {
@@ -337,7 +356,7 @@ test('compares with the newest run that put its commit on the site, whatever ord
   assert.deepEqual(await lastPromotion({api: state.api, env: {GITHUB_RUN_ID: String(own.run.id)}}), {commit: PROMOTED});
   assert.deepEqual(paths(state), [RUNS, jobsOf(3100), jobsOf(3090), jobsOf(3080), jobsOf(3070)]);
   assert.deepEqual(await deployScope({api: state.api, env: {HEAD_SHA: HEAD, GITHUB_RUN_ID: String(own.run.id)}}),
-    {deploy: false, base: PROMOTED, reason: 'Only documentation changed since the last production deploy: 1 file.'});
+    {deploy: false, base: PROMOTED, reason: 'Only documentation or the Dependabot settings changed since the last production deploy: 1 file.'});
 });
 
 for (const [label, mutate] of [
@@ -422,7 +441,7 @@ test('deploys the code of a merge whose own deploy never promoted, when a docume
   superseded.jobs[1] = supersededJob();
   history(state, [superseded, promoted(305, PROMOTED)]);
   assert.deepEqual(await scope(state), {deploy: true, base: PROMOTED,
-    reason: '1 file outside the documentation changed since the last production deploy: "src/core/config/app.ts".'});
+    reason: '1 file outside the documentation and the Dependabot settings changed since the last production deploy: "src/core/config/app.ts".'});
 });
 
 test('deploys a revert of a deploy that the site served and that then failed its checks, even though the tree is the last green one again', async () => {
@@ -432,7 +451,7 @@ test('deploys a revert of a deploy that the site served and that then failed its
   state.trees[BROKEN] = listing(edited({'src/core/config/app.ts': 'a2'}));
   history(state, [broken, promoted(305, PROMOTED)]);
   assert.deepEqual(await scope(state), {deploy: true, base: BROKEN,
-    reason: '1 file outside the documentation changed since the last production deploy: "src/core/config/app.ts".'});
+    reason: '1 file outside the documentation and the Dependabot settings changed since the last production deploy: "src/core/config/app.ts".'});
   assert.ok(!paths(state).includes(filesOf(PROMOTED)));
 });
 
@@ -442,13 +461,13 @@ test('does not deploy a failed deploy again for documentation, so an alias rollb
   broken.jobs[1] = failedAfterServing();
   state.trees[BROKEN] = listing(edited({'src/core/config/app.ts': 'a2'}));
   history(state, [broken, promoted(305, PROMOTED)]);
-  assert.deepEqual(await scope(state), {deploy: false, base: BROKEN, reason: 'Only documentation changed since the last production deploy: 1 file.'});
+  assert.deepEqual(await scope(state), {deploy: false, base: BROKEN, reason: 'Only documentation or the Dependabot settings changed since the last production deploy: 1 file.'});
 });
 
 test('keeps comparing with the same production deploy through a row of documentation merges', async () => {
   const state = fixture(edited({'docs/releases.md': 'd3', 'CLAUDE.md': 'c3'}));
   history(state, [withoutDeploy(308, OLDER), withoutDeploy(307, OLDER), withoutDeploy(306, OLDER), promoted(305, PROMOTED)]);
-  assert.deepEqual(await scope(state), {deploy: false, base: PROMOTED, reason: 'Only documentation changed since the last production deploy: 2 files.'});
+  assert.deepEqual(await scope(state), {deploy: false, base: PROMOTED, reason: 'Only documentation or the Dependabot settings changed since the last production deploy: 2 files.'});
   assert.deepEqual(paths(state).slice(0, 5), [RUNS, jobsOf(3080), jobsOf(3070), jobsOf(3060), jobsOf(3050)]);
 });
 
@@ -522,13 +541,13 @@ test('writes the decision for the workflow, and a summary that names the commit 
     assert.equal(skipped.deploy, false);
     assert.equal(await readFile(output, 'utf8'), 'deploy=false\n');
     assert.equal(await readFile(summary, 'utf8'),
-      `## No deploy\n\nOnly documentation changed since the last production deploy: 1 file.\n\nCompared with \`${PROMOTED}\`, the commit that the last production deploy put on the site.\n`);
+      `## No deploy\n\nOnly documentation or the Dependabot settings changed since the last production deploy: 1 file.\n\nCompared with \`${PROMOTED}\`, the commit that the last production deploy put on the site.\n`);
     const shipped = await main({HEAD_SHA: HEAD, GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary}, fixture(edited({'src/a\nb.ts': 'n1'})).api);
     assert.equal(shipped.deploy, true);
     assert.equal(await readFile(output, 'utf8'), 'deploy=false\ndeploy=true\n');
     const written = await readFile(summary, 'utf8');
     assert.ok(written.endsWith(
-      `## Deploying\n\n1 file outside the documentation changed since the last production deploy: "src/a\\nb.ts".\n\nCompared with \`${PROMOTED}\`, the commit that the last production deploy put on the site.\n`));
+      `## Deploying\n\n1 file outside the documentation and the Dependabot settings changed since the last production deploy: "src/a\\nb.ts".\n\nCompared with \`${PROMOTED}\`, the commit that the last production deploy put on the site.\n`));
   } finally {
     await rm(directory, {recursive: true, force: true});
   }
