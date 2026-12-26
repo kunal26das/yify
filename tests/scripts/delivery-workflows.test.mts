@@ -192,11 +192,11 @@ test('the deploy builds through the package scripts, uploads the client maps and
   assert.doesNotMatch(scripts['deploy:web:preview'], /--prod\b/);
 });
 
-test('a push to main deploys unless only documentation changed since the last production deploy, and a step that cannot tell never blocks the deploy', () => {
+test('a push to main deploys unless only documentation or the Dependabot settings changed since the last production deploy, and a step that cannot tell never blocks the deploy', () => {
   const verify = job(deploy, 'verify');
   const list = steps(verify);
   const scope = list[stepIndex(list, /node scripts\/deploy-scope\.mts/)];
-  assert.equal(scope.name, 'Skip the deploy when only documentation changed since the last production deploy');
+  assert.equal(scope.name, 'Skip the deploy when only documentation or the Dependabot settings changed since the last production deploy');
   assert.equal(scope.condition, "github.event_name == 'workflow_run' && steps.ci.outputs.ready == 'true'");
   assert.match(scope.text, /^ {8}id: scope\n {8}if: .+\n {8}continue-on-error: true\n {8}timeout-minutes: 2\n {8}env:\n {10}GH_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}\n {10}HEAD_SHA: \$\{\{ steps\.ci\.outputs\.head \}\}\n {8}run: node scripts\/deploy-scope\.mts$/m);
   assert.ok(stepIndex(list, /node scripts\/main-ci\.mts validate/) < list.indexOf(scope));

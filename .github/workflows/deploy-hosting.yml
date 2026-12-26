@@ -49,7 +49,7 @@ jobs:
           SOURCE_RUN_ID: ${{ github.event.workflow_run.id }}
           SOURCE_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
         run: node scripts/main-ci.mts validate
-      - name: Skip the deploy when only documentation changed since the last production deploy
+      - name: Skip the deploy when only documentation or the Dependabot settings changed since the last production deploy
         id: scope
         if: github.event_name == 'workflow_run' && steps.ci.outputs.ready == 'true'
         continue-on-error: true

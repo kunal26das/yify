@@ -8,13 +8,14 @@ export const DEPLOY_WORKFLOW = 'deploy-hosting.yml';
 export const DEPLOY_JOB = 'Export, check and deploy';
 export const PROMOTE_STEP = 'Deploy and promote to production';
 export const SERVED_STEP = 'Wait for the site to serve the deployment, with no public source map';
-export const DOCUMENTATION: readonly RegExp[] = [
+export const NO_DEPLOY: readonly RegExp[] = [
   /^docs\//,
   /^[^/]+\.md$/,
   /^\.agents\//,
   /^\.claude\//,
   /^\.codex\//,
   /^\.github\/pull_request_template\.md$/,
+  /^\.github\/dependabot\.yml$/,
 ];
 const SHA = /^[a-f0-9]{40}$/;
 const RUNS = 50;
@@ -65,8 +66,8 @@ function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
 }
 
-export function isDocumentation(path: string): boolean {
-  return DOCUMENTATION.some((pattern) => pattern.test(path));
+export function needsNoDeploy(path: string): boolean {
+  return NO_DEPLOY.some((pattern) => pattern.test(path));
 }
 
 function promotionOf(job: Job): Promotion {
@@ -128,13 +129,13 @@ export async function deployScope({api, env}: DeployScopeDeps): Promise<DeploySc
   const [before, after] = await Promise.all([filesAt(api, base), filesAt(api, head)]);
   if (!before || !after) return {deploy: true, base, reason: 'A commit has too many files to compare.'};
   const changed = changedPaths(before, after);
-  const shipped = changed.filter((path) => !isDocumentation(path));
+  const shipped = changed.filter((path) => !needsNoDeploy(path));
   if (shipped.length > 0) {
     const named = shipped.slice(0, NAMED).map((path) => JSON.stringify(path)).join(', ');
-    return {deploy: true, base, reason: `${files(shipped.length)} outside the documentation changed since the last production deploy: ${named}${shipped.length > NAMED ? ' and others' : ''}.`};
+    return {deploy: true, base, reason: `${files(shipped.length)} outside the documentation and the Dependabot settings changed since the last production deploy: ${named}${shipped.length > NAMED ? ' and others' : ''}.`};
   }
   if (changed.length === 0) return {deploy: false, base, reason: 'Nothing changed since the last production deploy.'};
-  return {deploy: false, base, reason: `Only documentation changed since the last production deploy: ${files(changed.length)}.`};
+  return {deploy: false, base, reason: `Only documentation or the Dependabot settings changed since the last production deploy: ${files(changed.length)}.`};
 }
 
 export async function main(env: Environment = process.env, api: GitHubApi | undefined = undefined): Promise<DeployScope> {
