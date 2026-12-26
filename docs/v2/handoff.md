@@ -1081,7 +1081,8 @@ Nothing users see changes and no dependency changes. On 2026-12-25 the owner ask
 | Skills | `.agents/skills/yify-development`, `yify-qa`, `yify-scrum` | The procedures for a change, for acceptance testing with graded evidence, and for sprints. Each has an `agents/openai.yaml` for Codex |
 | Sprints | `docs/sprints/`, `scripts/agents/sprint.mts` | One-week sprints from the weekly usage-limit reset (Thursday 11:30 IST), sized in agent runs and paid in read tokens. The script counts the tokens from the local Claude Code transcripts, so no ceremony needs an agent |
 | Host check | `scripts/agents/doctor.mts` | Says what a web, Android or EAS task needs and what the machine is missing. It repairs nothing |
-| Guidance check | `scripts/agents/guidance.mts`, `tests/agents/` | Links, anchors and `path:line` citations, each agent type against the delegation table, the skills' front matter, every `yarn` script the guidance names, and each rendered file against the lock. `yarn test` runs it with the sprint records' format rules |
+| Guidance check | `scripts/agents/guidance.mts`, `tests/agents/` | Links, anchors and `path:line` citations, each agent type against the delegation table, the skills' front matter, every `yarn` script the guidance names, each rendered file against the lock, and the ask rules in `.claude/settings.json` against the profile. `yarn test` runs it with the sprint records' format rules |
+| Permission prompts | `.claude/settings.json` | Claude Code asks the user before a merge, a workflow run, a push to `main`, an EAS command or a Firebase deploy, in every permission mode. "Permission prompts" below has the list |
 | Records | `docs/templates/agent-handoff.md`, `.github/pull_request_template.md` | The handoff between agents or sessions, and a pull request body with "Acceptance", "Checks" and "Deferred checks" |
 | One gate | `yarn verify` | `yarn check:pins`, `yarn typecheck`, `yarn lint`, `yarn test`, `yarn check:expo` and `yarn check:release`, in that order |
 
@@ -1093,11 +1094,32 @@ Nothing users see changes and no dependency changes. On 2026-12-25 the owner ask
 
 ### Rules it carries from this repository
 
-- Agents never merge into `main`, deploy, run the deploy workflow, switch a deployment alias, publish an update, submit to a store or deploy Firestore rules, and never invoke `eas` directly. Every agent type carries that rule. It is an instruction, not a permission setting: no tracked Claude Code settings file denies those commands. `browser-operator` only reads a console, GitHub's repository settings included, unless its brief quotes the owner's go-ahead for that exact change, and `command-runner` runs no command that writes to one.
+- Agents never merge into `main`, deploy, run the deploy workflow, switch a deployment alias, publish an update, submit to a store or deploy Firestore rules, and never invoke `eas` directly. Every agent type carries that rule. It is an instruction, and "Permission prompts" below is the setting that backs it. `browser-operator` only reads a console, GitHub's repository settings included, unless its brief quotes the owner's go-ahead for that exact change, and `command-runner` runs no command that writes to one.
 - Agents work in the worktree and on the branch their brief names, add no agent attribution, and never push to `main`.
 - An item is `done` when its pull request is open and green on its head commit, and `shipped` only when it is merged with the owner's go-ahead, the deploy workflow is green and `https://yify.expo.app` serves the new deployment.
 - The backlog and the sprint records change on one records branch, `sprints`, which `CLAUDE.md` keeps. Planning reads the last close there, so no sprint waits for a merge, and the records reach `main` inside the next batch of documentation the owner approves, because every merge into `main` deploys production. After that merge the branch starts again from the latest `origin/main`.
 - The sprint meter counts the sessions started in this repository's checkouts. The daily command also prints what every project on the machine read, because the weekly limit counts them all, and never writes that figure into a record.
+
+### Permission prompts
+
+The first version of this section said that no tracked Claude Code settings file stood behind the rule above. The owner asked for one the same day. `.claude/settings.json` lists 30 `permissions.ask` rules, so Claude Code asks the user before a call that matches one:
+
+| Action | Calls that ask |
+| --- | --- |
+| Merge a pull request | `gh pr merge`, a `gh api` call to a pull request's `merge` endpoint, and any MCP tool named `merge_pull_request` |
+| Write straight to a branch on GitHub | Any MCP tool named `push_files`, `create_or_update_file` or `delete_file`. Each can commit to `main`, and a rule cannot see which branch a tool call names, so every use asks |
+| Run a workflow | `gh workflow run`, and a `gh api` call to a workflow's `dispatches` endpoint |
+| Push to `main` | `git push`, also as `git -C <folder> push`, with a ref that ends in `main` |
+| EAS | `yarn eas <command>`; `scripts/eas.sh` as `bash scripts/eas.sh`, `scripts/eas.sh` and `./scripts/eas.sh`; `eas`, a path that ends in `.bin/eas` and `npx eas-cli` called directly; `yarn build:android:preview`, `yarn build:android:production`, `yarn update:android` and `yarn deploy:web:preview`; and any MCP tool named `build_run`, `build_submit` or `workflow_run` |
+| Firebase | `firebase deploy`, with or without options before `deploy`; `npx firebase-tools deploy`; `curl` to `firebaserules.googleapis.com`; and any MCP tool named `firebase_deploy` |
+
+- An ask rule outranks every allow rule, and it holds in the main session and in every agent. It also holds in the permission mode that skips every other prompt, where these are the only prompts left. A session with nobody to ask refuses the call.
+- Every EAS command asks, the read-only ones included: most EAS commands publish, spend build quota or change hosted settings, and a list of the harmless ones would go stale with the CLI.
+- The prompt is a backstop and not the way to ask. The go-ahead comes first, as before, and it no longer completes one of these calls alone: the owner also answers the prompt when the call is made, and that answer covers the one call.
+- The rules stand in `permissions.ask` of `.agents/kit.json`. The kit adds the ones that are missing to the settings file and changes nothing else in it, so every other setting there is this repository's own, and it never removes a rule. `yarn test` fails while a listed rule is missing from the file.
+- Tested on Claude Code 2.1.358 in an empty folder, with commands that only print help or fail and with stub MCP tools that only answer, in sessions with nobody to ask. With every other call allowed, the file refused all 33 commands and 9 tools that it should catch, and let through all 20 commands and 3 tools that it should not. Shorter runs gave the same result in the bypass and auto modes, and for a command run by an agent. With a program standing in for the user at the prompt, in the bypass mode, the program was asked about the guarded calls and about no other, and each ran once it approved. Nobody answered a prompt at a keyboard in these tests.
+- A rule sees the text of a call and nothing else, so it matches the usual spelling of a command and no other. `bash -c "gh pr merge --help"` ran in the test. A bare `git push` from a checkout of `main` names no branch, and neither a GraphQL mutation nor a click in a browser is covered. The rule above still binds, and the prompt is its backstop.
+- A new MCP server brings tools with new names. Read its list for the ones that merge, deploy or write to a branch, and add them to the profile.
 
 ### Numbers that are seeds
 
@@ -1108,12 +1130,12 @@ Nothing users see changes and no dependency changes. On 2026-12-25 the owner ask
 
 - **SPEC decision 12 and C6.8 item 3:** `AGENTS.md` is no longer three lines, and there is an agent process again. OpenSpec, the evidence logs and the release console stay removed.
 - **Cutover X, "X: main-only paths":** `.agents/` is back, with the three skills and the kit's profile. `openspec/`, `docs/agents/`, `config/agent-team.json` and `scripts/check-agent-team.mjs` stay dropped; `tests/agents/` checks the guidance instead.
-- **SPEC A1.4, the ESLint ignores:** `.claude/` was ignored as a folder of local agent worktrees. It now also holds the tracked agent types in `.claude/agents/`, which are Markdown, and `.gitignore` leaves out `.claude/worktrees/` and `.claude/settings.local.json`.
+- **SPEC A1.4, the ESLint ignores:** `.claude/` was ignored as a folder of local agent worktrees. It now also holds the tracked agent types in `.claude/agents/`, which are Markdown, and the tracked `.claude/settings.json`, and `.gitignore` leaves out `.claude/worktrees/` and `.claude/settings.local.json`.
 - **CLAUDE.md, "Definition of done":** `yarn verify` runs the six checks it lists; the web export and its checks stay separate.
 - **CLAUDE.md, "Task completion":** the branches to keep now include `sprints`, the sprint records branch.
 
 ### Notes for later stages
 
-- A new or changed agent type, and any change to "Delegating to subagents", needs the owner's word.
+- A new or changed agent type, any change to "Delegating to subagents", and a new, changed or removed ask rule each need the owner's word.
 - Merge the `sprints` branch only inside a batch of documentation that the owner approves. If the deploy workflow ever skips merges that touch no shipping path, the records can merge at each close instead.
 - The skills have had no paired evaluation yet; tests cover their scripts only.

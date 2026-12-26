@@ -2,6 +2,9 @@ import {existsSync, readFileSync} from 'node:fs';
 import path from 'node:path';
 
 export const PROFILE = path.join('.agents', 'kit.json');
+export const CLAUDE_SETTINGS = path.join('.claude', 'settings.json');
+
+const RULE = /^[A-Za-z_*][\w*-]*(?:\(.+\))?$/;
 
 export type Fields = Record<string, unknown>;
 
@@ -69,6 +72,18 @@ export function texts(value: unknown, name: string): string[] {
     throw new Error(`${PROFILE}: ${name} must be a list of non-empty strings`);
   }
   return value;
+}
+
+export function askRules(profile: Fields): string[] {
+  const permissions = fields(profile.permissions, 'permissions');
+  known(permissions, ['ask'], 'permissions');
+  const rules = texts(permissions.ask, 'permissions.ask');
+  rules.forEach((rule, index) => {
+    if (!RULE.test(rule)) {
+      throw new Error(`${PROFILE}: permissions.ask[${index}] must be a Claude Code permission rule on one line, such as "Bash(gh pr merge *)" or "mcp__github__merge_pull_request"`);
+    }
+  });
+  return [...new Set(rules)];
 }
 
 export function findRoot(from: string): string {

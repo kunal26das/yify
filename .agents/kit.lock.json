@@ -23,9 +23,9 @@
     "docs/sprints/README.md": "4e37cf3ea8f009d133a8c58370479d42ca33df570fb670a53d7d6b04c36a450e",
     "docs/templates/agent-handoff.md": "1b2c29a593f980a972bfb0f2f721ecb0054bcb3fe4c04be0852ab8abcc5df5aa",
     "scripts/agents/doctor.mts": "bc58fd7466fdce9d5d2f4e738501d856f548c0152baa4dc97392e708bcc60ece",
-    "scripts/agents/guidance.mts": "2c98f0b1aee4b7b07a6c7e9925b41f33eb660bafb02b69b804b7d24a952ddd99",
+    "scripts/agents/guidance.mts": "7c4046d9e572a36b4dc95b77d58da0637be3d846849d21d401fd38c7a320d42c",
     "scripts/agents/rendered.mts": "b04d8753cdb352c0bcd7f08dae62ccc40635a23af78f4e839c0341cbc6e8e6f8",
-    "scripts/agents/settings.mts": "0704a2fdd14bfa8e12ea788db21f7d07ab9b8e1803e6f1252b4962ed18fb6672",
+    "scripts/agents/settings.mts": "f951c35f5e284a016b8454a2fda2408aefdccbd9fb1d9a2bbf86c600dd86bf36",
     "scripts/agents/sprint.mts": "d573d71a0c3922644bed407676dd1b4ce908750d6bf7d2af03684fb3c84454b8",
     "scripts/agents/sprint/backlog.mts": "8c00914930d49bbf403dc6d6d9a3bdfd1ccefb3ee7c2f1f5fa0a24029591dda6",
     "scripts/agents/sprint/daily-scrum.mts": "3531b1b9011b0d6b6791c6846411d67f211d826787a075a80cd06ee184daa07d",
@@ -42,9 +42,9 @@
     "scripts/agents/sprint/token-count.mts": "53413f23543fe56648ec66cf0fe48fba571213e5a54ac6c85ed643b9deba4920",
     "scripts/agents/sprint/transcripts.mts": "d3c5165cb87c4144890706bc60006bafba538bcc22ecb8ce79f4e9aed778099e",
     "tests/agents/doctor.test.mts": "45e8ce5e678fb56aa8831deb8eba545dfd369198d841050414db91d3e63d6fae",
-    "tests/agents/guidance.test.mts": "eacea1be212920ba9a22e29c7ebe1d3f61e4089d64088ea80f6e9c724b231409",
+    "tests/agents/guidance.test.mts": "7488eeda34baff070501e0b4e5edc681bc2dcfd7198a89a4aebdbc3275e4df97",
     "tests/agents/records.test.mts": "e855f382ae7e994caeab6d8837bee0ff32ef7c1a3f7ce70d96768bb0745667aa",
-    "tests/agents/repository.test.mts": "d60e53649f67d3f219d202947fef95dc32713bc30d0fb877960e7ca3e72e84f8",
+    "tests/agents/repository.test.mts": "6898262f2a87aeea16d9a6b177f328eb4fe19b06b3e633a23e5bee6d833130ea",
     "tests/agents/sprint.test.mts": "47786bfb95bf5b76be7f99416dd8d4b67e2d84f52cbfcf1c3bee5ab7b1df4b7a"
   },
   "seeds": {

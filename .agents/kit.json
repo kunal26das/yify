@@ -51,6 +51,40 @@
     "dependencies": "follow \"Exact pins\" in CLAUDE.md: exact versions only, a deliberate deviation in `scripts/expo-dependency-policy.json`, every security override in `scripts/security-overrides.json` with a test, and `node scripts/licenses/build-licenses.mts` afterwards.",
     "risks": "crashes, regressions, hydration mismatches, broken boundaries, lost or leaked user data, a real payment outside production, and anything that would deploy without the owner's go-ahead"
   },
+  "permissions": {
+    "ask": [
+      "Bash(gh pr merge *)",
+      "Bash(gh api *pulls/*/merge*)",
+      "Bash(gh workflow run *)",
+      "Bash(gh api *actions/workflows/*/dispatches*)",
+      "Bash(git push *main)",
+      "Bash(git push *main *)",
+      "Bash(git -C * push *main)",
+      "Bash(git -C * push *main *)",
+      "Bash(yarn *eas *)",
+      "Bash(bash scripts/eas.sh *)",
+      "Bash(scripts/eas.sh *)",
+      "Bash(./scripts/eas.sh *)",
+      "Bash(eas *)",
+      "Bash(*/.bin/eas *)",
+      "Bash(npx *eas-cli*)",
+      "Bash(yarn *build:android*)",
+      "Bash(yarn *update:android*)",
+      "Bash(yarn *deploy:web:preview*)",
+      "Bash(firebase deploy *)",
+      "Bash(firebase * deploy*)",
+      "Bash(npx *firebase* deploy*)",
+      "Bash(curl *firebaserules.googleapis.com*)",
+      "mcp__*__merge_pull_request",
+      "mcp__*__push_files",
+      "mcp__*__create_or_update_file",
+      "mcp__*__delete_file",
+      "mcp__*__firebase_deploy",
+      "mcp__*__build_run",
+      "mcp__*__build_submit",
+      "mcp__*__workflow_run"
+    ]
+  },
   "testing": {
     "record": [
       "Record each check with its exact command, its result and the commit it ran on.",

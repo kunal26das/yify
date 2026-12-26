@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {afterEach, describe, it} from 'node:test';
-import {agentProblems, anchors, citationProblems, code, frontmatter, guidanceProblems, guidanceSettings, main, prose, repositoryProblems, scriptProblems, tools} from '../../scripts/agents/guidance.mts';
+import {agentProblems, anchors, citationProblems, code, frontmatter, guidanceProblems, guidanceSettings, main, permissionProblems, prose, repositoryProblems, scriptProblems, tools} from '../../scripts/agents/guidance.mts';
 import {LOCK, hash, sectionEnd} from '../../scripts/agents/rendered.mts';
 import type {Fields} from '../../scripts/agents/settings.mts';
 
@@ -163,6 +163,28 @@ describe('the guidance check', () => {
     ]);
     assert.deepEqual(whole({[LOCK]: null}), ['.agents/kit.lock.json is missing, so nothing shows which files the kit wrote. Apply the kit again.']);
     assert.throws(() => whole({[LOCK]: 'not json'}), /\.agents\/kit\.lock\.json is not JSON/);
+  });
+
+  it('finds a call that the settings of Claude Code do not ask about', () => {
+    const rules = ['Bash(gh pr merge *)', 'mcp__*__merge_pull_request'];
+    const file = path.join('.claude', 'settings.json');
+    const asking = JSON.stringify({...profile, permissions: {ask: rules}});
+    const found = (content: string | null, wanted: readonly string[] = rules): string[] => permissionProblems(repository({[file]: content}), wanted);
+    const missing = (rule: string): string => `${file} does not list \`${rule}\` under permissions.ask, and .agents/kit.json does. Apply the kit again, or take the rule out of the profile.`;
+    assert.deepEqual(found(JSON.stringify({permissions: {ask: ['Bash(rm *)', ...rules]}})), []);
+    assert.deepEqual(found(null, []), []);
+    assert.deepEqual(found('not json', []), []);
+    assert.deepEqual(found(JSON.stringify({permissions: {ask: ['Bash(gh pr merge *)']}})), [missing('mcp__*__merge_pull_request')]);
+    assert.deepEqual(found(JSON.stringify({permissions: {allow: rules, deny: rules}})), rules.map(missing));
+    assert.deepEqual(found('{}'), rules.map(missing));
+    assert.deepEqual(found(JSON.stringify({permissions: {ask: 'Bash(gh pr merge *)'}})), rules.map(missing));
+    assert.deepEqual(found(null), [`${file} is missing, and .agents/kit.json lists 2 calls that Claude Code must ask about. Apply the kit again.`]);
+    assert.deepEqual(found(null, rules.slice(0, 1)), [`${file} is missing, and .agents/kit.json lists a call that Claude Code must ask about. Apply the kit again.`]);
+    assert.deepEqual(found('{"permissions": '), [`${file} is not JSON, so Claude Code reads none of it and asks about nothing that .agents/kit.json lists.`]);
+    assert.deepEqual(whole({'.agents/kit.json': asking, [file]: JSON.stringify({permissions: {ask: rules}})}), []);
+    assert.deepEqual(whole({'.agents/kit.json': asking, [file]: JSON.stringify({permissions: {ask: rules.slice(1)}})}), [missing('Bash(gh pr merge *)')]);
+    assert.throws(() => whole({'.agents/kit.json': JSON.stringify({...profile, permissions: {ask: ['gh pr merge']}})}), /permissions\.ask\[0\] must be a Claude Code permission rule on one line/);
+    assert.throws(() => whole({'.agents/kit.json': JSON.stringify({...profile, permissions: {deny: rules}})}), /permissions has no field named deny/);
   });
 
   it('finds a table that disagrees with the agent files', () => {
