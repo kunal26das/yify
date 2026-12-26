@@ -170,10 +170,10 @@
   },
   "scrum": {
     "sees": "a user or the owner",
-    "releases": "A merge into `main` that changes more than documentation deploys production, so a fix ships when the owner approves its merge, and the review lists what merged.",
+    "releases": "A merge into `main` that changes more than documentation or the Dependabot settings deploys production, so a fix ships when the owner approves its merge, and the review lists what merged.",
     "cadence": [
       "The backlog and the sprint records change on one records branch, `sprints`, in its own worktree, so planning reads the last close without waiting for a merge.",
-      "They reach `main` in a squash-merged pull request when the owner next approves a batch of documentation: every merge needs the owner's go-ahead, so the records never merge on a schedule of their own. After that merge the branch starts again from the latest `origin/main`."
+      "They reach `main` at each sprint close, in a squash-merged pull request of their own that the close opens. It changes documentation alone, so it needs no deploy of its own, and like every merge it needs the owner's go-ahead. After that merge the branch starts again from the latest `origin/main`."
     ],
     "gates": "`yarn verify`, and for a web-visible change `yarn export:web && yarn check:web`",
     "shippedMeans": "the deploy workflow is green, `https://yify.expo.app` serves the new deployment and its live checks pass",
@@ -183,8 +183,8 @@
     ],
     "commitPlan": "Then set `State: active` and commit the record and the backlog together on the `sprints` branch, in its own worktree.",
     "commitDaily": "The line rides in the next commit on the `sprints` branch.",
-    "commitClose": "Set `State: closed` and commit on the `sprints` branch. A close opens no pull request of its own: the records wait there for the next batch of documentation that the Product Owner approves.",
-    "folderNote": "The backlog and the records change on the `sprints` branch and reach `main` in batches, because every merge into `main` needs the owner's go-ahead. On `main` this folder can therefore be a sprint or more behind."
+    "commitClose": "Set `State: closed` and commit on the `sprints` branch. Then open a pull request from that branch into `main`, and ask the Product Owner for the go-ahead to merge it once its checks have passed: the records reach `main` at each close.",
+    "folderNote": "The backlog and the records change on the `sprints` branch and reach `main` at each sprint close, in a pull request that the owner approves. Between closes this folder on `main` is behind the open sprint."
   },
   "doctor": {
     "scope": "Prerequisites only: nothing was built, tested, rendered or deployed.",

@@ -18,9 +18,9 @@ Run the week as one sprint that fits inside the weekly usage limit. Scripts do t
 
 - A sprint is one week, from Thursday 11:30 IST to the next: the hours at which the weekly limit resets. The budget is whole at the start and its remainder is known at the end.
 - On Thursday before 11:30, review and retro close the sprint on what is left of its week. After the reset, planning opens the next one. The daily scrum runs once every IST day.
-- A sprint doesn't hold a release back. A merge into `main` that changes more than documentation deploys production, so a fix ships when the owner approves its merge, and the review lists what merged.
+- A sprint doesn't hold a release back. A merge into `main` that changes more than documentation or the Dependabot settings deploys production, so a fix ships when the owner approves its merge, and the review lists what merged.
 - The backlog and the sprint records change on one records branch, `sprints`, in its own worktree, so planning reads the last close without waiting for a merge.
-- They reach `main` in a squash-merged pull request when the owner next approves a batch of documentation: every merge needs the owner's go-ahead, so the records never merge on a schedule of their own. After that merge the branch starts again from the latest `origin/main`.
+- They reach `main` at each sprint close, in a squash-merged pull request of their own that the close opens. It changes documentation alone, so it needs no deploy of its own, and like every merge it needs the owner's go-ahead. After that merge the branch starts again from the latest `origin/main`.
 
 ## Where things live
 
@@ -116,7 +116,7 @@ The line rides in the next commit on the `sprints` branch. Add words only after 
 1. Run `review`. Set each row's final state and Evidence, and write the Review section: what finished, what shipped, what didn't finish and why.
 2. Send the Product Owner the summary and ask for the weekly limit's percentage from the usage page. Write it in `Limit used at close`.
 3. Run `retro`. Write the Retro section: the numbers that matter, three lessons at most and two actions at most. An action is an edit to a skill, an agent type or a script, or a backlog row. A changed agent type or CLAUDE.md needs the user's own word.
-4. Set `State: closed` and commit on the `sprints` branch. A close opens no pull request of its own: the records wait there for the next batch of documentation that the Product Owner approves. Unfinished rows stay in the closed record as they are. The next `plan` takes them first, and returns one that no longer fits to the top of the backlog.
+4. Set `State: closed` and commit on the `sprints` branch. Then open a pull request from that branch into `main`, and ask the Product Owner for the go-ahead to merge it once its checks have passed: the records reach `main` at each close. Unfinished rows stay in the closed record as they are. The next `plan` takes them first, and returns one that no longer fits to the top of the backlog.
 
 ## Work nobody planned
 
