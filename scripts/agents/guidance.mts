@@ -1,7 +1,7 @@
 import {existsSync, readFileSync, readdirSync, statSync} from 'node:fs';
 import path from 'node:path';
 import {renderedProblems, sectionExtent} from './rendered.mts';
-import {PROFILE, fields, findRoot, inside, isFields, kitPaths, known, readProfile, text, texts} from './settings.mts';
+import {CLAUDE_SETTINGS, PROFILE, askRules, fields, findRoot, inside, isFields, kitPaths, known, readProfile, text, texts} from './settings.mts';
 import type {Fields} from './settings.mts';
 
 export interface GuidanceSettings {
@@ -396,8 +396,28 @@ export function guidanceProblems(root: string, settings: GuidanceSettings): stri
   return problems;
 }
 
+export function permissionProblems(root: string, rules: readonly string[]): string[] {
+  if (rules.length === 0) {
+    return [];
+  }
+  const file = path.join(root, CLAUDE_SETTINGS);
+  if (!existsSync(file)) {
+    return [`${CLAUDE_SETTINGS} is missing, and ${PROFILE} lists ${rules.length === 1 ? 'a call' : `${rules.length} calls`} that Claude Code must ask about. Apply the kit again.`];
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    return [`${CLAUDE_SETTINGS} is not JSON, so Claude Code reads none of it and asks about nothing that ${PROFILE} lists.`];
+  }
+  const permissions = isFields(parsed) ? parsed.permissions : null;
+  const ask: unknown[] = isFields(permissions) && Array.isArray(permissions.ask) ? permissions.ask : [];
+  return rules.filter((rule) => !ask.includes(rule)).map((rule) => `${CLAUDE_SETTINGS} does not list \`${rule}\` under permissions.ask, and ${PROFILE} does. Apply the kit again, or take the rule out of the profile.`);
+}
+
 export function repositoryProblems(root: string): string[] {
-  return [...guidanceProblems(root, guidanceSettings(readProfile(root))), ...renderedProblems(root)];
+  const profile = readProfile(root);
+  return [...guidanceProblems(root, guidanceSettings(profile)), ...permissionProblems(root, askRules(profile)), ...renderedProblems(root)];
 }
 
 export function main(io: {root?: string; print?: (line: string) => void} = {}): number {
