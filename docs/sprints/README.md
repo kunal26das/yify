@@ -2,7 +2,7 @@
 
 Work on Yify runs in one-week sprints that start and end when the weekly usage limit resets, on Thursdays at 11:30 IST. [The Scrum skill](../../.agents/skills/yify-scrum/SKILL.md) is the process: roles, ceremonies, the Definitions of Ready and Done, and the budget. This folder is its record.
 
-The backlog and the records change on the `sprints` branch and reach `main` in batches, because every merge into `main` needs the owner's go-ahead. On `main` this folder can therefore be a sprint or more behind.
+The backlog and the records change on the `sprints` branch and reach `main` at each sprint close, in a pull request that the owner approves. Between closes this folder on `main` is behind the open sprint.
 
 | File | What it holds |
 | --- | --- |

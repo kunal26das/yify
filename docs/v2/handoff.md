@@ -1188,3 +1188,19 @@ The owner added `.github/dependabot.yml` to the list on the day the rule merged 
 - **Checks.** Each of 42 deliberate faults in the script failed at least one test, five of them faults in the new pattern, and a planted mention of `dependabot.yml` failed the scan in four places that a deploy reads. Replayed read-only against the last 21 deploy runs, the script names the same commits as before. Of the made-up changes to the real tree of `main`, the edit to `.github/dependabot.yml`, which deployed in the check above, now skips, alone and together with `CLAUDE.md`; together with `package.json` it deploys, and so does an edit to the CI workflow.
 - **Texts.** `CLAUDE.md` ("Web deploy" in the commands and the first rule under "Delivery"), `docs/releases.md` and three strings in `.agents/kit.json` now name the Dependabot settings beside documentation.
 - **Still deferred.** No run on GitHub has skipped a deploy yet. The merge of this amendment deploys, because it changes the script and the workflow.
+
+## Sprint records (2026-12-26): they reach `main` at each sprint close
+
+The owner decided that the sprint records merge at each sprint close. Until now they waited on the `sprints` branch for the next batch of documentation that the owner approved: first because every merge deployed production, and after "Deploy scope" because every merge needs the owner's go-ahead.
+
+- **The close opens the pull request.** Once `State: closed` is committed on the `sprints` branch, the close opens a pull request from that branch into `main` and asks the owner for the go-ahead to merge it when its checks have passed. Planning still reads the last close on the branch, so no sprint waits for that merge.
+- **It needs no deploy of its own.** The pull request changes only `docs/sprints/`, which is documentation, so its merge ends without a deploy. When something else is not on the site yet, the merge deploys that, as any merge would.
+- **Every merge still needs the owner's go-ahead.** The decision sets when the records merge. It lifts no approval: the close asks each time, and the permission prompt for the merge still appears. Other documentation changes still merge in batches.
+- **The branch starts again.** GitHub deletes the head branch of a merged pull request in this repository, so after the merge `sprints` is created again from the latest `origin/main`.
+- **Texts.** Four strings in `.agents/kit.json` (`scrum.releases`, the second line of `scrum.cadence`, `scrum.commitClose` and `scrum.folderNote`), rendered into the Scrum skill and `docs/sprints/README.md`, and the "Sprints" rule in `CLAUDE.md`. `scrum.releases` now also names the Dependabot settings, which the amendment above had left out of it.
+
+### Earlier notes this section changes
+
+- **Agent workflow, "Rules it carries from this repository":** the records no longer wait for a batch of documentation.
+- **Agent workflow, "Notes for later stages":** the line "Merge the `sprints` branch only inside a batch of documentation that the owner approves" no longer holds. The condition it named, a deploy workflow that skips merges that touch no shipping path, has been met since "Deploy scope".
+- **Deploy scope, "Earlier notes this section changes":** the decision that it left open is made.
