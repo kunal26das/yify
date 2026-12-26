@@ -107,6 +107,16 @@ test('CI keeps the protected job names and the jobs the deploy verifier requires
   assert.ok(eas.some((step) => /working-directory: tools\/eas-cli/.test(step.text) && /yarn install --frozen-lockfile/.test(step.text)));
   assert.ok(eas.some((step) => /working-directory: tools\/eas-cli/.test(step.text) && /run: yarn test$/m.test(step.text)));
   assert.ok(eas.some((step) => /bash scripts\/eas\.sh --version \| grep -F "eas-cli\//.test(step.text)));
+  assert.equal(names.filter((value) => value === 'Validate OpenSpec').length, 1);
+  const openspec = steps(job(ci, 'openspec'));
+  assert.match(openspec[0].text, /uses: actions\/checkout@[0-9a-f]{40}\n {8}with:\n {10}fetch-depth: 0/);
+  assert.equal(stepIndex(openspec, /^ {8}id: changes$/m), 1);
+  assert.match(openspec[1].text, /\|\| ! git cat-file -e "\$BASE\^\{commit\}" 2>\/dev\/null; then\n {12}echo "run=true"/);
+  assert.match(openspec[1].text, /elif git diff --quiet "\$BASE" HEAD -- openspec tools\/openspec \.agents\/skills \.github\/workflows\/ci\.yml; then\n {12}echo "run=false"/);
+  assert.equal(openspec.length, 5);
+  for (const step of openspec.slice(2)) assert.equal(step.condition, "steps.changes.outputs.run == 'true'", step.text);
+  assert.ok(openspec.some((step) => /working-directory: tools\/openspec/.test(step.text) && /yarn install --frozen-lockfile/.test(step.text)));
+  assert.ok(openspec.some((step) => /working-directory: tools\/openspec/.test(step.text) && /run: yarn test$/m.test(step.text) && /OPENSPEC_TELEMETRY: '0'/.test(step.text)));
 });
 
 test('production deploys only from main, after the exact successful push CI run, and rechecks main before promoting', () => {
@@ -343,7 +353,7 @@ test('every yarn script a workflow runs, and every yarn script those scripts run
   const files = readdirSync(WORKFLOWS).filter((name) => /\.ya?ml$/.test(name)).sort().map((name): [string, string] => [name, read(name)]);
   const calls = workflowYarnCalls(files);
   const named = calls.map((call) => `${call.directory} ${call.name}`);
-  for (const expected of ['. check:pins', '. lint', '. test', '. check:expo', '. check:release', '. export:web', '. check:web', '. export:web:preview', 'tools/eas-cli install', 'tools/eas-cli test']) {
+  for (const expected of ['. check:pins', '. lint', '. test', '. check:expo', '. check:release', '. export:web', '. check:web', '. export:web:preview', 'tools/eas-cli install', 'tools/eas-cli test', 'tools/openspec install', 'tools/openspec test']) {
     assert.ok(named.includes(expected), `the workflows run yarn ${expected}`);
   }
   assert.ok(!named.some((call) => call.endsWith(' lock')), 'yarn.lock in a shell line is a path, not a yarn command');

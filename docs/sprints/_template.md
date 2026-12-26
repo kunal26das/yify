@@ -20,6 +20,7 @@
 | Type | Standard run | Cap | Basis |
 | --- | --- | --- | --- |
 | engineer | 15M | 30M | seed: no run measured here yet |
+| spec-writer | 5.0M | 15M | seed: no run measured here yet |
 | maintainer | 1.6M | 8.0M | seed: no run measured here yet |
 | device-tester | 1.5M | 12M | seed: no run measured here yet |
 | browser-operator | 1.0M | 4.0M | seed: no run measured here yet |

@@ -1,6 +1,6 @@
 ## Change
 
-Describe the concrete problem and the resulting behavior. Link the issue or the Sentry issue when one exists.
+Describe the concrete problem and the resulting behavior. Link the issue, the Sentry issue or the OpenSpec change when one exists.
 
 ## Acceptance
 

@@ -16,6 +16,7 @@ Each ceremony starts with one command, and none of them needs an agent:
 
 | Command | What it prints |
 | --- | --- |
+| `node scripts/agents/sprint.mts candidates` | OpenSpec changes by open tasks, to refine the backlog from |
 | `node scripts/agents/sprint.mts plan` | The next sprint, drawn from the backlog; `--write` creates its record |
 | `node scripts/agents/sprint.mts daily --write` | Today's line: item states and tokens read against the budget |
 | `node scripts/agents/sprint.mts review` | What finished, shipped and landed in the window |

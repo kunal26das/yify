@@ -11,7 +11,7 @@ Run the week as one sprint that fits inside the weekly usage limit. Scripts do t
 
 - **Product Owner: the user.** They order the backlog, accept each review, and approve outward actions under their own standing rules. This skill adds no approval and removes none: current user scope and authorization take precedence over it.
 - **Scrum Master: the main session.** Only it starts agents and talks to the user. Follow the delegation rules in [CLAUDE.md](../../../CLAUDE.md): the type for each task, three agents at most, one brief with the whole scope, background commands for waits.
-- **Developers:** `engineer`, `maintainer` and `docs-writer`. **QA:** `device-tester`, with `browser-operator` for exact browser chores. **Review:** `reviewer`. **Research and chores:** `investigator`, `Explore` and `command-runner`.
+- **Developers:** `engineer`, `spec-writer`, `maintainer` and `docs-writer`. **QA:** `device-tester`, with `browser-operator` for exact browser chores. **Review:** `reviewer`. **Research and chores:** `investigator`, `Explore` and `command-runner`.
 - There is no agent type for the Scrum Master or the Product Owner. A subagent can't start agents or reach the user, and no agent approves in the user's place.
 
 ## Cadence
@@ -28,6 +28,7 @@ Run the week as one sprint that fits inside the weekly usage limit. Scripts do t
 | --- | --- |
 | The ordered backlog | [docs/sprints/backlog.md](../../../docs/sprints/backlog.md) |
 | A sprint's record | One file in [docs/sprints](../../../docs/sprints/README.md), from [the template](../../../docs/sprints/_template.md) |
+| Work that needs a spec | An OpenSpec change, as [the workflow guide](../../../docs/agent-workflows.md) describes; the backlog row names it |
 | A decision that amends the design record | A dated section of `docs/v2/handoff.md`, as its earlier sections do |
 | Checks that need a deployment or a device | "Deferred checks" in the pull request |
 | Unfinished work | [The handoff template](../../../docs/templates/agent-handoff.md) |
@@ -42,7 +43,7 @@ Plan in agent runs and measure in read tokens, which [the sprint folder](../../.
 - Each record has four budget lines. **Plan** pays for runs that name an item of the plan. **Reserve** pays for every other agent run: defects, the releases they force, chores. **Main session** pays for the ceremonies, orchestration and direct work. **Untouched** is never planned.
 - Each record has a standard run and a cap for every agent type. An item's size is its runs, such as `engineer 1, device-tester 1`, and its cost is those runs at their standard sizes. Planning measures the standard sizes again from the last sprint's runs.
 - Put the item's ID first in the agent's description, such as `PB012 Fix the header`, and `Item: PB012` on the first line of its brief. The meter finds the run by that ID. A run without one counts against the Reserve.
-- Size an item at two runs of one developer type at most. Split a larger one.
+- Size an item at two runs of one developer type at most. Split a larger one, or give it an OpenSpec change with task groups that are items of their own.
 - Keep runs inside their cap: one brief, one result, a fresh agent for the next step. Spend the cheapest type that can do the step, and no type at all where a command does it.
 - Fable has its own limit. Plan two `reviewer` runs a sprint at most, for the cases CLAUDE.md names. The daily line counts Fable runs apart.
 - This repository plans with 25% of the week, because other projects draw on the same limit. The meter counts the sessions started in this repository's checkouts. The daily scrum also prints what every project on this machine used, and never writes that figure into a record.
@@ -53,11 +54,12 @@ A backlog row moves to Ready when all of these hold:
 
 1. It says in one sentence what a user or the owner will see.
 2. Its acceptance is named: the test, the script or the check that will prove it.
-3. Its source is linked: a Sentry issue ID, a record or a commit.
+3. Its source is linked: an OpenSpec change, a Sentry issue ID, a record or a commit.
 4. A defect is reproduced, or pinned to code by a failing test or an `investigator` finding.
-5. Its targets are named, and the devices, builds and accounts its test needs are available or listed as a prerequisite.
-6. It is sized in runs per agent type.
-7. Nothing that only the Product Owner can answer is still open.
+5. It has an OpenSpec change that validates if it changes what users see on more than one platform, or changes the `/api/v2` contract, or needs more than two developer runs. Chores, dependency bumps and documentation need none.
+6. Its targets are named, and the devices, builds and accounts its test needs are available or listed as a prerequisite.
+7. It is sized in runs per agent type.
+8. Nothing that only the Product Owner can answer is still open.
 
 ## Definition of Done
 
@@ -68,13 +70,13 @@ An item is `done` when every line that applies to it holds, and `shipped` when t
 3. It is pushed, its pull request is open, and CI is green on the pull request's head, not on an older commit.
 4. A change to what a user sees or does is checked on the exact build as [the QA skill](../yify-qa/SKILL.md) asks, and the pull request shows the result. A check that could not run is listed as not run.
 5. It is merged with the Product Owner's word, and what users get is confirmed: the deploy workflow is green, `https://yify.expo.app` serves the new deployment and its live checks pass.
-6. The records are closed: the sprint row carrying the pull request and the version, and a handoff for any part left unfinished.
+6. The records are closed: OpenSpec tasks ticked with their evidence, the sprint row carrying the pull request and the version, and a handoff for any part left unfinished.
 
 ## Ceremonies
 
 | Ceremony | When | Inputs | Who runs it | Output | Limit |
 | --- | --- | --- | --- | --- | --- |
-| Refinement | Any day before planning | Sentry, the records, the Product Owner's asks | `investigator` pins a defect; the Scrum Master writes the row | Backlog rows that meet the Definition of Ready | 15 ready rows, 25 others; a tenth of the Plan line |
+| Refinement | Any day before planning | `candidates`, Sentry, the records, the Product Owner's asks | `investigator` pins a defect, `spec-writer` writes a spec; the Scrum Master writes the row | Backlog rows that meet the Definition of Ready | 15 ready rows, 25 others; a tenth of the Plan line |
 | Planning | Thursday, after the reset | `plan`: window, budget, run sizes, rows up to the cut line | The script and the Scrum Master; the Product Owner confirms | The sprint record with its goal; its rows leave the backlog | 10 items; one message of 15 lines |
 | Daily scrum | Once every IST day | `daily`: item states, tokens read against each budget line | The script; the Scrum Master follows its `Act:` lines | One line in the record | One line a day |
 | Review | Thursday, before the reset | `review`: items, commits, other runs | The script and the Scrum Master; `docs-writer` only for notes that ship; the Product Owner accepts | The Review section and final item states | 20 lines; a summary of 10 |

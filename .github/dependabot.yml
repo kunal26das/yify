@@ -121,6 +121,20 @@ updates:
       security-updates:
         applies-to: security-updates
         patterns: ["*"]
+  - package-ecosystem: "npm"
+    directory: "/tools/openspec"
+    schedule:
+      interval: "monthly"
+      time: "06:20"
+      timezone: "Asia/Kolkata"
+    open-pull-requests-limit: 5
+    versioning-strategy: increase
+    cooldown:
+      default-days: 3
+    groups:
+      security-updates:
+        applies-to: security-updates
+        patterns: ["*"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
