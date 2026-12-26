@@ -31,6 +31,7 @@ jobs:
     outputs:
       ready: ${{ github.event_name == 'workflow_dispatch' || steps.ci.outputs.ready == 'true' }}
       head: ${{ steps.ci.outputs.head || github.sha }}
+      publish: ${{ steps.scope.outputs.deploy != 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -48,6 +49,15 @@ jobs:
           SOURCE_RUN_ID: ${{ github.event.workflow_run.id }}
           SOURCE_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
         run: node scripts/main-ci.mts validate
+      - name: Skip the deploy when only documentation changed since the last production deploy
+        id: scope
+        if: github.event_name == 'workflow_run' && steps.ci.outputs.ready == 'true'
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ steps.ci.outputs.head }}
+        run: node scripts/deploy-scope.mts
       - name: Refuse a production dispatch from anything but current main
         if: github.event_name == 'workflow_dispatch' && inputs.production
         env:
@@ -58,7 +68,7 @@ jobs:
   deploy:
     name: Export, check and deploy
     needs: verify
-    if: needs.verify.outputs.ready == 'true'
+    if: needs.verify.outputs.ready == 'true' && needs.verify.outputs.publish == 'true'
     concurrency:
       group: eas-hosting-publish
       cancel-in-progress: false

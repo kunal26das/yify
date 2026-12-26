@@ -2,7 +2,7 @@
 
 [Back to README](../README.md)
 
-Google Play publishing has ended. Yify ships web first: the website and its API on EAS Hosting, the desktop app, and an Android build for testers. Every merge into `main` deploys production, so merges into `main`, deployments, alias switches and uploads need the owner's go-ahead. Agents never deploy.
+Google Play publishing has ended. Yify ships web first: the website and its API on EAS Hosting, the desktop app, and an Android build for testers. A merge into `main` deploys production unless only documentation changed since the last production deploy. Merges into `main`, deployments, alias switches and uploads need the owner's go-ahead. Agents never deploy.
 
 ## Versions
 
@@ -16,13 +16,28 @@ The workflow "Deploy web to EAS Hosting" (`.github/workflows/deploy-hosting.yml`
 **Production.** Every push to `main` runs CI (`.github/workflows/ci.yml`). When that run succeeds, the deploy:
 
 1. verifies the exact CI run attempt with `scripts/main-ci.mts validate`: a push or dispatch on `main` in this repository, successful, with "Typecheck and tests", "Web exports render and isolate catalog data" and "Test locked EAS CLI" each passed exactly once. A run that `main` has since moved past is skipped, because the newer commit's own run deploys;
-2. runs `yarn check:release`, exports with `yarn export:web` and runs `yarn check:web`;
-3. checks again that `main` still points at the exported commit (`scripts/main-ci.mts current`);
-4. uploads the client source maps to Sentry and removes every map from the export (`scripts/web-deploy.mts upload-maps` and `strip-maps`), so no source map is ever public;
-5. deploys `dist` with `scripts/eas.sh deploy --environment production --prod`, so the server reads the EAS production environment;
-6. waits until `https://yify.expo.app` serves the deployment's entry script and its build identifier on four reads in a row (`scripts/web-deploy.mts wait`), checks that the entry bundle's map answers 404, and runs `check-live-web.mts`, `check-legacy-contract.mts` and `check-live-privacy.mts` against the site. `check-legacy-contract.mts` retries a 502 from the EZTV-backed `/api/catalog/shows` and `/api/catalog/episodes` routes after 2, 4, 8, 16 and 30 s, waiting at most 60 s in a run, and prints a `RETRY` line for each; any other status, body or header mismatch fails at once. The 502s that led to this retry were EZTV challenging the server's requests from US colos, not a cold edge cache ([fix](v2/handoff.md#fix-2026-12-24-eztv-answers-us-colos-again)). `check-live-web.mts` requests no EZTV-backed route. The build identifier is `/build.json`, which `scripts/finalize-web-export.mts` writes into every export: a hash of its client and server files, source maps aside. A change to server code alone leaves the entry script as it was but names a new build, so the wait holds until the alias has switched, which can take about 5.5 minutes after promotion ([fix](v2/handoff.md#fix-2026-12-24-the-deploy-waits-for-the-new-server-too)).
+2. compares the commit with the one that the last production deploy put on the site (`scripts/deploy-scope.mts`), and ends there without a deploy when only documentation differs ([When a merge does not deploy](#when-a-merge-does-not-deploy));
+3. runs `yarn check:release`, exports with `yarn export:web` and runs `yarn check:web`;
+4. checks again that `main` still points at the exported commit (`scripts/main-ci.mts current`);
+5. uploads the client source maps to Sentry and removes every map from the export (`scripts/web-deploy.mts upload-maps` and `strip-maps`), so no source map is ever public;
+6. deploys `dist` with `scripts/eas.sh deploy --environment production --prod`, so the server reads the EAS production environment;
+7. waits until `https://yify.expo.app` serves the deployment's entry script and its build identifier on four reads in a row (`scripts/web-deploy.mts wait`), checks that the entry bundle's map answers 404, and runs `check-live-web.mts`, `check-legacy-contract.mts` and `check-live-privacy.mts` against the site. `check-legacy-contract.mts` retries a 502 from the EZTV-backed `/api/catalog/shows` and `/api/catalog/episodes` routes after 2, 4, 8, 16 and 30 s, waiting at most 60 s in a run, and prints a `RETRY` line for each; any other status, body or header mismatch fails at once. The 502s that led to this retry were EZTV challenging the server's requests from US colos, not a cold edge cache ([fix](v2/handoff.md#fix-2026-12-24-eztv-answers-us-colos-again)). `check-live-web.mts` requests no EZTV-backed route. The build identifier is `/build.json`, which `scripts/finalize-web-export.mts` writes into every export: a hash of its client and server files, source maps aside. A change to server code alone leaves the entry script as it was but names a new build, so the wait holds until the alias has switched, which can take about 5.5 minutes after promotion ([fix](v2/handoff.md#fix-2026-12-24-the-deploy-waits-for-the-new-server-too)).
 
 Deploys queue one at a time and never cancel each other. A failed step fails the run and alerts the lead; nothing rolls back on its own.
+
+### When a merge does not deploy
+
+A push to `main` skips the deploy when every file that differs between its commit and the commit on the site is documentation: `docs/`, Markdown at the root of the repository, `.agents/`, `.claude/`, `.codex/` and `.github/pull_request_template.md`.
+
+The commit on the site is read from this workflow's own runs on `main`. It is the commit of the newest earlier run in which the steps "Deploy and promote to production" and "Wait for the site to serve the deployment, with no public source map" both passed. A live check that failed afterwards does not change which commit the site serves, so such a run still counts. The script looks past a run that never reached the promotion: one that `main` had moved past, a preview, or a run that skipped its deploy by this rule.
+
+The two commits are compared as whole trees, so the answer covers every merge since that deploy and not the last one alone: documentation merged after code that never reached production still deploys that code. A changed mode counts, and a moved file counts as removed from its old path.
+
+Everything else deploys, and so does any doubt: another deploy run that has not finished, a run that promoted without seeing the site serve the deployment, a run that does not show whether it promoted, and a comparison that fails or takes more than two minutes. Tooling that the site never loads, such as `scripts/agents/`, `tests/` and `.github/dependabot.yml`, counts as code. `tests/scripts/deploy-scope.test.mts` fails when a file that the export or the deploy reads names a documentation path, because the path would then be an input of the deploy.
+
+A skipped run ends green with the job "Export, check and deploy" skipped, and its summary gives the reason and the commit it compared with. From a checkout, `GH_TOKEN=$(gh auth token) HEAD_SHA=<commit> node scripts/deploy-scope.mts` gives the same answer for any commit and changes nothing.
+
+The workflow knows only its own deploys. Run it by hand with `production` on, which always deploys, to publish `main` again when no file changed: after a secret or an EAS environment variable changed, to repeat the live checks after a run failed, or to bring production back to `main` after an alias switch that no revert followed.
 
 **Preview.** Running the workflow by hand with `production` off deploys the chosen branch's noindex preview build (`yarn export:web:preview` into `dist-preview`, checked against `dist`) to the alias `v2`, `https://yify--v2.expo.app`, and runs `check-live-web.mts --preview`, `check-web-preview.mts` and `check-legacy-contract.mts` there. Only the lead runs it: any branch can be deployed this way, and each run replaces what the alias served. `yarn deploy:web:preview` deploys the same alias from a local checkout, without the Sentry upload. With `production` ticked, the workflow refuses to run anywhere but current `main`.
 
@@ -64,5 +79,5 @@ Production Android builds and submissions first check that the privacy policy an
 
 ## Rollback
 
-- **Website and API:** point production back at the previous deployment with `yarn eas deploy:alias --prod --id=<deploymentId>`. Run it from a checkout with the root dependencies installed: the command loads the Expo config. Then open a pull request whose tree equals the last good commit (`git commit-tree <good commit>^{tree} -p origin/main`), so its merge deploys that tree again, and merge it only once every check has passed. After a revert, `firestore.rules` on `main` can lag the live rules: never deploy the rules from a reverted tree.
+- **Website and API:** point production back at the previous deployment with `yarn eas deploy:alias --prod --id=<deploymentId>`. Run it from a checkout with the root dependencies installed: the command loads the Expo config. Then open a pull request whose tree equals the last good commit (`git commit-tree <good commit>^{tree} -p origin/main`), so its merge deploys that tree again, and merge it only once every check has passed. Until the revert merges, any merge that deploys publishes `main` as it is, the bad commit included; a merge of documentation alone does not deploy, so it leaves the alias where the rollback put it ([When a merge does not deploy](#when-a-merge-does-not-deploy)). After a revert, `firestore.rules` on `main` can lag the live rules: never deploy the rules from a reverted tree.
 - **Updates:** `yarn eas update:rollback`.

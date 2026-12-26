@@ -18,9 +18,9 @@ Run the week as one sprint that fits inside the weekly usage limit. Scripts do t
 
 - A sprint is one week, from Thursday 11:30 IST to the next: the hours at which the weekly limit resets. The budget is whole at the start and its remainder is known at the end.
 - On Thursday before 11:30, review and retro close the sprint on what is left of its week. After the reset, planning opens the next one. The daily scrum runs once every IST day.
-- A sprint doesn't hold a release back. Every merge into `main` deploys production, so a fix ships when the owner approves its merge, and the review lists what merged.
+- A sprint doesn't hold a release back. A merge into `main` that changes more than documentation deploys production, so a fix ships when the owner approves its merge, and the review lists what merged.
 - The backlog and the sprint records change on one records branch, `sprints`, in its own worktree, so planning reads the last close without waiting for a merge.
-- They reach `main` in a squash-merged pull request when the owner next approves a batch of documentation: every merge deploys production, so the records never merge on a schedule of their own. After that merge the branch starts again from the latest `origin/main`.
+- They reach `main` in a squash-merged pull request when the owner next approves a batch of documentation: every merge needs the owner's go-ahead, so the records never merge on a schedule of their own. After that merge the branch starts again from the latest `origin/main`.
 
 ## Where things live
 

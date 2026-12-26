@@ -8,7 +8,7 @@
     "separate": "The catalog sources, TMDB, Firebase, RevenueCat, Stripe, Sentry and EAS Hosting are separate systems that this repository calls but doesn't contain.",
     "owner": "the owner",
     "data": "API and catalog responses",
-    "closing": "For code changes, run the definition-of-done checks in [CLAUDE.md](/CLAUDE.md#delivery). For documentation and workflow changes, run `yarn test`, which checks this guidance, its links and the sprint records. Every merge into `main` deploys production, so a merge always needs the owner's go-ahead."
+    "closing": "For code changes, run the definition-of-done checks in [CLAUDE.md](/CLAUDE.md#delivery). For documentation and workflow changes, run `yarn test`, which checks this guidance, its links and the sprint records. A merge into `main` deploys production unless only documentation changed since the last production deploy, and a merge always needs the owner's go-ahead."
   },
   "reference": {"path": "CLAUDE.md", "label": "CLAUDE.md"},
   "claude": "section",
@@ -19,7 +19,7 @@
     "worktrees": true,
     "attribution": false,
     "outward": "merges into `main`, deploys, runs of the deploy workflow, alias switches, Firestore rules deploys, store submissions and console changes",
-    "merge": "Every merge into `main` deploys production, documentation included: merge only with the owner's go-ahead, squash-merged, and batch documentation changes.",
+    "merge": "A merge into `main` deploys production unless only documentation changed since the last production deploy: merge only with the owner's go-ahead, squash-merged, and batch documentation changes.",
     "before": "a risky change merges into `main`"
   },
   "commands": {
@@ -125,7 +125,7 @@
   "handoff": {"note": "A check that needs a deployment or a device goes under \"Deferred checks\" in the pull request."},
   "workflows": {
     "targets": "Pass `--target web` before a web export and its render checks, `--target android` before an Android build, or `--target eas` before an EAS command.",
-    "closing": "For documentation and workflow changes, run `yarn test`. Every merge into `main` deploys production, documentation included, so batch such changes and merge only with the owner's go-ahead."
+    "closing": "For documentation and workflow changes, run `yarn test`. A merge that changes only documentation doesn't deploy, and any other merge into `main` deploys production. Batch such changes and merge only with the owner's go-ahead."
   },
   "integrations": {"sentry": true, "crashlytics": false, "chrome": true},
   "agents": {
@@ -170,10 +170,10 @@
   },
   "scrum": {
     "sees": "a user or the owner",
-    "releases": "Every merge into `main` deploys production, so a fix ships when the owner approves its merge, and the review lists what merged.",
+    "releases": "A merge into `main` that changes more than documentation deploys production, so a fix ships when the owner approves its merge, and the review lists what merged.",
     "cadence": [
       "The backlog and the sprint records change on one records branch, `sprints`, in its own worktree, so planning reads the last close without waiting for a merge.",
-      "They reach `main` in a squash-merged pull request when the owner next approves a batch of documentation: every merge deploys production, so the records never merge on a schedule of their own. After that merge the branch starts again from the latest `origin/main`."
+      "They reach `main` in a squash-merged pull request when the owner next approves a batch of documentation: every merge needs the owner's go-ahead, so the records never merge on a schedule of their own. After that merge the branch starts again from the latest `origin/main`."
     ],
     "gates": "`yarn verify`, and for a web-visible change `yarn export:web && yarn check:web`",
     "shippedMeans": "the deploy workflow is green, `https://yify.expo.app` serves the new deployment and its live checks pass",
@@ -184,7 +184,7 @@
     "commitPlan": "Then set `State: active` and commit the record and the backlog together on the `sprints` branch, in its own worktree.",
     "commitDaily": "The line rides in the next commit on the `sprints` branch.",
     "commitClose": "Set `State: closed` and commit on the `sprints` branch. A close opens no pull request of its own: the records wait there for the next batch of documentation that the Product Owner approves.",
-    "folderNote": "The backlog and the records change on the `sprints` branch and reach `main` in batches, because every merge into `main` deploys production. On `main` this folder can therefore be a sprint or more behind."
+    "folderNote": "The backlog and the records change on the `sprints` branch and reach `main` in batches, because every merge into `main` needs the owner's go-ahead. On `main` this folder can therefore be a sprint or more behind."
   },
   "doctor": {
     "scope": "Prerequisites only: nothing was built, tested, rendered or deployed.",
