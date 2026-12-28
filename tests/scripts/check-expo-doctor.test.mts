@@ -125,7 +125,7 @@ test('minor or major recommendation drift, unknown packages and unreviewed insta
         {packageName: 'expo', actualVersion: pkg.dependencies.expo, expectedVersionOrRange: '~59.0.0'},
         {packageName: 'react-native-reanimated', actualVersion: '4.8.1', expectedVersionOrRange: '4.8.0'},
         {packageName: 'react-native-reanimated', actualVersion: '4.8.1', expectedVersionOrRange: '5.0.0'},
-        {packageName: 'react-native-worklets', actualVersion: '0.14.2', expectedVersionOrRange: '0.14.3'},
+        {packageName: 'react-native-worklets', actualVersion: '0.14.3', expectedVersionOrRange: '0.14.4'},
         {packageName: 'typescript', actualVersion: '7.1.2', expectedVersionOrRange: '~7.1.2-beta.1'},
         {packageName: '@sentry/react-native', actualVersion: '8.41.0', expectedVersionOrRange: '^8.28.2'},
         {packageName: 'react', actualVersion: '19.3.1', expectedVersionOrRange: '19.3.0-canary.1'},

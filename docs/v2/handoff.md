@@ -1308,3 +1308,48 @@ Dependabot's #1219, finished on its own branch. Its CI failed only on the record
 - **K4, release build:** the Sentry Android Gradle plugin is 6.30.0.
 - **SPEC C1.6 and C4.9:** `@sentry/react-native` is 8.41.0 and `@revenuecat/purchases-js` is 1.84.2.
 - **"Dependencies (2026-12-24)", held:** Sentry React Native 8.41.0 is installed. It still pins the JavaScript SDK at 10.78.2, so `@sentry/browser` 11 stays held.
+
+## Dependencies (2026-12-28): Gesture Handler 3.5.2 and Worklets 0.14.3; Reanimated 4.9 waits for Expo SDK 59
+
+Dependabot's #1218 offered react-native-gesture-handler 3.5.2, react-native-reanimated 4.9.0 and react-native-worklets 0.15.0. Its install stopped at the Expo native patch guard, which requires Reanimated 4.8.1. The pull request, finished on Dependabot's branch, takes what Expo SDK 58 can build and holds the rest.
+
+### Held: Reanimated 4.9 and Worklets 0.15, until Expo SDK 59
+
+- **The two come together.** Reanimated 4.9.0 declares the peer `react-native-worklets` 0.15.x, where 4.8.1 declares 0.14.x.
+- **Worklets 0.15 does not compile with SDK 58's native core.** Its `Common/cpp/worklets/Compat/StableApi.h` stops the compile of any library that includes it without declaring `WORKLETS_STABLE_API_TARGET`. In 0.14 the header asks nothing of the library. `expo-modules-core` 58.2.4 includes the header in `android/src/main/cpp/worklets/WorkletRuntimeInstaller.cpp` whenever Worklets is installed, and declares no target: `android/cmake/worklets.cmake` has no compile definition. SDK 59's core (59.0.6) declares `WORKLETS_STABLE_API_TARGET="0.14.0"` in that file and in its iOS adapter.
+- **Demonstrated.** With Dependabot's three versions installed (its commit `5cc9f70`, without the install scripts), `./gradlew :expo-modules-core:buildCMakeRelWithDebInfo -PreactNativeArchitectures=arm64-v8a` under JDK 17 compiles Worklets 0.15.0 and then fails: all seven sources of Expo's `expo-modules-worklets` library stop at that `#error`, the only compiler error in the log. The same task passes with Worklets 0.14.3.
+- **Upstream says the same.** The Reanimated 4.9.0 release notes: it "pairs with Worklets 0.15.x, which needs Gesture Handler 3.5.2 or newer (if you use version 3) and Expo SDK 59 or newer (if you use Expo)".
+- **CI cannot show it.** No CI job compiles the app's native code. `NodesManager.kt` is byte-identical in 4.8.1 and 4.9.0, so the patch guard, which stopped the install, would accept 4.9.0 once its manifest named that version.
+- **The hold.** `.github/dependabot.yml` ignores `react-native-reanimated` from 4.9.0 and `react-native-worklets` from 0.15.0, and `CLAUDE.md` names both. Lift them in the pull request that takes Expo SDK 59.
+
+### Packages
+
+| Package | From | To | Review |
+| --- | --- | --- | --- |
+| react-native-gesture-handler | 3.5.1 | 3.5.2 | Its `lib/` is byte-identical to 3.5.1's. Only its build files change: they declare the Worklets API target 0.14.0 that Worklets 0.15 demands, which no file of Worklets 0.14 reads. |
+| react-native-worklets | 0.14.2 | 0.14.3 | The latest 0.14 release, so the group has nothing left to offer. It tightens how a worklet function is recognised: one C++ file (`Serializable.cpp`), three source files and the Oxc plugin's binaries, which the app does not load. Its `android/` folder, which the Reanimated lifecycle fixture compiles, its `StableApi.h`, its peers and its Babel plugin are byte-identical to 0.14.2's, so the tooling patch keeps its hashes and its six replacements. |
+
+- **Lockfile:** two entries move, and each integrity value matches the registry's. Reanimated's entry does not change.
+- **Version 2.0.4, version code 122,** because both packages carry native code. `yarn prebuild` under JDK 17 changes only `versionCode`, `versionName` and `expo_runtime_version`. 2.0.3 (121) is #1219's, the Sentry React Native update.
+
+### Checks
+
+- **Lifecycle fixture:** `node scripts/check-reanimated-lifecycle.mts` under JDK 17 passes its 23 installed cases and 10 upstream controls.
+- **Web export,** the comparison that "Integration decisions" asks of a Gesture Handler or Worklets bump: against an export of `main` (`2aed65e`) with the same fixture data, 82 of the 179 files without maps are byte-identical, and 95 more are identical once the build identifier, the version, the renamed entry chunk and Sentry's debug identifiers are set aside. The two that differ are the two copies of the licenses page, so every prerendered page matches the base's. The export without fixture data gives the same counts. Served locally, `/`, a movie page, `/plus` and `/settings/about` load in a headless browser with no failed request, exception or console error, and About shows 2.0.4.
+- **Release APK:** `./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a` under JDK 17 with no `keystore.properties`, `SENTRY_DISABLE_AUTO_UPLOAD=true` and `EXPO_PUBLIC_ADMOB_MODE=test`. The debug key signs it (certificate SHA-1 `5e8f16062ea3cd2c4a0d547876baa6f38cabf625`), and the mapping task ends with "skipping upload". 42,288,524 bytes, 2.0.4 (122), target SDK 36, with `libworklets.so`, `libreanimated.so`, `libgesturehandler.so` and Expo's `libexpo-modules-worklets.so`. The other three ABIs were not built.
+- **Merged manifest:** it differs from that of the release build of #1219's branch, which carries Gesture Handler 3.5.1 and Worklets 0.14.2, only in the version code and name. No build of `main` was made.
+- **Offline emulators,** booted and cut off as in K4, both arm64-v8a. On each, with its data cleared, the app cold-starts with MainActivity focused and shows the 18+ welcome. After the welcome is confirmed, Home shows its offline state, and Search, Library, You and Home open in turn in the same process. Logcat has no `FATAL EXCEPTION` and no `ReactNativeJS` error, and the crash buffer is empty.
+  - `Yify_V2_INT_API37`: cold starts of 487 to 916 ms.
+  - `Yify_V2_INT_API25`: 505 to 688 ms.
+- **After #1219 merged,** the branch was rebased onto it (`e35213d`). The conflicts were the version lines and the end of this file, and `yarn prebuild` changes nothing after the resolution. The checks were repeated on that tree, which carries Sentry React Native 8.41.0 as well:
+  - `yarn verify` passes with 2,906 tests, and the lifecycle fixture passes the same cases.
+  - Against an export of `main` (`e35213d`), 82 of the 179 files without maps are byte-identical, and 95 more are identical once the build identifier, the version, the renamed entry chunk and Sentry's debug identifiers are set aside. The two that differ are the two copies of the licenses page, and the fixture export gives the same counts. Served locally, the same four pages load with no failed request, exception or console error, and About shows 2.0.4.
+  - The release APK builds with the same command: 42,298,072 bytes, 2.0.4 (122), the same certificate. The source map of its JavaScript bundle lists no `reactNativeWebViewShim` module among 2,986.
+  - On both offline emulators it cold-starts with MainActivity focused, shows the 18+ welcome and opens the four tabs in the same process, with no `FATAL EXCEPTION`, no `ReactNativeJS` error and an empty crash buffer.
+  - Started in turn with the release build of #1219, whose tree is `main`'s, on a settled emulator, four times each, it takes 445 to 749 ms on `Yify_V2_INT_API37` against 374 to 536 ms, and 470 to 510 ms on `Yify_V2_INT_API25` against 494 to 680 ms. The walk's own first start on API 37 took 2,129 ms, while the host was also exporting the web build.
+
+### Earlier notes this section changes
+
+- **K4, packages:** react-native-gesture-handler is 3.5.2.
+- **"Dependencies (2026-12-24)", packages:** react-native-worklets is 0.14.3.
+- **SPEC A0 and B3.7:** react-native-worklets is 0.14.3 and react-native-gesture-handler 3.5.2.
