@@ -5,7 +5,7 @@ import {mkdtemp, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {test} from 'node:test';
-import {changedPaths, DEPLOY_JOB, DEPLOY_WORKFLOW, deployScope, lastPromotion, main, needsNoDeploy, PROMOTE_STEP, SERVED_STEP} from '../../scripts/deploy-scope.mts';
+import {changedPaths, DEPLOY_JOB, DEPLOY_WORKFLOW, deployScope, lastPromotion, main, needsNoDeploy, NO_DEPLOY, PROMOTE_STEP, SERVED_STEP} from '../../scripts/deploy-scope.mts';
 import {REPOSITORY} from '../../scripts/main-ci.mts';
 import type {GitHubApi} from '../../scripts/main-ci.mts';
 
@@ -18,6 +18,15 @@ const CHECKOUT = join(import.meta.dirname, '..', '..');
 const DEPLOY_INPUT_FOLDERS = ['app', 'src', 'public', 'assets', 'plugins', 'config', 'scripts', 'tooling', 'patches', 'tools/eas-cli', 'tests/contracts', 'tests/policy'];
 const DEPLOY_INPUT_FILES = ['app.config.js', 'app.json', 'babel.config.js', 'metro.config.cts', 'entry.ts', 'package.json', 'eas.json', 'sentry.options.json', '.github/workflows/deploy-hosting.yml'];
 const NEVER_RUN_BY_A_DEPLOY = /^scripts\/(?:agents\/|deploy-scope\.mts$)|\.test\.[cm]?[jt]sx?$/;
+const NAMES_THE_OPENSPEC_CLI: Record<string, string[]> = {
+  'package.json': ['"openspec": "OPENSPEC_TELEMETRY=0 tools/openspec/node_modules/.bin/openspec",'],
+  'scripts/check-dependency-pins.mts': [
+    "export type ToolSection = 'easCli' | 'openspec';",
+    "export const openspecManifest = 'tools/openspec/package.json';",
+    "return checkToolOverrides(pkg, record, 'openspec', filename);",
+  ],
+  'scripts/security-overrides.json': ['"openspec": ['],
+};
 const TEXT = /\.(?:[cm]?[jt]sx?|json|html|css|svg|txt|xml|webmanifest|ya?ml|md|sh)$/;
 const RUNS = `${ROOT}/actions/workflows/${DEPLOY_WORKFLOW}/runs?branch=main&per_page=50`;
 const jobsOf = (run: number) => `${ROOT}/actions/runs/${run}/jobs?filter=all&per_page=100`;
@@ -73,6 +82,8 @@ const SHIPPED: Files = {
   'CLAUDE.md': 'c1',
   'docs/releases.md': 'd1',
   'docs/sprints/backlog.md': 's1',
+  'openspec/config.yaml': 'o1',
+  'openspec/specs/library/spec.md': 'l1',
   '.agents/kit.json': 'k1',
   '.claude/settings.json': 'p1',
   '.codex/config.toml': 'x1',
@@ -83,6 +94,7 @@ const SHIPPED: Files = {
   'app/index.tsx': 'i1',
   'public/privacy.html': 'h1',
   'scripts/eas.sh': 'e1',
+  'tools/openspec/package.json': 'q1',
   'package.json': 'j1',
 };
 
@@ -208,23 +220,27 @@ test('the job and the steps that mark a production deploy keep the names the wor
   assert.equal(SERVED_STEP, 'Wait for the site to serve the deployment, with no public source map');
 });
 
-test('the paths that need no deploy are the docs folder, Markdown at the root, the agent folders, the pull request template and the Dependabot settings', () => {
+test('the paths that need no deploy are the docs and OpenSpec folders, Markdown at the root, the agent folders, the pull request template and the Dependabot settings', () => {
   for (const path of ['docs/releases.md', 'docs/v2/handoff.md', 'docs/sprints/2026-12-24.md', 'docs/evidence/home.png', 'README.md', 'CLAUDE.md', 'AGENTS.md',
+    'openspec/config.yaml', 'openspec/specs/library/spec.md', 'openspec/changes/add-list-export/proposal.md', 'openspec/changes/archive/.gitkeep',
     '.agents/kit.json', '.agents/skills/yify-qa/SKILL.md', '.claude/agents/engineer.md', '.claude/settings.json', '.codex/config.toml', '.github/pull_request_template.md', '.github/dependabot.yml']) {
     assert.equal(needsNoDeploy(path), true, path);
   }
   for (const path of ['src/core/config/app.ts', 'app/index.tsx', 'public/privacy.html', 'public/README.md', 'tooling/README.md', 'src/docs/guide.md', 'docsite/page.md', 'docs',
     'package.json', 'yarn.lock', 'app.json', 'firestore.rules', 'scripts/eas.sh', 'scripts/agents/guidance.mts', 'tests/agents/guidance.test.mts', 'config/brand.json',
     '.github/workflows/deploy-hosting.yml', '.github/workflows/notes.md', '.vscode/settings.json', '.gitignore', '.env.example', '.agentsx/kit.json', 'README.md/x', 'LICENSE',
-    '.github/dependabot.yaml', '.github/dependabot.yml.bak', '.github/dependabot.yml/x', '.github/workflows/dependabot.yml', '.github/CODEOWNERS', 'dependabot.yml', 'config/.github/dependabot.yml']) {
+    '.github/dependabot.yaml', '.github/dependabot.yml.bak', '.github/dependabot.yml/x', '.github/workflows/dependabot.yml', '.github/CODEOWNERS', 'dependabot.yml', 'config/.github/dependabot.yml',
+    'tools/openspec/package.json', 'tools/openspec/yarn.lock', 'tools/openspec/generated.test.mjs', 'openspec', 'openspec.yaml', 'openspecs/library/spec.md', '.openspec/config.yaml', 'src/openspec/spec.md']) {
     assert.equal(needsNoDeploy(path), false, path);
   }
 });
 
-test('nothing that a deploy loads, copies or runs names a path that needs no deploy, which would make that path an input of the deploy', () => {
+test('nothing that a deploy loads, copies or runs names a path that needs no deploy, which would make that path an input of the deploy, apart from the listed lines that name the OpenSpec CLI', () => {
   const rootMarkdown = readdirSync(CHECKOUT).filter((name) => name.endsWith('.md'));
   assert.ok(rootMarkdown.includes('README.md') && rootMarkdown.every(needsNoDeploy));
-  const folders = '(?:docs|\\.agents|\\.claude|\\.codex)';
+  assert.deepEqual(NO_DEPLOY.map(String),
+    ['/^docs\\//', '/^openspec\\//', '/^[^/]+\\.md$/', '/^\\.agents\\//', '/^\\.claude\\//', '/^\\.codex\\//', '/^\\.github\\/pull_request_template\\.md$/', '/^\\.github\\/dependabot\\.yml$/']);
+  const folders = '(?:docs|openspec|\\.agents|\\.claude|\\.codex)';
   const files = `(?:${[...rootMarkdown, 'pull_request_template.md', 'dependabot.yml'].map((name) => name.replaceAll('.', '\\.')).join('|')})`;
   const named = new RegExp(`(?<![\\w.-])${folders}/|[\'"\`]${folders}[\'"\`]|(?<![\\w.-])${files}(?![\\w.-])`);
   for (const folder of DEPLOY_INPUT_FOLDERS) assert.ok(existsSync(join(CHECKOUT, folder)), folder);
@@ -242,18 +258,21 @@ test('nothing that a deploy loads, copies or runs names a path that needs no dep
   for (const input of ['scripts/eas.sh', 'scripts/agents.mts', 'scripts/deploy-scope-check.mts', 'src/core/ui/testing/kit.mts', 'tests/contracts/v1-goldens/harness.mts', 'src/features/home/latest.ts']) {
     assert.doesNotMatch(input, NEVER_RUN_BY_A_DEPLOY, input);
   }
-  const naming = inputs.filter((input) => !NEVER_RUN_BY_A_DEPLOY.test(input)
-    && named.test(readFileSync(join(CHECKOUT, input), 'utf8').replace(/https?:\/\/\S+/g, '')));
-  assert.deepEqual(naming, []);
+  const naming = Object.fromEntries(inputs.filter((input) => !NEVER_RUN_BY_A_DEPLOY.test(input))
+    .map((input) => [input, readFileSync(join(CHECKOUT, input), 'utf8').replace(/https?:\/\/\S+/g, '').split('\n').filter((line) => named.test(line)).map((line) => line.trim())] as const)
+    .filter(([, lines]) => lines.length > 0));
+  assert.deepEqual(naming, NAMES_THE_OPENSPEC_CLI);
   const {compilerOptions} = JSON.parse(readFileSync(join(CHECKOUT, 'tsconfig.json'), 'utf8')) as {compilerOptions: {paths: Record<string, string[]>}};
   assert.ok(Object.keys(compilerOptions.paths).includes('@/*'));
   assert.deepEqual(Object.values(compilerOptions.paths).flat().filter((target) => named.test(target)), []);
   for (const sample of ["readFileSync('docs/journal.md')", 'require("../../.agents/kit.json")', "join(root, '.claude/settings.json')", '`${root}/README.md`', "'.codex/config.toml'",
     "join(root, 'docs', name)", 'join(root, ".claude", "settings.json")', 'path.join(root, `.agents`)', "join(root, 'AGENTS.md')", "join(root, '.github', 'pull_request_template.md')", './docs/*', './.agents/*',
-    "readFileSync('.github/dependabot.yml')", "join(root, '.github', 'dependabot.yml')"]) {
+    "readFileSync('.github/dependabot.yml')", "join(root, '.github', 'dependabot.yml')",
+    "readFileSync('openspec/config.yaml')", "join(root, 'openspec', 'changes')", './openspec/*', "'tools/openspec/package.json'"]) {
     assert.match(sample, named, sample);
   }
   for (const sample of ['const docs = 1;', "'/api/v2/docs'", "import x from './mydocs/a'", "'public/guide/README.mdx'", "'notes/OTHER.md'", "t('docs.title')", './src/*', './assets/*', "'DEPENDABOT_'", 'Dependabot does not propose updates', "'.github/dependabot.yaml'",
+    'OPENSPEC_TELEMETRY=0', 'yarn -s openspec validate', "'@fission-ai/openspec'", "'openspec-cli'", "import x from './myopenspec/a'", 'const openspec = 1;',
     'https://example.com/docs/'.replace(/https?:\/\/\S+/g, '')]) {
     assert.doesNotMatch(sample, named, sample);
   }
@@ -266,13 +285,16 @@ test('skips the deploy when every file that changed since the last production de
     'docs/releases.md': 'd2',
     'docs/sprints/backlog.md': null,
     'docs/sprints/2026-12-24.md': 'n1',
+    'openspec/config.yaml': 'o2',
+    'openspec/specs/library/spec.md': null,
+    'openspec/changes/add-list-export/proposal.md': 'n2',
     '.agents/kit.json': 'k2',
     '.claude/settings.json': 'p2',
     '.codex/config.toml': 'x2',
     '.github/pull_request_template.md': 't2',
     '.github/dependabot.yml': 'y2',
   }));
-  assert.deepEqual(await scope(state), {deploy: false, base: PROMOTED, reason: 'Only documentation or the Dependabot settings changed since the last production deploy: 10 files.'});
+  assert.deepEqual(await scope(state), {deploy: false, base: PROMOTED, reason: 'Only documentation or the Dependabot settings changed since the last production deploy: 13 files.'});
   assert.ok(state.calls.every(({method}) => method === 'GET'));
   assert.deepEqual(paths(state).sort(), [RUNS, jobsOf(3050), filesOf(PROMOTED), filesOf(HEAD)].sort());
 });
@@ -293,6 +315,19 @@ for (const [label, changes, count] of [
   });
 }
 
+for (const [label, changes, count] of [
+  ['a new change', {'openspec/changes/add-list-export/proposal.md': 'n1', 'openspec/changes/add-list-export/design.md': 'n2', 'openspec/changes/add-list-export/tasks.md': 'n3',
+    'openspec/changes/add-list-export/specs/library/spec.md': 'n4'}, 4],
+  ['an archived change and the spec it rewrote', {'openspec/changes/archive/2026-12-28-add-list-export/proposal.md': 'n1', 'openspec/specs/library/spec.md': 'l2'}, 2],
+  ['the project configuration together with a root Markdown file', {'openspec/config.yaml': 'o2', 'CLAUDE.md': 'c2'}, 2],
+  ['a removed spec', {'openspec/specs/library/spec.md': null}, 1],
+] satisfies [string, Record<string, string | null>, number][]) {
+  test(`skips the deploy when only the OpenSpec folder changed: ${label}`, async () => {
+    assert.deepEqual(await scope(fixture(edited(changes))),
+      {deploy: false, base: PROMOTED, reason: `Only documentation or the Dependabot settings changed since the last production deploy: ${count === 1 ? '1 file' : `${count} files`}.`});
+  });
+}
+
 for (const [label, changes, named] of [
   ['a changed source file', {'src/core/config/app.ts': 'a2'}, ['src/core/config/app.ts']],
   ['a new source file', {'src/features/home/screens/HomeScreen.tsx': 'n1'}, ['src/features/home/screens/HomeScreen.tsx']],
@@ -308,6 +343,10 @@ for (const [label, changes, named] of [
   ['the Dependabot settings together with a manifest', {'.github/dependabot.yml': 'y2', 'package.json': 'j2'}, ['package.json']],
   ['files whose names only resemble the Dependabot settings', {'.github/dependabot.yaml': 'n1', '.github/workflows/dependabot.yml': 'n2', 'dependabot.yml': 'n3'},
     ['.github/dependabot.yaml', '.github/workflows/dependabot.yml', 'dependabot.yml']],
+  ['an OpenSpec change together with the code it describes', {'openspec/changes/add-list-export/tasks.md': 'n1', 'src/core/config/app.ts': 'a2'}, ['src/core/config/app.ts']],
+  ['the pinned OpenSpec CLI, which is tooling', {'tools/openspec/package.json': 'q2', 'tools/openspec/yarn.lock': 'n1'}, ['tools/openspec/package.json', 'tools/openspec/yarn.lock']],
+  ['files and folders whose names only resemble the OpenSpec folder', {'openspecs/library/spec.md': 'n1', 'src/openspec/spec.md': 'n2', '.openspec/config.yaml': 'n3', 'openspec.yaml': 'n4'},
+    ['.openspec/config.yaml', 'openspec.yaml', 'openspecs/library/spec.md', 'src/openspec/spec.md']],
 ] satisfies [string, Record<string, string | null>, string[]][]) {
   test(`deploys for ${label}`, async () => {
     const result = await scope(fixture(edited(changes)));

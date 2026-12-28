@@ -5,7 +5,7 @@ context: |
   Read AGENTS.md, then CLAUDE.md: it holds the commands, the architecture and the standing rules, and it wins where this file or a generated skill disagrees.
   Run the OpenSpec CLI as `yarn -s openspec <command>`, the copy pinned in tools/openspec. Where a generated skill writes `openspec <command>`, run `yarn -s openspec <command>` in its place, and never install OpenSpec globally.
   docs/v2/SPEC.md, as amended by docs/v2/handoff.md, records how v2 was built. A change that contradicts them adds a dated section to docs/v2/handoff.md that says what it changes.
-  A merge into main deploys production, unless only documentation or the Dependabot settings changed; a change under openspec/ deploys. Merges, deploys, console changes and Firestore rules deploys need the owner's go-ahead, and agents never deploy.
+  A merge into main deploys production, unless only documentation or the Dependabot settings changed; the files under openspec/ count as documentation, so a merge of a change alone does not deploy. Merges, deploys, console changes and Firestore rules deploys need the owner's go-ahead, and agents never deploy.
   A successful export or build is not proof that a page renders. A check that needs a deployment or a device is listed as deferred, never as passed.
   Write no code comments, keep every dependency on an exact version, and add no agent attribution to commits or pull requests.
 

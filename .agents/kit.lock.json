@@ -23,7 +23,7 @@
     "docs/agent-workflows.md": "d4e247021f22242f90bc1d626acd6b50419a8f711017a522a8f6c99a106b88c4",
     "docs/sprints/README.md": "c15b13409a190bd527a001c0bac0593cac89473f29b8c21c23062e36664de922",
     "docs/templates/agent-handoff.md": "7780fa1e07109fa01772ad2b4acb2a738405d597923e8cccec9b90b94f05af65",
-    "openspec/config.yaml": "c0a9e38903470bfa959400cf13a9eba351e9ae16ee696455f0987ba5f8cd969c",
+    "openspec/config.yaml": "30302e42d13f16fbc31f9e35dd6c538002c76545abcdf901064ee655930890e3",
     "scripts/agents/doctor.mts": "bc58fd7466fdce9d5d2f4e738501d856f548c0152baa4dc97392e708bcc60ece",
     "scripts/agents/guidance.mts": "7c4046d9e572a36b4dc95b77d58da0637be3d846849d21d401fd38c7a320d42c",
     "scripts/agents/rendered.mts": "b04d8753cdb352c0bcd7f08dae62ccc40635a23af78f4e839c0341cbc6e8e6f8",
