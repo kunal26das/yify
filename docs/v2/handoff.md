@@ -1341,6 +1341,12 @@ Dependabot's #1218 offered react-native-gesture-handler 3.5.2, react-native-rean
 - **Offline emulators,** booted and cut off as in K4, both arm64-v8a. On each, with its data cleared, the app cold-starts with MainActivity focused and shows the 18+ welcome. After the welcome is confirmed, Home shows its offline state, and Search, Library, You and Home open in turn in the same process. Logcat has no `FATAL EXCEPTION` and no `ReactNativeJS` error, and the crash buffer is empty.
   - `Yify_V2_INT_API37`: cold starts of 487 to 916 ms.
   - `Yify_V2_INT_API25`: 505 to 688 ms.
+- **After #1219 merged,** the branch was rebased onto it (`e35213d`). The conflicts were the version lines and the end of this file, and `yarn prebuild` changes nothing after the resolution. The checks were repeated on that tree, which carries Sentry React Native 8.41.0 as well:
+  - `yarn verify` passes with 2,906 tests, and the lifecycle fixture passes the same cases.
+  - Against an export of `main` (`e35213d`), 82 of the 179 files without maps are byte-identical, and 95 more are identical once the build identifier, the version, the renamed entry chunk and Sentry's debug identifiers are set aside. The two that differ are the two copies of the licenses page, and the fixture export gives the same counts. Served locally, the same four pages load with no failed request, exception or console error, and About shows 2.0.4.
+  - The release APK builds with the same command: 42,298,072 bytes, 2.0.4 (122), the same certificate. The source map of its JavaScript bundle lists no `reactNativeWebViewShim` module among 2,986.
+  - On both offline emulators it cold-starts with MainActivity focused, shows the 18+ welcome and opens the four tabs in the same process, with no `FATAL EXCEPTION`, no `ReactNativeJS` error and an empty crash buffer.
+  - Started in turn with the release build of #1219, whose tree is `main`'s, on a settled emulator, four times each, it takes 445 to 749 ms on `Yify_V2_INT_API37` against 374 to 536 ms, and 470 to 510 ms on `Yify_V2_INT_API25` against 494 to 680 ms. The walk's own first start on API 37 took 2,129 ms, while the host was also exporting the web build.
 
 ### Earlier notes this section changes
 
