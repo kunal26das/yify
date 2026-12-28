@@ -1270,3 +1270,41 @@ A change that alters what users see on more than one platform, or the `/api/v2` 
 - Whether `openspec/` joins the paths that need no deploy was the owner's decision, as "Deploy scope" says of any addition. The owner made it on 2026-12-28, and the scan there covers the folder (the second amendment to "Deploy scope"). `tools/openspec/` is tooling with a lockfile, like `tools/eas-cli`, and stays off the list.
 - `docs/v2/SPEC.md`, as amended by this file, stays the record of how version 2 was built. A change that contradicts it still adds a dated section here.
 - The OpenSpec CLI keeps its settings and a list of the projects it has run in, in the home folder of the machine. The list holds paths only.
+
+## Dependencies (2026-12-28): Sentry React Native 8.41.0 and purchases-js 1.84.2
+
+Dependabot's #1219, finished on its own branch. Its CI failed only on the records that follow a package: the Expo dependency policy still named 8.40.2, and `public/licenses.html` was stale.
+
+### Packages
+
+| Package | From | To | Review |
+| --- | --- | --- | --- |
+| `@sentry/react-native` | 8.40.2 | 8.41.0 | The JavaScript SDK stays 10.78.2, which `@sentry/browser` matches on the web, so one `@sentry/core` is installed. sentry-android moves from 8.69.0 to 8.69.1 and the Android Gradle plugin from 6.29.0 to 6.30.0, whose auto-installation stays off. Its two features are options that are off unless the app sets them: Performance API spans, and WebView tracing (below). It also marks a JavaScript hard crash of an Android release build as a crash in the offline cache, so a startup crash is sent first on the next launch. |
+| `@revenuecat/purchases-js` | 1.84.1 | 1.84.2 | Same dependencies, peers and entry points. The type declarations gain one internal field and a comment, so web checkout's calls keep their types. The lazy `Purchases` chunk of the web export grows by 490 bytes. |
+
+- **Lockfile:** the entries of the two packages, `@sentry/expo-upload-sourcemaps` 8.41.0, which Sentry React Native pins, and the range of the `sentry` CLI, which was already 4.9.0. Each integrity value matches the registry's.
+- **Version 2.0.3, version code 121,** because Sentry React Native carries native code. `yarn prebuild` under JDK 17 changes four lines of `android/`: `versionCode`, `versionName`, `expo_runtime_version` and the Sentry Android Gradle plugin, now 6.30.0.
+
+### WebView tracing stays off
+
+- From 8.41.0, Sentry's Metro configuration resolves every `react-native-webview` import on Android and iOS to a wrapper (`dist/js/tracing/reactNativeWebViewShim.js`), unless the configuration passes `includeWebViewTracing: false`. The wrapper renders the library's own WebView until `Sentry.init` receives `webViewTracing`, which the app never passes.
+- `metro.config.cts` passes `includeWebViewTracing: false` all the same. The app's only WebView is the YouTube player, so its modules stay what they were, and no option set later can put a script into the player without a change to the Metro configuration as well.
+- A test in `tests/plugins/metro-server-bundles.test.mts` resolves `react-native-webview` for Android and iOS and fails when the wrapper comes back: with Sentry's default restored it fails, and with the option it passes. The source map of the Android release bundle lists no `reactNativeWebViewShim` module.
+- `docs/telemetry.md` records the setting. No data flow changes, so the privacy policy and the processing register stay as they are.
+
+### Checks
+
+- **Web export:** against an export of `main` (`2aed65e`), 82 of the 179 files without maps are byte-identical, and 94 more are identical once the build identifier, the version, three renamed chunks and Sentry's debug identifiers are set aside. Three differ: the two copies of the licenses page, and the `Purchases` chunk. The fixture export gives the same counts. Served locally, `/`, a movie page, `/plus` and `/settings/about` load in a headless browser with no failed request, exception or console error, and About shows 2.0.3.
+- **Release APK:** `./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a` under JDK 17 with no `keystore.properties`, `SENTRY_DISABLE_AUTO_UPLOAD=true` and `EXPO_PUBLIC_ADMOB_MODE=test`. The debug key signs it (certificate SHA-1 `5e8f16062ea3cd2c4a0d547876baa6f38cabf625`), and the mapping task ends with "skipping upload". 42,298,136 bytes, 2.0.3 (121), target SDK 36. The other three ABIs were not built.
+- **Merged manifest:** it differs from that of the release build of #1218's branch, which carries Sentry React Native 8.40.2, only in the version code and name. No build of `main` was made.
+- **Offline emulators,** booted and cut off as in K4, both arm64-v8a. On each, with its data cleared, the app cold-starts with MainActivity focused and shows the 18+ welcome. After the welcome is confirmed, Home shows its offline state, and Search, Library, You and Home open in turn in the same process. Logcat has no `FATAL EXCEPTION` and no `ReactNativeJS` error, and the crash buffer is empty.
+  - `Yify_V2_INT_API37`: cold starts of 1,024 to 1,116 ms over three boots, each the first app started after the boot.
+  - `Yify_V2_INT_API25`: 609 to 888 ms.
+  - The YouTube player was not opened, because the emulators are offline.
+
+### Earlier notes this section changes
+
+- **K4, packages:** `@sentry/react-native` is 8.41.0 (8.40.2 since #1211) and `@revenuecat/purchases-js` is 1.84.2.
+- **K4, release build:** the Sentry Android Gradle plugin is 6.30.0.
+- **SPEC C1.6 and C4.9:** `@sentry/react-native` is 8.41.0 and `@revenuecat/purchases-js` is 1.84.2.
+- **"Dependencies (2026-12-24)", held:** Sentry React Native 8.41.0 is installed. It still pins the JavaScript SDK at 10.78.2, so `@sentry/browser` 11 stays held.
