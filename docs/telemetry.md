@@ -33,6 +33,7 @@ Project `yify` in the organization `kudos-labs`; the DSN is public and lives in 
 - JavaScript (`src/core/platform/telemetry/sentry.ts`, release builds only): the default global handlers; `sampleRate: 1`; traces at 10 % only with consent; 50 breadcrumbs, none from the console; `sendDefaultPii: false`; at most 25 error events per session.
 - The feedback integration stays registered, but no screen opens it: Report a problem in About opens an email. A form report would reach Sentry, which neither the privacy policy nor the [processing register](privacy-processing-register.md) mentions, so update both before any screen shows the form; `tests/scripts/legal-pages.test.mts` fails until they do.
 - The per-session cap covers JavaScript errors only, so spike protection stays on in Sentry for native events.
+- WebView tracing is off. From 8.41.0, Sentry's Metro configuration resolves `react-native-webview` on Android to a wrapper that can join a WebView to the app's trace. `metro.config.cts` passes `includeWebViewTracing: false`, so the YouTube player keeps the library's own WebView, and `tests/plugins/metro-server-bundles.test.mts` fails if the wrapper comes back.
 
 **Website and desktop app**
 - A listener buffers up to 10 errors from the start. `@sentry/browser` loads after the page is idle (3-second fallback) or on the first error, then replays the buffer.

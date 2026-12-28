@@ -1,8 +1,8 @@
 {
   "name": "yify",
   "main": "entry.ts",
-  "version": "2.0.2",
-  "versionCode": 120,
+  "version": "2.0.3",
+  "versionCode": 121,
   "private": true,
   "workspaces": ["tooling"],
   "scripts": {

@@ -212,6 +212,14 @@ test('metro.config.js applies the server bundle rules and numbers modules per en
     );
 });
 
+test('metro.config.js keeps react-native-webview unwrapped on Android and iOS, where Sentry would put its tracing shim around the YouTube player', () => {
+    const config = loadConfig();
+    const webView = sourceFile('node_modules/react-native-webview/index.js');
+    for (const platform of ['android', 'ios']) {
+        assert.deepEqual(config.resolver.resolveRequest({dev: false, customResolverOptions: {}, resolveRequest: () => webView}, 'react-native-webview', platform), webView, platform);
+    }
+});
+
 test('the client-only stub throws its message, which the client scan also bans', () => {
     assert.throws(() => require(path.join(root, CLIENT_ONLY_STUB)), {message: CLIENT_ONLY_MESSAGE});
 });
