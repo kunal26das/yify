@@ -10,6 +10,7 @@ export const PROMOTE_STEP = 'Deploy and promote to production';
 export const SERVED_STEP = 'Wait for the site to serve the deployment, with no public source map';
 export const NO_DEPLOY: readonly RegExp[] = [
   /^docs\//,
+  /^openspec\//,
   /^[^/]+\.md$/,
   /^\.agents\//,
   /^\.claude\//,
