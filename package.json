@@ -1,8 +1,8 @@
 {
   "name": "yify",
   "main": "entry.ts",
-  "version": "2.0.3",
-  "versionCode": 121,
+  "version": "2.0.4",
+  "versionCode": 122,
   "private": true,
   "workspaces": ["tooling"],
   "scripts": {
@@ -86,12 +86,12 @@
     "react-native": "0.88.2",
     "react-native-gesture-handler": "3.5.2",
     "react-native-google-mobile-ads": "17.6.1",
-    "react-native-reanimated": "4.9.0",
+    "react-native-reanimated": "4.8.1",
     "react-native-safe-area-context": "5.11.1",
     "react-native-screens": "4.31.0",
     "react-native-web": "0.21.4",
     "react-native-webview": "14.0.1",
-    "react-native-worklets": "0.15.0",
+    "react-native-worklets": "0.14.3",
     "react-native-youtube-iframe": "2.4.1"
   },
   "devDependencies": {

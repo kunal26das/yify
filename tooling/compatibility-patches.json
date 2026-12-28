@@ -1,7 +1,7 @@
 [
   {
     "package": "node_modules/react-native-worklets",
-    "version": "0.14.2",
+    "version": "0.14.3",
     "file": "plugin/index.js",
     "before": "e20494081e79b805388c853a2cbf42b09585eb56c73d304aa6d8d7ba961006db",
     "after": "a37a4968e49504315868fe742c00bfde1f0234ca2414481b7dd3d9e393440b01",

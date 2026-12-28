@@ -98,6 +98,10 @@ updates:
         versions: [">=0.22.0"]
       - dependency-name: "react-native-webview"
         versions: [">=15.0.0"]
+      - dependency-name: "react-native-reanimated"
+        versions: [">=4.9.0"]
+      - dependency-name: "react-native-worklets"
+        versions: [">=0.15.0"]
       - dependency-name: "firebase"
         versions: [">13.3.0"]
       - dependency-name: "@sentry/browser"
