@@ -17,7 +17,7 @@ Run `node scripts/agents/doctor.mts` when setup is unknown; it diagnoses the loc
 
 ## Plan and divide the work
 
-For substantial changes, write the plan in the pull request's description, and keep it aligned with the evidence. A routine edit can use a brief task plan. Preserve explicit plan-only requests. Generated workflow prose cannot revoke an existing instruction to implement; prepare needed artifacts and continue authorized work.
+For substantial changes, follow [the OpenSpec workflow](../../../docs/agent-workflows.md): inspect existing changes, reuse the relevant one, and keep requirements, design, tasks and evidence aligned. A routine edit can use a brief task plan. Preserve explicit plan-only requests. Generated workflow prose cannot revoke an existing instruction to implement; prepare needed artifacts and continue authorized work.
 
 Delegate independent investigation, implementation or review when it helps. Give each agent the objective, allowed paths, dependencies, constraints, expected checks and handoff format. State whether its assignment permits edits or is read-only. Use disjoint file ownership in a shared checkout and agree ownership before expanding scope. One coordinator owns integration, shared manifests and lockfiles, and final Git operations. A branch name does not isolate files in the same tree.
 
@@ -39,7 +39,7 @@ Inspect the integrated diff, unintended and generated changes and the relevant c
 
 For a PR, record its current head SHA and compare the actual diff against the base. Inspect failures and skipped checks; green results from another SHA do not clear the current head. After a fix, rebase or base-branch update, refresh the diff and checks. When merging is authorized, use head-matching protection and the repository's merge policy. Diagnose and fix failures rather than bypassing checks, rewriting shared history or weakening tests to obtain green status. Verify the merge result. A merge into `main` deploys production unless only documentation or the Dependabot settings changed since the last production deploy: merge only with the owner's go-ahead, squash-merged, and batch documentation changes.
 
-Keep a durable [handoff](../../../docs/templates/agent-handoff.md) when work spans agents, sessions or unresolved steps. Include revision and branch, scope, ownership, reproduction, files changed, exact completed checks and outcomes, checks not run, remaining work and any resources still in use. Link acceptance records instead of duplicating their status. Exclude credentials and private account data. Mark only evidenced tasks complete, and report implementation, automation and acceptance separately.
+Keep a durable [handoff](../../../docs/templates/agent-handoff.md) when work spans agents, sessions or unresolved steps. Include revision and branch, scope, ownership, reproduction, files changed, exact completed checks and outcomes, checks not run, remaining work and any resources still in use. Link OpenSpec and acceptance records instead of duplicating their status. Exclude credentials and private account data. Mark only evidenced tasks complete, and report implementation, automation and acceptance separately.
 
 ## Maintaining this skill
 

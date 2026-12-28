@@ -124,8 +124,8 @@
   },
   "handoff": {"note": "A check that needs a deployment or a device goes under \"Deferred checks\" in the pull request."},
   "workflows": {
-    "targets": "Pass `--target web` before a web export and its render checks, `--target android` before an Android build, or `--target eas` before an EAS command.",
-    "closing": "For documentation and workflow changes, run `yarn test`. A merge that changes only documentation or the Dependabot settings doesn't deploy, and any other merge into `main` deploys production. Batch such changes and merge only with the owner's go-ahead."
+    "targets": "Pass `--target web` before a web export and its render checks, `--target android` before an Android build, `--target eas` before an EAS command, or `--target openspec` before an OpenSpec command.",
+    "closing": "For documentation and workflow changes, run `yarn test` and validate OpenSpec. A merge that changes only documentation or the Dependabot settings doesn't deploy, and any other merge into `main` deploys production. Batch such changes and merge only with the owner's go-ahead."
   },
   "integrations": {"sentry": true, "crashlytics": false, "chrome": true},
   "agents": {
@@ -151,25 +151,60 @@
   "guidance": {"scripts": "yarn", "files": ["README.md", "docs/development.md", "docs/releases.md"]},
   "pullRequest": {
     "sections": [
-      {"heading": "Change", "body": "Describe the concrete problem and the resulting behavior. Link the issue or the Sentry issue when one exists."},
+      {"heading": "Change", "body": "Describe the concrete problem and the resulting behavior. Link the issue, the Sentry issue or the OpenSpec change when one exists."},
       {"heading": "Acceptance", "body": "Show each acceptance criterion met: the exact command or case, the commit it ran on and what was observed. Keep automated, headless-browser, emulator, device and live-deployment results apart."},
       {"heading": "Checks", "body": "Give the result of `yarn verify` on the head commit, and of `yarn export:web && yarn check:web` for a web-visible change. List only results actually obtained."},
       {"heading": "Deferred checks", "body": "List every check that needs a deployment or a device, and who will run it. Write \"None\" when nothing is deferred."},
       {"heading": "Security and privacy", "body": "Say what this changes for keys and secrets, payments and ads, and the data flows that `public/privacy.html` and `docs/privacy-processing-register.md` describe. Write \"None\" when nothing applies."}
     ]
   },
-  "openspec": false,
+  "openspec": {
+    "version": "2.4.2",
+    "command": "yarn -s openspec",
+    "manager": "yarn",
+    "overrides": {"tar": "8.1.9"},
+    "scripts": {"test": "node --test '*.test.mjs'"},
+    "note": "`yarn -s openspec` is the root script that runs the pinned copy with telemetry and the update check off. A dependency change is its own pull request here, so that pull request carries only the pin, the lockfile and what the update rewrote. Dependabot's pull request carries the pin and the lockfile alone: when \"Validate OpenSpec\" fails on it, check the branch out, run the update and push what it rewrote. If the new lockfile changes which package asks for `tar`, or that package's version, change the `openspec` section of `scripts/security-overrides.json` in the same pull request, because `yarn test` compares that record with the lockfile. Run `yarn --cwd tools/openspec test` before you push.",
+    "context": [
+      "Yify v2 is a movie and TV discovery and watch-diary app for the web, Android and the desktop, built with Expo and React Native, with an edge API under /api/v2 on EAS Hosting.",
+      "Read AGENTS.md, then CLAUDE.md: it holds the commands, the architecture and the standing rules, and it wins where this file or a generated skill disagrees.",
+      "Run the OpenSpec CLI as `yarn -s openspec <command>`, the copy pinned in tools/openspec. Where a generated skill writes `openspec <command>`, run `yarn -s openspec <command>` in its place, and never install OpenSpec globally.",
+      "docs/v2/SPEC.md, as amended by docs/v2/handoff.md, records how v2 was built. A change that contradicts them adds a dated section to docs/v2/handoff.md that says what it changes.",
+      "A merge into main deploys production, unless only documentation or the Dependabot settings changed; a change under openspec/ deploys. Merges, deploys, console changes and Firestore rules deploys need the owner's go-ahead, and agents never deploy.",
+      "A successful export or build is not proof that a page renders. A check that needs a deployment or a device is listed as deferred, never as passed.",
+      "Write no code comments, keep every dependency on an exact version, and add no agent attribution to commits or pull requests."
+    ],
+    "rules": {
+      "proposal": [
+        "Identify the behavior a user can see, the evidence and explicit non-goals.",
+        "Name the platforms that change: the web, Android, the desktop app or the edge API."
+      ],
+      "specs": [
+        "Separate desired behavior from observed results and from what outside systems must do.",
+        "Say so when a requirement touches a v1 API route, because its contract stays exact."
+      ],
+      "design": [
+        "Explain the limits, the evidence to capture and what is restored afterwards, where relevant.",
+        "Keep to the import boundaries, platform twins and SDK containment in CLAUDE.md."
+      ],
+      "tasks": [
+        "Make tasks independently verifiable; keep unfinished tests and missing prerequisites visible.",
+        "Mark completion only with corresponding implementation or execution evidence.",
+        "Keep checks that need a deployment or a device in their own group, as deferred checks."
+      ]
+    }
+  },
   "sprint": {
     "prefix": "PB",
     "tables": "compact",
     "reset": "2026-12-24 11:30 IST",
     "zone": {"label": "IST", "offsetMinutes": 330},
     "week": {"share": 25, "projects": "repo"},
-    "evidence": {"changes": null},
     "seed": {"onePercent": "60M", "basis": "seed: no run measured here yet"}
   },
   "scrum": {
     "sees": "a user or the owner",
+    "specWhen": "changes what users see on more than one platform, or changes the `/api/v2` contract",
     "releases": "A merge into `main` that changes more than documentation or the Dependabot settings deploys production, so a fix ships when the owner approves its merge, and the review lists what merged.",
     "cadence": [
       "The backlog and the sprint records change on one records branch, `sprints`, in its own worktree, so planning reads the last close without waiting for a merge.",
@@ -226,6 +261,9 @@
       ],
       "eas": [
         {"id": "eas-cli", "kind": "directory", "path": "tools/eas-cli/node_modules", "remediation": "Run `yarn --cwd tools/eas-cli install --frozen-lockfile`: `scripts/eas.sh` runs the EAS CLI locked there."}
+      ],
+      "openspec": [
+        {"id": "openspec-cli", "kind": "directory", "path": "tools/openspec/node_modules/@fission-ai/openspec", "remediation": "Run `yarn --cwd tools/openspec install --frozen-lockfile`, then run the pinned OpenSpec CLI as `yarn -s openspec`."}
       ]
     }
   }

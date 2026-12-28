@@ -8,8 +8,8 @@ import {test} from 'node:test';
 import type {TestContext} from 'node:test';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import type {ServerDuplexStream} from '@grpc/grpc-js';
-import {checkEasCliOverrides, checkSecurityOverrides, easCliManifest, overrideTarget, securityRecord} from '../../scripts/check-dependency-pins.mts';
-import type {Advisory, Manifest, Override, SecurityRecord, UnaffectedCopies} from '../../scripts/check-dependency-pins.mts';
+import {checkEasCliOverrides, checkOpenSpecOverrides, checkSecurityOverrides, easCliManifest, openspecManifest, overrideTarget, securityRecord} from '../../scripts/check-dependency-pins.mts';
+import type {Advisory, Manifest, Override, SecurityRecord, ToolOverride, UnaffectedCopies} from '../../scripts/check-dependency-pins.mts';
 
 interface Semver {
     satisfies(version: string | undefined, range: string): boolean;
@@ -24,6 +24,11 @@ interface RootManifest extends Manifest {
 interface LockedPackage {
     name: string;
     version?: string;
+}
+
+interface LockedEntry extends LockedPackage {
+    patterns: string[];
+    dependencies: Record<string, string>;
 }
 
 interface InstalledManifest {
@@ -144,6 +149,75 @@ function lockedPackages(text: string): LockedPackage[] {
         }
     }
     return entries;
+}
+
+function lockedEntries(text: string): LockedEntry[] {
+    const entries: LockedEntry[] = [];
+    let current: LockedEntry | null = null;
+    let dependencies = false;
+    for (const line of text.split('\n')) {
+        if (line !== '' && !line.startsWith(' ') && !line.startsWith('#') && line.endsWith(':')) {
+            const patterns = line.slice(0, -1).split(', ').map((pattern) => pattern.replace(/^"|"$/g, ''));
+            current = {name: lockedName(patterns[0]), patterns, dependencies: {}};
+            entries.push(current);
+            dependencies = false;
+        } else if (current && line.startsWith('  version ')) {
+            current.version = line.slice('  version '.length).replace(/^"|"$/g, '');
+        } else if (current && /^ {2}(?:dependencies|optionalDependencies):$/.test(line)) {
+            dependencies = true;
+        } else if (current && dependencies && line.startsWith('    ')) {
+            const match = line.match(/^ {4}"?([^" ]+)"? "?([^"]+)"?$/);
+            assert.ok(match, `a dependency line: ${line}`);
+            current.dependencies[match[1]] = match[2];
+        } else {
+            dependencies = false;
+        }
+    }
+    return entries;
+}
+
+function lockedForces(entries: LockedEntry[], overrides: ToolOverride[]): string[] {
+    const targets = overrides.map((override) => ({...override, ...overrideTarget(override.selector)}));
+    const forces = new Set<string>();
+    for (const entry of entries) {
+        for (const [name, range] of Object.entries(entry.dependencies)) {
+            if (!semver.validRange(range)) continue;
+            const candidates = targets.filter((target) => target.name === name);
+            const resolved = entries.find((other) => other.patterns.includes(`${name}@${range}`));
+            assert.ok(resolved, `${name}@${range} is locked`);
+            if (semver.satisfies(resolved.version, range)) continue;
+            const matching = candidates.filter((target) => target.version === resolved.version);
+            const override = matching.find((target) => target.parent === entry.name) ?? matching.find((target) => target.parent === null);
+            forces.add(override ? `${override.selector} forces ${entry.name}@${entry.version} (${range})` : `unrecorded ${entry.name}@${entry.version} gets ${name}@${resolved.version} for ${range}`);
+        }
+    }
+    return [...forces].sort();
+}
+
+function toolTestTitles(folder: string): Set<string> {
+    const titles = new Set<string>();
+    for (const file of fs.readdirSync(path.join(repository, folder)).filter((name) => name.endsWith('.test.mjs'))) {
+        for (const match of fs.readFileSync(path.join(repository, folder, file), 'utf8').matchAll(/^test\('((?:[^'\\]|\\.)*)'/gm)) {
+            titles.add(`${file}: ${match[1].replace(/\\'/g, "'")}`);
+        }
+    }
+    return titles;
+}
+
+function assertToolOverrides(overrides: ToolOverride[], titles: Set<string>): void {
+    for (const override of overrides) {
+        const {name, parent} = overrideTarget(override.selector);
+        for (const id of override.advisories) {
+            const advisory = record.advisories[id];
+            assert.equal(advisory.package, name, `${override.selector} cites ${id}`);
+            assert.equal(advisory.vulnerable.some((range) => semver.satisfies(override.version, range)), false, `${override.selector} ${override.version} is inside ${id}`);
+        }
+        for (const force of override.forces) {
+            if (parent !== null) assert.equal(force.consumer, parent, override.selector);
+            assert.equal(semver.satisfies(override.version, force.range), false, `${force.consumer} ${force.range} admits ${override.version}`);
+            assert.ok(titles.has(force.test), `${override.selector} for ${force.consumer}: ${force.test}`);
+        }
+    }
 }
 
 function advisoryFindings(entries: LockedPackage[], advisories: Record<string, Advisory>, unaffected: UnaffectedCopies[] = []): string[] {
@@ -281,26 +355,9 @@ test('the EAS CLI overrides match tools/eas-cli/package.json, and drift or an un
 });
 
 test('each EAS CLI override leaves its cited advisories and names an existing test for every consumer it forces', () => {
-    const titles = new Set<string>();
-    for (const file of fs.readdirSync(path.join(repository, 'tools/eas-cli')).filter((name) => name.endsWith('.test.mjs'))) {
-        for (const match of fs.readFileSync(path.join(repository, 'tools/eas-cli', file), 'utf8').matchAll(/^test\('((?:[^'\\]|\\.)*)'/gm)) {
-            titles.add(`${file}: ${match[1].replace(/\\'/g, "'")}`);
-        }
-    }
+    const titles = toolTestTitles('tools/eas-cli');
     assert.ok(titles.size >= 20);
-    for (const override of record.easCli) {
-        const {name, parent} = overrideTarget(override.selector);
-        for (const id of override.advisories) {
-            const advisory = record.advisories[id];
-            assert.equal(advisory.package, name, `${override.selector} cites ${id}`);
-            assert.equal(advisory.vulnerable.some((range) => semver.satisfies(override.version, range)), false, `${override.selector} ${override.version} is inside ${id}`);
-        }
-        for (const force of override.forces) {
-            if (parent !== null) assert.equal(force.consumer, parent, override.selector);
-            assert.equal(semver.satisfies(override.version, force.range), false, `${force.consumer} ${force.range} admits ${override.version}`);
-            assert.ok(titles.has(force.test), `${override.selector} for ${force.consumer}: ${force.test}`);
-        }
-    }
+    assertToolOverrides(record.easCli, titles);
 });
 
 test('no version locked in tools/eas-cli/yarn.lock falls inside a recorded advisory range', () => {
@@ -312,6 +369,49 @@ test('no version locked in tools/eas-cli/yarn.lock falls inside a recorded advis
         const {name} = overrideTarget(override.selector);
         assert.ok(easLocked.some((entry) => entry.name === name && entry.version === override.version), `${name}@${override.version} is not locked`);
     }
+});
+
+test('the OpenSpec CLI overrides match tools/openspec/package.json, and drift or an unrecorded override fails', () => {
+    const openspec: RootManifest = readJson(path.join(repository, openspecManifest));
+    assert.equal(checkOpenSpecOverrides(openspec, record), Object.keys(openspec.resolutions).length);
+    const [first] = record.openspec;
+    assert.throws(() => checkOpenSpecOverrides({...openspec, resolutions: {...openspec.resolutions, [first.selector]: '0.0.1'}}, record), /must be/);
+    const missing = {...openspec, resolutions: {...openspec.resolutions}};
+    delete missing.resolutions[first.selector];
+    assert.throws(() => checkOpenSpecOverrides(missing, record), /but missing/);
+    assert.throws(() => checkOpenSpecOverrides({...openspec, resolutions: {...openspec.resolutions, 'left-pad': '1.3.0'}}, record), /not recorded in the openspec section/);
+    const uncited = {...record, openspec: [{...first, advisories: ['GHSA-0000-0000-0000']}, ...record.openspec.slice(1)]};
+    assert.throws(() => checkOpenSpecOverrides(openspec, uncited), /unrecorded advisories/);
+    assert.throws(() => checkEasCliOverrides(openspec, record), /but missing/);
+});
+
+test('each OpenSpec CLI override leaves its cited advisories and names an existing test for every consumer it forces', () => {
+    const titles = toolTestTitles('tools/openspec');
+    assert.ok(titles.size >= 4);
+    assert.ok(record.openspec.every((override) => override.forces.length > 0));
+    assertToolOverrides(record.openspec, titles);
+});
+
+test('tools/openspec/yarn.lock locks no version inside a recorded advisory range and forces exactly the recorded consumers', () => {
+    const openspec: RootManifest = readJson(path.join(repository, openspecManifest));
+    const text = fs.readFileSync(path.join(repository, 'tools/openspec/yarn.lock'), 'utf8');
+    const entries = lockedEntries(text);
+    assert.deepEqual(entries.map(({name, version}) => ({name, version})), lockedPackages(text));
+    assert.ok(entries.length > 40);
+    assert.ok(entries.some((entry) => entry.name === '@fission-ai/openspec' && entry.version === openspec.devDependencies['@fission-ai/openspec']));
+    assert.deepEqual(advisoryFindings(entries, record.advisories, record.unaffected), []);
+    for (const override of record.openspec) {
+        const {name} = overrideTarget(override.selector);
+        assert.ok(entries.some((entry) => entry.name === name && entry.version === override.version), `${name}@${override.version} is not locked`);
+    }
+    const recorded = record.openspec.flatMap((override) => override.forces.map((force) => `${override.selector} forces ${force.consumer}@${force.version} (${force.range})`));
+    assert.deepEqual(lockedForces(entries, record.openspec), [...new Set(recorded)].sort());
+    const loosened = lockedEntries('skills@1.10.1:\n  version "1.10.1"\n  dependencies:\n    tar "^7.5.22"\n    "@scope/other" "^1.0.0"\n\n"@scope/other@^1.0.0":\n  version "1.2.0"\n\ntar@^7.5.22:\n  version "8.1.9"\n');
+    assert.deepEqual(loosened[0].dependencies, {tar: '^7.5.22', '@scope/other': '^1.0.0'});
+    assert.deepEqual(lockedForces(loosened, []), ['unrecorded skills@1.10.1 gets tar@8.1.9 for ^7.5.22']);
+    assert.deepEqual(lockedForces(loosened, [{selector: 'semver', version: '7.8.0', advisories: [], forces: []}]), ['unrecorded skills@1.10.1 gets tar@8.1.9 for ^7.5.22']);
+    assert.deepEqual(lockedForces(loosened, [{selector: 'tar', version: '8.1.9', advisories: [], forces: []}]), ['tar forces skills@1.10.1 (^7.5.22)']);
+    assert.deepEqual(lockedForces(loosened, [{selector: 'tar', version: '8.2.0', advisories: [], forces: []}]), ['unrecorded skills@1.10.1 gets tar@8.1.9 for ^7.5.22']);
 });
 
 test('each unaffected exception names a locked copy inside its advisory range', () => {

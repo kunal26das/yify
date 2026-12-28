@@ -978,6 +978,7 @@ Nothing users see changes. Every test, test helper and Node script moves from Ja
 | `desktop/preload.js` | The window runs it sandboxed. Electron compiles a sandboxed preload itself, so Node's loaders and their type stripping never see it. |
 | `scripts/dev/tmdb-fixture-server.mjs` | The app's type program, which has no Node types, imports it from `src/server/testing/upstreams.ts` and `fixtureGenerator.ts`. As JavaScript it is typed there by inference. As TypeScript, its `node:http` and `node:fs` code would be checked against types that program leaves out. |
 | `tools/eas-cli/*.test.mjs` | The locked EAS CLI is its own package, with its own lockfile, `yarn --cwd tools/eas-cli test` and the "Test locked EAS CLI" job that the deploy requires. `scripts/security-overrides.json` names its tests by file. `tsconfig.tools.json` leaves `tools/` out. |
+| `tools/openspec/*.test.mjs` | The pinned OpenSpec CLI is its own package too, with its own lockfile, `yarn --cwd tools/openspec test` and the "Validate OpenSpec" job. `scripts/security-overrides.json` names its tests by file. `tsconfig.tools.json` leaves `tools/` out. |
 
 ### Earlier notes this section changes
 
@@ -1204,3 +1205,52 @@ The owner decided that the sprint records merge at each sprint close. Until now 
 - **Agent workflow, "Rules it carries from this repository":** the records no longer wait for a batch of documentation.
 - **Agent workflow, "Notes for later stages":** the line "Merge the `sprints` branch only inside a batch of documentation that the owner approves" no longer holds. The condition it named, a deploy workflow that skips merges that touch no shipping path, has been met since "Deploy scope".
 - **Deploy scope, "Earlier notes this section changes":** the decision that it left open is made.
+
+## OpenSpec (2026-12-26): spec-driven changes and the pinned CLI
+
+Nothing users see changes. This follows "Agent workflow (2026-12-25)" as its own pull request, because it adds a development tool with its own lockfile, and because it reverses a version 2 decision: Cutover X dropped OpenSpec. The agent workflow works without this section. It was written on 2026-12-25 and held until the owner asked for it; "Deploy scope", its amendment and "Sprint records" merged in between, and it is brought up to date with them.
+
+### What it adds
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| Project configuration | `openspec/config.yaml` | The context and the rules every change follows. Rendered from `.agents/kit.json`, like the rest of the agent guidance |
+| Specs and changes | `openspec/specs/`, `openspec/changes/` | Both start empty. A change holds its proposal, requirements, design and tasks; archiving it moves its requirements into the specs |
+| Pinned CLI | `tools/openspec/`, the `openspec` script in `package.json` | `@fission-ai/openspec` 2.4.2 with its own `yarn.lock`, outside the workspaces and the app's dependencies. `yarn -s openspec <command>` runs that copy with telemetry and the update check off, and nothing installs OpenSpec globally |
+| Generated skills | `.agents/skills/openspec*`, `.agents/skills/.openspec-target` | Seven skills that `openspec init --tools codex` wrote. They are generated: change project rules in the profile, never in these files |
+| Agent type | `.claude/agents/spec-writer.md` | Writes and revises a change. It never edits code |
+| CI job | "Validate OpenSpec" in `.github/workflows/ci.yml` | When a pull request or a push changes `openspec/`, `tools/openspec/`, `.agents/skills/` or the CI workflow, it installs the pinned CLI from its lockfile and runs `yarn test` in `tools/openspec`. Otherwise its steps are skipped and the job passes, as "Native crash guards" does |
+| Updates | `.github/dependabot.yml` | A monthly entry for `/tools/openspec`. The manifest names one dependency, so a version update proposes only OpenSpec. The entry has no `allow` list, because one would also narrow security updates for what the lockfile holds below it |
+
+A change that alters what users see on more than one platform, or the `/api/v2` contract, starts as an OpenSpec change. Routine fixes do not.
+
+### The `tar` override
+
+- OpenSpec depends on `skills` 1.10.1, which declares `tar ^7.5.22`, and every `tar` 7 release is inside recorded advisories: `yarn audit` in `tools/openspec` reported 22 before the override and none after it, over 61 packages.
+- `tools/openspec/package.json` forces `tar` 8.1.9, the version `tools/eas-cli` already forces. The new `openspec` section of `scripts/security-overrides.json` records it with the 22 advisories and the consumer it forces, and `yarn check:pins` now reads `tools/openspec/package.json` as well.
+- `tools/openspec/archive.test.mjs` runs the forced pair: it serves a skill archive from `127.0.0.1` and has `skills` download and extract it through `tar` 8.1.9, checks that a symbolic link in the archive is left out, and checks the file-count and size limits. OpenSpec itself hands `skills` a local folder and never reaches that path.
+- `tests/scripts/security-overrides.test.mts` reads `tools/openspec/yarn.lock` without installing it: no locked version is inside a recorded advisory, and the dependencies that the lockfile resolves outside their declared range are exactly the recorded forces, whatever package they are.
+
+### How the generated skills stay current
+
+- `tools/openspec/generated.test.mjs` runs the pinned CLI with a throwaway home folder and a bare environment: `PATH`, the temporary folder and the few variables the test sets, so no token of the caller reaches the CLI. It checks that the CLI reports the pinned version, that every spec and change passes `validate --all --strict`, and that `update --force` leaves every tracked and untracked file of the working tree as it was. In the home folder the CLI writes its own settings and its list of projects, under `.config/openspec` and `.local/share/openspec`; the test fails on anything else there, and on any skill.
+- OpenSpec 2.4.2 installs its skills in the home folder unless told otherwise. `openspec/config.yaml` ends with `skillsScope: project`, which keeps them in `.agents/skills/`.
+- A Dependabot pull request moves only the pin and the lockfile. When the new release generates different skills, "Validate OpenSpec" fails until someone runs `yarn -s openspec update` on that branch and commits the result. When it moves `skills`, or changes what asks for `tar`, the `openspec` section of `scripts/security-overrides.json` changes in the same pull request, or "Typecheck and tests" fails.
+- `tools/openspec/package.json` is where the version is pinned. The kit wrote it once and keeps only its `scripts` and `resolutions` in step with the profile, so a version change there needs no change to `.agents/kit.json` or to the lock, and `openspec.version` in the profile is only the version first written.
+
+### Earlier notes this section changes
+
+- **SPEC decision 12 and C6.8 item 3:** OpenSpec is back and starts empty. Version 1's `openspec/` stays in history at `v1-final`; nothing was restored from it.
+- **Cutover X, "X: main-only paths":** `openspec/` exists again, as a new folder.
+- **"Agent workflow (2026-12-25)":** its statement that OpenSpec is not part of the change ends here. Sprint planning now lists open changes from `openspec/changes/`.
+- **CLAUDE.md, "Delivery":** CI has a sixth job. The deploy verifier accepts only a CI run that succeeded as a whole, so a failing "Validate OpenSpec" on `main` holds the production deploy. The job reaches the package registry only when a push changes an OpenSpec path, so it cannot hold a merge that touches none.
+- **"Deploy scope (2026-12-26)":** `openspec/` and `tools/openspec/` are not on the list of paths that need no deploy. A merge of an OpenSpec change alone therefore deploys, although it changes no file that the site serves. The line about deploys that `openspec/config.yaml` gives every change as context says so.
+- **"TS: what stays JavaScript":** the table gains `tools/openspec/*.test.mjs`, for the reason `tools/eas-cli/*.test.mjs` is there.
+
+### Notes for later stages
+
+- Branch protection still requires two checks by name. Adding "Validate OpenSpec" to them is a console change for the owner. Until then a pull request can merge while that job fails, and the push to `main` then holds its own deploy.
+- A change to `.github/dependabot.yml` makes Dependabot evaluate every entry again, so updates that are not ignored and are past their cooldown are proposed again when this merges.
+- Whether `openspec/` joins the paths that need no deploy is the owner's decision, as "Deploy scope" says of any addition, and the scan there must then cover it. `tools/openspec/` is tooling with a lockfile, like `tools/eas-cli`, and stays off the list.
+- `docs/v2/SPEC.md`, as amended by this file, stays the record of how version 2 was built. A change that contradicts it still adds a dated section here.
+- The OpenSpec CLI keeps its settings and a list of the projects it has run in, in the home folder of the machine. The list holds paths only.

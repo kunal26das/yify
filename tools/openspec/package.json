@@ -1,0 +1,16 @@
+{
+  "name": "openspec-cli",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pins the OpenSpec CLI that this repository runs",
+  "license": "UNLICENSED",
+  "scripts": {
+    "test": "node --test '*.test.mjs'"
+  },
+  "devDependencies": {
+    "@fission-ai/openspec": "2.4.2"
+  },
+  "resolutions": {
+    "tar": "8.1.9"
+  }
+}

@@ -9,9 +9,9 @@ Turn a testing request into observed, reproducible results. A smaller honest bat
 
 ## Resolve the current task
 
-Read repository `AGENTS.md`, `CLAUDE.md`, `docs/development.md` for the local servers and the pull request under test. Resolve the revision or build, the parts it touches and what depends on them. Follow current user scope and established authorization, and do not add confirmation gates for already authorized work. An authorization given for one target, account or reset does not cover another. A request to stop ends every action that reaches a device, an account or a live system at once, queued changes included; permitted local analysis continues.
+Read repository `AGENTS.md`, `CLAUDE.md`, `docs/development.md` for the local servers and the pull request or OpenSpec change under test. Resolve the revision or build, the parts it touches and what depends on them. Follow current user scope and established authorization, and do not add confirmation gates for already authorized work. An authorization given for one target, account or reset does not cover another. A request to stop ends every action that reaches a device, an account or a live system at once, queued changes included; permitted local analysis continues.
 
-Simple status questions need only the recorded evidence.
+Use OpenSpec for substantive fixes or multi-step acceptance work: read the active change, map its tasks to checks, and keep implementation and evidence status separate. A completed proposal is not a tested change. Simple status questions need only the recorded evidence.
 
 ## Select a batch that can produce evidence
 
