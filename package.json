@@ -54,7 +54,7 @@
     "@revenuecat/purchases-js": "1.84.2",
     "@sentry/browser": "10.78.2",
     "@sentry/react-native": "8.41.0",
-    "@tanstack/react-query": "5.108.9",
+    "@tanstack/react-query": "5.109.0",
     "@xmldom/xmldom": "0.9.12",
     "expo": "58.1.5",
     "expo-background-task": "58.0.16",
